@@ -153,7 +153,7 @@ duration. The suffix on a channel name says which one you are looking at, so
 
 For a single cell, area and height rise and fall together. For two cells stuck in
 a clump the pulse lasts twice as long, so the area roughly doubles while the
-height barely changes. That mismatch is the only reliable way to spot a clump.
+height barely changes. That mismatch is the standard way to spot a clump.
 
 It matters more than it sounds. A clump of a T cell and a B cell stuck together
 is recorded as one event positive for both CD3 and CD19, which reads as a cell
