@@ -48,6 +48,10 @@
 # R CMD build reads the working directory rather than git, and any unrecognised
 # top-level file is reported by R CMD check as non-standard.
 ^ToDo\.md$
+# The audit against published practice and its task list. Untracked, for the
+# same reason as the backlog above.
+^comparison\.md$
+^todo\.md$
 # The concept illustrations. They are referenced by the vignettes and so are
 # built into the site and the PDF manual, both of which are produced from this
 # repository rather than from the tarball. Shipping them took the package from

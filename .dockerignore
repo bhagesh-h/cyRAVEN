@@ -39,3 +39,8 @@ logo
 .Ruserdata
 *.Rproj
 
+# The audit against published practice and its task list: working documents
+# local to a working copy, kept out of git and the tarball for the same reason.
+comparison.md
+todo.md
+ToDo.md
