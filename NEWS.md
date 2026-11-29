@@ -64,6 +64,11 @@
   CD45+-cut share stays beside it as `pct_positive_cd45_cut`. Defining markers
   and populations under 200 events keep the CD45+ cut. Every marker-state,
   functional-marker and clinical-marker test reads the new column.
+- **Monocyte subsets follow the consensus nomenclature in explore mode.**
+  Explore's intermediate monocytes were the CD14-dim band, which is the
+  non-classical level; they are now CD14++ CD16+ (HLA-DR+ where the panel has
+  it), and the labels read CD14++ / CD14dim CD16++ (Ziegler-Heitbrock et al.
+  2010). The cyRAVEN article and the cohort config say the same.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

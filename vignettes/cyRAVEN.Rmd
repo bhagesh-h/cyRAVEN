@@ -604,9 +604,11 @@ dummies](flow-cytometry.html) covers events, cuts, scatter and the
 pulse suffixes from the beginning.
 
 `intermediate` addresses markers with three resolvable levels. CD14 in monocyte
-subsetting is the canonical case: classical monocytes are CD14<sup>++</sup>,
-intermediate monocytes CD14<sup>+</sup>CD16<sup>+</sup>, and non-classical
-monocytes CD14<sup>dim</sup>. The upper bound of the intermediate interval is
+subsetting is the canonical case (Ziegler-Heitbrock et al. 2010): classical
+monocytes are CD14<sup>++</sup>CD16<sup>−</sup>, intermediate monocytes
+CD14<sup>++</sup>CD16<sup>+</sup>, and non-classical monocytes
+CD14<sup>dim</sup>CD16<sup>++</sup>; the dim CD14 level of the non-classical
+subset is the one `intermediate` describes. The upper bound of the intermediate interval is
 derived from a second density minimum within the positive fraction. Where no
 second minimum exists the population is reported UNAVAILABLE rather than being
 merged into the bright fraction.
