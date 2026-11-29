@@ -40,6 +40,9 @@
   spill into present ones.** Only the present detectors' sub-matrix was
   inverted, which is not the compensation the full matrix defines. The file is
   now used as stored and its compensation status says why.
+- **Subcluster shifts no longer move the next panel's UMAP.** Their Cliff's
+  delta subsampled 2,000 cells from the global random stream inside the
+  per-panel loop; it is now computed exactly from all cells and draws nothing.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
