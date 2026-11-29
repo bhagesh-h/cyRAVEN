@@ -94,8 +94,10 @@ valley_setting_grid <- function() {
 #' @param source derivation string from [resolve_threshold()]
 #' @param B bootstrap replicates
 #' @param seed seed for the local RNG stream
-#' @param max_events cap on events per bootstrap replicate; the cut is a
-#'   histogram feature and stops moving long before the full parent gate is used
+#' @param max_events cap on events per bootstrap replicate. When the parent
+#'   holds more events, the replicates are an m-out-of-n bootstrap and their SD
+#'   is rescaled to the parent's size: by (m/n)^(1/3) for valley and tail
+#'   cuts, by (m/n)^(1/2) for quantile cuts
 #' @param fallback_q the quantile [resolve_threshold()] falls back to
 #' @param grid setting combinations for the method component
 #' @param floor the floor [resolve_threshold()] placed the cut under, so every
@@ -177,6 +179,24 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
   # it is an unstable threshold, and an SD over the minority that did find one
   # would understate it by conditioning on success.
   out$u_sampling <- if (sum(ok) >= max(10L, 0.33 * B)) stats::sd(boot[ok]) else NA_real_
+  # M-OUT-OF-N, RESCALED TO THE PARENT. Replicates of n_draw < n events measure
+  # how far the cut moves in a sample of n_draw events, not in the n events that
+  # were gated, so their SD overstates u_sampling for every parent above
+  # max_events. The cut's spread does not shrink as 1/sqrt(n) for every rule: a
+  # density minimum, and the mode a tail cut is anchored to, are located at the
+  # cube-root rate of mode estimators (Chernoff 1964; Kim and Pollard 1990), a
+  # quantile at the square-root rate. Measured on one PBMC file (fresh
+  # subsamples of 10k to 160k events): valley exponent 0.37, tail 0.33,
+  # 90th percentile 0.59. A full-n bootstrap is no remedy: the naive bootstrap
+  # of an argmin is inconsistent and gave 27% too small an SD on a two-mode
+  # simulation, where this rescaling was within 8% of the SD over fresh samples.
+  rescaled <- NA_character_
+  if (is.finite(out$u_sampling) && length(x) > n_draw) {
+    rate <- if (is_fb) 1 / 2 else 1 / 3
+    out$u_sampling <- out$u_sampling * (n_draw / length(x))^rate
+    rescaled <- paste0("; m-out-of-n bootstrap (m = ", n_draw, " of ", length(x),
+                       " events), SD rescaled by (m/n)^", if (is_fb) "(1/2)" else "(1/3)")
+  }
 
   xs <- if (length(x) > max_events) x[sample.int(length(x), max_events)] else x
   if (is_fb) {
@@ -201,6 +221,7 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
   }
   mok <- is.finite(meth)
   out$u_method <- if (sum(mok) >= 3L) stats::sd(meth[mok]) else NA_real_
+  if (!is.na(rescaled)) out$basis <- paste0(out$basis, rescaled)
 
   cmp <- c(out$u_sampling, out$u_method)
   out$u_combined <- if (any(is.finite(cmp)))

@@ -837,9 +837,11 @@ build_option_list <- function() list(
                            "[default %default]")),
   optparse::make_option("--uncertainty-max-events", type = "integer", default = 20000L,
               dest = "uncertainty_max_events",
-              help = paste("events per replicate. The cut is a histogram feature",
-                           "and stops moving well before the full parent gate is",
-                           "used [default %default]")),
+              help = paste("events per bootstrap replicate. Above this many",
+                           "parent events the replicates are an m-out-of-n",
+                           "bootstrap, and their spread is rescaled to the",
+                           "parent's size (cube-root rate for valley and tail",
+                           "cuts, square root for quantile cuts) [default %default]")),
   # The two clinical event-count conventions for rare populations. They are
   # flags rather than constants because the denominator that makes them
   # meaningful is set by the assay, not by this package.
