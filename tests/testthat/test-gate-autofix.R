@@ -68,3 +68,16 @@ test_that("a peer replacement is written to its own sample's threshold row", {
   expect_equal(unname(ix[paste("S2", "CD3", sep = "\r")]), 3L)
   expect_equal(rows[[ix[[paste("S1", "CD3", sep = "\r")]]]]$sample_id, "S1")
 })
+
+test_that("the live share of CD45+ singlets scales a WBC-based concentration", {
+  # B4. 1,000 CD45+ singlets of which 800 passed the live gate: 0.8. No live
+  # gate: 1.
+  n <- 1200L
+  cd45 <- c(rep(5, 1000), rep(0, 200))
+  live <- c(rep(TRUE, 800), rep(FALSE, 200), rep(TRUE, 200))
+  g <- list(masks = list(single_cells = rep(TRUE, n), cd45_pos = live & cd45 > 1),
+            cd45_x = cd45, cd45_threshold = 1, viability_threshold = 2)
+  expect_equal(live_share_of_cd45(g), 0.8)
+  g$viability_threshold <- NA_real_
+  expect_identical(live_share_of_cd45(g), 1)
+})
