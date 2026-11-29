@@ -69,6 +69,14 @@
   non-classical level; they are now CD14++ CD16+ (HLA-DR+ where the panel has
   it), and the labels read CD14++ / CD14dim CD16++ (Ziegler-Heitbrock et al.
   2010). The cyRAVEN article and the cohort config say the same.
+- **The scatter, singlet and viability gates are in the uncertainty budget.**
+  Only the marker cuts and the CD45 cut had terms; the first three gates,
+  which move every population's denominator, had none, and within-parent
+  (`parent:`) cuts were held fixed. Each now gets a term by the same rule:
+  its cut re-derived on bootstrap replicates, displaced by its uncertainty,
+  the other gates held. `uncertainty_budget.csv` and
+  `threshold_uncertainty.csv` list them; a gate that cannot be resampled is
+  counted in `n_terms_missing`.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

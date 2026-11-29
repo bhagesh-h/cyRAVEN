@@ -428,3 +428,36 @@ test_that("a CD45 parent term that could not be computed is counted as missing",
   expect_identical(with_u$per_population$n_terms_missing, 0L)
   expect_identical(no_gate$per_population$n_terms_missing, 0L)
 })
+
+test_that("the scatter, singlet and viability gates enter the uncertainty budget", {
+  # B3. Each pre-gate gets a term; the parts rebuild the CD45+ parent exactly,
+  # and a population's total grows when they are included.
+  withr::local_seed(12)
+  n_cell <- 30000L; n_deb <- 20000L
+  fsc <- c(10^stats::rnorm(n_cell, 5, 0.12), 10^stats::rnorm(n_deb, 3.6, 0.3))
+  ratio <- c(ifelse(stats::runif(n_cell) < 0.06, 0.55, 0.9) * stats::rnorm(n_cell, 1, 0.03),
+             stats::rnorm(n_deb, 0.9, 0.05))
+  ssc <- c(10^stats::rnorm(n_cell, 4.6, 0.2), 10^stats::rnorm(n_deb, 3.5, 0.3))
+  dead <- c(stats::runif(n_cell) < 0.1, rep(FALSE, n_deb))
+  ld <- ifelse(dead, stats::rnorm(n_cell + n_deb, 6000, 900), stats::rnorm(n_cell + n_deb, 0, 150))
+  cd45 <- c(stats::rnorm(n_cell, 4000, 500), stats::rnorm(n_deb, 0, 150))
+  cd3 <- c(ifelse(stats::runif(n_cell) < 0.4, stats::rnorm(n_cell, 3000, 400),
+                  stats::rnorm(n_cell, 0, 150)), stats::rnorm(n_deb, 0, 150))
+  ex <- cbind(`FSC-A` = fsc, `FSC-H` = fsc * ratio, `SSC-A` = ssc, CD45 = cd45, `L/D` = ld, CD3 = cd3)
+  rd <- list(exprs = ex, scatter_cols = c(`FSC-A` = 1L, `FSC-H` = 2L, `SSC-A` = 3L),
+             marker_cols = c(CD45 = 4L, `L/D` = 5L, CD3 = 6L), sample_id = "s1")
+  g <- suppressMessages(apply_gate_hierarchy(rd, cofactor = 150))
+  pg <- pregate_terms(g, B = 40L, seed_for = function(k) 7L)
+  expect_length(pg$terms, 3L)
+  expect_true(all(vapply(pg$terms, function(t) is.finite(t$u) && t$u > 0, logical(1))))
+  for (t in pg$terms) expect_identical(t$parent_at(0), g$masks$cd45_pos)
+  tm <- cbind(CD3 = asinh(cd3 / 150))
+  spec <- list(`T cells` = list(CD3 = "above"))
+  base <- population_frequency_uncertainty(tm, c(CD3 = 2), g$masks$cd45_pos, spec, c(CD3 = 0.05))
+  full <- population_frequency_uncertainty(tm, c(CD3 = 2), g$masks$cd45_pos, spec, c(CD3 = 0.05),
+                                           gate_terms = pg$terms)
+  expect_true(all(c("scatter gate (FSC-A lower bound)", "singlet band (FSC-H/FSC-A lower bound)",
+                    "viability (L/D)") %in% full$budget$term))
+  expect_gte(full$per_population$u_pct_points, base$per_population$u_pct_points)
+  expect_identical(full$per_population$n_terms_missing, 0L)
+})
