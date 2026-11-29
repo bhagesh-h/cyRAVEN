@@ -273,3 +273,22 @@ test_that("the edgeR count model finds a planted change and not the others", {
   expect_gt(er$logFC[er$population == "C"], 0.7)
   expect_lt(sum(er$significant_BH[er$population != "C"]), 2)
 })
+
+test_that("a population's own defining markers are not tested in it", {
+  # A2. With the specification given, (population, defining marker) pairs leave
+  # the table and its BH family; every other pair is unchanged.
+  spec <- resolve_population_parents(list(
+    "CD4 T cells" = list(CD3 = "above", CD4 = "above"),
+    "B cells"     = list(any_of = list(CD19 = "above", CD20 = "above"))))
+  without <- suppressMessages(stats_marker_state(synth_mfi(), synth_groups(), reference = "HC"))
+  with    <- suppressMessages(stats_marker_state(synth_mfi(), synth_groups(), reference = "HC",
+                                                 spec = spec))
+  key <- function(d) paste(d$population, d$marker, d$measure, d$comparison_group)
+  gone <- setdiff(key(without), key(with))
+  expect_true(all(sub(" (median_asinh|pct_positive) .*$", "", gone) %in%
+                    c("CD4 T cells CD3", "CD4 T cells CD4", "B cells CD19", "B cells CD20")))
+  expect_false(any(with$population == "CD4 T cells" & with$marker %in% c("CD3", "CD4")))
+  expect_true(any(with$population != "CD4 T cells" & with$marker == "CD4"))
+  kept <- merge(without, with, by = c("population", "marker", "measure", "comparison_group"))
+  expect_equal(kept$p_value.x, kept$p_value.y)
+})
