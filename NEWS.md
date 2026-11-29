@@ -77,6 +77,10 @@
   the other gates held. `uncertainty_budget.csv` and
   `threshold_uncertainty.csv` list them; a gate that cannot be resampled is
   counted in `n_terms_missing`.
+- **`cells_per_ul` accounts for dead leukocytes.** The blood count's WBC
+  includes dead cells while `pct_of_cd45_pos` is a share of live CD45+ cells;
+  the share is now scaled by each sample's live fraction of CD45+ singlets
+  before it multiplies the WBC, as dual-platform protocols require.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

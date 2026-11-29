@@ -560,3 +560,27 @@ cd45_verdict <- function(gate, declared_control = NA, min_cd45_pct = 5,
 }
 
 # =============================================================================
+
+
+#' The live share of a sample's CD45+ singlets
+#'
+#' The fraction of CD45+ single cells that passed the viability gate:
+#' `sum(cd45_pos) / sum(single_cells & cd45_x > cd45_threshold)`. It turns a
+#' share of live CD45+ cells into a share of all CD45+ cells, the denominator
+#' a haemogram's WBC describes. 1 when no viability gate was applied, NA when
+#' it cannot be formed.
+#'
+#' @param g one sample's gate object from [apply_gate_hierarchy()].
+#' @return a number in (0, 1], or NA.
+#' @keywords internal
+live_share_of_cd45 <- function(g) {
+  if (is.null(g) || is.null(g$masks$cd45_pos)) return(NA_real_)
+  if (!is.finite(g$viability_threshold %||% NA_real_)) return(1)
+  if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_)) {
+    den <- sum(g$masks$single_cells)
+  } else {
+    den <- sum(g$masks$single_cells & g$cd45_x > g$cd45_threshold, na.rm = TRUE)
+  }
+  if (!den) return(NA_real_)
+  sum(g$masks$cd45_pos) / den
+}

@@ -2282,8 +2282,20 @@ run_cyraven_impl <- function(opt) {
   }
   if (!is.null(wbc_lookup)) {
     hit <- freq$sample_id %in% names(wbc_lookup)
+    # THE DENOMINATOR THE BLOOD COUNT DESCRIBES. A haemogram's WBC counts every
+    # leukocyte, dead ones included, and dual-platform protocols take the share
+    # of CD45+ events without a viability gate for that reason (Brando et al.
+    # 2000). pct_of_cd45_pos is a share of LIVE CD45+ cells, so it is scaled by
+    # the live fraction of the CD45+ singlets before it multiplies the WBC.
+    .live_f <- vapply(unique(freq$sample_id[hit]), function(s)
+      live_share_of_cd45(gates[[s]]), numeric(1))
     freq$cells_per_ul[hit] <- round(
-      freq$pct_of_cd45_pos[hit] / 100 * wbc_lookup[freq$sample_id[hit]], 2)
+      freq$pct_of_cd45_pos[hit] / 100 * .live_f[freq$sample_id[hit]] *
+        wbc_lookup[freq$sample_id[hit]], 2)
+    if (any(.live_f < 1, na.rm = TRUE))
+      log_msg("  cells_per_ul scaled by the live share of CD45+ singlets (median ",
+              signif(stats::median(.live_f, na.rm = TRUE), 3), "), since the WBC ",
+              "counts dead leukocytes too")
     n_s <- length(unique(freq$sample_id[hit]))
     log_msg("absolute concentrations derived for ", n_s, "/",
             length(unique(freq$sample_id)), " sample(s) from wbc_per_ul")
