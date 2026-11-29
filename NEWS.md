@@ -1,5 +1,31 @@
 # cyRAVEN (development)
 
+## Four fixes found while documenting every feature on the sepsis cohort
+
+- **Batch drift no longer tests sample attributes as markers.**
+  `marker_batch_drift.csv` listed `age_years` as "differs between batches": the
+  check took every numeric column of the cell table, and columns joined on from
+  the sample sheet are numeric too. It now tests the embedding's features, and
+  by default skips any column that is constant within every sample.
+- **Conformance says when a cut was placed by a different method.** A baseline
+  whose cuts for a marker all came from one control tube has no spread, so the
+  tolerance fell to its floor and a new batch acquired without the control
+  passed although its cuts came from the samples (CCR9 moved from 0.72 to 0.09
+  on the arcsinh scale and passed). The baseline now records the share of each
+  marker's cuts set by a control; where that share differs by half or more,
+  the verdict is `method changed`, with the distance still shown. Baselines
+  written before this are compared as before.
+- **`--external-labels` joins on the file's own event numbers.** The help and
+  the documentation said "event index within the file", but the join used the
+  row after `--max-events-per-file` and margin-event removal. Each event now
+  keeps its number in the FCS file through subsampling, margin removal,
+  `--peacoqc` and `--drop-unstable-events`; `cells_umap.csv` carries it as
+  `file_event`, and the label join uses it. The advanced article's cyCONDOR
+  export example, which could not have run, is corrected.
+- **`--check` writes nothing.** It created the output directory and, on exit,
+  tried to write a run manifest for a run that never happened, printing a
+  warning when the default directory was not writable.
+
 ## A yellow logo
 
 The logo's hexagon is yellow (`#FFCC00`) where it was orange. The shape, the

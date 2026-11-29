@@ -115,3 +115,17 @@ test_that("the threshold test accepts a batch map as readily as a group map", {
   expect_lt(out["CD4", "p_value"], 0.05)
   expect_gt(out["CD4", "gap_over_sd"], out["CD8", "gap_over_sd"])
 })
+
+test_that("a sample attribute joined onto the cells is not tested as a marker", {
+  # Found on the sepsis cohort: age_years, joined from the sample sheet, was
+  # reported as 'differs between batches'. A column constant within every sample
+  # describes the donor, not the measurement.
+  d <- drift_cells(shift = 0)
+  d$age_years <- ifelse(d$sample_id == "S1", 40, 75)
+  out <- marker_batch_drift(d, "batch", min_cells = 100L)
+  expect_false("age_years" %in% out$marker)
+  expect_setequal(out$marker, c("CD4", "CD8"))
+  # An explicit marker list is still honoured as given.
+  out2 <- marker_batch_drift(d, "batch", markers = "CD8", min_cells = 100L)
+  expect_identical(out2$marker, "CD8")
+})

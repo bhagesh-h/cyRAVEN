@@ -670,10 +670,13 @@ across donors. Read the minimum. A gate scoring 0.9 on every donor and a gate
 scoring 1.0 on nine donors and 0.1 on one share a median and are not the same
 gate.
 
-The join between the label file and this run is on sample and event index rather
-than row position, because two tools subsample independently and a positional
-join relabels every cell without raising anything. `join_external_labels()`
-reports the matched fraction and declines below a hundred cells.
+The join between the label file and this run is on sample and the event's
+number in the FCS file (counting from 1), not on row position, because two tools
+subsample independently and a positional join relabels every cell without
+raising anything. cyRAVEN carries that number through `--max-events-per-file`,
+margin-event removal and event cleaning, and writes it as `file_event` in
+`cells_umap.csv`. `join_external_labels()` reports the matched fraction and
+declines below a hundred cells.
 
 Output: `external_label_gates.csv`, `gate_transferability.csv`,
 `gate_transferability_summary.csv`, and with `--export-gates`, a Gating-ML 2.0
@@ -2318,18 +2321,33 @@ population; the finding lives in a vector of cluster assignments and cannot be
 sorted on, drawn at the instrument, or applied to next year's files without
 clustering them again.
 
-Export the assignment with the sample and the event index, then hand it over.
+Export the assignment with the sample and each cell's event number in its FCS
+file, then hand it over. cyCONDOR does not keep that number: `prep_fcd()` draws
+`max_cell` events at random and renumbers the rows. So record it yourself when
+the files are prepared, for example by subsampling before `prep_fcd()` (with
+`max_cell` at least the number kept, so `prep_fcd()` draws nothing further) and
+writing down which events were kept:
 
 ```r
-fs <- condor@clustering$FlowSOM
-meta <- fs$metacluster
-cl <- data.frame(
-  sample  = condor@anno$sample_id,
-  event   = condor@anno$event_index,
-  cluster = paste0("k", meta))
-write.csv(cl, "labels.csv",
-          row.names = FALSE)
+# When preparing the files: keep events `take[[file]]` (in file order),
+#   ff <- ff[take[[file]], ]; flowCore::write.FCS(ff, ...)
+# then run prep_fcd() with max_cell >= length(take[[file]]).
+# Before any filter_fcd(), each file's rows are still in file order:
+an <- condor$anno$cell_anno
+an$event_index <- NA_integer_
+for (f in unique(as.character(an$expfcs_filename))) {
+  i <- which(an$expfcs_filename == f)
+  an$event_index[i] <- take[[f]]
+}
+cl <- data.frame(sample_id   = an$sample_ID,
+                 event_index = an$event_index,
+                 label       = condor$clustering$FlowSOM_expr_orig_k_20$metaclusters)
+write.csv(cl, "labels.csv", row.names = FALSE)
 ```
+
+Check the row order before trusting it: within each file, a monotone transform
+of a raw channel must rank exactly like the raw values of the events you
+assigned.
 
 ```bash
 --external-labels labels.csv --export-gates

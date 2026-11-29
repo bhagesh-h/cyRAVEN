@@ -117,3 +117,37 @@ test_that("cuts are compared in instrument units when the cofactor changed", {
   old <- specification_conformance(moved, fq, spec, bl, transforms = tr_new)
   expect_true(all(old$markers$verdict == "pass"))
 })
+
+test_that("a cut placed by a control in the baseline and by the data now is not a pass", {
+  # Found on the sepsis cohort: one minus-multiple tube set every sample's cut
+  # for twelve markers, so the baseline's spread was zero, the 0.25 floor set
+  # the tolerance, and a batch acquired without the tube moved CCR9 from 0.72 to
+  # 0.09 and passed. The two medians come from two methods.
+  thr <- synth_thresholds()
+  fq  <- synth_freq()
+  spec <- list(`B cells` = list(CD19 = "above"))
+  m1 <- thr$marker[1]
+  base <- thr
+  base$threshold[base$marker == m1] <- 1.5          # one control, one value
+  base$source[base$marker == m1] <- "fmm_q995"
+  p <- withr::local_tempfile(fileext = ".rds")
+  write_spec_baseline(p, base, fq, spec)
+  bl <- read_spec_baseline(p)
+  expect_equal(bl$markers$control_rate[bl$markers$marker == m1], 1)
+
+  now <- thr                                         # data-derived, slightly lower
+  now$threshold[now$marker == m1] <- now$threshold[now$marker == m1] - 0.5
+  cf <- specification_conformance(now, fq, spec, bl)
+  row <- cf$markers[cf$markers$marker == m1, ]
+  expect_identical(row$verdict, "method changed")
+  expect_true(is.finite(row$robust_z))               # the distance is still shown
+  expect_match(row$note, "control tube")
+  expect_identical(cf$summary$n_method_changed, 1L)
+  # Markers placed the same way in both runs are judged as before.
+  expect_false(any(cf$markers$verdict[cf$markers$marker != m1] == "method changed"))
+
+  # A baseline written before control_rate existed is not second-guessed.
+  bl_old <- bl; bl_old$markers$control_rate <- NULL
+  cf_old <- specification_conformance(now, fq, spec, bl_old)
+  expect_false(any(cf_old$markers$verdict == "method changed"))
+})

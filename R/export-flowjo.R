@@ -65,7 +65,7 @@
 # Columns that are metadata rather than measured signal. Everything NOT in this
 # list is treated as a marker channel, so a panel change needs no edit here.
 FLOWJO_META_COLS <- c("patient_id", "sample_id", "population_label", "panel",
-                      "event_index", "umap_1", "umap_2", "timepoint", "sex",
+                      "event_index", "file_event", "umap_1", "umap_2", "timepoint", "sex",
                       "age_years", "cohort")
 
 #' Write UMAP-annotated FCS files for FlowJo

@@ -97,6 +97,7 @@ write_spec_baseline <- function(path, thr_all, freq, spec, opt = list(),
       median_threshold = median(d$threshold, na.rm = TRUE),
       mad_threshold = mad(d$threshold, na.rm = TRUE),
       fallback_rate = mean(no_minimum(d$source), na.rm = TRUE),
+      control_rate = mean(control_anchored(d$source), na.rm = TRUE),
       stringsAsFactors = FALSE)))
     rownames(mk) <- NULL
   }
@@ -231,6 +232,7 @@ specification_conformance <- function(thr_all, freq, spec, baseline,
       panel = d$panel[1], marker = d$marker[1], n = nrow(d),
       median_threshold = median(d$threshold, na.rm = TRUE),
       fallback_rate = mean(no_minimum(d$source), na.rm = TRUE),
+      control_rate = mean(control_anchored(d$source), na.rm = TRUE),
       # A marker some of whose cuts were placed by hand did not conform, it was
       # made to conform. That is a different statement and gets its own verdict
       # below rather than being counted as agreement with the baseline.
@@ -250,6 +252,17 @@ specification_conformance <- function(thr_all, freq, spec, baseline,
     cur_on_base <- ifelse(is.finite(mapped), mapped, m$median_threshold)
     z <- abs(cur_on_base - m$median_threshold_baseline) / s
     z[!comparable] <- NA_real_
+    # THE CUTS MUST HAVE BEEN PLACED THE SAME WAY. Where the baseline's cuts for
+    # a marker came from a control tube and this run's from the samples' own
+    # densities (or the reverse), the two medians are two methods, not one
+    # method drifting. It matters most exactly where it hides best: one control
+    # sets every sample's cut, so the baseline's spread is zero, the floor above
+    # decides the tolerance, and a large move can read as "pass". A baseline
+    # written before control_rate was stored cannot be checked and is not.
+    ctl_base <- if ("control_rate_baseline" %in% names(m)) m$control_rate_baseline
+                else rep(NA_real_, nrow(m))
+    method_changed <- is.finite(ctl_base) & is.finite(m$control_rate) &
+      abs(m$control_rate - ctl_base) >= 0.5
     mk <- data.frame(
       panel = m$panel, marker = m$marker,
       n_samples = m$n, n_samples_baseline = m$n_baseline,
@@ -260,17 +273,24 @@ specification_conformance <- function(thr_all, freq, spec, baseline,
       robust_z = round(z, 2),
       fallback_rate = round(m$fallback_rate, 3),
       baseline_fallback_rate = round(m$fallback_rate_baseline, 3),
+      control_rate = round(m$control_rate, 3),
+      baseline_control_rate = round(ctl_base, 3),
       n_manual_overrides = m$n_manual %||% 0L,
       verdict = ifelse(!comparable, "not comparable",
                 ifelse((m$n_manual %||% 0L) > 0L, "manually set",
-                       verdict_of(z))),
+                ifelse(method_changed, "method changed",
+                       verdict_of(z)))),
       note = ifelse(is.na(m$median_threshold_baseline), "absent from baseline",
              ifelse(!comparable, "transform differs from baseline",
              ifelse((m$n_manual %||% 0L) > 0L,
                     "one or more cuts were set by hand; see override_reason in thresholds_used.csv",
+             ifelse(method_changed,
+                    paste0(round(100 * ctl_base), "% of the baseline's cuts came from a ",
+                           "control tube and ", round(100 * m$control_rate), "% of this ",
+                           "run's; the locations were not placed the same way"),
              ifelse(m$fallback_rate > (m$fallback_rate_baseline + 0.25),
                     "more samples fell back to a quantile than in the baseline",
-                    NA_character_)))),
+                    NA_character_))))),
       row.names = NULL, stringsAsFactors = FALSE)
     # The override column earns its place only when there is an override to
     # report. A run that set nothing by hand writes the table it always wrote.
@@ -320,8 +340,10 @@ specification_conformance <- function(thr_all, freq, spec, baseline,
 
   n_fail <- sum(c(mk$verdict, pp$verdict) == "fail", na.rm = TRUE)
   n_qual <- sum(c(mk$verdict, pp$verdict) == "qualify", na.rm = TRUE)
+  n_meth <- sum(mk$verdict == "method changed", na.rm = TRUE)
   list(markers = mk, populations = pp, spec_changes = sc,
        summary = list(n_fail = n_fail, n_qualify = n_qual,
+                      n_method_changed = n_meth,
                       transform_changed = scale_changed &&
                         !any(mk$verdict != "not comparable", na.rm = TRUE),
                       spec_changed = !is.null(sc),

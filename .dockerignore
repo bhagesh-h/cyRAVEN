@@ -47,4 +47,6 @@ logo
 # local to a working copy, kept out of git and the tarball for the same reason.
 comparison.md
 todo.md
+todo-archive-*.md
+diff.md
 ToDo.md
