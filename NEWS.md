@@ -93,6 +93,10 @@
   nominal 5% for 3 x 3) and missed real differences. Group comparisons,
   marker state, clinical associations, threshold drift and the compositional
   covariate check all use it.
+- **`frequency_uncertainty.png` compares like with like.** Its count of
+  populations whose uncertainty is as wide as the between-sample spread set a
+  standard uncertainty against an interquartile range (about 1.35 SD); the
+  spread is now a robust SD (IQR / 1.349), and the subtitle says so.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
