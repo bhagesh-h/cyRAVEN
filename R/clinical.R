@@ -302,8 +302,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
         x <- suppressWarnings(as.numeric(as.character(dk$cv)))
         ok <- is.finite(x) & is.finite(y)
         if (sum(ok) < min_n || length(unique(x[ok])) < 3L) next
-        ct <- try(stats::cor.test(x[ok], y[ok], method = "spearman",
-                                  exact = FALSE), silent = TRUE)
+        ct <- try(spearman_p(x[ok], y[ok]), silent = TRUE)
         if (inherits(ct, "try-error")) next
         # Resample the PAIRS, not the two vectors independently: the association
         # is a property of which value went with which patient, and shuffling
@@ -834,8 +833,7 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
     r <- NA_real_; p <- NA_real_
     if (sum(ok) >= 4L && length(unique(m[ok, i])) > 1L &&
         length(unique(m[ok, j])) > 1L) {
-      ct <- try(stats::cor.test(m[ok, i], m[ok, j], method = "spearman",
-                                exact = FALSE), silent = TRUE)
+      ct <- try(spearman_p(m[ok, i], m[ok, j]), silent = TRUE)
       if (!inherits(ct, "try-error")) { r <- unname(ct$estimate); p <- ct$p.value }
     }
     rows[[length(rows) + 1L]] <- data.frame(

@@ -21,6 +21,11 @@
   uncertainty cannot be resampled and the parent term is absent from
   `u_pct_points`; `n_terms_missing` said 0. It now counts it (8 of 30 samples
   on the sepsis cohort).
+- **Spearman p-values are exact at small n.** The clinical associations used
+  the t approximation down to n = 4 (perfect agreement at n = 5: exact p
+  0.017, approximation 4e-24). They now use R's exact algorithm without ties,
+  every permutation of the midranks with ties up to n = 8, and a seeded
+  permutation test above that up to 60, as the rank tests do.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

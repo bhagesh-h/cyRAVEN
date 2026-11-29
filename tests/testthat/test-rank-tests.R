@@ -37,3 +37,21 @@ test_that("large samples use the normal approximation", {
   set.seed(1); a <- rnorm(40); b <- rnorm(40, 0.5)
   expect_equal(rank_sum_p(a, b), stats::wilcox.test(a, b, exact = FALSE)$p.value)
 })
+
+test_that("Spearman p is exact at small n, not the t approximation", {
+  # A5. Perfect rank agreement at n = 5: exactly 2 of 120 orderings are as
+  # extreme, p = 0.0167; the t approximation gives about 4e-24.
+  expect_equal(spearman_p(1:5, 1:5)$p.value, 2 / 120, tolerance = 1e-9)
+  # With ties at n <= 8 every assignment of the midranks is enumerated.
+  x <- c(1, 2, 2, 3, 4, 5); y <- c(1, 3, 2, 2, 5, 4)
+  ry <- rank(y); rx <- rank(x)
+  all_p <- as.matrix(expand.grid(rep(list(1:6), 6)))
+  all_p <- all_p[apply(all_p, 1, function(r) length(unique(r)) == 6), ]
+  r <- apply(all_p, 1, function(i) cor(rx, ry[i]))
+  expect_equal(spearman_p(x, y)$p.value, mean(abs(r) >= abs(cor(rx, ry)) - 1e-12))
+  # The tied, larger case is a permutation test that leaves the RNG alone.
+  set.seed(1); before <- .Random.seed
+  z <- spearman_p(c(1:10, 10), c(2, 1, 3:11))
+  expect_identical(.Random.seed, before)
+  expect_true(z$p.value > 0 && z$p.value < 0.01)
+})
