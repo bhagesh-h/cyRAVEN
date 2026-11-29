@@ -330,11 +330,15 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
           if (!is.finite(p_wt)) next
           # Stratified resample: within each arm separately, so every resample
           # keeps both groups non-empty and the group sizes it was asked about.
-          ci <- clin_boot_ci(function(i) {
-            ia <- sample.int(length(a), length(a), replace = TRUE)
-            ib <- sample.int(length(b), length(b), replace = TRUE)
-            clin_cliff(a[ia], b[ib])
-          }, length(y))
+          # THE MINIMUM IS PER ARM. An arm of two has three distinct resamples,
+          # so a percentile interval over it is a statement about three numbers;
+          # below four per arm no interval is claimed, whatever the total.
+          ci <- if (min(length(a), length(b)) < 4L) c(NA_real_, NA_real_) else
+            clin_boot_ci(function(i) {
+              ia <- sample.int(length(a), length(a), replace = TRUE)
+              ib <- sample.int(length(b), length(b), replace = TRUE)
+              clin_cliff(a[ia], b[ib])
+            }, length(y))
           rows[[length(rows) + 1L]] <- data.frame(
             variable = cv, key = k, kind = "two-level",
             test = "Wilcoxon rank-sum", n = length(y), unit = unit,

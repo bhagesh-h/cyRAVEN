@@ -310,3 +310,17 @@ test_that("a category keeps its colour when a figure shows only some samples", {
   expect_null(clin_levels_all(c(a = 1, b = 2)))
   expect_identical(clin_levels_all(c(a = "y", b = "", c = NA, d = "x")), c("x", "y"))
 })
+
+test_that("no interval is quoted when one arm has fewer than four patients", {
+  # B8. 2 against 14: the total clears min_n but the small arm has three
+  # distinct resamples, so the interval is suppressed; 5 against 11 keeps it.
+  ids <- names(synth_groups())
+  n <- length(ids)
+  cl2 <- list(outcome = stats::setNames(c(rep("died", 2), rep("survived", n - 2)), ids))
+  cl5 <- list(outcome = stats::setNames(c(rep("died", 5), rep("survived", n - 5)), ids))
+  a2 <- clin_associate(planted_freq(), "population", "pct_of_cd45_pos", cl2)
+  a5 <- clin_associate(planted_freq(), "population", "pct_of_cd45_pos", cl5)
+  expect_true(all(is.na(a2$ci_low[a2$kind == "two-level"])))
+  expect_true(any(is.finite(a5$ci_low[a5$kind == "two-level"])))
+  expect_true(all(is.finite(a2$p_value[a2$kind == "two-level"])))
+})

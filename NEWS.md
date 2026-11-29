@@ -97,6 +97,10 @@
   populations whose uncertainty is as wide as the between-sample spread set a
   standard uncertainty against an interquartile range (about 1.35 SD); the
   spread is now a robust SD (IQR / 1.349), and the subtitle says so.
+- **No clinical interval from an arm of two or three.** The two-group
+  bootstrap interval was gated on the total n, so a 2-against-14 split quoted
+  an interval built from three distinct resamples of the small arm; it now
+  needs four patients in each arm.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
