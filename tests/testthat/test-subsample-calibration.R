@@ -80,6 +80,40 @@ test_that("the rare draw borrows and returns the RNG stream", {
   expect_identical(stats::runif(5), expected)
 })
 
+test_that("weights are proportional to inverse density, not its d-th root", {
+  # A3. In 2 dimensions a population with a 100-fold lower density has a
+  # 100-fold larger r_k^d weight; r_k alone gave 10-fold.
+  set.seed(2)
+  dense  <- matrix(stats::rnorm(8000, 0, 1), ncol = 2)
+  sparse <- matrix(stats::rnorm(800, 20, 10), ncol = 2)   # 10x the spread, 1/10 the cells
+  w <- density_weights(rbind(dense, sparse), k = 20L, n_ref = 2000L)
+  ratio <- stats::median(w[4001:4400]) / stats::median(w[1:4000])
+  expect_gt(ratio, 300)                     # density ratio about 10 x 10^2 = 1000
+})
+
+test_that("the rare draw takes exactly n cells with known inclusion probabilities", {
+  # A3. Randomised systematic PPS: fixed size, and each cell's inclusion
+  # frequency over repeated draws matches its stated probability.
+  d <- rare_cohort(n_common = 1900L, n_rare = 100L)
+  idx <- seq_len(nrow(d$X))
+  w <- density_weights(d$X, k = 20L, seed = 1L)
+  p <- w + stats::quantile(w[w > 0], 0.05, names = FALSE)
+  pi <- pps_inclusion(p, 300L)
+  expect_equal(sum(pi), 300, tolerance = 1e-8)
+  hits <- numeric(length(idx))
+  for (s in 1:400) {
+    r <- draw_subsample_rare(idx, d$X, 300L, seed = s)
+    expect_length(r$idx, 300L)
+    hits[r$idx] <- hits[r$idx] + 1
+  }
+  freq <- hits / 400
+  # grouped by stated probability, the observed frequency tracks it
+  bins <- cut(pi, c(0, 0.05, 0.1, 0.2, 0.5, 1), include.lowest = TRUE)
+  obs <- tapply(freq, bins, mean); exp <- tapply(pi, bins, mean)
+  ok <- !is.na(obs)
+  expect_true(all(abs(obs[ok] - exp[ok]) < 0.03))
+})
+
 # ---- bead calibration -------------------------------------------------------
 
 #' A bead file: `n_pop` discrete populations at known linear intensities.
