@@ -792,7 +792,7 @@ does not correspond to any action at the bench.
 `marker_batch_drift.csv` compares each marker's distribution between batches by
 Earth Mover's distance, the L1 distance between their empirical quantile
 functions. It is reported in analysis units as `emd_max`, and divided by the
-marker's own pooled MAD as `emd_over_mad`, which is the comparable form: a marker
+marker's own within-batch MAD (the median of each batch's MAD) as `emd_over_mad`, which is the comparable form: a marker
 displaced by half its own spread is flagged regardless of the scale it sits on.
 `worst_pair` names the two batches responsible.
 

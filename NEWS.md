@@ -31,6 +31,11 @@
   anywhere in the table, so a 3,000-event sample's zeros were set by a
   250,000-event sample's rarest label. It is now 65% of one event in that
   sample's CD45+ count (Martin-Fernandez et al. 2003).
+- **Batch drift is scaled by the within-batch spread.** `emd_over_mad`
+  divided by the MAD of the batches pooled, which contains the shift being
+  measured: two batches far apart read about 1.35 however far apart they were.
+  It now divides by the median of each batch's own MAD; the column is
+  `within_batch_mad` (was `pooled_mad`).
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
