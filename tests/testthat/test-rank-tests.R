@@ -55,3 +55,24 @@ test_that("Spearman p is exact at small n, not the t approximation", {
   expect_identical(.Random.seed, before)
   expect_true(z$p.value > 0 && z$p.value < 0.01)
 })
+
+test_that("Kruskal-Wallis uses permutation when a group is small", {
+  # B6. Three completely separated groups of three: the exact p is
+  # 3! (3!)^3 / 9! = 1296 / 362880 = 0.0036, by enumeration below; the
+  # chi-square approximation gives 0.027. At these sizes it is conservative.
+  x <- c(1, 2, 3, 4, 5, 6, 7, 8, 9); g <- rep(c("a", "b", "c"), each = 3)
+  perms <- function(v) if (length(v) <= 1L) list(v) else
+    unlist(lapply(seq_along(v), function(i) lapply(perms(v[-i]), function(p) c(v[i], p))),
+           recursive = FALSE)
+  st <- function(r) sum(tapply(r, g, sum)^2 / 3)
+  all_s <- vapply(perms(1:9), st, numeric(1))
+  exact <- mean(all_s >= st(1:9) - 1e-9)
+  kp <- kruskal_p(x, g)
+  expect_identical(kp$method, "Kruskal-Wallis (permutation)")
+  expect_lt(abs(kp$p.value - exact), 0.002)
+  expect_lt(kp$p.value, stats::kruskal.test(x, factor(g))$p.value)
+  # five or more per group: the chi-square, unchanged
+  set.seed(2); y <- stats::rnorm(15); h <- rep(c("a", "b", "c"), each = 5)
+  expect_equal(kruskal_p(y, h)$p.value, stats::kruskal.test(y, factor(h))$p.value)
+  expect_equal(kruskal_p(y, h)$statistic, unname(stats::kruskal.test(y, factor(h))$statistic))
+})

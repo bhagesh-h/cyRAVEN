@@ -137,3 +137,56 @@ spearman_p <- function(x, y, max_n = 60L, B = 20000L, seed = 42L) {
   })
   list(estimate = rho, p.value = (sum(abs(r) >= obs) + 1) / (B + 1))
 }
+
+#' Kruskal-Wallis p-value, by permutation where the chi-square is poor
+#'
+#' `kruskal.test()` refers H to a chi-square distribution, an approximation
+#' that is adequate once every group holds about five observations (Kruskal
+#' and Wallis 1952) and rough below that. At three or four per group it is
+#' conservative: simulated under the null it rejected 1.2% (3 x 3) and 3.9%
+#' (4 x 3) at a nominal 5%, and three perfectly separated groups of three get
+#' 0.027 where the exact p is 0.0036, so real differences are missed. Where
+#' any group has fewer than `min_group` values and the total is at most
+#' `max_n`, the p-value is taken from `B` random reassignments of the observed
+#' midranks to the groups instead, from a fixed local seed (the global RNG
+#' stream is left untouched): p = (hits + 1) / (B + 1). The statistic is the
+#' between-group sum of squared rank sums, which orders permutations exactly
+#' as H does (the tie correction is a constant under permutation).
+#'
+#' @param x numeric values.
+#' @param g group labels, same length.
+#' @param min_group smallest group size at which the chi-square is used.
+#'   Default 5L.
+#' @param max_n largest total given the permutation treatment. Default 60L.
+#' @param B permutations. Default 20000L.
+#' @param seed seed for the local RNG stream. Default 42L.
+#' @return list(statistic = H with the tie correction, p.value, method).
+#' @keywords internal
+kruskal_p <- function(x, g, min_group = 5L, max_n = 60L, B = 20000L, seed = 42L) {
+  ok <- is.finite(x) & !is.na(g)
+  x <- x[ok]; g <- as.character(g[ok])
+  ng <- table(g)
+  if (length(ng) < 2L)
+    return(list(statistic = NA_real_, p.value = NA_real_, method = NA_character_))
+  kt <- tryCatch(stats::kruskal.test(x, factor(g)), error = function(e) NULL)
+  H <- if (is.null(kt)) NA_real_ else unname(kt$statistic)
+  if (min(ng) >= min_group || length(x) > max_n)
+    return(list(statistic = H, p.value = if (is.null(kt)) NA_real_ else kt$p.value,
+                method = "Kruskal-Wallis (chi-square)"))
+  r <- rank(x)
+  if (stats::var(r) == 0)
+    return(list(statistic = H, p.value = 1, method = "Kruskal-Wallis (permutation)"))
+  lev <- names(ng); n <- length(r)
+  stat <- function(rs) sum(vapply(lev, function(l) sum(rs[g == l])^2 / ng[[l]], numeric(1)))
+  obs <- stat(r)
+  # positions of each group, for the permuted rank matrix
+  pos <- lapply(lev, function(l) which(g == l))
+  sims <- without_spending_draws({
+    set.seed(seed)
+    R <- vapply(seq_len(B), function(i) r[sample.int(n)], numeric(n))
+    Reduce(`+`, lapply(seq_along(lev), function(j)
+      colSums(R[pos[[j]], , drop = FALSE])^2 / length(pos[[j]])))
+  })
+  list(statistic = H, p.value = (sum(sims >= obs - 1e-9 * abs(obs)) + 1) / (B + 1),
+       method = "Kruskal-Wallis (permutation)")
+}

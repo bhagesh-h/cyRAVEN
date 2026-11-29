@@ -349,7 +349,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
                                      sum(f == levels(f)[2]), ")"),
             stringsAsFactors = FALSE)
         } else {
-          kw <- try(stats::kruskal.test(y, f), silent = TRUE)
+          kw <- try(kruskal_p(y, f), silent = TRUE)
           if (inherits(kw, "try-error")) next
           # UNSIGNED, so no interval is drawn on the signed scale and `signed` is
           # FALSE: three levels have a magnitude but no direction.

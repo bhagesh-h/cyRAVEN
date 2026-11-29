@@ -400,7 +400,7 @@ stats_threshold_drift <- function(thr, group_of, spec = NULL, min_n = 3L) {
     dm <- d[d$marker == mk, , drop = FALSE]
     n_by <- table(dm$group)
     if (length(n_by) < 2L || any(n_by < min_n)) next
-    kw <- try(stats::kruskal.test(dm$threshold, factor(dm$group)), silent = TRUE)
+    kw <- try(kruskal_p(dm$threshold, dm$group), silent = TRUE)
     if (inherits(kw, "try-error")) next
     med <- vapply(split(dm$threshold, dm$group), stats::median, numeric(1))
     # Spread expressed against the WITHIN-cohort variability, because a threshold

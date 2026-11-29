@@ -365,7 +365,7 @@ stats_confounding <- function(freq, patients, smap, group_of,
         one$cov_n <- suppressWarnings(as.numeric(as.character(one$cov)))
         one <- one[is.finite(one$cov_n), , drop = FALSE]
         if (nrow(one) >= 2L * min_n) {
-          kw <- try(stats::kruskal.test(one$cov_n, factor(one$group)), silent = TRUE)
+          kw <- try(kruskal_p(one$cov_n, one$group), silent = TRUE)
           if (!inherits(kw, "try-error")) {
             p_bal <- kw$p.value; bal_test <- "Kruskal-Wallis"
           }
