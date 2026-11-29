@@ -87,3 +87,53 @@ two_sided_p <- function(counts, obs) {
   pr <- counts / sum(counts)
   min(1, 2 * min(sum(pr[w <= obs]), sum(pr[w >= obs])))
 }
+
+#' Spearman correlation test, exact where the sample is small
+#'
+#' `cor.test(method = "spearman", exact = FALSE)` uses the t approximation,
+#' which at the cohort sizes this package is written for is poor in the
+#' direction that matters: perfect rank agreement at n = 5 has exact p =
+#' 2/120 = 0.017, and the approximation gives about 4e-24. This follows the
+#' rule of [rank_sum_p()]:
+#'
+#' * no ties: R's own exact algorithm (`exact = TRUE`, AS 89: the exact null
+#'   distribution up to n = 9, an Edgeworth series above);
+#' * ties and n <= 8: the exact permutation distribution, every one of the n!
+#'   assignments of the observed midranks;
+#' * ties and 8 < n <= `max_n`: a permutation test with `B` random assignments
+#'   from a fixed local seed (the global RNG stream is left untouched), p =
+#'   (hits + 1) / (B + 1);
+#' * n > `max_n`: the t approximation, which is good there.
+#'
+#' @param x,y numeric vectors of equal length, finite values only.
+#' @param max_n largest n given a small-sample treatment. Default 60L.
+#' @param B permutations for the tied case. Default 20000L.
+#' @param seed seed for the local RNG stream. Default 42L.
+#' @return list(estimate = Spearman's rho, p.value = two-sided p).
+#' @keywords internal
+spearman_p <- function(x, y, max_n = 60L, B = 20000L, seed = 42L) {
+  n <- length(x)
+  rx <- rank(x); ry <- rank(y)
+  rho <- suppressWarnings(stats::cor(rx, ry))
+  if (!is.finite(rho)) return(list(estimate = NA_real_, p.value = NA_real_))
+  ties <- anyDuplicated(x) > 0L || anyDuplicated(y) > 0L
+  if (n > max_n)
+    return(list(estimate = rho, p.value = suppressWarnings(
+      stats::cor.test(x, y, method = "spearman", exact = FALSE)$p.value)))
+  if (!ties)
+    return(list(estimate = rho, p.value = suppressWarnings(
+      stats::cor.test(x, y, method = "spearman", exact = TRUE)$p.value)))
+  obs <- abs(rho) - 1e-12
+  if (n <= 8L) {
+    perms <- function(v) if (length(v) <= 1L) list(v) else
+      unlist(lapply(seq_along(v), function(i) lapply(perms(v[-i]), function(p) c(v[i], p))),
+             recursive = FALSE)
+    r <- vapply(perms(ry), function(p) stats::cor(rx, p), numeric(1))
+    return(list(estimate = rho, p.value = mean(abs(r) >= obs)))
+  }
+  r <- without_spending_draws({
+    set.seed(seed)
+    vapply(seq_len(B), function(i) stats::cor(rx, ry[sample.int(n)]), numeric(1))
+  })
+  list(estimate = rho, p.value = (sum(abs(r) >= obs) + 1) / (B + 1))
+}
