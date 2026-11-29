@@ -191,17 +191,26 @@ immune_subset_spec <- function(markers, parent = "CD45") {
     add("Monocytes BTN2A2+",     c(m, list(BTN2A2 = "above")))
     # The canonical three monocyte subsets, available only with CD16.
     if (has("CD16")) {
-      add("Classical monocytes (CD14+ CD16-)",
+      add("Classical monocytes (CD14++ CD16-)",
           list(CD3 = "below", CD14 = "above", CD16 = "below"))
-      add("Intermediate monocytes (CD14+ CD16+)",
-          list(CD3 = "below", CD14 = "intermediate", CD16 = "intermediate"))
+      # Consensus nomenclature (Ziegler-Heitbrock et al. 2010): classical
+      # CD14++ CD16-, intermediate CD14++ CD16+, non-classical CD14+(dim)
+      # CD16++. Intermediate monocytes keep the classical CD14 level, so CD14 is
+      # `above` here; the `intermediate` direction (the dim band) is the
+      # non-classical level, not this one.
+      add("Intermediate monocytes (CD14++ CD16+)",
+          c(list(CD3 = "below", CD14 = "above", CD16 = "above"),
+            if (has("HLA-DR")) list(`HLA-DR` = "above")))
       # CD3- CD14low CD16+ is also every CD16+ NK cell and, in whole blood,
       # every neutrophil; as the most specific match it outranked "NK cells"
       # and named NK and neutrophil clusters non-classical monocytes. Monocytes
       # are HLA-DR+ and those are not, so the subset is defined only with
       # HLA-DR, and CD56- where CD56 is in the panel.
       if (has("HLA-DR"))
-        add("Non-classical monocytes (CD14low CD16+)",
+        # CD14 `below` the CD45+ cut is the operational form of CD14-dim: the
+        # dim band lies under the valley that separates the bright classical
+        # monocytes from CD14-negative cells.
+        add("Non-classical monocytes (CD14dim CD16++)",
             c(list(CD3 = "below", CD14 = "below", CD16 = "above",
                    `HLA-DR` = "above"),
               if (has("CD56")) list(CD56 = "below")))

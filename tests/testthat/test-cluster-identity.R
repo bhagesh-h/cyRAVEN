@@ -250,3 +250,14 @@ test_that("CD16+ NK and neutrophil clusters are not called non-classical monocyt
     c("CD3", "CD14", "CD16", "CD56"), parent = NULL)))))
   expect_true("NKT-like cells" %in% names(immune_subset_spec(c("CD3", "CD56"))))
 })
+
+test_that("monocyte subsets follow the consensus nomenclature", {
+  # B2. Intermediate monocytes keep the classical CD14 level (CD14++ CD16+);
+  # the dim CD14 band belongs to the non-classical subset.
+  spec <- immune_subset_spec(c("CD3", "CD14", "CD16", "HLA-DR", "CD56"))
+  im <- spec[[grep("^Intermediate monocytes", names(spec))]]
+  expect_identical(im$CD14, "above")
+  expect_identical(im$CD16, "above")
+  expect_identical(im$`HLA-DR`, "above")
+  expect_true(any(grepl("^Non-classical monocytes \\(CD14dim CD16\\+\\+\\)", names(spec))))
+})
