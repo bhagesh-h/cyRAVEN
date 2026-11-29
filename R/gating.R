@@ -363,6 +363,9 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
        viability_marker = vmk, viability_threshold = v_thr, viability_source = v_src,
        live_pct_if_dominant_dead = v_alt_live,
        cd45_threshold = c_thr, cd45_source = c_src, cd45_x = cd45_x,
+       # kept for the gate-uncertainty budget, which re-derives the live cut
+       viability_x = if (!is.na(vmk)) vx else NULL,
+       viability_floor = if (!is.na(vmk)) vfloor else NA_real_,
        cd45_floor = if (cd45_name %in% names(mc)) tr$fn(0, cd45_name) else -Inf,
        cofactor = cofactor,
        # Empty on a run without --auto-fix-gates, and on any sample whose gates

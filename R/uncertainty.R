@@ -354,8 +354,15 @@ counting_uncertainty <- function(k, n, z = 1, lod_events = 20L,
 #' @param loq_events events below which a population is detected but not
 #'   quantified
 #' @param scoped cuts derived within parent populations, from
-#'   [derive_scoped_cuts()], or NULL. Held fixed while the CD45+ cuts are
-#'   perturbed, so the budget covers the CD45+ cuts only.
+#'   [derive_scoped_cuts()], or NULL.
+#' @param scoped_u standard uncertainties of the scoped cuts, a list keyed by
+#'   parent population of named numeric vectors (marker -> u), or NULL. Each
+#'   finite one adds a term `within <parent>: <marker>` to the populations
+#'   whose definition takes that marker's cut from that parent.
+#' @param gate_terms the pre-gates' terms: a list of `list(name, u, parent_at)`,
+#'   `parent_at(delta)` returning the CD45+ parent with that gate's cut moved
+#'   by `delta` and every other gate held where it was. Each adds a term named
+#'   `name` to every population. A term whose `u` is NA is counted missing.
 #' @return list(per_population = data.frame, budget = data.frame)
 #' @export
 population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
@@ -363,11 +370,12 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
                                              cd45_threshold = NA_real_,
                                              cd45_u = NA_real_,
                                              lod_events = 20L,
-                                             loq_events = 50L, scoped = NULL) {
-  pct_at <- function(thr2, parent2) {
+                                             loq_events = 50L, scoped = NULL,
+                                             scoped_u = NULL, gate_terms = NULL) {
+  pct_at <- function(thr2, parent2, scoped2 = scoped) {
     hi <- derive_intermediate_bounds(tmat, thr2, parent2, spec)
     sp <- score_populations(tmat, thr2, parent2, spec, hi_thr = hi, quiet = TRUE,
-                            scoped = scoped)
+                            scoped = scoped2)
     den <- max(1L, sum(parent2))
     vapply(sp$masks, function(m) 100 * sum(m) / den, numeric(1))
   }
@@ -408,6 +416,40 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
         abs(pct_at(thr, phi) - pct_at(thr, plo))[pops] / 2
   }
 
+  # THE PRE-GATES. Scatter, singlet and viability cuts move the CD45+ parent the
+  # way the CD45 cut does, so each gets a term by the same arithmetic: its cut
+  # displaced by plus and minus its standard uncertainty, the other gates held,
+  # half the spread of every population's share. Grant et al. (2021) find the
+  # first gates dominate an operator's budget; leaving them out understated it
+  # most where the hierarchy fell back.
+  gate_names <- character(0); gate_missing <- character(0)
+  for (gt in gate_terms %||% list()) {
+    gate_names <- c(gate_names, gt$name)
+    if (!is.finite(gt$u %||% NA_real_) || gt$u <= 0) {
+      if (!is.finite(gt$u %||% NA_real_)) gate_missing <- c(gate_missing, gt$name)
+      next
+    }
+    plo <- gt$parent_at(-gt$u); phi <- gt$parent_at(gt$u)
+    if (sum(plo) > 0L && sum(phi) > 0L)
+      terms[[gt$name]] <- abs(pct_at(thr, phi) - pct_at(thr, plo))[pops] / 2
+  }
+  # WITHIN-PARENT CUTS. A `parent:` population's own markers are cut on the
+  # parent's events; each such cut is displaced in turn, the CD45+ cuts held.
+  cs <- attr(spec, "cut_scope")
+  scoped_names <- list(); scoped_zero <- character(0)
+  for (P in names(scoped_u %||% list())) for (k in names(scoped_u[[P]])) {
+    uk <- scoped_u[[P]][[k]]
+    nm <- paste0("within ", P, ": ", k)
+    users <- names(cs)[vapply(cs, function(x) isTRUE(x[[k]] %in% P), logical(1))]
+    for (p in intersect(users, pops)) scoped_names[[p]] <- c(scoped_names[[p]], nm)
+    if (is.finite(uk) && uk <= 0) scoped_zero <- c(scoped_zero, nm)
+    if (!is.finite(uk) || uk <= 0 || is.null(scoped[[P]])) next
+    lo <- scoped; hi2 <- scoped
+    lo[[P]]$thr[[k]] <- scoped[[P]]$thr[[k]] - uk
+    hi2[[P]]$thr[[k]] <- scoped[[P]]$thr[[k]] + uk
+    terms[[nm]] <- abs(pct_at(thr, parent, hi2) - pct_at(thr, parent, lo))[pops] / 2
+  }
+
   budget <- list(); u_pop <- setNames(rep(NA_real_, length(pops)), pops)
   n_used <- setNames(integer(length(pops)), pops)
   n_miss <- setNames(integer(length(pops)), pops)
@@ -416,14 +458,18 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   # peer-median CD45 cut, or too few live events) it is missing, and counted.
   cd45_wanted <- !is.null(cd45_x) && is.finite(cd45_threshold)
   for (p in pops) {
-    rel <- c(markers_of[[p]] %||% character(0), "parent_CD45")
+    rel <- c(markers_of[[p]] %||% character(0), "parent_CD45", gate_names,
+             scoped_names[[p]] %||% character(0))
     v <- vapply(intersect(names(terms), rel), function(k) terms[[k]][[p]],
                 numeric(1))
     v <- v[is.finite(v)]
     u_pop[[p]] <- if (length(v)) sqrt(sum(v^2)) else NA_real_
     n_used[[p]] <- length(v)
-    n_miss[[p]] <- length(setdiff(rel, c(names(terms),
-                                         if (!cd45_wanted) "parent_CD45")))
+    # a gate whose cut has no resampled uncertainty is missing; one whose u is
+    # zero (a declared cut) is not
+    not_wanted <- c(if (!cd45_wanted) "parent_CD45",
+                    setdiff(gate_names, gate_missing), scoped_zero)
+    n_miss[[p]] <- length(setdiff(rel, c(names(terms), not_wanted)))
     for (k in names(v))
       budget[[length(budget) + 1L]] <- data.frame(
         population = p, term = k, u_pct_points = round(unname(v[[k]]), 4),
@@ -539,11 +585,36 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
         stringsAsFactors = FALSE)
     }
 
+    pg <- pregate_terms(g, B = B, seed_for = function(k) seed_for(paste0(s, "\r", k)),
+                        max_events = max_events, grid = grid)
+    for (r in pg$rows) {
+      r$sample_id <- s; r$panel <- panel_of[[s]] %||% NA_character_
+      trows[[length(trows) + 1L]] <- r[, c("sample_id", "panel", setdiff(names(r),
+                                                                     c("sample_id", "panel")))]
+    }
+    scoped_u <- NULL
+    if (length(P$scoped)) {
+      sp_m <- score_populations(P$tmat, thr, parent, spec,
+                                hi_thr = P$hi_thresholds, quiet = TRUE, scoped = P$scoped)$masks
+      scoped_u <- lapply(setNames(names(P$scoped), names(P$scoped)), function(PP) {
+        mP <- sp_m[[PP]]
+        ks <- names(P$scoped[[PP]]$thr)
+        vapply(ks, function(k) {
+          d <- P$scoped[[PP]]$details[[k]]
+          if (is.null(mP) || sum(mP) < 500L || !is.finite(P$scoped[[PP]]$thr[[k]])) return(NA_real_)
+          threshold_uncertainty(P$tmat[mP, k], source = d$source %||% "valley", B = B,
+                                seed = seed_for(paste0(s, "\r", PP, "\r", k)),
+                                max_events = max_events, grid = grid,
+                                floor = d$floor %||% -Inf, tail = d$tail %||% "upper",
+                                prefer = d$prefer %||% "deepest")$u_combined
+        }, numeric(1))
+      })
+    }
     fu <- tryCatch(population_frequency_uncertainty(
       P$tmat, thr, parent, spec, u, cd45_x = g$cd45_x,
       cd45_live = g$masks$live_cells, cd45_threshold = g$cd45_threshold,
       cd45_u = cd45_u, lod_events = lod_events, loq_events = loq_events,
-      scoped = P$scoped),
+      scoped = P$scoped, scoped_u = scoped_u, gate_terms = pg$terms),
       error = function(e) NULL)
     if (is.null(fu)) next
 
@@ -655,4 +726,103 @@ annotate_gate_uncertainty <- function(gstats, ufreq, freq = NULL) {
     }
   }
   gstats
+}
+
+
+#' Uncertainty terms for the scatter, singlet and viability gates
+#'
+#' Each pre-gate's cut is re-derived on bootstrap replicates of the events it
+#' was derived from, by the rule that placed it:
+#'
+#' * scatter: the lowest qualifying valley of log10 FSC-A, with the settings
+#'   [derive_scatter_gate()] uses (cube-root rescaling above `max_events`);
+#' * singlets: the median minus 3 MADs of FSC-H/FSC-A on the scatter-gated
+#'   events (square-root rescaling);
+#' * viability: [threshold_uncertainty()] on the dye values of the singlets,
+#'   under the floor the live cut was placed with.
+#'
+#' For each, `parent_at(delta)` rebuilds the CD45+ parent with that cut moved
+#' by `delta` and every other gate where it was. Gates that were skipped carry
+#' no term; a gate whose cut could not be resampled carries `u = NA`.
+#'
+#' @param g one sample's gate object from [apply_gate_hierarchy()].
+#' @param B,max_events,grid as [threshold_uncertainty()].
+#' @param seed_for `function(key)` giving the seed for one gate.
+#' @return list(terms, rows): the terms for
+#'   [population_frequency_uncertainty()], and rows for
+#'   `threshold_uncertainty.csv`.
+#' @keywords internal
+pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
+                          grid = valley_setting_grid()) {
+  sg <- g$scatter_gate; sb <- g$singlet
+  if (is.null(sg) || is.null(sg$fsc_log10) || is.null(g$masks$cd45_pos))
+    return(list(terms = list(), rows = list()))
+  lf <- sg$fsc_log10; ls <- sg$ssc_log10
+  n <- length(lf)
+  sing_ok <- if (isTRUE(sb$skipped) || is.null(sb$ratio)) rep(TRUE, n) else sb$ratio > sb$lo
+  live_ok <- if (is.null(g$viability_x) || !is.finite(g$viability_threshold %||% NA_real_))
+    rep(TRUE, n) else g$viability_x < g$viability_threshold
+  cd45_ok <- if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_))
+    rep(TRUE, n) else g$cd45_x > g$cd45_threshold
+  scat <- function(lo) lf > lo & lf < sg$fsc_hi & ls > sg$ssc_lo & ls < sg$ssc_hi
+  # The parts must rebuild the parent the pipeline used, or the terms would
+  # describe a different gate.
+  if (!identical(scat(sg$fsc_lo) & sing_ok & live_ok & cd45_ok, g$masks$cd45_pos))
+    return(list(terms = list(), rows = list()))
+
+  boot_sd <- function(x, stat, rate, key) {
+    x <- x[is.finite(x)]
+    if (length(x) < 500L) return(NA_real_)
+    nd <- min(length(x), as.integer(max_events))
+    v <- without_spending_draws({
+      set.seed(seed_for(key))
+      vapply(seq_len(as.integer(B)), function(i)
+        stat(x[sample.int(length(x), nd, replace = TRUE)]), numeric(1))
+    })
+    ok <- is.finite(v)
+    if (sum(ok) < max(10L, 0.33 * B)) return(NA_real_)
+    stats::sd(v[ok]) * if (length(x) > nd) (nd / length(x))^rate else 1
+  }
+  row <- function(name, thr, src, u, n_ev, basis)
+    data.frame(marker = name, threshold = thr, source = src, u_sampling = round(u, 5),
+               u_method = NA_real_, u_combined = round(u, 5), valley_rel_depth = NA_real_,
+               bootstrap_valley_rate = NA_real_, n_parent_events = n_ev, basis = basis,
+               stringsAsFactors = FALSE)
+  terms <- list(); rows <- list()
+
+  u_sc <- boot_sd(lf, function(z) density_valley(z, bins = 240L, smooth = 5,
+                                                 min_gap_frac = 0.10, prefer = "lowest"),
+                  1 / 3, "scatter")
+  nm <- "scatter gate (FSC-A lower bound)"
+  terms[[length(terms) + 1L]] <- list(name = nm, u = u_sc, parent_at = function(d)
+    scat(sg$fsc_lo + d) & sing_ok & live_ok & cd45_ok)
+  rows[[length(rows) + 1L]] <- row(nm, sg$fsc_lo, "lowest log10 FSC-A valley", u_sc, n,
+                                   "valley bootstrap on log10 FSC-A, cube-root rescaled")
+
+  if (!isTRUE(sb$skipped) && !is.null(sb$ratio)) {
+    rp <- sb$ratio[sg$mask]
+    u_sb <- boot_sd(rp, function(z) stats::median(z) - 3 * stats::mad(z), 1 / 2, "singlet")
+    nm <- "singlet band (FSC-H/FSC-A lower bound)"
+    terms[[length(terms) + 1L]] <- list(name = nm, u = u_sb, parent_at = function(d)
+      scat(sg$fsc_lo) & sb$ratio > (sb$lo + d) & live_ok & cd45_ok)
+    rows[[length(rows) + 1L]] <- row(nm, sb$lo, "median - 3 MAD", u_sb, length(rp),
+                                     "median - 3 MAD bootstrap, square-root rescaled")
+  }
+
+  if (!is.null(g$viability_x) && is.finite(g$viability_threshold %||% NA_real_)) {
+    vsrc <- g$viability_source %||% "valley"
+    tu <- threshold_uncertainty(g$viability_x[sb$mask %||% sg$mask], source = vsrc, B = B,
+                                seed = seed_for("viability"), max_events = max_events,
+                                grid = grid, floor = g$viability_floor %||% -Inf)
+    nm <- paste0("viability (", g$viability_marker %||% "dye", ")")
+    terms[[length(terms) + 1L]] <- list(name = nm, u = tu$u_combined, parent_at = function(d)
+      scat(sg$fsc_lo) & sing_ok & g$viability_x < (g$viability_threshold + d) & cd45_ok)
+    rows[[length(rows) + 1L]] <- data.frame(
+      marker = paste0(nm, " (live gate)"), threshold = g$viability_threshold, source = vsrc,
+      u_sampling = round(tu$u_sampling, 5), u_method = round(tu$u_method, 5),
+      u_combined = round(tu$u_combined, 5), valley_rel_depth = round(tu$rel_depth, 4),
+      bootstrap_valley_rate = round(tu$valley_rate, 3), n_parent_events = tu$n_events,
+      basis = tu$basis, stringsAsFactors = FALSE)
+  }
+  list(terms = terms, rows = rows)
 }
