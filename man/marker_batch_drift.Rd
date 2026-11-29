@@ -38,8 +38,11 @@ a data.frame ordered by \code{emd_over_mad}, or NULL
 }
 \description{
 For each marker, the largest Earth Mover's distance between any two batches,
-reported in analysis units and scaled by the marker's pooled MAD so markers can
-be compared with each other.
+reported in analysis units and scaled by the marker's within-batch MAD (the
+median of each batch's own MAD) so markers can be compared with each other.
+The pooled MAD is not used: it contains the between-batch shift being
+measured, so for two batches far apart it grows with the shift and the ratio
+levels off near 1.35 however large the shift.
 }
 \details{
 WHAT A FLAG MEANS. A marker whose distribution differs between batches by an
