@@ -86,6 +86,13 @@
   (calcein-AM) was gated backwards without a word. `--viability-dead-side
   lower` mirrors the rule; a named marker that is not a known dead-cell dye
   and has no side declared is gated as before, with a warning.
+- **Kruskal-Wallis p-values are exact-by-permutation for small groups.** With
+  any group under five values the omnibus p now comes from 20,000 seeded
+  permutations of the ranks, not the chi-square approximation, which at three
+  or four per group is conservative (it rejected 1.2% of null datasets at a
+  nominal 5% for 3 x 3) and missed real differences. Group comparisons,
+  marker state, clinical associations, threshold drift and the compositional
+  covariate check all use it.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

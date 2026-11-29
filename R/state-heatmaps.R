@@ -186,7 +186,7 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
       # abundance table uses.
       p_omni <- NA_real_
       if (length(groups) > 2L && all(n_by >= min_n)) {
-        kw <- try(stats::kruskal.test(dp[[meas]], factor(dp$group)), silent = TRUE)
+        kw <- try(kruskal_p(dp[[meas]], dp$group), silent = TRUE)
         if (!inherits(kw, "try-error")) p_omni <- kw$p.value
       }
       for (g in others) {

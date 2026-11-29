@@ -96,7 +96,7 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
     # the pairwise columns.
     p_omni <- NA_real_
     if (length(groups) > 2L && all(n_by >= min_n)) {
-      kw <- try(stats::kruskal.test(dp[[meas$col]], factor(dp$group)), silent = TRUE)
+      kw <- try(kruskal_p(dp[[meas$col]], dp$group), silent = TRUE)
       if (!inherits(kw, "try-error")) p_omni <- kw$p.value
     }
     for (g in others) {
