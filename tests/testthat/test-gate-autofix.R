@@ -81,3 +81,27 @@ test_that("the live share of CD45+ singlets scales a WBC-based concentration", {
   g$viability_threshold <- NA_real_
   expect_identical(live_share_of_cd45(g), 1)
 })
+
+test_that("a live-cell viability dye can be gated with the dead cells on the dim side", {
+  # B5. Living cells bright (calcein-like), 15% dead and dim: with
+  # dead_side = "lower" the live gate keeps the bright ones.
+  withr::local_seed(3)
+  n <- 30000L
+  fsc <- 10^stats::rnorm(n, 5, 0.1)
+  dead <- stats::runif(n) < 0.15
+  dye <- ifelse(dead, stats::rnorm(n, 0, 150), stats::rnorm(n, 8000, 1200))
+  ex <- cbind(`FSC-A` = fsc, `FSC-H` = fsc * 0.9 * stats::rnorm(n, 1, 0.02),
+              `SSC-A` = 10^stats::rnorm(n, 4.5, 0.2), Calcein = dye,
+              CD45 = stats::rnorm(n, 4000, 400))
+  rd <- list(exprs = ex, scatter_cols = c(`FSC-A` = 1L, `FSC-H` = 2L, `SSC-A` = 3L),
+             marker_cols = c(Calcein = 4L, CD45 = 5L), sample_id = "s")
+  g <- suppressMessages(apply_gate_hierarchy(rd, cofactor = 150, viability_name = "Calcein",
+                                             dead_side = "lower"))
+  kept <- g$masks$live_cells
+  expect_gt(mean(!dead[kept]), 0.97)
+  expect_gt(mean(kept[!dead & g$masks$single_cells]), 0.9)
+  expect_identical(g$viability_sign, -1)
+  expect_message(viability_dead_side(NULL, "Calcein"), "not a known dead-cell dye")
+  expect_identical(suppressMessages(viability_dead_side(NULL, "Zombie NIR")), "upper")
+  expect_error(viability_dead_side("sideways"), "upper' or 'lower")
+})

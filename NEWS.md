@@ -81,6 +81,11 @@
   includes dead cells while `pct_of_cd45_pos` is a share of live CD45+ cells;
   the share is now scaled by each sample's live fraction of CD45+ singlets
   before it multiplies the WBC, as dual-platform protocols require.
+- **`--viability-dead-side`.** The live gate assumed dead cells are bright,
+  true of every amine-reactive and DNA dye, and a named live-cell dye
+  (calcein-AM) was gated backwards without a word. `--viability-dead-side
+  lower` mirrors the rule; a named marker that is not a known dead-cell dye
+  and has no side declared is gated as before, with a warning.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

@@ -1691,6 +1691,7 @@ the panel split.
 | `--logicle-m` | 4.5 | Decades on the logicle display scale |
 | `--singlet-mad-k` | 3 | How far below the FSC-H:FSC-A ridge, in MADs, the singlet gate cuts. One-sided, because doublets have a low ratio. The gate is skipped, with a log line, when the two are not distinct channels |
 | `--viability-marker` | auto-detect | Name the dye where the pattern is ambiguous |
+| `--viability-dead-side` | upper | `lower` for a live-cell dye (calcein-AM and the like), which is bright on living cells; amine-reactive and DNA dyes stain the dead brightly |
 | `--min-cd45-pct` | 5 | Staining QC floor, percent CD45<sup>+</sup> of live |
 | `--min-live-pct` | unset | The assay's minimum live share of single cells, in percent; a sample below it fails staining QC. Unset, the share is reported in `staining_qc.csv` and not judged, because no published minimum exists. A sample whose dead cells outnumber its live ones reads as mostly live: the viability cut is placed above the dye's tallest mode, which is then the dead cells. `pct_live_if_dominant_dead` beside it gives the live share for that case, from a dye minimum below the dominant mode |
 | `--include-qc-failed` | off | Keep declared samples that failed staining QC. Admits them to every stage, not only the embedding. Their percentages carry no evidence; under this flag `qc_status` reads `pass` and only the `verdict` column in `staining_qc.csv` records which were forced in |

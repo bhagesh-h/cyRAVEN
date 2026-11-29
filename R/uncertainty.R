@@ -760,8 +760,11 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
   lf <- sg$fsc_log10; ls <- sg$ssc_log10
   n <- length(lf)
   sing_ok <- if (isTRUE(sb$skipped) || is.null(sb$ratio)) rep(TRUE, n) else sb$ratio > sb$lo
-  live_ok <- if (is.null(g$viability_x) || !is.finite(g$viability_threshold %||% NA_real_))
-    rep(TRUE, n) else g$viability_x < g$viability_threshold
+  # on the effective scale: dead cells above the cut (sign -1 for a live dye)
+  vs <- g$viability_sign %||% 1
+  vxe <- if (!is.null(g$viability_x)) vs * g$viability_x else NULL
+  vte <- vs * (g$viability_threshold %||% NA_real_)
+  live_ok <- if (is.null(vxe) || !is.finite(vte)) rep(TRUE, n) else vxe < vte
   cd45_ok <- if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_))
     rep(TRUE, n) else g$cd45_x > g$cd45_threshold
   scat <- function(lo) lf > lo & lf < sg$fsc_hi & ls > sg$ssc_lo & ls < sg$ssc_hi
@@ -809,14 +812,14 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
                                      "median - 3 MAD bootstrap, square-root rescaled")
   }
 
-  if (!is.null(g$viability_x) && is.finite(g$viability_threshold %||% NA_real_)) {
+  if (!is.null(vxe) && is.finite(vte)) {
     vsrc <- g$viability_source %||% "valley"
-    tu <- threshold_uncertainty(g$viability_x[sb$mask %||% sg$mask], source = vsrc, B = B,
+    tu <- threshold_uncertainty(vxe[sb$mask %||% sg$mask], source = vsrc, B = B,
                                 seed = seed_for("viability"), max_events = max_events,
                                 grid = grid, floor = g$viability_floor %||% -Inf)
     nm <- paste0("viability (", g$viability_marker %||% "dye", ")")
     terms[[length(terms) + 1L]] <- list(name = nm, u = tu$u_combined, parent_at = function(d)
-      scat(sg$fsc_lo) & sing_ok & g$viability_x < (g$viability_threshold + d) & cd45_ok)
+      scat(sg$fsc_lo) & sing_ok & vxe < (vte + d) & cd45_ok)
     rows[[length(rows) + 1L]] <- data.frame(
       marker = paste0(nm, " (live gate)"), threshold = g$viability_threshold, source = vsrc,
       u_sampling = round(tu$u_sampling, 5), u_method = round(tu$u_method, 5),
