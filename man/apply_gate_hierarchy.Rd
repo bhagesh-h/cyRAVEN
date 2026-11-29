@@ -15,7 +15,8 @@ apply_gate_hierarchy(
   transform = NULL,
   overrides = NULL,
   autofix = FALSE,
-  adaptive = FALSE
+  adaptive = FALSE,
+  dead_side = c("upper", "lower")
 )
 }
 \arguments{
@@ -52,6 +53,9 @@ affected file. See \code{gate_needs_autofix()}.}
 \item{adaptive}{Sweep the kernel bandwidth and try the tail and Otsu rules
 before falling back to a quantile, for both hierarchy gates. See
 \code{\link[=best_threshold]{best_threshold()}}. \code{FALSE} by default, because it moves thresholds.}
+
+\item{dead_side}{\code{"upper"} (dead cells bright, the default: amine-reactive
+and DNA dyes) or \code{"lower"} (a live-cell dye, bright on the living).}
 }
 \value{
 list of masks, derived geometry, thresholds, and a tidy counts table

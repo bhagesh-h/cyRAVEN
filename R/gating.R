@@ -199,6 +199,8 @@ detect_viability_marker <- function(markers, explicit = NULL) {
 #' @param adaptive Sweep the kernel bandwidth and try the tail and Otsu rules
 #'   before falling back to a quantile, for both hierarchy gates. See
 #'   [best_threshold()]. `FALSE` by default, because it moves thresholds.
+#' @param dead_side `"upper"` (dead cells bright, the default: amine-reactive
+#'   and DNA dyes) or `"lower"` (a live-cell dye, bright on the living).
 #' @param autofix Skip a hierarchy gate whose threshold came from
 #'   `quantile_fallback`, carrying its parent through unchanged. Such a gate
 #'   has its retention decided by the fallback constant rather than by the
@@ -211,7 +213,8 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                                  singlet_k = 3, viability_name = NULL,
                                  cd45_name = "CD45", transform = NULL,
                                  overrides = NULL, autofix = FALSE,
-                                 adaptive = FALSE) {
+                                 adaptive = FALSE, dead_side = c("upper", "lower")) {
+  dead_side <- match.arg(dead_side)
   ex <- rd$exprs; sc <- rd$scatter_cols; mc <- rd$marker_cols
   sg <- derive_scatter_gate(ex, sc)
   sb <- derive_singlet_band(ex, sc, sg$mask, k = singlet_k)
@@ -234,7 +237,13 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   live <- sb$mask; v_thr <- NA_real_; v_src <- "skipped"; v_alt_live <- NA_real_
   adjustments <- list()
   if (!is.na(vmk)) {
-    vx <- tf(vmk)
+    vx_raw <- tf(vmk)
+    # DEAD-CELL SIDE. Amine-reactive and DNA dyes stain dead cells brightly, and
+    # everything below is written for that case. A live-cell dye (calcein-AM and
+    # the like) is bright on the living, so with dead_side = "lower" the rule is
+    # applied to the negated values: the same arithmetic, mirrored.
+    vsign <- if (identical(dead_side, "lower")) -1 else 1
+    vx <- vsign * vx_raw
     # THE LIVE/DEAD BOUNDARY LIES ABOVE THE LIVE CELLS. Dead cells take up more
     # amine-reactive dye than live ones (Perfetto et al. 2006), so the cut sits
     # between the dominant, live mode and a brighter one. A valley at or below
@@ -244,19 +253,25 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # CD45 gate no parent and failed the sample. Floored at the live mode, such
     # a dye resolves no valley and gets the tail gate above the live cells.
     vmode <- live_mode(vx[sb$mask])
-    vfloor <- max(tr$fn(0, vmk), vmode, na.rm = TRUE)
+    vfloor <- if (vsign > 0) max(tr$fn(0, vmk), vmode, na.rm = TRUE) else vmode
     # A SECOND READING, FOR REVIEW. A minimum BELOW the dominant mode means
     # either that the dominant mode is the dead cells, a mostly dead sample the
     # rule above reads as mostly live, or a second live mode near zero, which
     # whole blood often shows. The share below it is what the live share would
     # be in the first case; staining_qc.csv reports it beside the share kept,
     # and only the dye's plot can say which case it is.
-    v_alt <- if (is.finite(vmode))
+    v_alt <- if (is.finite(vmode) && vsign > 0)
       density_valley(vx[sb$mask], floor = tr$fn(0, vmk), ceiling = vmode) else NA_real_
     v_alt_live <- if (is.finite(v_alt)) 100 * mean(vx[sb$mask] < v_alt) else NA_real_
-    rr <- resolve_threshold(vmk, vx[sb$mask], cfg_threshold(cfg[[vmk]]),
+    .cfgv <- cfg_threshold(cfg[[vmk]])
+    rr <- resolve_threshold(vmk, vx[sb$mask], if (!is.null(.cfgv)) vsign * .cfgv else NULL,
                             control_ref[[vmk]], fallback_q = 0.90,
-                            override = sample_override(list(x = overrides), "x", vmk),
+                            override = {
+                              .ov <- sample_override(list(x = overrides), "x", vmk)
+                              if (!is.null(.ov) && vsign < 0)
+                                .ov$threshold <- -as.numeric(.ov$threshold)
+                              .ov
+                            },
                             adaptive = adaptive, floor = vfloor)
     v_thr <- rr$threshold; v_src <- rr$source
     # The candidate mask is built BEFORE the gate is judged, because one of the
@@ -268,17 +283,20 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                               parent = sum(sb$mask))
     if (isTRUE(.fx$skip)) {
       adjustments[[length(adjustments) + 1L]] <- gate_adjustment_row(
-        rd$sample_id %||% NA_character_, "live_cells", vmk, v_src, v_thr,
+        rd$sample_id %||% NA_character_, "live_cells", vmk, v_src, vsign * v_thr,
         "skipped", .fx$reason, sum(sb$mask), sum(sb$mask))
       v_src <- "skipped_autofix"; v_thr <- NA_real_
       log_msg("  viability '", vmk, "' gate SKIPPED (--auto-fix-gates): ",
               .fx$reason, " Every singlet is carried through.")
     } else {
       live <- .live_try
-      log_msg("  viability '", vmk, "' threshold ", round(v_thr, 2), " (", v_src, ")")
+      log_msg("  viability '", vmk, "' threshold ", round(vsign * v_thr, 2), " (", v_src,
+              if (vsign < 0) "; live cells are the bright side" else "", ")")
       if (!is.na(.fx$reason))
         log_msg("  NOTE live_cells: ", .fx$reason)
     }
+    # reported, and kept, on the dye's own scale
+    if (is.finite(v_thr)) v_thr <- vsign * v_thr
   } else {
     log_msg("  no viability dye detected, live gate skipped")
   }
@@ -364,8 +382,9 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
        live_pct_if_dominant_dead = v_alt_live,
        cd45_threshold = c_thr, cd45_source = c_src, cd45_x = cd45_x,
        # kept for the gate-uncertainty budget, which re-derives the live cut
-       viability_x = if (!is.na(vmk)) vx else NULL,
+       viability_x = if (!is.na(vmk)) vx_raw else NULL,
        viability_floor = if (!is.na(vmk)) vfloor else NA_real_,
+       viability_sign = if (!is.na(vmk)) vsign else 1,
        cd45_floor = if (cd45_name %in% names(mc)) tr$fn(0, cd45_name) else -Inf,
        cofactor = cofactor,
        # Empty on a run without --auto-fix-gates, and on any sample whose gates
@@ -583,4 +602,32 @@ live_share_of_cd45 <- function(g) {
   }
   if (!den) return(NA_real_)
   sum(g$masks$cd45_pos) / den
+}
+
+
+#' The side of the viability dye the dead cells are on
+#'
+#' `upper` (dead cells bright) unless declared otherwise. A viability marker
+#' named on the command line that is not a known dead-cell dye, with no side
+#' declared, is gated as `upper` with a warning, because a live-cell dye gated
+#' that way keeps the dead cells and removes the living.
+#'
+#' @param declared `--viability-dead-side`, or NULL.
+#' @param named `--viability-marker`, or NULL.
+#' @return "upper" or "lower".
+#' @keywords internal
+viability_dead_side <- function(declared = NULL, named = NULL) {
+  if (!is.null(declared) && nzchar(declared)) {
+    d <- tolower(trimws(declared))
+    if (!d %in% c("upper", "lower"))
+      stop("--viability-dead-side must be 'upper' or 'lower', not '", declared, "'",
+           call. = FALSE)
+    return(d)
+  }
+  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable"
+  if (!is.null(named) && nzchar(named) && !grepl(dead_dyes, named, ignore.case = TRUE))
+    log_msg("  WARNING viability marker '", named, "' is not a known dead-cell dye; gated ",
+            "with dead cells on the BRIGHT side. For a live-cell dye pass ",
+            "--viability-dead-side lower")
+  "upper"
 }
