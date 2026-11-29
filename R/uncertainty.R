@@ -411,6 +411,10 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   budget <- list(); u_pop <- setNames(rep(NA_real_, length(pops)), pops)
   n_used <- setNames(integer(length(pops)), pops)
   n_miss <- setNames(integer(length(pops)), pops)
+  # The parent term is wanted whenever the CD45 gate was applied. When its
+  # uncertainty could not be computed (a debris-reference, control or
+  # peer-median CD45 cut, or too few live events) it is missing, and counted.
+  cd45_wanted <- !is.null(cd45_x) && is.finite(cd45_threshold)
   for (p in pops) {
     rel <- c(markers_of[[p]] %||% character(0), "parent_CD45")
     v <- vapply(intersect(names(terms), rel), function(k) terms[[k]][[p]],
@@ -418,7 +422,8 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
     v <- v[is.finite(v)]
     u_pop[[p]] <- if (length(v)) sqrt(sum(v^2)) else NA_real_
     n_used[[p]] <- length(v)
-    n_miss[[p]] <- length(setdiff(rel, c(names(terms), "parent_CD45")))
+    n_miss[[p]] <- length(setdiff(rel, c(names(terms),
+                                         if (!cd45_wanted) "parent_CD45")))
     for (k in names(v))
       budget[[length(budget) + 1L]] <- data.frame(
         population = p, term = k, u_pct_points = round(unname(v[[k]]), 4),

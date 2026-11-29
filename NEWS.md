@@ -16,6 +16,11 @@
   cells included: 100% positive in every sample, p = 1, and one more test in the
   BH family of every real one (70 of 697 percent-positive tests on the sepsis
   cohort). Those pairs are left out, and the log says how many.
+- **A missing CD45 uncertainty term is counted.** When the CD45 cut came from
+  the debris reference, a control or the other samples' median, its
+  uncertainty cannot be resampled and the parent term is absent from
+  `u_pct_points`; `n_terms_missing` said 0. It now counts it (8 of 30 samples
+  on the sepsis cohort).
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
