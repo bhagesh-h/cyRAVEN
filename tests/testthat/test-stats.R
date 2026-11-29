@@ -292,3 +292,22 @@ test_that("a population's own defining markers are not tested in it", {
   kept <- merge(without, with, by = c("population", "marker", "measure", "comparison_group"))
   expect_equal(kept$p_value.x, kept$p_value.y)
 })
+
+test_that("a zero share is replaced at its own sample's detection limit", {
+  # A6. Delta = 0.65 x one event over the sample's parent count, so a small
+  # sample's zeros are not set by a large sample's rarest label.
+  f <- data.frame(sample_id = rep(c("small", "large"), each = 3),
+                  population = rep(c("A", "B", "C"), 2),
+                  pct_of_cd45_pos = c(60, 40, 0, 59.999, 40, 0.001),
+                  n_parent_events = rep(c(3000L, 250000L), each = 3),
+                  stringsAsFactors = FALSE)
+  z <- clr_frequencies(f)
+  zs <- z[z$sample_id == "small", ]
+  # the replaced zero, rebuilt from the CLR: exp(clr) is proportional to the part
+  parts <- exp(zs$clr) / sum(exp(zs$clr)) * 100
+  expect_equal(parts[zs$population == "C"], 0.65 * 100 / 3000, tolerance = 1e-6)
+  # without the column, the old table-wide rule applies
+  z2 <- clr_frequencies(f[, -4])
+  p2 <- exp(z2$clr[z2$sample_id == "small"]); p2 <- p2 / sum(p2) * 100
+  expect_equal(p2[3], 0.65 * 0.001, tolerance = 1e-6)
+})

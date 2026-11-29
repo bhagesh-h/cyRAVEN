@@ -26,6 +26,11 @@
   0.017, approximation 4e-24). They now use R's exact algorithm without ties,
   every permutation of the midranks with ties up to n = 8, and a seeded
   permutation test above that up to 60, as the rank tests do.
+- **Zero shares in the compositional test are replaced at each sample's own
+  detection limit.** The replacement was 65% of the smallest non-zero share
+  anywhere in the table, so a 3,000-event sample's zeros were set by a
+  250,000-event sample's rarest label. It is now 65% of one event in that
+  sample's CD45+ count (Martin-Fernandez et al. 2003).
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

@@ -3213,8 +3213,10 @@ run_cyraven_impl <- function(opt) {
                     row.names = FALSE)
           log_msg("wrote compositional_clr_stats.csv (", nrow(cstats),
                   " tests on centred log-ratios; ", attr(fclr, "clr_n_zeros"),
-                  " zero value(s) replaced at delta = ",
-                  signif(attr(fclr, "clr_delta"), 3), ")")
+                  " zero value(s) replaced at ",
+                  if (is.finite(attr(fclr, "clr_delta") %||% NA_real_))
+                    paste0("delta = ", signif(attr(fclr, "clr_delta"), 3))
+                  else "65% of each sample's one-event detection limit", ")")
           raw <- try(stats_group_comparison(fexcl, group_of,
                                             reference = opt$reference_group,
                                             value_col = "pct_of_cd45_pos"),
