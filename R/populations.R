@@ -505,3 +505,49 @@ is_catch_all_label <- function(x) {
     grepl("^[[:space:]]*(other|unclassified|unlabelled|unlabeled|unassigned|none|ungated)([[:space:]]|$|[+-])",
           x, ignore.case = TRUE)
 }
+
+# =============================================================================
+# POSITIVITY OF A MARKER READ INSIDE A POPULATION
+# =============================================================================
+
+#' The cut that decides whether a cell of one population is positive for a marker
+#'
+#' WHY NOT THE CD45+ CUT. A marker's cut over all CD45+ cells sits wherever the
+#' lineages that dominate that mixture put a valley. For HLA-DR, CD38, CD25 or
+#' CD69 that is the gap between the bright monocytes and B cells and everything
+#' else, not the edge of the T cells' own negative population, so activated
+#' (dim to intermediate) T cells fall below it, and the share depends on each
+#' sample's monocyte and B-cell content. Positivity within a subset is gated on
+#' that subset's own events (openCyto gating templates; Finak et al. 2014).
+#' This applies the rule the CD45+ cuts use (`resolve`) to the population's
+#' events, as [derive_scoped_cuts()] does for `parent:` definitions.
+#'
+#' A population's own defining markers keep the CD45+ cut: a cut derived on
+#' events already selected by that marker describes nothing. So does a
+#' population with fewer than `min_events` events. `scope` says which applied.
+#'
+#' @param x the population's values for the marker, on the analysis scale.
+#' @param cd45_cut the marker's CD45+ cut in this sample.
+#' @param defining TRUE when the marker is one of the population's own.
+#' @param resolve `function(x)` returning a [resolve_threshold()] result.
+#' @param min_events fewest events a within-population cut is derived from.
+#'   Default 200, as [derive_scoped_cuts()].
+#' @return list(threshold, scope, source).
+#' @keywords internal
+within_population_cut <- function(x, cd45_cut, defining = FALSE, resolve,
+                                  min_events = 200L) {
+  x <- x[is.finite(x)]
+  if (isTRUE(defining))
+    return(list(threshold = cd45_cut, scope = "CD45+ (defining marker)",
+                source = "cd45"))
+  if (length(x) < min_events)
+    return(list(threshold = cd45_cut,
+                scope = paste0("CD45+ (fewer than ", min_events, " events)"),
+                source = "cd45"))
+  rr <- tryCatch(resolve(x), error = function(e) NULL)
+  if (is.null(rr) || !is.finite(rr$threshold))
+    return(list(threshold = cd45_cut, scope = "CD45+ (no cut within population)",
+                source = "cd45"))
+  list(threshold = rr$threshold, scope = "within population",
+       source = as.character(rr$source))
+}

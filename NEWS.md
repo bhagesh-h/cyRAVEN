@@ -54,6 +54,16 @@
   systematic sampling with inclusion probabilities min(1, c w) (density-
   dependent downsampling as in SPADE, Qiu et al. 2011, with a fixed sample
   size), so `sampling_weight` is exactly the reciprocal inclusion probability.
+- **Percent positive within a population uses that population's own cut.**
+  HLA-DR, CD38, CD25 or CD69 positivity inside T cells was read against the
+  CD45+ cut, which sits between the bright monocytes and B cells and the rest,
+  so activated (dim) T cells were counted negative and the share moved with
+  each sample's monocyte content. `pct_positive` in `population_marker_mfi.csv`
+  and `functional_markers.csv` is now against a cut derived on the
+  population's own events by the same rule (`positive_cut`, `cut_scope`); the
+  CD45+-cut share stays beside it as `pct_positive_cd45_cut`. Defining markers
+  and populations under 200 events keep the CD45+ cut. Every marker-state,
+  functional-marker and clinical-marker test reads the new column.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
