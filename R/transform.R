@@ -334,6 +334,23 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
     return(done(ff_exprs, paste0("not applied: ", src, " names no data column")))
   }
   j <- match(cn, colnames(sp))
+  # DETECTORS THE MATRIX NAMES BUT THE DATA LACK. Compensation is x %*% solve(S)
+  # over every detector; inverting only the sub-matrix of the present ones,
+  # solve(S[j, j]), equals the corresponding block of solve(S) only when the
+  # absent detectors exchange no spillover with the present ones. Otherwise the
+  # present channels cannot be compensated correctly, and refusing says so where
+  # a silently wrong matrix would not.
+  if (nrow(sp) == ncol(sp) && length(j) < ncol(sp)) {
+    k <- setdiff(seq_len(ncol(sp)), j)
+    cross <- c(sp[k, j], sp[j, k])
+    if (any(is.finite(cross) & abs(cross) > 1e-9)) {
+      log_msg("  spillover matrix names ", length(k), " detector(s) absent from the data (",
+              paste(utils::head(colnames(sp)[k], 6L), collapse = ", "),
+              ") that spill into present ones; compensation NOT applied")
+      return(done(ff_exprs, paste0("not applied: ", src, " names detectors absent ",
+                                   "from the data that spill into present ones")))
+    }
+  }
   m <- sp[j, j, drop = FALSE]
   if (nrow(m) != ncol(m)) {
     log_msg("  spillover matrix is not square, skipping compensation")
