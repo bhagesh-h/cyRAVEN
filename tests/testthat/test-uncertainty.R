@@ -405,3 +405,26 @@ test_that("u_sampling describes the parent that was gated, not the replicate siz
   s <- threshold_uncertainty(x[1:5000], source = "valley", B = 50L, max_events = 20000L)
   expect_false(grepl("m-out-of-n", s$basis))
 })
+
+test_that("a CD45 parent term that could not be computed is counted as missing", {
+  # A4. With the CD45 gate applied but its uncertainty NA (a debris-reference,
+  # control or peer-median cut), the parent term is absent from u_pct_points and
+  # n_terms_missing says so; with no CD45 gate at all nothing is missing.
+  withr::local_seed(21)
+  n <- 4000L
+  pos <- rep(c(TRUE, FALSE), each = n / 2)
+  tmat <- cbind(CD3 = ifelse(pos, stats::rnorm(n, 4, 0.6), stats::rnorm(n, 0, 0.6)))
+  spec <- list(`T cells` = list(CD3 = "above"))
+  parent <- rep(TRUE, n)
+  cd45 <- stats::rnorm(n, 3, 0.5)
+  no_u  <- population_frequency_uncertainty(tmat, c(CD3 = 2), parent, spec, c(CD3 = 0.1),
+                                            cd45_x = cd45, cd45_live = parent,
+                                            cd45_threshold = 1, cd45_u = NA_real_)
+  with_u <- population_frequency_uncertainty(tmat, c(CD3 = 2), parent, spec, c(CD3 = 0.1),
+                                             cd45_x = cd45, cd45_live = parent,
+                                             cd45_threshold = 1, cd45_u = 0.2)
+  no_gate <- population_frequency_uncertainty(tmat, c(CD3 = 2), parent, spec, c(CD3 = 0.1))
+  expect_identical(no_u$per_population$n_terms_missing, 1L)
+  expect_identical(with_u$per_population$n_terms_missing, 0L)
+  expect_identical(no_gate$per_population$n_terms_missing, 0L)
+})
