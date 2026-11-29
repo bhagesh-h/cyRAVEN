@@ -1770,7 +1770,7 @@ has already applied that marker.
 |---|---|---|
 | `--no-uncertainty` | on | Skip the gate placement uncertainty analysis, and with it the detection limits (`lod_pct`, `loq_pct`, `detection`), which are computed in the same pass |
 | `--uncertainty-boot` | 100 | Bootstrap replicates per threshold. Below about 50 the standard uncertainty is itself noisy |
-| `--uncertainty-max-events` | 20000 | Events per replicate. The cut is a histogram feature and stops moving well before the whole parent gate is used |
+| `--uncertainty-max-events` | 20000 | Events per bootstrap replicate. A larger parent is resampled m-out-of-n and the spread rescaled to its size: by (m/n)^(1/3) for valley and tail cuts, whose location converges at the cube-root rate, and by (m/n)^(1/2) for quantile cuts |
 | `--lod-events` | 20 | Events below which a population is reported below the limit of detection |
 | `--loq-events` | 50 | Events below which it is detected but not quantified. Roughly a 14% counting CV, against 22% at the detection limit |
 

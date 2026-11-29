@@ -383,3 +383,25 @@ test_that("a floored tail cut is resampled under the same floor", {
   expect_equal(tu$u_sampling, 0)
   expect_equal(tu$u_method, 0)
 })
+
+test_that("u_sampling describes the parent that was gated, not the replicate size", {
+  # A1. Replicates capped at max_events measure a smaller sample than the
+  # parent; the SD is rescaled to the parent's size, so the cap no longer
+  # decides the answer. Without the rescaling the two caps below differ by
+  # (40000 / 10000)^(1/3) = 1.59 for a valley cut and by 2 for a quantile cut.
+  set.seed(3)
+  x <- c(rnorm(160000, 0, 0.6), rnorm(40000, 2.6, 0.6))
+  a <- threshold_uncertainty(x, source = "valley", B = 100L, max_events = 10000L)
+  b <- threshold_uncertainty(x, source = "valley", B = 100L, max_events = 40000L)
+  expect_gt(a$u_sampling / b$u_sampling, 0.75)
+  expect_lt(a$u_sampling / b$u_sampling, 1.33)
+  expect_match(a$basis, "m-out-of-n bootstrap \\(m = 10000 of 200000")
+  qa <- threshold_uncertainty(x, source = "quantile_fallback", B = 100L, max_events = 10000L)
+  qb <- threshold_uncertainty(x, source = "quantile_fallback", B = 100L, max_events = 40000L)
+  expect_gt(qa$u_sampling / qb$u_sampling, 0.75)
+  expect_lt(qa$u_sampling / qb$u_sampling, 1.33)
+  expect_match(qa$basis, "\\(m/n\\)\\^\\(1/2\\)")
+  # a parent no larger than the cap is resampled whole and not rescaled
+  s <- threshold_uncertainty(x[1:5000], source = "valley", B = 50L, max_events = 20000L)
+  expect_false(grepl("m-out-of-n", s$basis))
+})

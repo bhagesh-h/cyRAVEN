@@ -1,5 +1,17 @@
 # cyRAVEN (development)
 
+## Fixes from the scientific audit
+
+- **Gate uncertainty describes the gated parent, not 20,000 events.** Bootstrap
+  replicates are capped at `--uncertainty-max-events` (20,000), and their spread
+  was reported as is, so every parent above 20,000 events had its sampling
+  uncertainty overstated, about 2.1x at 250,000 events. The spread is now
+  rescaled to the parent's size, at the rate each cut converges at: the cube
+  root for valley and tail cuts, the square root for quantile cuts (measured
+  on a PBMC file: 0.37, 0.33, 0.59). `basis` in `threshold_uncertainty.csv`
+  says when it was applied. Every `u_*` column and the gate-uncertainty ratios
+  in the statistics tables become smaller for large parents.
+
 ## Four fixes found while documenting every feature on the sepsis cohort
 
 - **Batch drift no longer tests sample attributes as markers.**
