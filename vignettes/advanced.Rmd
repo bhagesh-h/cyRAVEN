@@ -341,7 +341,8 @@ says whether this run computed it and **why**. The edgeR form runs with
 
 **`normality_tests.csv`** carries the evidence: a Shapiro-Wilk test per
 population per group, and a Brown-Forsythe test for equal variances across
-groups. Those are the two assumptions a *t*-test or ANOVA rests on.
+groups, both on the logit scale the parametric tests use (column `tested_on`).
+Those are the two assumptions a *t*-test or ANOVA rests on.
 
 What it will usually show, and the reason the `interpretation` column exists:
 Shapiro-Wilk on 4 to 10 donors has almost no power, so a non-significant result

@@ -311,3 +311,20 @@ test_that("a zero share is replaced at its own sample's detection limit", {
   p2 <- exp(z2$clr[z2$sample_id == "small"]); p2 <- p2 / sum(p2) * 100
   expect_equal(p2[3], 0.65 * 0.001, tolerance = 1e-6)
 })
+
+test_that("normality is judged on the scale the parametric tests use", {
+  # A10. Percentages that are log-normal-ish are skewed on the raw scale and
+  # symmetric on the logit; the report tests the logit, as the t-test does.
+  set.seed(4)
+  ids <- paste0("s", 1:24)
+  p <- 100 * plogis(stats::rnorm(24, -3, 1))
+  freq <- data.frame(sample_id = ids, population = "A", pct_of_cd45_pos = p,
+                     stringsAsFactors = FALSE)
+  g <- setNames(rep(c("x", "y"), 12), ids)
+  nt <- normality_report(freq, g)
+  expect_true(all(nt$tested_on == "logit"))
+  one <- nt[nt$group == "x", ]
+  expect_equal(one$shapiro_p,
+               signif(stats::shapiro.test(logit_pct(p)[g == "x"])$p.value, 4))
+  expect_equal(one$median, round(stats::median(p[g == "x"]), 6))
+})

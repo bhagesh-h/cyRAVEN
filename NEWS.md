@@ -43,6 +43,10 @@
 - **Subcluster shifts no longer move the next panel's UMAP.** Their Cliff's
   delta subsampled 2,000 cells from the global random stream inside the
   per-panel loop; it is now computed exactly from all cells and draws nothing.
+- **`normality_tests.csv` tests the scale the t-test uses.** Shapiro-Wilk and
+  Brown-Forsythe ran on raw percentages while `parametric_tests.csv` tests
+  logits; they now run on the logit too (column `tested_on`), median and IQR
+  still in percent.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
