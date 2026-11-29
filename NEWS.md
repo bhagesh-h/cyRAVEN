@@ -36,6 +36,10 @@
   measured: two batches far apart read about 1.35 however far apart they were.
   It now divides by the median of each batch's own MAD; the column is
   `within_batch_mad` (was `pooled_mad`).
+- **A spillover matrix naming detectors the file lacks is refused when they
+  spill into present ones.** Only the present detectors' sub-matrix was
+  inverted, which is not the compensation the full matrix defines. The file is
+  now used as stored and its compensation status says why.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

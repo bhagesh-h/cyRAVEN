@@ -172,3 +172,20 @@ test_that("declared controls are read from the sheet, and only from it", {
   expect_identical(declared_controls(NULL), character(0))
   expect_identical(declared_controls(data.frame(sample_id = "s1")), character(0))
 })
+
+test_that("a matrix naming an absent detector that spills is refused, not sub-inverted", {
+  # A8. solve(S[j, j]) is not solve(S)[j, j] when an absent detector exchanges
+  # spillover with present ones; the data are then used as stored and the
+  # status says why. An absent detector with no cross-spillover is harmless.
+  ex <- matrix(c(100, 200, 300, 400), 2, dimnames = list(NULL, c("A", "B")))
+  sp <- matrix(c(1, 0.1, 0.2,  0.05, 1, 0.1,  0.3, 0.02, 1), 3, byrow = TRUE,
+               dimnames = list(NULL, c("A", "B", "C")))
+  out <- suppressMessages(maybe_compensate(ex, list(`$SPILLOVER` = sp)))
+  expect_identical(unname(out[, 1:2]), unname(ex))
+  expect_match(attr(out, "compensation"), "absent from the data")
+  sp0 <- sp; sp0[3, 1:2] <- 0; sp0[1:2, 3] <- 0
+  out0 <- suppressMessages(maybe_compensate(ex, list(`$SPILLOVER` = sp0)))
+  expect_match(attr(out0, "compensation"), "^compensated")
+  attr(out0, "compensation") <- NULL
+  expect_equal(unname(out0), unname(ex %*% solve(sp0[1:2, 1:2])))
+})
