@@ -47,6 +47,13 @@
   Brown-Forsythe ran on raw percentages while `parametric_tests.csv` tests
   logits; they now run on the logit too (column `tested_on`), median and IQR
   still in percent.
+- **`--subsample rare` draws by inverse density, with exact weights.** The
+  weight was the distance to the 20th neighbour, the 13th root of the inverse
+  density with 13 markers, so a population 100 times sparser was drawn only
+  1.4 times more often. It is now r_k^d. Cells are drawn by randomised
+  systematic sampling with inclusion probabilities min(1, c w) (density-
+  dependent downsampling as in SPADE, Qiu et al. 2011, with a fixed sample
+  size), so `sampling_weight` is exactly the reciprocal inclusion probability.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
