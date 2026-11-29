@@ -21,7 +21,8 @@ column per marker on the analysis scale}
 \item{batch_col}{name of the batch column in \code{cells}}
 
 \item{markers}{marker columns to test; defaults to every numeric column that
-is not structural}
+is not structural and that varies between cells of the same sample (a
+column constant within each sample is a sample attribute such as age)}
 
 \item{max_cells}{cells sampled per batch before the distances are computed;
 the quantile function stops moving long before the whole batch is used}

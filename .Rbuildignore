@@ -52,6 +52,8 @@
 # same reason as the backlog above.
 ^comparison\.md$
 ^todo\.md$
+^todo-archive-.*\.md$
+^diff\.md$
 # The concept illustrations. They are referenced by the vignettes and so are
 # built into the site and the PDF manual, both of which are produced from this
 # repository rather than from the tarball. Shipping them took the package from

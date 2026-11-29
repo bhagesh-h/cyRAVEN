@@ -63,7 +63,8 @@ emd_1d <- function(a, b, n = 512L) {
 #'   column per marker on the analysis scale
 #' @param batch_col name of the batch column in `cells`
 #' @param markers marker columns to test; defaults to every numeric column that
-#'   is not structural
+#'   is not structural and that varies between cells of the same sample (a
+#'   column constant within each sample is a sample attribute such as age)
 #' @param max_cells cells sampled per batch before the distances are computed;
 #'   the quantile function stops moving long before the whole batch is used
 #' @param min_cells smallest batch worth comparing
@@ -84,7 +85,20 @@ marker_batch_drift <- function(cells, batch_col, markers = NULL,
     drop_pat <- "^FSC|^SSC|^Time|^Event|Width$|Height$|-H$|-W$|^umap|^cluster"
     num <- names(cells)[vapply(cells, is.numeric, logical(1))]
     markers <- setdiff(num[!grepl(drop_pat, num, ignore.case = TRUE)],
-                       c("event_index", "sample_id"))
+                       c("event_index", "file_event", "sample_id", "sampling_weight"))
+    # A column that takes one value per sample is a sample attribute joined on
+    # from the sheet (age, BMI, a lab value), not a measurement on cells. Tested
+    # here it reports that the batches hold different patients, which is true
+    # and says nothing about a reagent or a detector.
+    if ("sample_id" %in% names(cells) && length(markers)) {
+      sid <- as.character(cells$sample_id)
+      per_cell <- vapply(markers, function(m) {
+        v <- cells[[m]]
+        any(tapply(v, sid, function(x) length(unique(x[is.finite(x)])) > 1L),
+            na.rm = TRUE)
+      }, logical(1))
+      markers <- markers[per_cell]
+    }
   }
   markers <- intersect(markers, names(cells))
   if (!length(markers)) return(NULL)

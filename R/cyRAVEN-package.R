@@ -72,7 +72,7 @@ utils::globalVariables(c(
   # ggplot2 non-standard evaluation in explore_figures()
   "cluster",
   ".batch", ".cluster", ".lisi", ".txt_col", "cells_per_ul", "clr", "cond",
-  "count", "density", "event_index", "facet", "group", "is_control", "label",
+  "count", "density", "event_index", "file_event", "facet", "group", "is_control", "label",
   "lisi", "marker", "md", "mean_val", "median_asinh", "n_cells", "pair",
   "panel", "pct", "pct_of_cd45_pos", "pct_positive", "population",
   "population_label", "qc_status", "sample_id", "sub", "threshold", "umap_1",

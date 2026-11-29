@@ -330,3 +330,19 @@ test_that("a marker missing from channel_map keeps its own name", {
   expect_match(x, 'data-type:name="CD4"')
   expect_false(grepl('data-type:name="NA"', x, fixed = TRUE))
 })
+
+test_that("the join uses the file's event number when the run kept it", {
+  # The run's event_index is a row after subsampling; file_event is the FCS
+  # file's own numbering, which is what another tool's table refers to.
+  cells <- planted_donor_cells(n_donor = 2L, per = 300L)
+  cells$file_event <- cells$event_index * 7L          # every 7th event was kept
+  lab <- data.frame(sample_id = cells$sample_id, event_index = cells$file_event,
+                    label = cells$external_label, stringsAsFactors = FALSE)
+  out <- suppressMessages(join_external_labels(cells, lab))
+  expect_identical(out$external_label, cells$external_label)
+  # Keyed on the row instead, almost nothing would match.
+  lab_rows <- transform(lab, event_index = cells$event_index)
+  cells_no_fe <- cells; cells_no_fe$file_event <- NULL
+  out2 <- suppressMessages(join_external_labels(cells_no_fe, lab_rows))
+  expect_identical(out2$external_label, cells$external_label)
+})

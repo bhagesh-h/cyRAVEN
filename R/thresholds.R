@@ -408,6 +408,16 @@ cfg_tail <- function(v)
 #' @keywords internal
 no_minimum <- function(source) as.character(source) %in% c("quantile_fallback", "tailgate")
 
+#' Whether a cut was placed from a control tube rather than the sample's data
+#'
+#' True for every source a control produced: `control_q995`, `fmo_q995`,
+#' `fmm_q995` and their `_valley_rejected` / `_valley_lowered` variants.
+#' @param source the `source` column of thresholds_used.csv
+#' @return logical vector
+#' @noRd
+control_anchored <- function(source)
+  grepl("^(control|fmo|fmm)_q995", as.character(source))
+
 #' Move a cut off a block of identical values
 #'
 #' Populations are scored with strict inequalities, `>` for above and `<` for

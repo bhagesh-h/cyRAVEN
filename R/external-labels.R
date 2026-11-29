@@ -28,7 +28,8 @@
 #' Read cell labels produced by another tool
 #'
 #' Accepts a CSV carrying one row per cell with a sample identifier, the event's
-#' index within that sample's file, and a label. Column names are matched
+#' number within that sample's FCS file (1 = the first event the file stores,
+#' whatever this run subsampled or removed), and a label. Column names are matched
 #' loosely, so a table exported from a clustering package usually needs no
 #' editing.
 #'
@@ -87,16 +88,24 @@ read_external_labels <- function(path, sample_col = NULL, event_col = NULL,
 #' cells is the normal consequence of two tools having subsampled differently,
 #' and it has to be visible before anything is fitted to the result.
 #'
-#' @param cells embedding cell table with sample_id and event_index
+#' Joins on `file_event`, the event's number in the FCS file, which survives
+#' `--max-events-per-file`, margin-event removal and event cleaning. A table
+#' without `file_event` (written by an older version) falls back to
+#' `event_index`, the row in the run's event matrix, which matches the file only
+#' when nothing was subsampled or removed.
+#'
+#' @param cells embedding cell table with sample_id and file_event (or event_index)
 #' @param labels the table from [read_external_labels()]
 #' @return `cells` with an `external_label` column, or NULL when nothing matched
 #' @export
 join_external_labels <- function(cells, labels) {
   if (is.null(cells) || !nrow(cells)) return(NULL)
-  if (!all(c("sample_id", "event_index") %in% names(cells)))
+  ev_col <- if ("file_event" %in% names(cells) && any(is.finite(cells$file_event)))
+    "file_event" else "event_index"
+  if (!all(c("sample_id", ev_col) %in% names(cells)))
     stop("the embedding cell table has no sample_id/event_index to join on",
          call. = FALSE)
-  k1 <- paste(cells$sample_id, cells$event_index, sep = "\r")
+  k1 <- paste(cells$sample_id, cells[[ev_col]], sep = "\r")
   k2 <- paste(labels$sample_id, labels$event_index, sep = "\r")
   cells$external_label <- labels$label[match(k1, k2)]
   n <- sum(!is.na(cells$external_label))
@@ -104,8 +113,8 @@ join_external_labels <- function(cells, labels) {
           " embedded cell(s) (", round(100 * n / nrow(cells), 1), "%)")
   if (n < 100L) {
     log_msg("  NOTE too few cells matched to fit a gate. The join is on ",
-            "sample_id and event_index; check that the label file indexes ",
-            "events within each FILE, from the same numbering this run used, ",
+            "sample_id and the event's number in the FCS file (", ev_col, "); ",
+            "check that the label file numbers events within each FILE from 1, ",
             "and that the sample identifiers agree.")
     return(NULL)
   }

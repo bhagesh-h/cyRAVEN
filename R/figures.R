@@ -398,7 +398,7 @@ fig_umap_overview <- function(cells, outfile, panel_label = "",
                              width = 15, height = 11, dpi = 300, colors = fcs_colors()) {
   if (is.null(covariates)) {
     structural <- c("umap_1", "umap_2", "population_label", "sample_id", "panel",
-                    "event_index", "file", "is_control", "patient_id_matched",
+                    "event_index", "file_event", "file", "is_control", "patient_id_matched",
                     feature_cols)
     cand <- setdiff(names(cells), structural)
     # Keep only columns that vary and are not near-unique free text (a per-cell
@@ -644,7 +644,7 @@ fig_umap_overview_by_group <- function(cells, outfile, group_col,
 
   if (is.null(covariates)) {
     structural <- c("umap_1", "umap_2", "population_label", "sample_id", "panel",
-                    "event_index", "file", "is_control", "patient_id_matched",
+                    "event_index", "file_event", "file", "is_control", "patient_id_matched",
                     group_col, feature_cols)
     cand <- setdiff(names(d0), structural)
     covariates <- cand[vapply(cand, function(cv) {
@@ -823,7 +823,7 @@ fig_marker_grid <- function(cells, markers, outfile, panel_label = "",
 marker_facet_cols <- function(cells, feature_cols = character(0),
                               max_levels = 8L, max_cols = 4L) {
   structural <- c("umap_1", "umap_2", "population_label", "sample_id", "panel",
-                  "event_index", "file", "is_control", "patient_id_matched",
+                  "event_index", "file_event", "file", "is_control", "patient_id_matched",
                   "patient_id", feature_cols)
   cand <- setdiff(names(cells), structural)
   ok <- cand[vapply(cand, function(cv) {

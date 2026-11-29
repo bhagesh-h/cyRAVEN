@@ -95,7 +95,11 @@ run_cyraven_impl <- function(opt) {
     list_channels(fcs); return(invisible(NULL))
   }
 
-  dir.create(opt$outdir, showWarnings = FALSE, recursive = TRUE)
+  # --check reads headers and stops: it writes nothing, so it needs no output
+  # directory and leaves no manifest claiming a run that never happened.
+  .check_only <- isTRUE(opt[["check_only", exact = TRUE]])
+  if (!.check_only)
+    dir.create(opt$outdir, showWarnings = FALSE, recursive = TRUE)
   log_step("INPUT: ", length(fcs), " FCS file(s) -> ", opt$outdir)
 
   # ---- run manifest, written NOW and rewritten at the end -------------------
@@ -105,7 +109,7 @@ run_cyraven_impl <- function(opt) {
   # status: running is itself the diagnosis.
   .run_started <- Sys.time()
   .manifest <- file.path(opt$outdir, "run_manifest.txt")
-  if (TRUE)
+  if (!.check_only)
     try(write_run_manifest(.manifest, opt = opt, files = fcs,
                            status = "running", started = .run_started),
         silent = TRUE)
@@ -114,7 +118,7 @@ run_cyraven_impl <- function(opt) {
   # "running" that a later reader would mistake for a run still in progress.
   .finished_ok <- FALSE
   on.exit({
-    if (TRUE)
+    if (!.check_only)
       try(write_run_manifest(
             .manifest, opt = opt, files = fcs,
             extra = {
@@ -558,6 +562,8 @@ run_cyraven_impl <- function(opt) {
           fl <- .aqc$flagged[[s]]
           if (is.null(fl) || !any(fl) || length(fl) != nrow(reads[[s]]$exprs)) next
           reads[[s]]$exprs <- reads[[s]]$exprs[!fl, , drop = FALSE]
+          if (!is.null(reads[[s]]$file_event))
+            reads[[s]]$file_event <- reads[[s]]$file_event[!fl]
           reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
           n_drop <- n_drop + sum(fl); n_files <- n_files + 1L
         }
@@ -595,6 +601,8 @@ run_cyraven_impl <- function(opt) {
       ok <- !is.null(r$good) && length(r$good) == n0
       if (ok) {
         reads[[s]]$exprs <- reads[[s]]$exprs[r$good, , drop = FALSE]
+        if (!is.null(reads[[s]]$file_event))
+          reads[[s]]$file_event <- reads[[s]]$file_event[r$good]
         reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
       }
       .pq[[s]] <- data.frame(sample_id = s, events_before = n0,
@@ -1436,6 +1444,12 @@ run_cyraven_impl <- function(opt) {
       d$population_label <- pops[[s]]$scored$labels[take]
       d$panel <- p$name
       d$event_index <- take
+      # event_index is the row in this run's event matrix (after
+      # --max-events-per-file, margin removal and any cleaning); file_event is
+      # the event's number in the FCS file, which is what another tool's label
+      # table refers to.
+      .fe <- reads[[s]]$file_event
+      d$file_event <- if (length(.fe) == nrow(tm)) .fe[take] else NA_integer_
       if (!is.null(wts)) d$sampling_weight <- round(wts, 5)
       rows[[s]] <- d
     }
@@ -3620,7 +3634,12 @@ run_cyraven_impl <- function(opt) {
         # The distributional test sees a marker that changed its spread or lost
         # its separation while the density minimum between the modes stayed put,
         # which the first cannot detect at all.
-        mbd <- marker_batch_drift(bcells, bcol, seed = opt$seed %||% 42L)
+        # The embedding's own features: the cell table also carries columns
+        # joined on from the sample sheet (age, BMI), which are not markers.
+        .mbd_feats <- unique(unlist(lapply(embeddings, `[[`, "features")))
+        mbd <- marker_batch_drift(bcells, bcol,
+                                  markers = if (length(.mbd_feats)) .mbd_feats,
+                                  seed = opt$seed %||% 42L)
         if (!is.null(mbd)) {
           write.csv(mbd, file.path(opt$outdir, "marker_batch_drift.csv"),
                     row.names = FALSE)
@@ -3857,7 +3876,13 @@ run_cyraven_impl <- function(opt) {
                   "specification_changes.csv"), row.names = FALSE)
       log_msg("conformance against baseline of ", .cf$summary$baseline_created,
               ": ", .cf$summary$n_fail, " failure(s), ",
-              .cf$summary$n_qualify, " qualified")
+              .cf$summary$n_qualify, " qualified, ",
+              .cf$summary$n_method_changed %||% 0L, " placed by a different method")
+      if ((.cf$summary$n_method_changed %||% 0L) > 0)
+        log_msg("  NOTE for some markers the baseline's cuts came from a control ",
+                "tube and this run's from the samples (or the reverse); their ",
+                "verdict is 'method changed', not a pass or a fail. Acquire the ",
+                "same control with the new batch, or re-baseline.")
       if (isTRUE(.cf$summary$transform_changed))
         log_msg("  NOTE the transform differs from the baseline's, so thresholds ",
                 "are on a different scale and no marker comparison is meaningful. ",
