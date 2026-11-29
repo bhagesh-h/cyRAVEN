@@ -1551,10 +1551,11 @@ stats_subcluster_shifts <- function(cells, markers, subcluster, group_col = "coh
   if (!length(others)) return(NULL)
   markers <- intersect(markers, names(cells))
   sub <- as.integer(subcluster)
+  # Exact, from the ranks of all cells: O(n log n), so no subsample is needed,
+  # and none is drawn. A subsample spent draws from the global RNG stream inside
+  # the per-panel loop and moved the next panel's UMAP cell draw.
   cliff <- function(a, b) {
     if (!length(a) || !length(b)) return(NA_real_)
-    if (length(a) > 2000L) a <- a[sample.int(length(a), 2000L)]
-    if (length(b) > 2000L) b <- b[sample.int(length(b), 2000L)]
     r <- rank(c(a, b)); (2 * (sum(r[seq_along(a)]) - length(a) * (length(a) + 1) / 2) /
                           (length(a) * length(b))) - 1
   }
