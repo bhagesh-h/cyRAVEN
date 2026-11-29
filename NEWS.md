@@ -11,6 +11,11 @@
   on a PBMC file: 0.37, 0.33, 0.59). `basis` in `threshold_uncertainty.csv`
   says when it was applied. Every `u_*` column and the gate-uncertainty ratios
   in the statistics tables become smaller for large parents.
+- **A population's defining markers are no longer tested in it.**
+  `marker_state_stats.csv` tested every marker in every population, CD3 in T
+  cells included: 100% positive in every sample, p = 1, and one more test in the
+  BH family of every real one (70 of 697 percent-positive tests on the sepsis
+  cohort). Those pairs are left out, and the log says how many.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

@@ -3086,7 +3086,7 @@ run_cyraven_impl <- function(opt) {
     .ext_ok("differential state", {
       ms <- if (group_tests)
         stats_marker_state(mfi, group_of, reference = opt$reference_group,
-                           min_n = min_group_n) else NULL
+                           min_n = min_group_n, spec = spec) else NULL
       if (!is.null(ms)) {
         write.csv(ms, file.path(opt$outdir, "marker_state_stats.csv"), row.names = FALSE)
         log_msg("wrote marker_state_stats.csv (", nrow(ms), " tests; ",

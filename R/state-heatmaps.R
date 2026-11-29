@@ -113,12 +113,17 @@ mfi_panel_key <- function(mfi) {
 #' @param measures which per-sample quantities to test
 #' @param min_cells per-sample floor on the population's cell count
 #' @param min_n minimum samples per group for a test to be attempted
+#' @param spec the resolved population specification. When given, each
+#'   population's own defining markers (its conditions, its parent's, and the
+#'   members of an `any_of`) are not tested in it: a marker cannot be read
+#'   inside a gate its own cut drew. Its `pct_positive` there is 100% (or 0%) by
+#'   construction, and its median is truncated at the cut.
 #' @return data.frame, one row per population x marker x comparison x measure,
 #'   or NULL when nothing is testable
 #' @export
 stats_marker_state <- function(mfi, group_of, reference = NULL,
                                measures = c("median_asinh", "pct_positive"),
-                               min_cells = 20L, min_n = 3L) {
+                               min_cells = 20L, min_n = 3L, spec = NULL) {
   if (is.null(mfi) || !nrow(mfi)) return(NULL)
   need <- c("sample_id", "population", "marker", "n_cells")
   if (!all(need %in% names(mfi))) {
@@ -134,6 +139,21 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
   # tube that was not stained, or was stained and failed.
   d0 <- qc_pass_rows(mfi)
   dropped <- nrow(mfi) - nrow(d0)
+  # DEFINITIONAL PAIRS OUT. A population's own markers describe the gate, not
+  # the cells: `pct_positive` of CD3 in T cells is 100% in every sample, its
+  # rank test returns p = 1, and every such row enlarges the BH family of the
+  # real tests. Their medians are truncated at the cut. Neither is a state.
+  if (!is.null(spec) && length(spec)) {
+    defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                               any_of_markers(dd[["any_of"]]))))
+    is_def <- mapply(function(pp, mk) mk %in% (defm[[pp]] %||% character(0)),
+                     as.character(d0$population), as.character(d0$marker))
+    if (any(is_def)) {
+      log_msg("  differential state: ", length(unique(paste(d0$population, d0$marker)[is_def])),
+              " population x marker pair(s) not tested because the marker defines the population")
+      d0 <- d0[!is_def, , drop = FALSE]
+    }
+  }
   d0 <- d0[is.finite(d0$n_cells) & d0$n_cells >= min_cells, , drop = FALSE]
   if (!nrow(d0)) {
     log_msg("NOTE differential state skipped: no population x marker row has ",
