@@ -56,7 +56,9 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
   # takes only the title should take that with it.
   agg <- do.call(rbind, lapply(split(d, d$population), function(g) data.frame(
     population = g$population[1],
-    spread = stats::IQR(g$pct_of_cd45_pos, na.rm = TRUE),
+    # like with like: u is a standard uncertainty, so the samples' spread is
+    # put on the same scale, a robust SD (IQR / 1.349)
+    spread = stats::IQR(g$pct_of_cd45_pos, na.rm = TRUE) / 1.349,
     u = median(g$u, na.rm = TRUE), stringsAsFactors = FALSE)))
   n_swamped <- sum(is.finite(agg$u) & agg$u > 0 & agg$u >= agg$spread, na.rm = TRUE)
 
@@ -73,8 +75,8 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
          subtitle = paste0(
            "bar = standard uncertainty of that sample's frequency, propagated ",
            "from its thresholds in quadrature\n",
-           n_swamped, " of ", nrow(agg), " population(s) have an uncertainty as ",
-           "wide as the between-sample spread"),
+           n_swamped, " of ", nrow(agg), " population(s): median uncertainty at ",
+           "least the between-sample SD (robust, IQR / 1.349)"),
          x = "% of CD45+", y = NULL) +
     theme_cyto(9, colors = colors) +
     theme(panel.grid.major.y = element_blank())

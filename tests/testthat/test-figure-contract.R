@@ -310,3 +310,14 @@ test_that("every figure written by these tests is opaque", {
   bad <- Filter(function(p) !(png_header(p)$colour_type %in% OPAQUE_TYPES), pngs)
   expect_equal(basename(bad), character(0))
 })
+
+test_that("the uncertainty figure compares u with a standard deviation, not an IQR", {
+  # B7. Samples with IQR 1.349 (robust SD 1) and u = 1.1: wider than the spread
+  # on the SD scale, which the IQR comparison (1.1 < 1.349) missed.
+  f <- data.frame(sample_id = paste0("s", 1:5), population = "A",
+                  pct_of_cd45_pos = c(10, 10 + 1.349 / 2, 10 + 1.349, 10 + 1.349 * 1.5, 10 + 1.349 * 2),
+                  u_pct_points = 1.1, stringsAsFactors = FALSE)
+  f$pct_lo <- f$pct_of_cd45_pos - 1.1; f$pct_hi <- f$pct_of_cd45_pos + 1.1
+  p <- suppressMessages(fig_frequency_uncertainty(f, file.path(out, "unc_sd.png")))
+  expect_match(p$labels$subtitle, "\n1 of 1 population")
+})
