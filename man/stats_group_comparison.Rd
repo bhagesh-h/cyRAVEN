@@ -43,9 +43,10 @@ not a safe assumption and a t-test's nominal p-value would be unreliable.
 Wilcoxon rank-sum (Mann-Whitney) assumes only independence and ordinal
 comparability. Its p-value is computed exactly, ties included (see
 \code{\link[=rank_sum_p]{rank_sum_p()}}), so it behaves sensibly at n = 6. Kruskal-Wallis is its
-multi-group extension; its p-value is R's chi-squared approximation, which is
-rough at a handful of donors per group, and it is read as an omnibus screen
-before the pairwise columns.
+multi-group extension; its p-value comes from rank permutations when any
+group has fewer than five donors, where the chi-squared approximation is
+conservative, and from the chi-squared otherwise (\code{\link[=kruskal_p]{kruskal_p()}}). It is read
+as an omnibus screen before the pairwise columns.
 
 WHY BOTH RAW AND ADJUSTED p: testing 12 populations x 2 groups is 24 tests, at
 which, under the null and taking the tests as independent, about one
