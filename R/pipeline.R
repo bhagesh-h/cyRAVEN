@@ -2414,12 +2414,34 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(unav))
     write.csv(unav, file.path(opt$outdir, "populations_unavailable.csv"), row.names = FALSE)
 
+  # POSITIVITY WITHIN EACH POPULATION, derived once and shared by the MFI and
+  # functional-marker tables. See within_population_cut().
+  .defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                              any_of_markers(dd[["any_of"]]))))
+  .wcut <- list()
+  within_cut <- function(s, nm, k) {
+    key <- paste(s, nm, k, sep = "\r")
+    if (!is.null(.wcut[[key]])) return(.wcut[[key]])
+    P <- pops[[s]]; sel <- P$scored$masks[[nm]]
+    trs <- transforms[[fpr$assignment[[s]]]]
+    # zero signal on this marker's scale; scatter used as a gate is log10 and
+    # strictly positive, so it has no floor (as the CD45+ cuts)
+    is_mk <- k %in% names(reads[[s]]$marker_cols %||% list())
+    out <- within_population_cut(
+      P$tmat[sel, k], P$thresholds[[k]], defining = k %in% (.defm[[nm]] %||% character(0)),
+      resolve = function(x) resolve_threshold(
+        k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
+        floor = if (is_mk && !is.null(trs)) trs$fn(0, k) else -Inf))
+    .wcut[[key]] <<- out
+    out
+  }
   mfi <- do.call(rbind, lapply(names(pops), function(s) {
     P <- pops[[s]]; tm <- P$tmat; m <- P$scored$masks
     if (!length(m)) return(NULL)
     do.call(rbind, lapply(names(m), function(nm) {
       sel <- m[[nm]]
       if (sum(sel) < 10L) return(NULL)
+      wc <- lapply(colnames(tm), function(mk) within_cut(s, nm, mk))
       # is_control / qc_status added here so qc_pass_rows() can do its job on this
       # table too. Without them a control tube's marker medians -- real numbers
       # describing an UNSTAINED sample -- enter the differential-state tests and
@@ -2431,8 +2453,12 @@ run_cyraven_impl <- function(opt) {
       data.frame(sample_id = s, panel = fpr$assignment[[s]], population = nm,
                  n_cells = sum(sel), marker = colnames(tm),
                  median_asinh = apply(tm[sel, , drop = FALSE], 2, median),
-                 pct_positive = vapply(colnames(tm), function(mk)
+                 pct_positive = vapply(seq_along(wc), function(i)
+                   100 * mean(tm[sel, i] > wc[[i]]$threshold), numeric(1)),
+                 pct_positive_cd45_cut = vapply(colnames(tm), function(mk)
                    100 * mean(tm[sel, mk] > P$thresholds[[mk]]), numeric(1)),
+                 positive_cut = vapply(wc, `[[`, numeric(1), "threshold"),
+                 cut_scope = vapply(wc, `[[`, character(1), "scope"),
                  is_control = isTRUE(verdicts[[s]]$is_control),
                  qc_status = verdicts[[s]]$qc_status %||% "pass",
                  row.names = NULL, stringsAsFactors = FALSE)
@@ -2481,12 +2507,17 @@ run_cyraven_impl <- function(opt) {
       do.call(rbind, lapply(pop_use, function(nm) {
         sel <- m[[nm]]
         if (sum(sel) < 10L) return(NULL)
+        wc <- lapply(mk_use, function(k) within_cut(s, nm, k))
         data.frame(sample_id = s, panel = fpr$assignment[[s]], block = bn,
                    population = nm, n_cells = sum(sel), marker = mk_use,
                    median_asinh = vapply(mk_use, function(k)
                      median(tm[sel, k]), numeric(1)),
-                   pct_positive = vapply(mk_use, function(k)
+                   pct_positive = vapply(seq_along(mk_use), function(i)
+                     100 * mean(tm[sel, mk_use[i]] > wc[[i]]$threshold), numeric(1)),
+                   pct_positive_cd45_cut = vapply(mk_use, function(k)
                      100 * mean(tm[sel, k] > P$thresholds[[k]]), numeric(1)),
+                   positive_cut = vapply(wc, `[[`, numeric(1), "threshold"),
+                   cut_scope = vapply(wc, `[[`, character(1), "scope"),
                    is_control = isTRUE(verdicts[[s]]$is_control),
                    qc_status = verdicts[[s]]$qc_status %||% "pass",
                    row.names = NULL, stringsAsFactors = FALSE)
