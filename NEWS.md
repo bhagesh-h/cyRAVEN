@@ -141,6 +141,12 @@
   parent-count offset (`edger_nested_stats.csv`). With `--paired-column` the
   count model is now blocked by donor (`~ donor + group`), so repeated samples
   are no longer treated as independent; the `test` column says what was fitted.
+- **`--state-test limma`.** Adds `marker_state_stats_limma.csv`: a moderated
+  linear model on the per-sample marker medians (diffcyt-DS-limma; Smyth
+  2004), donor-blocked under `--paired-column`, with BH and the two-stage
+  Benjamini-Bogomolov adjustment (populations, then markers within them). At
+  three samples per group the exact rank test cannot go below p = 0.10; the
+  moderated test can. The rank test stays the primary result.
 
 ## Faster runs, same numbers
 
