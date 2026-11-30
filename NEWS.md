@@ -153,7 +153,11 @@
   of the median, the populations that marker defines are reported unavailable
   in that sample, with the reason. The share is not read above the sample's
   own cut: on KMT2 whole blood the CD16 tail cut lay above the neutrophils in
-  five samples whose manual gating found normal NK cells and granulocytes.
+  five samples whose manual gating found normal NK cells and granulocytes. A
+  density-minimum cut is evidence of staining unless it lies more than 3.5
+  robust SDs below the panel's other ones (`cut_low_outlier`): on the sepsis
+  cohort an Otsu split at 0.20, against a reference of 4.06, called 51.5% of one
+  sample's cells CD16-positive in a file with no CD16-bright cells.
 - **Overlapping definitions are named.** When two definitions, neither nested
   in the other, match the same cells (NK cells and a non-classical monocyte
   definition without HLA-DR, for example), the exclusive label went silently to

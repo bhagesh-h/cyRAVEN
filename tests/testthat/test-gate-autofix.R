@@ -121,13 +121,18 @@ test_that("a lineage stain with no positive cells and a borrowed cut is not meas
             dim = mk(0.002, "valley_s8"),
             # A stain that worked, whose tail cut went above its positive cells
             # (as CD16 above the neutrophils on KMT2 whole blood).
-            tail = mk(0.3, "tailgate", thr = 4.5))
+            tail = mk(0.3, "tailgate", thr = 4.5),
+            # A failed stain whose own split fell inside the negatives (an
+            # Otsu cut at 0.2 where the others sit at 1.5).
+            split = mk(0.002, "otsu", thr = 0.2))
   pops <- lapply(s, `[[`, "P"); gates <- lapply(s, `[[`, "g")
   spec <- list(`T cells` = list(CD3 = "above"))
   r <- lineage_staining_check(pops, gates, spec)
   expect_true(r$not_measurable[r$sample_id == "bad"])
   expect_false(r$not_measurable[r$sample_id == "dim"])   # a density minimum: stain worked
-  expect_false(any(r$not_measurable[!r$sample_id %in% c("bad")]))
+  expect_true(r$cut_low_outlier[r$sample_id == "split"])
+  expect_true(r$not_measurable[r$sample_id == "split"])
+  expect_false(any(r$not_measurable[!r$sample_id %in% c("bad", "split")]))
   expect_lt(r$pct_above_cut[r$sample_id == "tail"], 0.1)
   expect_gt(r$pct_above_reference[r$sample_id == "tail"], 20)
   expect_equal(unique(r$reference_cut), 1.5)
@@ -135,8 +140,8 @@ test_that("a lineage stain with no positive cells and a borrowed cut is not meas
   # density minimum is not judged.
   r2 <- lineage_staining_check(pops, gates, spec,
                                panel = c(a = "p1", b = "p1", c = "p1", d = "p1", e = "p2",
-                                         bad = "p2", dim = "p1", tail = "p1"))
-  expect_true(all(is.na(r2$reference_cut[r2$sample_id %in% c("e", "bad")])))
+                                         bad = "p2", dim = "p1", tail = "p1", split = "p2"))
+  expect_true(all(is.na(r2$reference_cut[r2$sample_id %in% c("e", "bad", "split")])))
   expect_false(any(r2$not_measurable))
 })
 

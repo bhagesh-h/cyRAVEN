@@ -648,7 +648,13 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 #' minimum (borrowed from peers, tail rule or fixed quantile) AND its share above
 #' the reference is under `1 / ratio` of the cohort's median share (the cohort
 #' median at least `min_cohort_pct`). A density minimum, however few cells lie
-#' above it, is evidence the stain worked, so it is never flagged.
+#' above it, is evidence the stain worked, so it is not flagged, unless it lies
+#' more than `z_low` robust SDs below the panel's other density-minimum cuts
+#' (the `scale_outlier` rule of `thresholds_used.csv`, MAD floored at 0.25): a
+#' split found inside the cohort's negative range is not the same boundary. On
+#' the sepsis cohort an Otsu split at 0.20 against a reference of 4.06 called
+#' 51.5% of one sample's cells CD16-positive; the file's 99th percentile of raw
+#' CD16 was 3,933 against about 100,000 in the others.
 #'
 #' The share is not read above the sample's own cut: a tail rule can place that
 #' cut above the positive cells of a stain that worked. On whole blood the CD16
@@ -670,13 +676,15 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 #'   judged. Default 1.
 #' @param min_resolved fewest density-minimum cuts in a panel for a reference;
 #'   with fewer the marker is not judged in that panel. Default 3.
+#' @param z_low robust z below which a sample's own density-minimum cut is not
+#'   taken as evidence of staining. Default 3.5.
 #' @return data.frame(sample_id, marker, pct_above_cut, cut_source,
-#'   reference_cut, pct_above_reference, cohort_median_pct, not_measurable),
-#'   or NULL.
+#'   cut_low_outlier, reference_cut, pct_above_reference, cohort_median_pct,
+#'   not_measurable), or NULL.
 #' @keywords internal
 lineage_staining_check <- function(pops, gates, spec, controls = character(0),
                                    panel = NULL, ratio = 10, min_cohort_pct = 1,
-                                   min_resolved = 3L) {
+                                   min_resolved = 3L, z_low = 3.5) {
   above <- unique(unlist(lapply(spec, function(d) {
     dd <- d[setdiff(names(d), c("any_of", "parent"))]
     names(dd)[vapply(dd, function(v) identical(v, "above"), logical(1))]
@@ -709,6 +717,15 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
     if (length(v) >= min_resolved) stats::median(v) else NA_real_
   }, numeric(1))
   d$reference_cut <- as.numeric(ref[key])
+  # A density-minimum cut far below the panel's other ones (leave-one-out
+  # median and MAD, as for scale_outlier) is a split inside the negatives.
+  d$cut_low_outlier <- FALSE
+  for (i in which(resolved)) {
+    j <- which(key == key[i] & resolved); j <- j[j != i]
+    if (length(j) < min_resolved - 1L) next
+    o <- d$threshold[j]
+    d$cut_low_outlier[i] <- (d$threshold[i] - stats::median(o)) / max(stats::mad(o), 0.25) < -z_low
+  }
   d$pct_above_reference <- NA_real_
   for (i in which(is.finite(d$reference_cut))) {
     s <- d$sample_id[i]
@@ -718,14 +735,15 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
   peers <- !d$sample_id %in% controls & is.finite(d$pct_above_reference)
   med <- vapply(split(d$pct_above_reference[peers], key[peers]), stats::median, numeric(1))
   d$cohort_median_pct <- round(as.numeric(med[key]), 3)
-  d$not_measurable <- d$cut_source %in% no_min_sources & is.finite(d$cohort_median_pct) &
+  d$not_measurable <- (d$cut_source %in% no_min_sources | d$cut_low_outlier) &
+    is.finite(d$cohort_median_pct) &
     d$cohort_median_pct >= min_cohort_pct & is.finite(d$pct_above_reference) &
     d$pct_above_reference < d$cohort_median_pct / ratio & !d$sample_id %in% controls
   d$pct_above_cut <- round(d$pct_above_cut, 4)
   d$pct_above_reference <- round(d$pct_above_reference, 4)
   d$reference_cut <- round(d$reference_cut, 4)
-  d[, c("sample_id", "marker", "pct_above_cut", "cut_source", "reference_cut",
-        "pct_above_reference", "cohort_median_pct", "not_measurable")]
+  d[, c("sample_id", "marker", "pct_above_cut", "cut_source", "cut_low_outlier",
+        "reference_cut", "pct_above_reference", "cohort_median_pct", "not_measurable")]
 }
 
 #' The cells no definition describes, and whether they look like granulocytes
