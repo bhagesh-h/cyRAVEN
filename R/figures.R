@@ -1376,7 +1376,7 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
     facet_grid(sample_id ~ marker, scales = "free_x") +
     labs(title = "Gating QC, every applied threshold on its own distribution",
          subtitle = paste("dashed line = applied cut, labelled with its source;",
-                          "red = needs review (a quantile fallback; a tail gate too without --adaptive-gates).",
+                          "red = needs review (no density minimum: a tail gate or a quantile fallback).",
                           "One readable page per sample is in gating_qc/")) +
     theme_cyto(10, colors = colors) + theme(legend.position = "none",
                           strip.text.y = element_text(angle = 0, size = 8),

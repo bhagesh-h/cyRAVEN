@@ -173,8 +173,8 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
     d <- d0[is.finite(d0[[meas]]), , drop = FALSE]
     # A share above a cut no density supported (a fixed quantile) is the
     # quantile, not the sample: those rows are not tested as positivity.
-    if (identical(meas, "pct_positive") && "cut_needs_review" %in% names(d)) {
-      blind <- d$cut_needs_review %in% TRUE
+    if (identical(meas, "pct_positive") && "cut_source" %in% names(d)) {
+      blind <- d$cut_source %in% "quantile_fallback"
       if (any(blind))
         log_msg("  differential state: ", sum(blind), " pct_positive row(s) not tested ",
                 "because their cut was a fallback with no density support")

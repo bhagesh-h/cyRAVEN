@@ -648,6 +648,14 @@ cells:
 A member whose markers are not all in the panel is dropped and the rest still
 gate; with none left the population is UNAVAILABLE.
 
+CD56 is a continuum (CD56-dim NK cells grade into the CD56-negative cells), so
+it rarely shows a density minimum, and its cut comes from the tail rule above
+the negative peak. A tail cut is a convention, not a boundary in the data, and
+`thresholds_used.csv` flags it for review; it can sit above the CD56-dim NK
+cells. The `any_of` form above, which admits CD16<sup>+</sup> NK cells through
+CD16, and an FMO tube for CD56 declared in the sample sheet, are the two
+remedies.
+
 `parent:` names another population, and the population's own markers are then
 cut on that parent's events instead of across every CD45<sup>+</sup> cell, as a
 gating template derives each gate on its parent (Finak et al. 2014). A cut
