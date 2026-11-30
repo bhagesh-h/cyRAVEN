@@ -1291,6 +1291,11 @@ run_cyraven_impl <- function(opt) {
                            seed = opt$seed %||% 42L,
                            max_events = opt$uncertainty_max_events %||% 20000L,
                            lod_events = opt$lod_events %||% 20L,
+                           cores = {
+                             .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+                             if (is.na(.t) || .t < 1L)
+                               max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+                           },
                            loq_events = opt$loq_events %||% 50L),
       error = function(e) {
         log_msg("  WARNING uncertainty analysis failed: ", conditionMessage(e),

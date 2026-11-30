@@ -461,3 +461,23 @@ test_that("the scatter, singlet and viability gates enter the uncertainty budget
   expect_gte(full$per_population$u_pct_points, base$per_population$u_pct_points)
   expect_identical(full$per_population$n_terms_missing, 0L)
 })
+
+test_that("the gate-uncertainty driver gives the same numbers on one core or two", {
+  # S2. Samples run in parallel draw from streams seeded by sample and marker.
+  skip_on_os("windows")
+  withr::local_seed(12)
+  mk <- function(sid, shift) {
+    n <- 3000L
+    x <- c(stats::rnorm(n * 0.7, 0, 0.4), stats::rnorm(n * 0.3, 3 + shift, 0.4))
+    list(P = list(tmat = cbind(CD3 = x), thresholds = c(CD3 = 1.5),
+                  details = list(CD3 = list(source = "valley"))),
+         g = list(masks = list(cd45_pos = rep(TRUE, n))))
+  }
+  a <- mk("s1", 0); b <- mk("s2", 0.3)
+  pops <- list(s1 = a$P, s2 = b$P); gates <- list(s1 = a$g, s2 = b$g)
+  spec <- list(`T cells` = list(CD3 = "above"))
+  one <- run_gate_uncertainty(pops, gates, list(), c(s1 = "p", s2 = "p"), spec, B = 30L, cores = 1L)
+  two <- run_gate_uncertainty(pops, gates, list(), c(s1 = "p", s2 = "p"), spec, B = 30L, cores = 2L)
+  expect_identical(one$thresholds, two$thresholds)
+  expect_identical(one$frequencies, two$frequencies)
+})

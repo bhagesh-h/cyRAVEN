@@ -516,11 +516,13 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
 #' @param lod_events events below which a population is not called detected
 #' @param loq_events events below which a population is detected but not
 #'   quantified
+#' @param cores samples processed at once (forked workers, Unix only). The
+#'   numbers do not depend on it. Default 1L.
 #' @return list(thresholds, frequencies, budget), each a data.frame or NULL
 #' @export
 run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
                                  B = 100L, seed = 42L, max_events = 20000L,
-                                 lod_events = 20L, loq_events = 50L) {
+                                 lod_events = 20L, loq_events = 50L, cores = 1L) {
   # Each (sample, marker) draws from its own stream, keyed on the two names, so a
   # threshold's uncertainty does not depend on how many markers happened to be
   # processed before it. Reordering a panel must not change a published number.
@@ -536,12 +538,16 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
     else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
   }, add = TRUE)
 
-  trows <- list(); frows <- list(); brows <- list()
   grid <- valley_setting_grid()
 
-  for (s in names(pops)) {
+  # ONE SAMPLE AT A TIME, ON AS MANY CORES AS ALLOWED. Every draw comes from a
+  # stream seeded by its sample and marker (seed_for()), so neither the order
+  # nor the number of workers can change a number.
+  one_sample <- function(s) {
+    trows <- list(); frows <- list(); brows <- list()
+    done <- function() list(t = trows, f = frows, b = brows)
     P <- pops[[s]]; g <- gates[[s]]
-    if (is.null(P$tmat) || is.null(g)) next
+    if (is.null(P$tmat) || is.null(g)) return(done())
     parent <- g$masks$cd45_pos
     thr <- P$thresholds
     u <- setNames(rep(NA_real_, length(thr)), names(thr))
@@ -616,7 +622,7 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
       cd45_u = cd45_u, lod_events = lod_events, loq_events = loq_events,
       scoped = P$scoped, scoped_u = scoped_u, gate_terms = pg$terms),
       error = function(e) NULL)
-    if (is.null(fu)) next
+    if (is.null(fu)) return(done())
 
     pp <- fu$per_population
     pp$sample_id <- s
@@ -627,7 +633,19 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
       bb <- fu$budget; bb$sample_id <- s
       brows[[length(brows) + 1L]] <- bb
     }
+    done()
   }
+  cores <- max(1L, as.integer(cores %||% 1L))
+  res <- if (cores > 1L && .Platform$OS.type == "unix" && length(pops) > 1L)
+    parallel::mclapply(names(pops), one_sample, mc.cores = min(cores, length(pops)),
+                       mc.preschedule = FALSE)
+  else lapply(names(pops), one_sample)
+  bad <- vapply(res, inherits, logical(1), "try-error")
+  if (any(bad)) stop("gate uncertainty failed for ", sum(bad), " sample(s): ",
+                     as.character(res[bad][[1]]))
+  trows <- unlist(lapply(res, `[[`, "t"), recursive = FALSE)
+  frows <- unlist(lapply(res, `[[`, "f"), recursive = FALSE)
+  brows <- unlist(lapply(res, `[[`, "b"), recursive = FALSE)
 
   list(thresholds  = if (length(trows)) do.call(rbind, trows) else NULL,
        frequencies = if (length(frows)) do.call(rbind, frows) else NULL,
