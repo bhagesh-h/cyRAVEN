@@ -789,3 +789,123 @@ expected_positive_markers <- function(spec) {
   })
   out[vapply(out, length, integer(1)) > 0L]
 }
+
+#' Differential state by a moderated linear model (limma), beside the rank test
+#'
+#' WHY. At three samples per group the smallest exact rank-sum p is 0.10, so
+#' no marker-state row can be significant whatever the effect. diffcyt-DS-limma
+#' (Weber et al. 2019) instead fits one linear model per population x marker on
+#' the per-sample values and moderates each variance towards the others
+#' (empirical Bayes; Smyth 2004), which is possible here because there are many
+#' population x marker features to borrow from. With a donor block the
+#' within-donor correlation is estimated (`duplicateCorrelation`) and used.
+#'
+#' Two multiplicity adjustments are written: BH over every row of a comparison
+#' (`p_adj_BH`), and the two-stage Benjamini-Bogomolov procedure (`p_adj_BB`):
+#' populations are selected by BH on their Simes p, then markers are adjusted
+#' by BH within each selected population at the level q R / F (R of F
+#' populations selected); rows of populations not selected are NA.
+#'
+#' Opt-in (`--state-test limma`): the rank test stays the primary result until
+#' both cohorts have been compared. A population's defining markers are left
+#' out (as [stats_marker_state()] does when given the specification).
+#'
+#' @param mfi population_marker_mfi table.
+#' @param group_of named vector, sample id to group.
+#' @param reference reference group.
+#' @param measure the per-sample value modelled. Default `"median_asinh"`.
+#' @param min_cells per-sample floor on the population's cell count.
+#' @param spec resolved specification, or NULL.
+#' @param block named vector, sample id to donor, or NULL.
+#' @return data.frame, or NULL.
+#' @keywords internal
+stats_marker_state_limma <- function(mfi, group_of, reference = NULL,
+                                     measure = "median_asinh", min_cells = 20L,
+                                     spec = NULL, block = NULL) {
+  if (!requireNamespace("limma", quietly = TRUE))
+    stop("--state-test limma needs the Bioconductor package limma", call. = FALSE)
+  d <- qc_pass_rows(mfi)
+  if (is.null(d) || !nrow(d) || !measure %in% names(d)) return(NULL)
+  d <- d[is.finite(d$n_cells) & d$n_cells >= min_cells & is.finite(d[[measure]]), , drop = FALSE]
+  if (!is.null(spec) && length(spec)) {
+    defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                               any_of_markers(dd[["any_of"]]))))
+    is_def <- mapply(function(pp, mk) mk %in% (defm[[pp]] %||% character(0)),
+                     as.character(d$population), as.character(d$marker))
+    d <- d[!is_def, , drop = FALSE]
+  }
+  d$group <- unname(group_of[d$sample_id])
+  d <- d[!is.na(d$group), , drop = FALSE]
+  if (!nrow(d)) return(NULL)
+  d$feature <- paste(d$population, d$marker, sep = "\r")
+  sids <- sort(unique(d$sample_id))
+  Y <- matrix(NA_real_, length(unique(d$feature)), length(sids),
+              dimnames = list(sort(unique(d$feature)), sids))
+  Y[cbind(match(d$feature, rownames(Y)), match(d$sample_id, sids))] <- d[[measure]]
+  grp <- as.character(group_of[sids])
+  if (length(unique(grp)) < 2L) return(NULL)
+  if (is.null(reference) || !reference %in% grp) reference <- sort(unique(grp))[1]
+  g <- stats::relevel(factor(grp), ref = reference)
+  design <- stats::model.matrix(~ g)
+  # features with at least two values in each group
+  ok <- apply(Y, 1, function(v) all(tapply(is.finite(v), g, sum) >= 2L))
+  Y <- Y[ok, , drop = FALSE]
+  if (!nrow(Y)) return(NULL)
+  corr <- NA_real_; donor <- NULL
+  if (!is.null(block)) {
+    donor <- as.character(block[sids])
+    if (anyNA(donor) || length(unique(donor)) == length(donor)) donor <- NULL
+  }
+  fit <- if (!is.null(donor)) {
+    dc <- limma::duplicateCorrelation(Y, design, block = donor)
+    corr <- dc$consensus.correlation
+    limma::lmFit(Y, design, block = donor, correlation = corr)
+  } else limma::lmFit(Y, design)
+  fit <- limma::eBayes(fit)
+  rows <- list()
+  for (j in seq(2L, ncol(design))) {
+    tt <- limma::topTable(fit, coef = j, number = Inf, sort.by = "none", adjust.method = "BH")
+    pm <- do.call(rbind, strsplit(rownames(tt), "\r", fixed = TRUE))
+    lev <- sub("^g", "", colnames(design)[j])
+    out <- data.frame(population = pm[, 1], marker = pm[, 2], measure = measure,
+                      reference_group = reference, comparison_group = lev,
+                      delta = round(tt$logFC, 4), t = round(tt$t, 4),
+                      p_value = tt$P.Value, p_adj_BH = tt$adj.P.Val,
+                      test = paste0("limma moderated t (empirical Bayes)",
+                                    if (!is.null(donor)) paste0(", donor block, correlation ",
+                                                                round(corr, 3)) else ""),
+                      stringsAsFactors = FALSE)
+    out$p_adj_BB <- benjamini_bogomolov(out$p_value, out$population)
+    rows[[length(rows) + 1L]] <- out
+  }
+  res <- do.call(rbind, rows)
+  res$significant_BH <- !is.na(res$p_adj_BH) & res$p_adj_BH < 0.05
+  res[order(res$comparison_group, res$p_value), , drop = FALSE]
+}
+
+#' Two-stage FDR over families: Benjamini and Bogomolov (2014)
+#'
+#' Each family's Simes p; BH over the families; within each of the R selected
+#' families of F, BH-adjusted p-values scaled by F / R (so comparing them with
+#' q is BH at q R / F). Rows of unselected families are NA.
+#' @param p p-values.
+#' @param family family label per p-value.
+#' @param q the level the families are selected at. Default 0.05.
+#' @return adjusted p-values, NA outside the selected families.
+#' @keywords internal
+benjamini_bogomolov <- function(p, family, q = 0.05) {
+  fams <- split(seq_along(p), family)
+  simes <- vapply(fams, function(i) {
+    v <- sort(p[i]); v <- v[is.finite(v)]
+    if (!length(v)) return(NA_real_)
+    min(1, min(v * length(v) / seq_along(v)))
+  }, numeric(1))
+  sel <- names(simes)[is.finite(simes) & stats::p.adjust(simes, "BH") <= q]
+  out <- rep(NA_real_, length(p))
+  R <- length(sel); Fn <- sum(is.finite(simes))
+  for (f in sel) {
+    i <- fams[[f]]
+    out[i] <- pmin(1, stats::p.adjust(p[i], "BH") * Fn / R)
+  }
+  out
+}

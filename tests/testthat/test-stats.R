@@ -396,3 +396,25 @@ test_that("edgeR offers a QL F test, TMM, a donor block and a parent offset", {
   expect_match(po$test[1], "parent-count offset")
   expect_gt(po$logFC[po$population == "C"], 0.5)
 })
+
+test_that("the limma marker-state test finds a planted shift that rank tests cannot at n = 3", {
+  # M5. Three samples per group: the exact rank-sum floor is 0.10, while the
+  # moderated t borrows variance across features.
+  skip_if_not_installed("limma")
+  withr::local_seed(2)
+  sids <- sprintf("s%d", 1:6); g <- setNames(rep(c("A", "B"), each = 3), sids)
+  feats <- expand.grid(population = sprintf("P%d", 1:8), marker = sprintf("M%d", 1:6),
+                       stringsAsFactors = FALSE)
+  mfi <- do.call(rbind, lapply(sids, function(s) data.frame(
+    sample_id = s, feats, n_cells = 500L, qc_status = "pass", is_control = FALSE,
+    median_asinh = stats::rnorm(nrow(feats), 2, 0.1) +
+      ifelse(g[[s]] == "B" & feats$population == "P1" & feats$marker == "M1", 1, 0))))
+  res <- stats_marker_state_limma(mfi, g, reference = "A")
+  hit <- res[res$population == "P1" & res$marker == "M1", ]
+  expect_true(hit$significant_BH)
+  expect_lt(hit$p_value, 0.01)
+  expect_true(is.finite(hit$p_adj_BB))
+  # two-stage adjustment: NA outside selected families
+  expect_true(all(is.na(benjamini_bogomolov(c(0.5, 0.6, 0.7), c("x", "x", "y")))))
+  expect_equal(benjamini_bogomolov(c(0.001, 0.5), c("x", "y"))[1], 0.002)
+})

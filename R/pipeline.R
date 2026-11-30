@@ -3172,6 +3172,18 @@ run_cyraven_impl <- function(opt) {
       ms <- if (group_tests)
         stats_marker_state(mfi, group_of, reference = opt$reference_group,
                            min_n = min_group_n, spec = spec) else NULL
+      if (group_tests && identical(tolower(opt$state_test %||% "rank"), "limma")) {
+        .blk <- if (!is.null(opt$paired_column) && !is.null(smap) &&
+                    all(c("sample_id", opt$paired_column) %in% names(smap)))
+          setNames(as.character(smap[[opt$paired_column]]), as.character(smap$sample_id)) else NULL
+        .ml <- stats_marker_state_limma(mfi, group_of, reference = opt$reference_group,
+                                        spec = spec, block = .blk)
+        if (!is.null(.ml)) {
+          write.csv(.ml, file.path(opt$outdir, "marker_state_stats_limma.csv"), row.names = FALSE)
+          log_msg("wrote marker_state_stats_limma.csv (", nrow(.ml), " moderated test(s); ",
+                  sum(.ml$significant_BH), " with BH p < 0.05; the rank test stays primary)")
+        }
+      }
       if (!is.null(ms)) {
         write.csv(ms, file.path(opt$outdir, "marker_state_stats.csv"), row.names = FALSE)
         log_msg("wrote marker_state_stats.csv (", nrow(ms), " tests; ",
