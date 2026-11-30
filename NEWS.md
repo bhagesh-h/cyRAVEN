@@ -163,6 +163,13 @@
   channel whose setting differs between samples, any control acquired at
   settings other than the samples', and files from more than one instrument;
   files that carry no setting are reported as unknown, not as consistent.
+- **Beads are not used as cell controls.** `scatter_core.csv` gives each file's
+  scatter-core area (the tightest ellipse holding a quarter of the events in
+  log10 FSC x SSC, by FAST-MCD concentration steps). A file more than ten
+  times tighter than the samples' median is flagged bead-like, and a bead-like
+  declared control is not used to set cuts unless `--allow-bead-controls`.
+  On the sepsis cohort the cells span -2.34 to -1.39 (log10 area), both
+  control tubes included.
 
 ## Faster runs, same numbers
 
