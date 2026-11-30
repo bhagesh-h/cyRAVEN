@@ -301,7 +301,7 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
   labels <- rep(NA_character_, nrow(tmat))
   for (nm in ord) labels[is.na(labels) & masks[[nm]]] <- nm
   labels[is.na(labels) & parent] <- catch_all_label()
-  if (length(unavailable))
+  if (length(unavailable) && !isTRUE(quiet))
     log_msg("  UNAVAILABLE populations: ", paste(names(unavailable), collapse = "; "))
   list(masks = masks, labels = labels, unavailable = unavailable)
 }
