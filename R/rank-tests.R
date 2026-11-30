@@ -190,3 +190,32 @@ kruskal_p <- function(x, g, min_group = 5L, max_n = 60L, B = 20000L, seed = 42L)
   list(statistic = H, p.value = (sum(sims >= obs - 1e-9 * abs(obs)) + 1) / (B + 1),
        method = "Kruskal-Wallis (permutation)")
 }
+
+#' Percentile bootstrap interval for Cliff's delta, stratified by group
+#'
+#' Each arm is resampled within itself, so every resample keeps both groups and
+#' their sizes, as the clinical associations do. Below `min_arm` values in
+#' either arm no interval is claimed: an arm of two has three distinct
+#' resamples. The draws come from a fixed local seed and leave the global RNG
+#' stream untouched.
+#'
+#' @param a,b the two groups' values (reference, comparison).
+#' @param B resamples. Default 2000L.
+#' @param min_arm fewest values per arm for an interval. Default 4L.
+#' @param seed seed for the local RNG stream. Default 42L.
+#' @return c(low, high), the 2.5th and 97.5th percentiles, or NAs.
+#' @keywords internal
+cliff_delta_ci <- function(a, b, B = 2000L, min_arm = 4L, seed = 42L) {
+  a <- a[is.finite(a)]; b <- b[is.finite(b)]
+  if (min(length(a), length(b)) < min_arm) return(c(NA_real_, NA_real_))
+  na <- length(a); nb <- length(b)
+  v <- without_spending_draws({
+    set.seed(seed)
+    vapply(seq_len(as.integer(B)), function(i) {
+      aa <- a[sample.int(na, na, replace = TRUE)]
+      bb <- b[sample.int(nb, nb, replace = TRUE)]
+      mean(outer(bb, aa, ">")) - mean(outer(bb, aa, "<"))
+    }, numeric(1))
+  })
+  unname(stats::quantile(v, c(0.025, 0.975)))
+}

@@ -110,6 +110,9 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
       # small n where a ratio of means is dominated by single outliers.
       cliff <- if (length(a) && length(b))
         mean(outer(b, a, ">")) - mean(outer(b, a, "<")) else NA_real_
+      # Its 95% interval, stratified by group: an effect at five per group
+      # without an interval is not interpretable.
+      ci_d <- cliff_delta_ci(a, b)
       rows[[length(rows) + 1L]] <- data.frame(
         population = pop, measure = meas$col,
         reference_group = reference, comparison_group = g,
@@ -119,6 +122,7 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
         sd_reference = stats::sd(a), sd_comparison = stats::sd(b),
         fold_change = if (median(a) > 0) median(b) / median(a) else NA_real_,
         cliffs_delta = round(cliff, 3),
+        cliffs_delta_ci_low = round(ci_d[1], 3), cliffs_delta_ci_high = round(ci_d[2], 3),
         test = "Wilcoxon rank-sum", p_value = p,
         p_omnibus_kruskal = p_omni,
         stringsAsFactors = FALSE)
@@ -682,8 +686,8 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
              ", so the ceiling of each panel is a "
            else " ",
            if (nrow(fl_by)) "property of the design rather than of the data. " else "",
-           "Every point is in group_comparison_stats.csv with its interval and ",
-           "its uncertainty columns."), if (ncomp > 1L) 10.4 else 7.8)) +
+           "Every point is in group_comparison_stats.csv with its 95% bootstrap ",
+           "interval on Cliff's delta and its uncertainty columns."), if (ncomp > 1L) 10.4 else 7.8)) +
     theme_cyto(9, colors = colors) +
     theme(legend.position = "right", legend.justification = "top",
           legend.direction = "vertical",

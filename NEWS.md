@@ -101,6 +101,12 @@
   bootstrap interval was gated on the total n, so a 2-against-14 split quoted
   an interval built from three distinct resamples of the small arm; it now
   needs four patients in each arm.
+- **Cliff's delta carries a 95% interval in every rank-test table.**
+  `group_comparison_stats.csv`, `functional_markers_stats.csv`,
+  `population_ratios_stats.csv` and `marker_state_stats.csv` gain
+  `cliffs_delta_ci_low` and `cliffs_delta_ci_high`, a percentile bootstrap
+  stratified by group (none below four values per group). The volcano caption,
+  which already promised an interval, is now true.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
