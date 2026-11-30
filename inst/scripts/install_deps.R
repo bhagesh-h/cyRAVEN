@@ -42,6 +42,15 @@ pkgs <- trimws(sub("\\(.*", "", pkgs))          # drop version constraints
 pkgs <- pkgs[nzchar(pkgs)]
 pkgs <- setdiff(pkgs, c("R", rownames(installed.packages(priority = "base"))))
 pkgs <- unique(pkgs)
+# PeacoQC is used only under --peacoqc and brings some 33 packages (about
+# 170 MB). CYRAVEN_SKIP_PEACOQC=1 leaves it out for a slim image; the default
+# image keeps it, because the validated runs use it. FlowSOM is NOT optional in
+# effect: without it the clustering falls back to the built-in SOM and the
+# cluster tables change, so it is always installed.
+if (identical(Sys.getenv("CYRAVEN_SKIP_PEACOQC"), "1")) {
+  pkgs <- setdiff(pkgs, "PeacoQC")
+  message("CYRAVEN_SKIP_PEACOQC=1: PeacoQC not installed (--peacoqc will be unavailable)")
+}
 
 if (!requireNamespace("BiocManager", quietly = TRUE))
   install.packages("BiocManager", repos = "https://cloud.r-project.org")
