@@ -10,7 +10,11 @@ stats_edger_abundance(
   reference = NULL,
   min_cells = 3L,
   min_samples = NULL,
-  min_n = 3L
+  min_n = 3L,
+  test = c("lrt", "ql"),
+  norm = c("none", "TMM"),
+  block = NULL,
+  offset_counts = NULL
 )
 }
 \arguments{
@@ -25,6 +29,18 @@ labels), and optionally \code{is_control}/\code{qc_status}.}
 \code{min_cells} cells in at least \code{min_samples} samples (default half of them).}
 
 \item{min_n}{fewest samples per group for a group to be tested.}
+
+\item{test}{\code{"lrt"} (glmFit + glmLRT, as diffcyt-DA-edgeR) or \code{"ql"}
+(glmQLFit + glmQLFTest, which carries the uncertainty of the dispersion
+estimate and is the edgeR authors' recommendation at small n).}
+
+\item{norm}{\code{"none"} (library size = column sums) or \code{"TMM"}.}
+
+\item{block}{named vector, sample id to donor, or NULL; when given the design is
+\code{~ donor + group}.}
+
+\item{offset_counts}{matrix, population x sample, of each count's denominator,
+or NULL; used as the model's offset.}
 }
 \value{
 data.frame, one row per population and comparison, or NULL.
