@@ -94,7 +94,20 @@ plan_subsample <- function(n_per_sample, cap = 20000L, equalise = TRUE,
     # -- 35 demo samples at explore's default 6,000 cells each against its
     # 150,000 cap -- every lookup failed and explore mode stopped with
     # "subscript out of bounds".
-    take <- pmax(floor(take * total_cap / sum(take)), 1L)
+    # WATER-FILLING, not proportional scaling. Scaling every sample by the same
+    # factor also cut the samples below the equalising level, so a sample with
+    # fewer cells than the others got proportionally fewer than the new level
+    # (14,058 CD45+ cells -> 4,957 embedded while the rest got 7,052). The level L
+    # is the largest with sum(min(take, L)) <= total_cap; every sample takes
+    # min(its share, L), so equal numbers stay equal and smaller ones are kept.
+    lv <- sort(unique(c(0, take)))
+    tot <- vapply(lv, function(L) sum(pmin(take, L)), numeric(1))
+    k <- max(which(tot <= total_cap))
+    L <- if (k < length(lv)) {
+      rest <- take > lv[k]
+      lv[k] + floor((total_cap - tot[k]) / sum(rest))
+    } else lv[k]
+    take <- pmax(pmin(take, L), 1L)
     message("[subsample] total cap ", total_cap, " applied -> at most ",
             max(take), " cells/sample")
   }

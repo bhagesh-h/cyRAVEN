@@ -159,6 +159,14 @@
   already one of the translation map's English terms, in any case, passes
   without a warning; other unmapped values are reported as "not in the
   translation map, passed through unchanged".
+- **`--export-cell-labels`.** Writes `cell_labels.csv.gz`: every CD45+ event with
+  its number in the FCS file, its exclusive label and a 0/1 column per
+  population, without embedding it.
+- **Equal sampling under the total cap.** When the embedding's total cap
+  applied, every sample was scaled by the same factor, so a sample below the
+  equalising level lost cells too (14,058 CD45+ cells -> 4,957 embedded while
+  the others got 7,052). The cap now fills to a common level: every sample
+  takes the smaller of its cells and that level.
 
 ## New options and methods
 
