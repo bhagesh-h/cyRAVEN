@@ -1573,7 +1573,8 @@ run_cyraven_impl <- function(opt) {
                       n_neighbors = opt$n_neighbors, min_dist = opt$min_dist,
                       n_threads = if (opt$threads > 0) opt$threads else NULL,
                       seed = opt$seed,
-                      ret_model = !is.null(opt$save_umap_model))
+                      ret_model = !is.null(opt$save_umap_model),
+                      fast = isTRUE(opt$umap_fast))
     if (!is.null(opt$save_umap_model) && !is.null(emb$model) &&
         TRUE) {
       # One model per panel when there is more than one: populations scored under

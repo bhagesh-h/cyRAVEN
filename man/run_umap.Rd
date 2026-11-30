@@ -13,7 +13,8 @@ run_umap(
   n_epochs = 200L,
   seed = 42L,
   n_threads = max(1L, parallel::detectCores() - 1L),
-  ret_model = FALSE
+  ret_model = FALSE,
+  fast = FALSE
 )
 }
 \arguments{
@@ -48,6 +49,9 @@ sit elsewhere on the page.
 CONSEQUENCE FOR --save-umap-model: adding that flag to a finished analysis
 re-draws the UMAP. Decide to persist the model at the START of a study, not
 after the figures have been circulated.}
+
+\item{fast}{run the SGD on \code{n_threads} with \code{batch = TRUE}: faster and
+reproducible with a seed, but not the default layout (\code{--umap-fast}).}
 }
 \value{
 list(coords = 2-column matrix, params = list of settings used)

@@ -406,7 +406,8 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
          "--explore-neighbors and --explore-min-dist; separate from the declared run's")
     emb <- run_umap(M, seed = seed, scale_method = umap_scale_method(opt),
                     n_neighbors = .nn, min_dist = .md,
-                    n_threads = max(1L, opt$threads %||% 1L))
+                    n_threads = max(1L, opt$threads %||% 1L),
+                    fast = isTRUE(opt$umap_fast))
     # run_umap() returns $coords, not $layout. Assigning NULL to a data.frame
     # column is a silent no-op, so getting this wrong loses the columns without
     # an error until something later selects them.
