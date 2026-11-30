@@ -32,15 +32,19 @@ labels), and optionally \code{is_control}/\code{qc_status}.}
 
 \item{test}{\code{"lrt"} (glmFit + glmLRT, as diffcyt-DA-edgeR) or \code{"ql"}
 (glmQLFit + glmQLFTest, which carries the uncertainty of the dispersion
-estimate and is the edgeR authors' recommendation at small n).}
+estimate and is the edgeR authors' recommendation at small n; Lund et al.
+2012, Chen, Lun and Smyth 2016).}
 
-\item{norm}{\code{"none"} (library size = column sums) or \code{"TMM"}.}
+\item{norm}{\code{"none"} (library size = column sums, the diffcyt default) or
+\code{"TMM"} (edgeR::calcNormFactors), which one expanding population cannot move.}
 
-\item{block}{named vector, sample id to donor, or NULL; when given the design is
-\code{~ donor + group}.}
+\item{block}{named vector, sample id to donor, or NULL. When given, the
+design is \code{~ donor + group}, so repeated samples of one donor are compared
+within that donor.}
 
-\item{offset_counts}{matrix, population x sample, of each count's denominator,
-or NULL; used as the model's offset.}
+\item{offset_counts}{matrix, population x sample, of each count's
+denominator (a parent population's count), or NULL. Used as the model's
+offset, so each population is tested as a share of its parent.}
 }
 \value{
 data.frame, one row per population and comparison, or NULL.

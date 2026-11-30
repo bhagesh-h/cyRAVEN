@@ -53,7 +53,7 @@ abundance_measure <- function(freq, prefer = c("auto", "absolute", "frequency"))
 #' [rank_sum_p()]), so it behaves sensibly at n = 6. Kruskal-Wallis is its
 #' multi-group extension; its p-value comes from rank permutations when any
 #' group has fewer than five donors, where the chi-squared approximation is
-#' conservative, and from the chi-squared otherwise ([kruskal_p()]). It is read
+#' conservative, and from the chi-squared otherwise (`kruskal_p()`). It is read
 #' as an omnibus screen before the pairwise columns.
 #'
 #' WHY BOTH RAW AND ADJUSTED p: testing 12 populations x 2 groups is 24 tests, at

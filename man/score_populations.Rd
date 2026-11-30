@@ -11,7 +11,8 @@ score_populations(
   spec = default_population_spec(),
   hi_thr = NULL,
   quiet = FALSE,
-  scoped = NULL
+  scoped = NULL,
+  ambiguous = getOption("cyraven.ambiguous_label", FALSE)
 )
 }
 \arguments{
@@ -41,6 +42,11 @@ sample; callers that score in a loop pass TRUE.}
 \code{\link[=derive_scoped_cuts]{derive_scoped_cuts()}}, or NULL. Used for every marker the specification's
 \code{cut_scope} attribute (see \code{\link[=resolve_population_parents]{resolve_population_parents()}}) places within a
 parent; without it those markers fall back to the CD45+ cut.}
+
+\item{ambiguous}{Give cells that match two definitions, neither nested in
+the other, the label "Several definitions" instead of the one with more
+conditions. Default \code{getOption("cyraven.ambiguous_label", FALSE)}, which
+\code{--ambiguous-label} sets.}
 }
 \value{
 list(masks, labels, unavailable)
