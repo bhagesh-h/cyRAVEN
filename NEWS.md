@@ -216,8 +216,7 @@
 
 ## Faster runs, same numbers
 
-- The gate-uncertainty bootstrap runs one sample per core (`--threads`), and
-  the per-sample gating QC pages and per-marker UMAPs are drawn in parallel.
+- The gate-uncertainty bootstrap runs one sample per core (`--threads`).
   Every draw is seeded by sample and marker, so the tables do not change.
 - The gating QC densities are drawn unstacked (each panel holds one sample),
   which was most of that figure's time; LISI finds each cell's neighbours once
