@@ -691,3 +691,35 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
   d$pct_above_cut <- round(d$pct_above_cut, 4)
   d
 }
+
+#' The cells no definition describes, and whether they look like granulocytes
+#'
+#' A PBMC preparation from a septic patient carries low-density granulocytes;
+#' a specification without a granulocyte definition leaves them in the
+#' remainder ("Other CD45+") or lets them into a definition that does not
+#' exclude them, and they stay in the CD45+ denominator of every percentage.
+#' Per sample: the remainder's share of CD45+ cells and its median log10 SSC-A
+#' beside the labelled cells'.
+#' @param pops per-sample scoring results (labels).
+#' @param gates per-sample gate objects (scatter values, CD45+ mask).
+#' @return data.frame, or NULL.
+#' @keywords internal
+unlabelled_cells_table <- function(pops, gates) {
+  rows <- lapply(names(pops), function(s) {
+    lab <- pops[[s]]$scored$labels; g <- gates[[s]]
+    m <- g$masks$cd45_pos; ssc <- g$scatter_gate$ssc_log10
+    if (is.null(lab) || is.null(m) || is.null(ssc) || length(lab) != length(m)) return(NULL)
+    rest <- m & lab %in% catch_all_label(); named <- m & !is.na(lab) & !rest
+    data.frame(sample_id = s, pct_unlabelled = 100 * sum(rest) / max(1L, sum(m)),
+               median_log10_ssc_unlabelled = if (sum(rest)) stats::median(ssc[rest]) else NA_real_,
+               median_log10_ssc_labelled = if (sum(named)) stats::median(ssc[named]) else NA_real_,
+               stringsAsFactors = FALSE)
+  })
+  d <- do.call(rbind, rows[!vapply(rows, is.null, logical(1))])
+  if (is.null(d)) return(NULL)
+  d$ssc_ratio <- 10^(d$median_log10_ssc_unlabelled - d$median_log10_ssc_labelled)
+  d[, c("pct_unlabelled", "median_log10_ssc_unlabelled", "median_log10_ssc_labelled", "ssc_ratio")] <-
+    lapply(d[, c("pct_unlabelled", "median_log10_ssc_unlabelled", "median_log10_ssc_labelled", "ssc_ratio")],
+           round, 3)
+  d
+}
