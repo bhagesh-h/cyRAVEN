@@ -1970,8 +1970,10 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
 #' Draw independent figure pages on several cores
 #'
 #' `lapply()` over pages that share nothing, forked over
-#' `getOption("cyraven.figure_cores", 1L)` workers on Unix (the pipeline sets it
-#' from `--threads`), serially otherwise. Each page is the same file either way.
+#' `getOption("cyraven.figure_cores", 1L)` workers on Unix, serially otherwise.
+#' The pipeline leaves it at 1: forked children deadlocked on a font lock once
+#' the parent had drawn with cairo, so forking is safe only in a process that
+#' has not drawn yet. Each page is the same file either way.
 #' @param X pages.
 #' @param FUN function drawing one page.
 #' @return the list of FUN's results, in the order of X.

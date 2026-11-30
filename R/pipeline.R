@@ -142,13 +142,9 @@ run_cyraven_impl <- function(opt) {
             status = if (.finished_ok) "completed" else "failed",
             started = .run_started), silent = TRUE)
   }, add = TRUE)
-  # Independent figure pages (per-sample gating QC, per-marker UMAPs) are drawn
-  # on --threads workers; see figure_lapply(). Restored on the way out.
-  .fig_opt <- options(cyraven.figure_cores = {
-    .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
-    if (is.na(.t) || .t < 1L) max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
-  })
-  on.exit(options(.fig_opt), add = TRUE)
+  # Figure pages are drawn serially. Forked workers deadlocked once the main
+  # process had drawn with cairo (fontconfig holds locks across the fork); see
+  # figure_lapply(), which forks only when cyraven.figure_cores is set above 1.
   .amb_opt <- options(cyraven.ambiguous_label = isTRUE(opt$ambiguous_label))
   on.exit(options(.amb_opt), add = TRUE)
 
