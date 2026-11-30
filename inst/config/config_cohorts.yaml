@@ -2,8 +2,8 @@
 #
 # This file pairs with a sample sheet: one CSV with a row per FCS file, carrying
 # what each file is, whose it is and which group and batch it belongs to. The
-# two together specify a run completely. See "Inputs: the sample sheet and the
-# config" in the Get started article, and
+# two together specify a run completely. See "Sample sheet" and "Config" in
+# the Inputs and options article, and
 # system.file("examples", "analysis_template.yaml", package = "cyRAVEN") for an
 # annotated skeleton of every section this file may contain.
 #
