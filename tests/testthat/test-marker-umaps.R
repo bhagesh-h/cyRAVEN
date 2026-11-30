@@ -117,3 +117,14 @@ test_that("the split figure is wider than the pooled one, one panel per level", 
   w_split  <- png_width(file.path(out, "umap_CD3_by_timepoint.png"))
   expect_gt(w_split, w_pooled)
 })
+
+test_that("--umap-fast is reproducible with a seed on several threads", {
+  # U1.
+  withr::local_seed(3)
+  m <- cbind(a = c(stats::rnorm(400), stats::rnorm(400, 4)), b = stats::rnorm(800),
+             c = stats::rnorm(800))
+  r1 <- run_umap(m, n_threads = 2L, seed = 7L, fast = TRUE)
+  r2 <- run_umap(m, n_threads = 2L, seed = 7L, fast = TRUE)
+  expect_identical(r1$coords, r2$coords)
+  expect_true(r1$params$fast)
+})

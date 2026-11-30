@@ -128,6 +128,19 @@
   scale with its transformation declared; and the gating QC's red as a
   quantile fallback, or a tail gate without `--adaptive-gates`.
 
+## Faster runs, same numbers
+
+- The gate-uncertainty bootstrap runs one sample per core (`--threads`), and
+  the per-sample gating QC pages and per-marker UMAPs are drawn in parallel.
+  Every draw is seeded by sample and marker, so the tables do not change.
+- The gating QC densities are drawn unstacked (each panel holds one sample),
+  which was most of that figure's time; LISI finds each cell's neighbours once
+  for the observed labels and the 20 permutations; the rare-cell density
+  weights compute only the distances they use.
+- `--umap-fast` (opt-in) runs the UMAP's optimisation on every thread with
+  uwot's `batch = TRUE`: about 2.5x faster, reproducible with a seed, but a
+  different layout from the default. Gate-based numbers are unaffected.
+
 ## Four fixes found while documenting every feature on the sepsis cohort
 
 - **Batch drift no longer tests sample attributes as markers.**

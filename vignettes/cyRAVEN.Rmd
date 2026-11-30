@@ -1814,7 +1814,8 @@ has already applied that marker.
 | `--min-dist` | 0.3 | UMAP minimum distance. Smaller values pack clusters more tightly |
 | `--save-umap-model` | none | Persist the trained model so a later batch can be projected into the same embedding |
 | `--umap-model` | none | Project into a saved model instead of embedding fresh. Right for more of the same kind of sample, wrong for a new panel or cell type |
-| `--threads` | 0, meaning all cores | UMAP threads |
+| `--threads` | 0, meaning all cores | Threads for the UMAP, the gate-uncertainty bootstrap and the per-sample figure pages; no number depends on it |
+| `--umap-fast` | off | The UMAP's optimisation on every thread (uwot `batch = TRUE`): about 2.5x faster, reproducible with a seed, different coordinates from the default |
 
 #### 3.7 Clustering and learned gates
 
