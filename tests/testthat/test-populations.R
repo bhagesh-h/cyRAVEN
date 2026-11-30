@@ -37,3 +37,23 @@ test_that("a quiet re-score does not repeat the unavailable-populations line", {
   expect_silent(score_populations(tm, c(CD3 = 1), rep(TRUE, 3), spec, quiet = TRUE))
   expect_message(score_populations(tm, c(CD3 = 1), rep(TRUE, 3), spec), "UNAVAILABLE")
 })
+
+test_that("non-nested definitions that share cells are counted, and can be labelled ambiguous", {
+  # X3. NK (CD3- CD56+) and NCM (CD3- CD14- CD16+) are not nested; a CD56+
+  # CD16+ cell matches both. T cells and CD4 T cells are nested.
+  tm <- cbind(CD3 = c(0, 0, 5, 5), CD56 = c(5, 0, 0, 0), CD14 = 0, CD16 = c(5, 5, 0, 0),
+              CD4 = c(0, 0, 5, 0))
+  thr <- c(CD3 = 1, CD56 = 1, CD14 = 1, CD16 = 1, CD4 = 1)
+  spec <- resolve_population_parents(list(
+    `NK cells` = list(CD3 = "below", CD56 = "above"),
+    `Non-classical monocytes` = list(CD3 = "below", CD14 = "below", CD16 = "above"),
+    `T cells` = list(CD3 = "above"), `CD4 T cells` = list(CD3 = "above", CD4 = "above")))
+  sc <- score_populations(tm, thr, rep(TRUE, 4), spec, quiet = TRUE)
+  expect_identical(nrow(sc$overlaps), 1L)
+  expect_setequal(c(sc$overlaps$definition_a, sc$overlaps$definition_b),
+                  c("NK cells", "Non-classical monocytes"))
+  expect_identical(sc$labels[1], "Non-classical monocytes")      # more conditions wins
+  sa <- score_populations(tm, thr, rep(TRUE, 4), spec, quiet = TRUE, ambiguous = TRUE)
+  expect_identical(sa$labels[1], "Several definitions")
+  expect_identical(sa$labels[3], "CD4 T cells")                   # nested: unchanged
+})

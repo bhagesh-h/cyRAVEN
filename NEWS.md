@@ -137,6 +137,12 @@
   above the cut and the cohort median. Where a cut had no density minimum and
   the share is under a tenth of the median, the populations that marker
   defines are reported unavailable in that sample, with the reason.
+- **Overlapping definitions are named.** When two definitions, neither nested
+  in the other, match the same cells (NK cells and a non-classical monocyte
+  definition without HLA-DR, for example), the exclusive label went silently to
+  the one with more conditions. `definition_overlaps.csv` now counts every such
+  pair per sample, the log names pairs above 1% of CD45+, and
+  `--ambiguous-label` gives those cells the label "Several definitions".
 
 ## New options and methods
 
