@@ -289,6 +289,8 @@ report_figure_note <- function(file) {
     "threshold_drift.png" = "Whether the thresholds themselves differ by group, which would make a difference definitional.",
     "batch_diagnostic.png" = "Whether the embedding separates by acquisition batch.",
     "populations_by_batch.png" = "Whether the reported population frequencies step with acquisition batch.",
+    "sample_ordination.png" = "Whole samples relative to one another: PCA of each sample's CLR population composition and of its marker medians, coloured by group and shaped by batch. Descriptive; an outlier sample or a separating batch shows here first.",
+    "sample_ordination.csv" = "The coordinates behind sample_ordination.png, with the variance each component explains.",
     "total_counts_qc.png" = "The externally supplied total cell counts per sample, on a log scale.",
     "explore_cluster_identity.png" = "Each unsupervised cluster against the declared population it best matches, scored by F1; undescribed clusters are gaps in the specification.",
     "explore_umap_clusters.png" = "The explore embedding coloured by unsupervised cluster.",
@@ -1776,7 +1778,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
       # whether the REPORTED NUMBERS step with batch, rather than whether the
       # embedding separates by it.
       figures = c("threshold_drift.png", "batch_diagnostic.png",
-                  "populations_by_batch.png"),
+                  "populations_by_batch.png", "sample_ordination.png"),
       tables = c("threshold_drift_stats.csv", "confounding_diagnostics.csv",
                  "batch_group_confounding.csv", "batch_mixing_stats.csv",
                  "marker_batch_drift.csv")),
