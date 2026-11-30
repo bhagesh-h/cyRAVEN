@@ -3585,6 +3585,28 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- agreement with manual gating -----------------------------------------
+  if (!is.null(opt$manual_frequencies) && !is.null(freq)) {
+    .ext_ok("agreement with manual gating", {
+      .man <- read_manual_frequencies(opt$manual_frequencies, opt$manual_map)
+      .ag <- manual_agreement(qc_pass_rows(freq), .man)
+      if (!is.null(.ag$populations)) {
+        write.csv(.ag$populations, file.path(opt$outdir, "manual_agreement.csv"), row.names = FALSE)
+        write.csv(.ag$samples, file.path(opt$outdir, "manual_agreement_samples.csv"),
+                  row.names = FALSE)
+        log_msg("wrote manual_agreement.csv (", nrow(.ag$populations), " population(s); ",
+                "median absolute error ", signif(stats::median(.ag$populations$median_abs_error), 3),
+                " points)")
+      }
+      if (nrow(.ag$unmatched)) {
+        write.csv(.ag$unmatched, file.path(opt$outdir, "manual_agreement_unmatched.csv"),
+                  row.names = FALSE)
+        log_msg("  NOTE ", nrow(.ag$unmatched), " manual population(s) not compared; ",
+                "see manual_agreement_unmatched.csv")
+      }
+    })
+  }
+
   # ---- samples relative to one another (descriptive) -------------------------
   .ext_ok("sample ordination", {
     .clr <- tryCatch(clr_frequencies(qc_pass_rows(exclusive_label_frequencies(

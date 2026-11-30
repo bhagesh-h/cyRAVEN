@@ -152,6 +152,12 @@
   and shaped by batch (Nowicka et al. 2017): an outlier sample or a batch that
   separates the cohort shows before any test is read. Coordinates in
   `sample_ordination.csv`; descriptive only.
+- **`--manual-frequencies` (with `--manual-map`).** Compares the run's
+  percentages with manual gating as a step of the run: per population the
+  bias, median absolute error, Bland-Altman limits of agreement and Lin's
+  concordance (`manual_agreement.csv`), per sample the largest deviation, and
+  every manual population that could not be compared with the reason (a parent
+  other than CD45+, or no mapping). Names are mapped explicitly, never guessed.
 
 ## Faster runs, same numbers
 
