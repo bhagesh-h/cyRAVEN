@@ -142,6 +142,13 @@ run_cyraven_impl <- function(opt) {
             status = if (.finished_ok) "completed" else "failed",
             started = .run_started), silent = TRUE)
   }, add = TRUE)
+  # Independent figure pages (per-sample gating QC, per-marker UMAPs) are drawn
+  # on --threads workers; see figure_lapply(). Restored on the way out.
+  .fig_opt <- options(cyraven.figure_cores = {
+    .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+    if (is.na(.t) || .t < 1L) max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+  })
+  on.exit(options(.fig_opt), add = TRUE)
 
   cfg <- if (!is.null(opt$config)) yaml::read_yaml(opt$config) else list()
   # Asked-for methods that cannot run stop the run here, before any file is

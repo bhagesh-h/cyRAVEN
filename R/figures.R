@@ -983,7 +983,8 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
             strip.background = element_rect(fill = colors$grid_major,
                                             colour = NA))
   }
-  for (m in markers) {
+  written <- c(written, unlist(figure_lapply(markers, function(m) {
+    written <- character(0)
     msafe <- gsub("[^A-Za-z0-9]+", "_", m)
     # THE POOLED PANEL IS ALWAYS WRITTEN. Splitting answers "does this marker sit
     # differently between categories"; pooling answers "where is this marker at
@@ -1010,7 +1011,8 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
                   dpi = dpi, limitsize = FALSE)
       written <- c(written, f2)
     }
-  }
+    written
+  }), use.names = FALSE))
   log_msg("  [fig] ", basename(outdir), "/: ", length(markers),
           " marker(s) pooled",
           if (length(cats))
@@ -1395,7 +1397,7 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
     page_dir <- file.path(dirname(outfile), sub("\\.png$", "", basename(outfile)))
     dir.create(page_dir, showWarnings = FALSE, recursive = TRUE)
     ncol <- min(5L, nmk); nrow <- ceiling(nmk / ncol)
-    for (sid in unique(d$sample_id)) {
+    invisible(figure_lapply(unique(d$sample_id), function(sid) {
       dd <- d[d$sample_id == sid, , drop = FALSE]
       ll <- lab[lab$sample_id == sid, , drop = FALSE]
       ll$tag <- sprintf("%s\n%.2f", ll$tag, ll$threshold)
@@ -1407,7 +1409,8 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
                                                 strip.text = element_text(face = "bold"))
       safe_ggsave(file.path(page_dir, paste0(split_dir_name(sid), ".png")), plot = pg,
                   width = 3 * ncol, height = 2.3 * nrow + 0.8, dpi = dpi)
-    }
+      NULL
+    }))
     log_msg("[fig] wrote ", length(unique(d$sample_id)), " per-sample page(s) in ",
             basename(page_dir), "/")
   }
@@ -1962,3 +1965,24 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
 }
 
 # =============================================================================
+
+
+#' Draw independent figure pages on several cores
+#'
+#' `lapply()` over pages that share nothing, forked over
+#' `getOption("cyraven.figure_cores", 1L)` workers on Unix (the pipeline sets it
+#' from `--threads`), serially otherwise. Each page is the same file either way.
+#' @param X pages.
+#' @param FUN function drawing one page.
+#' @return the list of FUN's results, in the order of X.
+#' @keywords internal
+figure_lapply <- function(X, FUN) {
+  cores <- suppressWarnings(as.integer(getOption("cyraven.figure_cores", 1L)))
+  if (is.na(cores) || cores < 2L || length(X) < 2L || .Platform$OS.type != "unix")
+    return(lapply(X, FUN))
+  res <- parallel::mclapply(X, FUN, mc.cores = min(cores, length(X)),
+                            mc.preschedule = FALSE)
+  bad <- vapply(res, inherits, logical(1), "try-error")
+  if (any(bad)) stop("figure page failed: ", as.character(res[bad][[1]]))
+  res
+}
