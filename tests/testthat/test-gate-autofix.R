@@ -109,22 +109,35 @@ test_that("a live-cell viability dye can be gated with the dead cells on the dim
 test_that("a lineage stain with no positive cells and a borrowed cut is not measurable", {
   # X1. Five samples with CD3+ cells, one without; its CD3 cut is a peer median.
   withr::local_seed(4)
-  mk <- function(pos, src) {
+  mk <- function(pos, src, thr = 1.5) {
     n <- 2000L
     x <- c(stats::rnorm(n * (1 - pos), 0, 0.3), stats::rnorm(n * pos, 3, 0.3))
-    list(P = list(tmat = cbind(CD3 = x), thresholds = c(CD3 = 1.5),
+    list(P = list(tmat = cbind(CD3 = x), thresholds = c(CD3 = thr),
                   details = list(CD3 = list(source = src))),
          g = list(masks = list(cd45_pos = rep(TRUE, length(x)))))
   }
   s <- list(a = mk(0.3, "valley_s8"), b = mk(0.35, "valley_s8"), c = mk(0.25, "valley_s8"),
             d = mk(0.3, "valley_s8"), e = mk(0.4, "valley_s8"), bad = mk(0.002, "peer_median"),
-            dim = mk(0.002, "valley_s8"))
+            dim = mk(0.002, "valley_s8"),
+            # A stain that worked, whose tail cut went above its positive cells
+            # (as CD16 above the neutrophils on KMT2 whole blood).
+            tail = mk(0.3, "tailgate", thr = 4.5))
   pops <- lapply(s, `[[`, "P"); gates <- lapply(s, `[[`, "g")
   spec <- list(`T cells` = list(CD3 = "above"))
   r <- lineage_staining_check(pops, gates, spec)
   expect_true(r$not_measurable[r$sample_id == "bad"])
   expect_false(r$not_measurable[r$sample_id == "dim"])   # a density minimum: stain worked
   expect_false(any(r$not_measurable[!r$sample_id %in% c("bad")]))
+  expect_lt(r$pct_above_cut[r$sample_id == "tail"], 0.1)
+  expect_gt(r$pct_above_reference[r$sample_id == "tail"], 20)
+  expect_equal(unique(r$reference_cut), 1.5)
+  # The reference is taken within a panel; a panel with too few cuts at a
+  # density minimum is not judged.
+  r2 <- lineage_staining_check(pops, gates, spec,
+                               panel = c(a = "p1", b = "p1", c = "p1", d = "p1", e = "p2",
+                                         bad = "p2", dim = "p1", tail = "p1"))
+  expect_true(all(is.na(r2$reference_cut[r2$sample_id %in% c("e", "bad")])))
+  expect_false(any(r2$not_measurable))
 })
 
 test_that("an unlabelled remainder with high side scatter is described", {

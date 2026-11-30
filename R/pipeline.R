@@ -1248,7 +1248,8 @@ run_cyraven_impl <- function(opt) {
   # outside that sample's own density, cannot define populations there: they
   # are reported not measurable rather than as almost 0%. See
   # lineage_staining_check().
-  .lst <- tryCatch(lineage_staining_check(pops, gates, spec, controls = declared_controls(smap)),
+  .lst <- tryCatch(lineage_staining_check(pops, gates, spec, controls = declared_controls(smap),
+                                                panel = unlist(fpr$assignment)),
                    error = function(e) NULL)
   if (!is.null(.lst)) {
     write.csv(.lst, file.path(opt$outdir, "lineage_staining.csv"), row.names = FALSE)
@@ -1259,8 +1260,9 @@ run_cyraven_impl <- function(opt) {
               "MEASURABLE there:")
       for (r in seq_len(nrow(.bad)))
         log_msg("    ", .bad$sample_id[r], " / ", .bad$marker[r], ": ",
-                signif(.bad$pct_above_cut[r], 3), "% above the ", .bad$cut_source[r],
-                " cut, cohort median ", signif(.bad$cohort_median_pct[r], 3), "%")
+                signif(.bad$pct_above_reference[r], 3), "% above the panel's reference cut ",
+                .bad$reference_cut[r], ", cohort median ", signif(.bad$cohort_median_pct[r], 3),
+                "% (own cut: ", .bad$cut_source[r], ")")
       for (s in unique(.bad$sample_id)) {
         mk <- .bad$marker[.bad$sample_id == s]
         P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos

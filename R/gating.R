@@ -642,29 +642,47 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 #' 0.007-0.26% of CD45+ cells where the others had 7-59%.
 #'
 #' WHAT. For every marker a population requires `above`, the share of each
-#' sample's CD45+ cells above its cut. A sample is flagged for that marker when
-#' its cut had no density minimum (borrowed from peers, tail rule or fixed
-#' quantile) AND the share is under `1 / ratio` of the cohort's median share
-#' (the cohort median at least `min_cohort_pct`). A density minimum, however
-#' few cells lie above it, is evidence the stain worked, so it is never flagged.
+#' sample's CD45+ cells above a REFERENCE cut common to the panel: the median of
+#' the cuts that sat at a density minimum in the panel's samples (controls left
+#' out). A sample is flagged for that marker when its own cut had no density
+#' minimum (borrowed from peers, tail rule or fixed quantile) AND its share above
+#' the reference is under `1 / ratio` of the cohort's median share (the cohort
+#' median at least `min_cohort_pct`). A density minimum, however few cells lie
+#' above it, is evidence the stain worked, so it is never flagged.
+#'
+#' The share is not read above the sample's own cut: a tail rule can place that
+#' cut above the positive cells of a stain that worked. On whole blood the CD16
+#' tail cut went above the neutrophils in five KMT2 samples, leaving 0-0.2% of
+#' cells above it while the manual gating found 47-71% granulocytes and 2.5-6%
+#' NK cells in the same samples. That share is still reported
+#' (`pct_above_cut`), but it does not decide.
 #'
 #' @param pops per-sample scoring results (tmat, thresholds, details).
 #' @param gates per-sample gate objects.
 #' @param spec resolved specification.
-#' @param controls declared control sample ids, left out of the cohort median.
+#' @param controls declared control sample ids, left out of the reference cut
+#'   and the cohort median.
+#' @param panel optional named vector, sample id to panel; the reference cut is
+#'   taken within a panel. Default: one panel.
 #' @param ratio how many times below the cohort median counts as absent.
 #'   Default 10.
 #' @param min_cohort_pct smallest cohort median share for a marker to be
 #'   judged. Default 1.
-#' @return data.frame(sample_id, marker, pct_above_cut, cohort_median_pct,
-#'   cut_source, not_measurable), or NULL.
+#' @param min_resolved fewest density-minimum cuts in a panel for a reference;
+#'   with fewer the marker is not judged in that panel. Default 3.
+#' @return data.frame(sample_id, marker, pct_above_cut, cut_source,
+#'   reference_cut, pct_above_reference, cohort_median_pct, not_measurable),
+#'   or NULL.
 #' @keywords internal
 lineage_staining_check <- function(pops, gates, spec, controls = character(0),
-                                   ratio = 10, min_cohort_pct = 1) {
+                                   panel = NULL, ratio = 10, min_cohort_pct = 1,
+                                   min_resolved = 3L) {
   above <- unique(unlist(lapply(spec, function(d) {
     dd <- d[setdiff(names(d), c("any_of", "parent"))]
     names(dd)[vapply(dd, function(v) identical(v, "above"), logical(1))]
   })))
+  no_min_sources <- c("peer_median", "quantile_fallback", "tailgate",
+                      "tailgate_upper", "tailgate_lower")
   rows <- list()
   for (s in names(pops)) {
     P <- pops[[s]]; m <- gates[[s]]$masks$cd45_pos
@@ -673,23 +691,41 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
       thr <- P$thresholds[[k]] %||% NA_real_
       if (!is.finite(thr)) next
       rows[[length(rows) + 1L]] <- data.frame(
-        sample_id = s, marker = k, pct_above_cut = 100 * mean(P$tmat[m, k] > thr),
+        sample_id = s, marker = k, threshold = thr,
+        pct_above_cut = 100 * mean(P$tmat[m, k] > thr),
         cut_source = as.character(P$details[[k]]$source %||% NA_character_),
         stringsAsFactors = FALSE)
     }
   }
   if (!length(rows)) return(NULL)
   d <- do.call(rbind, rows)
-  med <- tapply(d$pct_above_cut[!d$sample_id %in% controls],
-                d$marker[!d$sample_id %in% controls], stats::median)
-  d$cohort_median_pct <- round(as.numeric(med[d$marker]), 3)
-  no_min <- d$cut_source %in% c("peer_median", "quantile_fallback", "tailgate",
-                                "tailgate_upper", "tailgate_lower")
-  d$not_measurable <- no_min & is.finite(d$cohort_median_pct) &
-    d$cohort_median_pct >= min_cohort_pct &
-    d$pct_above_cut < d$cohort_median_pct / ratio & !d$sample_id %in% controls
+  d$panel <- if (is.null(panel)) "all" else as.character(panel[d$sample_id])
+  d$panel[is.na(d$panel)] <- "all"
+  resolved <- !d$cut_source %in% no_min_sources & !is.na(d$cut_source) &
+    !d$sample_id %in% controls
+  key <- paste(d$panel, d$marker, sep = "\r")
+  ref <- vapply(split(seq_len(nrow(d)), key), function(i) {
+    v <- d$threshold[i][resolved[i]]
+    if (length(v) >= min_resolved) stats::median(v) else NA_real_
+  }, numeric(1))
+  d$reference_cut <- as.numeric(ref[key])
+  d$pct_above_reference <- NA_real_
+  for (i in which(is.finite(d$reference_cut))) {
+    s <- d$sample_id[i]
+    d$pct_above_reference[i] <- 100 * mean(pops[[s]]$tmat[gates[[s]]$masks$cd45_pos, d$marker[i]] >
+                                             d$reference_cut[i])
+  }
+  peers <- !d$sample_id %in% controls & is.finite(d$pct_above_reference)
+  med <- vapply(split(d$pct_above_reference[peers], key[peers]), stats::median, numeric(1))
+  d$cohort_median_pct <- round(as.numeric(med[key]), 3)
+  d$not_measurable <- d$cut_source %in% no_min_sources & is.finite(d$cohort_median_pct) &
+    d$cohort_median_pct >= min_cohort_pct & is.finite(d$pct_above_reference) &
+    d$pct_above_reference < d$cohort_median_pct / ratio & !d$sample_id %in% controls
   d$pct_above_cut <- round(d$pct_above_cut, 4)
-  d
+  d$pct_above_reference <- round(d$pct_above_reference, 4)
+  d$reference_cut <- round(d$reference_cut, 4)
+  d[, c("sample_id", "marker", "pct_above_cut", "cut_source", "reference_cut",
+        "pct_above_reference", "cohort_median_pct", "not_measurable")]
 }
 
 #' The cells no definition describes, and whether they look like granulocytes

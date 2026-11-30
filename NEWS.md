@@ -134,9 +134,13 @@
   samples have no CD3-positive cells; their CD3 cut was borrowed from the other
   samples, and T cells were reported at 0.007-0.26% of CD45+ cells and tested.
   `lineage_staining.csv` now gives, per sample and lineage marker, the share
-  above the cut and the cohort median. Where a cut had no density minimum and
-  the share is under a tenth of the median, the populations that marker
-  defines are reported unavailable in that sample, with the reason.
+  of CD45+ cells above a reference cut common to the panel (the median of the
+  cuts found at a density minimum) and the cohort median of that share. Where
+  the sample's own cut had no density minimum and the share is under a tenth
+  of the median, the populations that marker defines are reported unavailable
+  in that sample, with the reason. The share is not read above the sample's
+  own cut: on KMT2 whole blood the CD16 tail cut lay above the neutrophils in
+  five samples whose manual gating found normal NK cells and granulocytes.
 - **Overlapping definitions are named.** When two definitions, neither nested
   in the other, match the same cells (NK cells and a non-classical monocyte
   definition without HLA-DR, for example), the exclusive label went silently to
