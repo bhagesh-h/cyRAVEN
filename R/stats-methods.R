@@ -95,10 +95,12 @@ normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos",
   # location-invariant, so per group this is the test of the within-group
   # residuals. Median and IQR stay on the reported scale.
   absolute <- identical(value_col, "cells_per_ul") || grepl("absolute|per_ml", value_col)
-  scale_lab <- parametric_scale(1, transform, absolute)$label
   for (pop in sort(unique(d$population))) {
     dp <- d[d$population == pop, , drop = FALSE]
-    dp$.t <- parametric_scale(dp[[value_col]], transform, absolute)$value
+    .ps <- parametric_scale(dp[[value_col]], transform, absolute,
+                            count = if (identical(value_col, "pct_of_cd45_pos")) dp$count,
+                            n_parent = if (identical(value_col, "pct_of_cd45_pos")) dp$n_parent_events)
+    dp$.t <- .ps$value; scale_lab <- .ps$label
     for (g in sort(unique(dp$group))) {
       v_raw <- dp[[value_col]][dp$group == g]
       v <- dp$.t[dp$group == g]

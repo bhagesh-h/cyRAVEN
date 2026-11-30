@@ -353,3 +353,13 @@ test_that("positivity judged against a blind cut is not tested", {
   expect_false(any(res$population == "B cells" & res$measure == "pct_positive"))
   expect_true(any(res$population == "B cells" & res$measure == "median_asinh"))
 })
+
+test_that("the parametric logit uses each sample's own counts when it has them", {
+  # M6. Empirical logit log((k + 0.5) / (n - k + 0.5)); a zero in a small
+  # sample and a zero in a large one are no longer given the same value.
+  ps <- parametric_scale(c(0, 0, 50), count = c(0, 0, 500), n_parent = c(3000, 250000, 1000))
+  expect_identical(ps$label, "empirical logit")
+  expect_equal(ps$value, log((c(0, 0, 500) + 0.5) / (c(3000, 250000, 1000) - c(0, 0, 500) + 0.5)))
+  expect_gt(ps$value[1], ps$value[2])
+  expect_identical(parametric_scale(c(0, 10, 50))$label, "logit")
+})

@@ -128,6 +128,13 @@
   scale with its transformation declared; and the gating QC's red as a
   quantile fallback, or a tail gate without `--adaptive-gates`.
 
+## New options and methods
+
+- **Empirical logit in the parametric tests.** Where the frequency table has
+  each sample's count and parent count, the t-test, ANOVA and their normality
+  checks use log((k + 0.5) / (n - k + 0.5)) (Cox 1970) instead of one offset
+  for the whole table; the `transform` column says which was used.
+
 ## Faster runs, same numbers
 
 - The gate-uncertainty bootstrap runs one sample per core (`--threads`), and
