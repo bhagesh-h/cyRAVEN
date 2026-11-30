@@ -2345,6 +2345,23 @@ run_cyraven_impl <- function(opt) {
       freq$detection  <- .uf$detection[.k]
     }
   }
+  # ---- the uncertainty of cells_per_ul ---------------------------------------
+  # A concentration is a share times a blood count, so its relative
+  # uncertainty is the two relative uncertainties in quadrature: the share's
+  # (gate placement and counting, u_total_pct_points) and the WBC's own. The
+  # WBC's is not in the FCS data; a `wbc_cv` column in the patient table
+  # (relative, 0.05 or 5 for 5%) supplies it, and without one the column says
+  # the haemogram's error is not included.
+  if (any(is.finite(freq$cells_per_ul)) && "u_total_pct_points" %in% names(freq)) {
+    .cv <- sample_wbc_cv(patients, smap)
+    .rel <- ifelse(freq$pct_of_cd45_pos > 0, freq$u_total_pct_points / freq$pct_of_cd45_pos, NA_real_)
+    .cvs <- unname(.cv[freq$sample_id]); .has <- is.finite(.cvs)
+    freq$cells_per_ul_u <- round(freq$cells_per_ul *
+                                   sqrt(.rel^2 + ifelse(.has, .cvs, 0)^2), 2)
+    freq$cells_per_ul_u_basis <- ifelse(!is.finite(freq$cells_per_ul), NA_character_,
+      ifelse(.has, "share and WBC (wbc_cv)",
+             "share only: the WBC's own error is not included (no wbc_cv)"))
+  }
   # ---- external total cell counts -------------------------------------------
   # One measured yield per acquisition, joined on patient AND timepoint. Loaded
   # HERE, before the frequency table is written, because that table is where the

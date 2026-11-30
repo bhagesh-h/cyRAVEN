@@ -1641,7 +1641,7 @@ The earlier three-file form:
 | Option | Default | Effect |
 |---|---|---|
 | `--sample-map` | none | CSV linking each filename to a sample, patient, group and control status. Only `file` is required. Also carries `fmo_for` and `control_group` |
-| `--patient-table` | none | Clinical covariates keyed on patient identifier. Supplies `wbc_per_ul` for absolute concentrations |
+| `--patient-table` | none | Clinical covariates keyed on patient identifier. Supplies `wbc_per_ul` for absolute concentrations, and optionally `wbc_cv`, the blood count's relative error, which enters `cells_per_ul_u` |
 | `--absolute-counts` | none | Externally measured absolute counts, wide format. Requires `--sample-map` |
 | `--write-sample-map` | none | Write a sample-map template and exit |
 

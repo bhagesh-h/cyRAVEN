@@ -114,6 +114,10 @@
 - **Scatter gates are not reported as markers.** A specification that gates
   on SSC-A put SSC-A into `population_marker_mfi.csv` and tested it as marker
   state; those tables now hold stained markers only.
+- **`cells_per_ul` has an uncertainty.** `cells_per_ul_u` combines the share's
+  total uncertainty with the blood count's own relative error, read from an
+  optional `wbc_cv` column of the patient table; `cells_per_ul_u_basis` says
+  when the WBC's error was not supplied and is therefore not included.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
