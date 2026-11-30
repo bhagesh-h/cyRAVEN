@@ -7,7 +7,7 @@
 join_external_labels(cells, labels)
 }
 \arguments{
-\item{cells}{embedding cell table with sample_id and event_index}
+\item{cells}{embedding cell table with sample_id and file_event (or event_index)}
 
 \item{labels}{the table from \code{\link[=read_external_labels]{read_external_labels()}}}
 }
@@ -18,4 +18,11 @@ join_external_labels(cells, labels)
 Reports the overlap rather than assuming it. A join that matched a handful of
 cells is the normal consequence of two tools having subsampled differently,
 and it has to be visible before anything is fitted to the result.
+}
+\details{
+Joins on \code{file_event}, the event's number in the FCS file, which survives
+\code{--max-events-per-file}, margin-event removal and event cleaning. A table
+without \code{file_event} (written by an older version) falls back to
+\code{event_index}, the row in the run's event matrix, which matches the file only
+when nothing was subsampled or removed.
 }

@@ -73,9 +73,14 @@ brown_forsythe_test <- function(x, g) {
 #' @param freq Long data frame with `sample_id`, `population` and a value column.
 #' @param group_of Named character vector, sample id -> group.
 #' @param value_col Column holding the per-sample value.
+#' @param transform the scale the parametric tests use, passed to
+#'   [parametric_scale()]: the tests here are run on it (column `tested_on`),
+#'   so they are evidence about the t-test and ANOVA actually run. Default
+#'   `"logit"`, as [parametric_group_tests()].
 #' @return data.frame, or NULL when there is nothing testable.
 #' @keywords internal
-normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos") {
+normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos",
+                             transform = "logit") {
   if (is.null(freq) || !nrow(freq) || !value_col %in% names(freq)) return(NULL)
   d <- freq[is.finite(freq[[value_col]]), , drop = FALSE]
   if ("qc_status" %in% names(d)) d <- d[d$qc_status %in% c("pass", TRUE, "TRUE"), , drop = FALSE]
@@ -84,10 +89,21 @@ normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos") {
   if (!nrow(d)) return(NULL)
 
   rows <- list()
+  # THE SCALE THE PARAMETRIC TESTS USE. parametric_group_tests() runs the t-test
+  # and ANOVA on the logit of the percentages (parametric_scale()), so their
+  # normality evidence has to be about logits too; Shapiro-Wilk is
+  # location-invariant, so per group this is the test of the within-group
+  # residuals. Median and IQR stay on the reported scale.
+  absolute <- identical(value_col, "cells_per_ul") || grepl("absolute|per_ml", value_col)
   for (pop in sort(unique(d$population))) {
     dp <- d[d$population == pop, , drop = FALSE]
+    .ps <- parametric_scale(dp[[value_col]], transform, absolute,
+                            count = if (identical(value_col, "pct_of_cd45_pos")) dp$count,
+                            n_parent = if (identical(value_col, "pct_of_cd45_pos")) dp$n_parent_events)
+    dp$.t <- .ps$value; scale_lab <- .ps$label
     for (g in sort(unique(dp$group))) {
-      v <- dp[[value_col]][dp$group == g]
+      v_raw <- dp[[value_col]][dp$group == g]
+      v <- dp$.t[dp$group == g]
       n <- length(v)
       sw_w <- NA_real_; sw_p <- NA_real_
       # shapiro.test needs 3..5000 values and a non-zero variance.
@@ -109,15 +125,16 @@ normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos") {
       }
       rows[[length(rows) + 1L]] <- data.frame(
         population = pop, group = g, n_donors = n,
-        median = round(stats::median(v), 6),
-        iqr = round(stats::IQR(v), 6),
+        median = round(stats::median(v_raw), 6),
+        iqr = round(stats::IQR(v_raw), 6),
+        tested_on = scale_lab,
         shapiro_w = round(sw_w, 4), shapiro_p = signif(sw_p, 4),
         interpretation = interp, stringsAsFactors = FALSE)
     }
-    bf <- brown_forsythe_test(dp[[value_col]], dp$group)
+    bf <- brown_forsythe_test(dp$.t, dp$group)
     rows[[length(rows) + 1L]] <- data.frame(
       population = pop, group = "(across groups)",
-      n_donors = nrow(dp), median = NA_real_, iqr = NA_real_,
+      n_donors = nrow(dp), median = NA_real_, iqr = NA_real_, tested_on = scale_lab,
       shapiro_w = round(bf$statistic, 4), shapiro_p = signif(bf$p_value, 4),
       interpretation = if (!is.finite(bf$p_value)) "variance test undefined"
         else if (bf$p_value < 0.05)

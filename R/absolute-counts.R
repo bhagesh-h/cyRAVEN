@@ -282,3 +282,24 @@ sample_types <- function(smap, patients = NULL) {
 #' @keywords internal
 non_whole_blood_pattern <- function()
   "pbmc|mononuclear|ficoll|density|isolated|enriched|sorted|purified|cultured"
+
+
+#' The relative measurement error of each sample's WBC count
+#'
+#' Read from a `wbc_cv` column of the patient table, joined to samples on
+#' patient as `wbc_per_ul` is. Values of 1 or more are read as percentages.
+#'
+#' @param patients the patient table, or NULL.
+#' @param smap the sample map, or NULL.
+#' @return named numeric (sample id -> relative CV), possibly empty.
+#' @keywords internal
+sample_wbc_cv <- function(patients, smap) {
+  if (is.null(patients) || !"wbc_cv" %in% names(patients) || is.null(smap) ||
+      !"patient_id" %in% names(smap)) return(stats::setNames(numeric(0), character(0)))
+  sid <- smap$sample_id %||% smap$well
+  cv <- suppressWarnings(as.numeric(as.character(patients$wbc_cv)))
+  cv <- ifelse(is.finite(cv) & cv >= 1, cv / 100, cv)
+  m <- match(norm_id(smap$patient_id), norm_id(patients$patient_id))
+  out <- stats::setNames(cv[m], sid)
+  out[is.finite(out) & out >= 0]
+}

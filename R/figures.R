@@ -398,7 +398,7 @@ fig_umap_overview <- function(cells, outfile, panel_label = "",
                              width = 15, height = 11, dpi = 300, colors = fcs_colors()) {
   if (is.null(covariates)) {
     structural <- c("umap_1", "umap_2", "population_label", "sample_id", "panel",
-                    "event_index", "file", "is_control", "patient_id_matched",
+                    "event_index", "file_event", "file", "is_control", "patient_id_matched",
                     feature_cols)
     cand <- setdiff(names(cells), structural)
     # Keep only columns that vary and are not near-unique free text (a per-cell
@@ -644,7 +644,7 @@ fig_umap_overview_by_group <- function(cells, outfile, group_col,
 
   if (is.null(covariates)) {
     structural <- c("umap_1", "umap_2", "population_label", "sample_id", "panel",
-                    "event_index", "file", "is_control", "patient_id_matched",
+                    "event_index", "file_event", "file", "is_control", "patient_id_matched",
                     group_col, feature_cols)
     cand <- setdiff(names(d0), structural)
     covariates <- cand[vapply(cand, function(cv) {
@@ -823,7 +823,7 @@ fig_marker_grid <- function(cells, markers, outfile, panel_label = "",
 marker_facet_cols <- function(cells, feature_cols = character(0),
                               max_levels = 8L, max_cols = 4L) {
   structural <- c("umap_1", "umap_2", "population_label", "sample_id", "panel",
-                  "event_index", "file", "is_control", "patient_id_matched",
+                  "event_index", "file_event", "file", "is_control", "patient_id_matched",
                   "patient_id", feature_cols)
   cand <- setdiff(names(cells), structural)
   ok <- cand[vapply(cand, function(cv) {
@@ -983,7 +983,8 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
             strip.background = element_rect(fill = colors$grid_major,
                                             colour = NA))
   }
-  for (m in markers) {
+  written <- c(written, unlist(figure_lapply(markers, function(m) {
+    written <- character(0)
     msafe <- gsub("[^A-Za-z0-9]+", "_", m)
     # THE POOLED PANEL IS ALWAYS WRITTEN. Splitting answers "does this marker sit
     # differently between categories"; pooling answers "where is this marker at
@@ -1010,7 +1011,8 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
                   dpi = dpi, limitsize = FALSE)
       written <- c(written, f2)
     }
-  }
+    written
+  }), use.names = FALSE))
   log_msg("  [fig] ", basename(outdir), "/: ", length(markers),
           " marker(s) pooled",
           if (length(cats))
@@ -1356,7 +1358,11 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
   }
 
   layers <- function(dd, ll, text_size) list(
-    geom_area(data = dd, aes(fill = sample_id), colour = NA, alpha = 0.55),
+    # position = "identity": every panel holds one sample, so geom_area()'s
+    # default stacking has nothing to stack, and computing it per x per panel
+    # was most of this figure's run time (24.4 s -> 3.0 s, identical pixels).
+    geom_area(data = dd, aes(fill = sample_id), colour = NA, alpha = 0.55,
+              position = "identity"),
     geom_vline(data = ll, aes(xintercept = threshold, colour = needs_review),
                linewidth = 0.6, linetype = "dashed", show.legend = FALSE),
     geom_text(data = ll, aes(x = threshold, y = Inf, label = tag, hjust = hj),
@@ -1370,7 +1376,7 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
     facet_grid(sample_id ~ marker, scales = "free_x") +
     labs(title = "Gating QC, every applied threshold on its own distribution",
          subtitle = paste("dashed line = applied cut, labelled with its source;",
-                          "red = needs review (quantile fallback).",
+                          "red = needs review (no density minimum: a tail gate or a quantile fallback).",
                           "One readable page per sample is in gating_qc/")) +
     theme_cyto(10, colors = colors) + theme(legend.position = "none",
                           strip.text.y = element_text(angle = 0, size = 8),
@@ -1391,7 +1397,7 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
     page_dir <- file.path(dirname(outfile), sub("\\.png$", "", basename(outfile)))
     dir.create(page_dir, showWarnings = FALSE, recursive = TRUE)
     ncol <- min(5L, nmk); nrow <- ceiling(nmk / ncol)
-    for (sid in unique(d$sample_id)) {
+    invisible(figure_lapply(unique(d$sample_id), function(sid) {
       dd <- d[d$sample_id == sid, , drop = FALSE]
       ll <- lab[lab$sample_id == sid, , drop = FALSE]
       ll$tag <- sprintf("%s\n%.2f", ll$tag, ll$threshold)
@@ -1403,7 +1409,8 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
                                                 strip.text = element_text(face = "bold"))
       safe_ggsave(file.path(page_dir, paste0(split_dir_name(sid), ".png")), plot = pg,
                   width = 3 * ncol, height = 2.3 * nrow + 0.8, dpi = dpi)
-    }
+      NULL
+    }))
     log_msg("[fig] wrote ", length(unique(d$sample_id)), " per-sample page(s) in ",
             basename(page_dir), "/")
   }
@@ -1551,10 +1558,11 @@ stats_subcluster_shifts <- function(cells, markers, subcluster, group_col = "coh
   if (!length(others)) return(NULL)
   markers <- intersect(markers, names(cells))
   sub <- as.integer(subcluster)
+  # Exact, from the ranks of all cells: O(n log n), so no subsample is needed,
+  # and none is drawn. A subsample spent draws from the global RNG stream inside
+  # the per-panel loop and moved the next panel's UMAP cell draw.
   cliff <- function(a, b) {
     if (!length(a) || !length(b)) return(NA_real_)
-    if (length(a) > 2000L) a <- a[sample.int(length(a), 2000L)]
-    if (length(b) > 2000L) b <- b[sample.int(length(b), 2000L)]
     r <- rank(c(a, b)); (2 * (sum(r[seq_along(a)]) - length(a) * (length(a) + 1) / 2) /
                           (length(a) * length(b))) - 1
   }
@@ -1957,3 +1965,26 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
 }
 
 # =============================================================================
+
+
+#' Draw independent figure pages on several cores
+#'
+#' `lapply()` over pages that share nothing, forked over
+#' `getOption("cyraven.figure_cores", 1L)` workers on Unix, serially otherwise.
+#' The pipeline leaves it at 1: forked children deadlocked on a font lock once
+#' the parent had drawn with cairo, so forking is safe only in a process that
+#' has not drawn yet. Each page is the same file either way.
+#' @param X pages.
+#' @param FUN function drawing one page.
+#' @return the list of FUN's results, in the order of X.
+#' @keywords internal
+figure_lapply <- function(X, FUN) {
+  cores <- suppressWarnings(as.integer(getOption("cyraven.figure_cores", 1L)))
+  if (is.na(cores) || cores < 2L || length(X) < 2L || .Platform$OS.type != "unix")
+    return(lapply(X, FUN))
+  res <- parallel::mclapply(X, FUN, mc.cores = min(cores, length(X)),
+                            mc.preschedule = FALSE)
+  bad <- vapply(res, inherits, logical(1), "try-error")
+  if (any(bad)) stop("figure page failed: ", as.character(res[bad][[1]]))
+  res
+}

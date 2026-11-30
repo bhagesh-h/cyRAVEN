@@ -91,10 +91,16 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   ff <- flowCore::read.FCS(path, transformation = FALSE, truncate_max_range = FALSE,
                  alter.names = TRUE)
   n_read_full <- nrow(flowCore::exprs(ff))
+  # Each kept event's position in the FILE (1-based), carried through every row
+  # this function or the pipeline later removes. Anything indexed by another
+  # tool -- a label table, a manual gate export -- refers to this numbering,
+  # not to the row of the matrix after subsampling and cleaning.
+  file_event <- seq_len(n_read_full)
   subsampled <- FALSE
   if (max_events > 0L && n_read_full > max_events) {
     keep_rows <- unique(round(seq(1L, n_read_full, length.out = max_events)))
     ff <- ff[keep_rows, ]
+    file_event <- keep_rows
     subsampled <- TRUE
   }
   pd <- flowCore::pData(flowCore::parameters(ff))
@@ -137,7 +143,10 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   used <- unique(c(unname(marker_cols), unname(sc_cols)))
   mg <- margin_events(ex, lin$scale, used, label = basename(path))
   if (identical(margins, "remove")) {
-    if (mg$n) ex <- ex[!mg$event, , drop = FALSE]
+    if (mg$n) {
+      ex <- ex[!mg$event, , drop = FALSE]
+      file_event <- file_event[!mg$event]
+    }
   } else {
     ex <- clamp_to_declared_range(ex, lin$scale, used, label = basename(path))
   }
@@ -157,6 +166,7 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
                      n_at_margin = mg$n, by_channel = mg$by_channel,
                      handling = margins),
        n_events = nrow(ex),
+       file_event = as.integer(file_event),
        n_events_file = if (is.finite(n_file)) n_file else n_read_full,
        subsampled = subsampled, file = basename(path),
        sample_id = sample_id %||% derive_sample_id(basename(path), kw))

@@ -25,16 +25,15 @@
 # chapter.
 
 CHAPTERS <- c(
-  # Reading order, matching the navbar. The six chapters are a book: what the
-  # thing is, the background it assumes, how to run it, what to do beyond a
-  # first run, what the output looks like, and what not to claim from it. Not
-  # alphabetical and not the order list.files() returns.
+  # Reading order, matching the navbar. "README" is the quick start from the
+  # README (from "## Quick start" up to "## Documentation"), the site's home page.
+  "README"          = "Quick start",
+  "cyRAVEN"         = "Inputs and options",
   "about"           = "About cyRAVEN",
-  "flow-cytometry"  = "About flow cytometry",
-  "cyRAVEN"         = "Get started",
   "advanced"        = "Advanced",
   "gallery"         = "Gallery",
-  "limitations"     = "Limitations")
+  "limitations"     = "Limitations",
+  "flow-cytometry"  = "Flow cytometry terms")
 
 pkg_root <- normalizePath(".", winslash = "/")
 vig_dir  <- file.path(pkg_root, "vignettes")
@@ -195,6 +194,15 @@ drop_nav <- function(lines) {
 
 body <- character(0)
 for (nm in names(CHAPTERS)) {
+  if (nm == "README") {
+    rd <- readLines(file.path(pkg_root, "README.md"), warn = FALSE)
+    from <- match("## Quick start", rd); to <- match("## Documentation", rd)
+    txt <- rd[from:(to - 1L)]
+    txt <- relink(demote(txt))
+    body <- c(body, "", paste("#", CHAPTERS[[nm]]), "", txt, "")
+    message("  chapter: ", CHAPTERS[[nm]], " (", length(txt), " lines)")
+    next
+  }
   rmd <- file.path(vig_dir, paste0(nm, ".Rmd"))
   if (!file.exists(rmd)) {
     message("  SKIP ", nm, ": no such vignette")

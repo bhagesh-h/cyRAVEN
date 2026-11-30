@@ -80,6 +80,40 @@ test_that("the rare draw borrows and returns the RNG stream", {
   expect_identical(stats::runif(5), expected)
 })
 
+test_that("weights are proportional to inverse density, not its d-th root", {
+  # A3. In 2 dimensions a population with a 100-fold lower density has a
+  # 100-fold larger r_k^d weight; r_k alone gave 10-fold.
+  set.seed(2)
+  dense  <- matrix(stats::rnorm(8000, 0, 1), ncol = 2)
+  sparse <- matrix(stats::rnorm(800, 20, 10), ncol = 2)   # 10x the spread, 1/10 the cells
+  w <- density_weights(rbind(dense, sparse), k = 20L, n_ref = 2000L)
+  ratio <- stats::median(w[4001:4400]) / stats::median(w[1:4000])
+  expect_gt(ratio, 300)                     # density ratio about 10 x 10^2 = 1000
+})
+
+test_that("the rare draw takes exactly n cells with known inclusion probabilities", {
+  # A3. Randomised systematic PPS: fixed size, and each cell's inclusion
+  # frequency over repeated draws matches its stated probability.
+  d <- rare_cohort(n_common = 1900L, n_rare = 100L)
+  idx <- seq_len(nrow(d$X))
+  w <- density_weights(d$X, k = 20L, seed = 1L)
+  p <- w + stats::quantile(w[w > 0], 0.05, names = FALSE)
+  pi <- pps_inclusion(p, 300L)
+  expect_equal(sum(pi), 300, tolerance = 1e-8)
+  hits <- numeric(length(idx))
+  for (s in 1:400) {
+    r <- draw_subsample_rare(idx, d$X, 300L, seed = s)
+    expect_length(r$idx, 300L)
+    hits[r$idx] <- hits[r$idx] + 1
+  }
+  freq <- hits / 400
+  # grouped by stated probability, the observed frequency tracks it
+  bins <- cut(pi, c(0, 0.05, 0.1, 0.2, 0.5, 1), include.lowest = TRUE)
+  obs <- tapply(freq, bins, mean); exp <- tapply(pi, bins, mean)
+  ok <- !is.na(obs)
+  expect_true(all(abs(obs[ok] - exp[ok]) < 0.03))
+})
+
 # ---- bead calibration -------------------------------------------------------
 
 #' A bead file: `n_pop` discrete populations at known linear intensities.
@@ -192,4 +226,29 @@ test_that("a bead file without stain names is mapped to the samples by detector"
   expect_identical(out$applied, "FITC-A")
   expect_equal(out$exprs[, 2], c(1000, 10000), tolerance = 0.05 * 10000)
   expect_identical(out$exprs[, 1], sample_ex[, 1])
+})
+
+test_that("density weights match a full distance computation", {
+  # S5. The block-to-reference distances give the same k-th neighbour distance
+  # as dist() over all pairs.
+  withr::local_seed(6)
+  X <- matrix(stats::rnorm(600), ncol = 3)
+  w <- density_weights(X, k = 5L, n_ref = 200L, seed = 1L)
+  Xs <- sweep(X, 2, apply(X, 2, stats::mad), "/")
+  set.seed(1); ref <- Xs[sample.int(200, 200), ]
+  D <- as.matrix(stats::dist(rbind(Xs, ref)))[1:200, 201:400]
+  rk <- apply(D, 1, function(r) sort(r)[5])
+  lw <- 3 * log(rk); ref_w <- exp(lw - max(lw))
+  expect_equal(w, unname(ref_w), tolerance = 1e-8)
+})
+
+test_that("the total cap keeps samples below the equalising level whole", {
+  # X9. Proportional scaling cut every sample; water-filling caps only the
+  # large ones.
+  n <- c(a = 20000L, b = 20000L, c = 20000L, d = 6000L, e = 3000L)
+  p <- plan_subsample(n, cap = 20000L, equalise = FALSE, total_cap = 40000L)
+  expect_lte(sum(p), 40000L)
+  expect_identical(unname(p[c("d", "e")]), c(6000L, 3000L))
+  expect_true(all(p[c("a", "b", "c")] == p[["a"]]))
+  expect_gte(sum(p), 40000L - 3L)
 })

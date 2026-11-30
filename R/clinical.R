@@ -263,7 +263,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
   d <- d[is.finite(d[[value_col]]), , drop = FALSE]
   if (!nrow(d)) return(NULL)
 
-  rows <- list()
+  rows <- list(); skipped <- list()
   for (cv in names(clin)) {
     v_all <- clin[[cv]]
     numeric_cv <- clin_is_numeric(v_all)
@@ -302,8 +302,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
         x <- suppressWarnings(as.numeric(as.character(dk$cv)))
         ok <- is.finite(x) & is.finite(y)
         if (sum(ok) < min_n || length(unique(x[ok])) < 3L) next
-        ct <- try(stats::cor.test(x[ok], y[ok], method = "spearman",
-                                  exact = FALSE), silent = TRUE)
+        ct <- try(spearman_p(x[ok], y[ok]), silent = TRUE)
         if (inherits(ct, "try-error")) next
         # Resample the PAIRS, not the two vectors independently: the association
         # is a property of which value went with which patient, and shuffling
@@ -323,7 +322,17 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
           stringsAsFactors = FALSE)
       } else {
         f <- factor(trimws(as.character(dk$cv)))
-        if (nlevels(f) < 2L || min(table(f)) < 2L) next
+        if (nlevels(f) < 2L || min(table(f)) < 2L) {
+          # Said, not skipped silently: a level held by one subject cannot be
+          # compared with anything.
+          tb <- table(f)
+          skipped[[cv]] <- data.frame(variable = cv, unit = unit,
+            reason = if (nlevels(f) < 2L) "fewer than two levels with data"
+                     else "a level is held by fewer than 2 subjects",
+            levels = paste0(names(tb), " (", as.integer(tb), ")", collapse = "; "),
+            stringsAsFactors = FALSE)
+          next
+        }
         if (nlevels(f) == 2L) {
           a <- y[f == levels(f)[1]]; b <- y[f == levels(f)[2]]
           # Exact, ties included: see R/rank-tests.R.
@@ -331,11 +340,15 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
           if (!is.finite(p_wt)) next
           # Stratified resample: within each arm separately, so every resample
           # keeps both groups non-empty and the group sizes it was asked about.
-          ci <- clin_boot_ci(function(i) {
-            ia <- sample.int(length(a), length(a), replace = TRUE)
-            ib <- sample.int(length(b), length(b), replace = TRUE)
-            clin_cliff(a[ia], b[ib])
-          }, length(y))
+          # THE MINIMUM IS PER ARM. An arm of two has three distinct resamples,
+          # so a percentile interval over it is a statement about three numbers;
+          # below four per arm no interval is claimed, whatever the total.
+          ci <- if (min(length(a), length(b)) < 4L) c(NA_real_, NA_real_) else
+            clin_boot_ci(function(i) {
+              ia <- sample.int(length(a), length(a), replace = TRUE)
+              ib <- sample.int(length(b), length(b), replace = TRUE)
+              clin_cliff(a[ia], b[ib])
+            }, length(y))
           rows[[length(rows) + 1L]] <- data.frame(
             variable = cv, key = k, kind = "two-level",
             test = "Wilcoxon rank-sum", n = length(y), unit = unit,
@@ -350,7 +363,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
                                      sum(f == levels(f)[2]), ")"),
             stringsAsFactors = FALSE)
         } else {
-          kw <- try(stats::kruskal.test(y, f), silent = TRUE)
+          kw <- try(kruskal_p(y, f), silent = TRUE)
           if (inherits(kw, "try-error")) next
           # UNSIGNED, so no interval is drawn on the signed scale and `signed` is
           # FALSE: three levels have a magnitude but no direction.
@@ -368,8 +381,13 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
       }
     }
   }
+  sk <- if (length(skipped)) do.call(rbind, skipped) else NULL
+  if (!is.null(sk)) for (r in seq_len(nrow(sk)))
+    log_msg("  NOTE clinical variable '", sk$variable[r], "' not tested: ", sk$reason[r],
+            " (", sk$unit[r], "s per level: ", sk$levels[r], ")")
   if (!length(rows)) return(NULL)
   out <- do.call(rbind, rows)
+  attr(out, "skipped") <- sk
   names(out)[names(out) == "key"] <- key_col
   # BH WITHIN a variable, across the populations tested against it. Each clinical
   # variable is its own question asked of every population, which is the family;
@@ -834,8 +852,7 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
     r <- NA_real_; p <- NA_real_
     if (sum(ok) >= 4L && length(unique(m[ok, i])) > 1L &&
         length(unique(m[ok, j])) > 1L) {
-      ct <- try(stats::cor.test(m[ok, i], m[ok, j], method = "spearman",
-                                exact = FALSE), silent = TRUE)
+      ct <- try(spearman_p(m[ok, i], m[ok, j]), silent = TRUE)
       if (!inherits(ct, "try-error")) { r <- unname(ct$estimate); p <- ct$p.value }
     }
     rows[[length(rows) + 1L]] <- data.frame(

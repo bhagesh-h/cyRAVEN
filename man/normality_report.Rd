@@ -4,7 +4,12 @@
 \alias{normality_report}
 \title{Normality and equal-variance evidence, per population and group}
 \usage{
-normality_report(freq, group_of, value_col = "pct_of_cd45_pos")
+normality_report(
+  freq,
+  group_of,
+  value_col = "pct_of_cd45_pos",
+  transform = "logit"
+)
 }
 \arguments{
 \item{freq}{Long data frame with \code{sample_id}, \code{population} and a value column.}
@@ -12,6 +17,11 @@ normality_report(freq, group_of, value_col = "pct_of_cd45_pos")
 \item{group_of}{Named character vector, sample id -> group.}
 
 \item{value_col}{Column holding the per-sample value.}
+
+\item{transform}{the scale the parametric tests use, passed to
+\code{\link[=parametric_scale]{parametric_scale()}}: the tests here are run on it (column \code{tested_on}),
+so they are evidence about the t-test and ANOVA actually run. Default
+\code{"logit"}, as \code{\link[=parametric_group_tests]{parametric_group_tests()}}.}
 }
 \value{
 data.frame, or NULL when there is nothing testable.

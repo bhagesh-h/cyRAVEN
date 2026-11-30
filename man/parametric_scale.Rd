@@ -4,7 +4,13 @@
 \alias{parametric_scale}
 \title{Transform a measure for a parametric test}
 \usage{
-parametric_scale(x, transform = "logit", absolute = FALSE)
+parametric_scale(
+  x,
+  transform = "logit",
+  absolute = FALSE,
+  count = NULL,
+  n_parent = NULL
+)
 }
 \arguments{
 \item{x}{Values.}
@@ -12,6 +18,9 @@ parametric_scale(x, transform = "logit", absolute = FALSE)
 \item{transform}{"logit", "asin_sqrt" or "none".}
 
 \item{absolute}{TRUE when \code{x} is a concentration rather than a percentage.}
+
+\item{count, n_parent}{each sample's event count and parent count, when
+known: the empirical logit is used then, and \code{label} says so.}
 }
 \value{
 list(value, label).

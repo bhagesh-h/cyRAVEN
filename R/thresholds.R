@@ -349,8 +349,12 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     if (is.finite(b$threshold)) {
       tc <- take_control(b)
       if (!is.null(tc)) return(tc)
+      # No density minimum (a fixed quantile or a tail rule) is flagged for
+      # review on this path as on the default one below: a tail cut is a
+      # convention, not a boundary the data show.
       return(out(b$threshold, b$source,
-                 identical(b$source, "quantile_fallback")))
+                 identical(b$source, "quantile_fallback") ||
+                   startsWith(b$source %||% "", "tailgate")))
     }
   }
 
@@ -407,6 +411,16 @@ cfg_tail <- function(v)
 #' @return logical vector.
 #' @keywords internal
 no_minimum <- function(source) as.character(source) %in% c("quantile_fallback", "tailgate")
+
+#' Whether a cut was placed from a control tube rather than the sample's data
+#'
+#' True for every source a control produced: `control_q995`, `fmo_q995`,
+#' `fmm_q995` and their `_valley_rejected` / `_valley_lowered` variants.
+#' @param source the `source` column of thresholds_used.csv
+#' @return logical vector
+#' @noRd
+control_anchored <- function(source)
+  grepl("^(control|fmo|fmm)_q995", as.character(source))
 
 #' Move a cut off a block of identical values
 #'

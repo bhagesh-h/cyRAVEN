@@ -20,7 +20,8 @@ clr_frequencies(
 population present, the right closure when they partition CD45+, as the
 table from \code{\link[=exclusive_label_frequencies]{exclusive_label_frequencies()}} does}
 
-\item{delta_frac}{Fraction of the smallest non-zero part used to replace zeros. Default \code{0.65}.}
+\item{delta_frac}{Fraction of the detection limit used to replace zeros.
+Default \code{0.65}.}
 }
 \value{
 \code{freq} plus a \code{clr} column, or NULL
@@ -34,8 +35,12 @@ rows would drop exactly the populations most likely to differ between cohorts.
 WHY MULTIPLICATIVE REPLACEMENT: the standard treatment for rounded zeros in
 compositional data (Martin-Fernandez et al. 2003). Each zero takes a small
 delta and the non-zero parts are scaled down to preserve the total, so the
-result is still a composition. Delta defaults to 65\% of the smallest non-zero
-part observed, the usual choice when no detection limit is declared.
+result is still a composition. Delta is 65\% of the detection limit
+(Martin-Fernandez et al. 2003), and here the detection limit of a share is
+known per sample: one event in that sample's parent, \code{100 / n_parent_events}
+percent. Where the table carries no \code{n_parent_events} column, delta falls
+back to 65\% of the smallest non-zero part in the table, the usual choice
+when no detection limit is known.
 
 WHY THE GEOMETRIC MEAN IS PER SAMPLE: the constraint is per sample -- one
 sample's populations sum to 100, not one population's samples. Centring across

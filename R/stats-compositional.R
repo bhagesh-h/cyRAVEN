@@ -56,8 +56,12 @@
 #' WHY MULTIPLICATIVE REPLACEMENT: the standard treatment for rounded zeros in
 #' compositional data (Martin-Fernandez et al. 2003). Each zero takes a small
 #' delta and the non-zero parts are scaled down to preserve the total, so the
-#' result is still a composition. Delta defaults to 65% of the smallest non-zero
-#' part observed, the usual choice when no detection limit is declared.
+#' result is still a composition. Delta is 65% of the detection limit
+#' (Martin-Fernandez et al. 2003), and here the detection limit of a share is
+#' known per sample: one event in that sample's parent, `100 / n_parent_events`
+#' percent. Where the table carries no `n_parent_events` column, delta falls
+#' back to 65% of the smallest non-zero part in the table, the usual choice
+#' when no detection limit is known.
 #'
 #' WHY THE GEOMETRIC MEAN IS PER SAMPLE: the constraint is per sample -- one
 #' sample's populations sum to 100, not one population's samples. Centring across
@@ -68,7 +72,8 @@
 #' @param populations optional restriction to a closed set; defaults to every
 #'   population present, the right closure when they partition CD45+, as the
 #'   table from [exclusive_label_frequencies()] does
-#' @param delta_frac Fraction of the smallest non-zero part used to replace zeros. Default `0.65`.
+#' @param delta_frac Fraction of the detection limit used to replace zeros.
+#'   Default `0.65`.
 #' @return `freq` plus a `clr` column, or NULL
 #' @export
 clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
@@ -80,7 +85,8 @@ clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
 
   pos <- d[[value_col]][d[[value_col]] > 0]
   if (!length(pos)) return(NULL)
-  delta <- delta_frac * min(pos)
+  delta_all <- delta_frac * min(pos)
+  per_sample_dl <- "n_parent_events" %in% names(d)
   n_zero <- sum(d[[value_col]] == 0, na.rm = TRUE)
 
   parts <- split(seq_len(nrow(d)), d$sample_id)
@@ -91,6 +97,8 @@ clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
     nz <- x > 0
     if (!any(nz)) next
     if (any(!nz)) {
+      np <- if (per_sample_dl) suppressWarnings(max(d$n_parent_events[idx], na.rm = TRUE)) else NA
+      delta <- if (is.finite(np) && np > 0) delta_frac * 100 / np else delta_all
       tot <- sum(x)
       x[!nz] <- delta
       x[nz]  <- x[nz] * (1 - sum(!nz) * delta / max(tot, .Machine$double.eps))
@@ -101,7 +109,7 @@ clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
   }
   d <- d[is.finite(d$clr), , drop = FALSE]
   if (!nrow(d)) return(NULL)
-  attr(d, "clr_delta") <- delta
+  attr(d, "clr_delta") <- if (per_sample_dl) NA_real_ else delta_all
   attr(d, "clr_n_zeros") <- n_zero
   d
 }
@@ -141,6 +149,7 @@ exclusive_label_frequencies <- function(pops, gates, verdicts = NULL, panel_of =
                  as.character(panel_of[[p$s]] %||% NA_character_),
                population = labs, count = k,
                pct_of_cd45_pos = 100 * k / max(1L, p$n),
+               n_parent_events = as.integer(p$n),
                is_control = isTRUE(verdicts[[p$s]]$is_control),
                qc_status = verdicts[[p$s]]$qc_status %||% "pass",
                row.names = NULL, stringsAsFactors = FALSE)
@@ -356,7 +365,7 @@ stats_confounding <- function(freq, patients, smap, group_of,
         one$cov_n <- suppressWarnings(as.numeric(as.character(one$cov)))
         one <- one[is.finite(one$cov_n), , drop = FALSE]
         if (nrow(one) >= 2L * min_n) {
-          kw <- try(stats::kruskal.test(one$cov_n, factor(one$group)), silent = TRUE)
+          kw <- try(kruskal_p(one$cov_n, one$group), silent = TRUE)
           if (!inherits(kw, "try-error")) {
             p_bal <- kw$p.value; bal_test <- "Kruskal-Wallis"
           }

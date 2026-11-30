@@ -94,6 +94,18 @@ test_that("transferability scores each donor and refuses below three", {
     as.integer(two$external_label == "target"), two$sample_id)))
 })
 
+test_that("cells without a label are left out of the fit, not counted as negatives", {
+  # The other tool labelled a 10% subsample; the other 90% are unknown.
+  cells <- planted_donor_cells(per = 2000L)
+  withr::local_seed(5)
+  cells$external_label[stats::runif(nrow(cells)) > 0.1] <- NA
+  xl <- suppressMessages(explain_external_labels(
+    cells, c("CD3", "CD4", "CD8", "CD19"), min_cells = 50L, max_depth = 2L, seed = 3))
+  skip_if(is.null(xl$transfer_summary), "no gate fitted on this fixture")
+  ts <- xl$transfer_summary[xl$transfer_summary$label == "target", ]
+  expect_gt(ts$f1_min, 0.5)
+})
+
 test_that("transferability leaves the RNG stream where it found it", {
   cells <- planted_donor_cells()
   X <- as.matrix(cells[, c("CD3", "CD4", "CD8", "CD19")])
@@ -329,4 +341,34 @@ test_that("a marker missing from channel_map keeps its own name", {
   expect_match(x, 'data-type:name="FITC-A"')
   expect_match(x, 'data-type:name="CD4"')
   expect_false(grepl('data-type:name="NA"', x, fixed = TRUE))
+})
+
+test_that("the join uses the file's event number when the run kept it", {
+  # The run's event_index is a row after subsampling; file_event is the FCS
+  # file's own numbering, which is what another tool's table refers to.
+  cells <- planted_donor_cells(n_donor = 2L, per = 300L)
+  cells$file_event <- cells$event_index * 7L          # every 7th event was kept
+  lab <- data.frame(sample_id = cells$sample_id, event_index = cells$file_event,
+                    label = cells$external_label, stringsAsFactors = FALSE)
+  out <- suppressMessages(join_external_labels(cells, lab))
+  expect_identical(out$external_label, cells$external_label)
+  # Keyed on the row instead, almost nothing would match.
+  lab_rows <- transform(lab, event_index = cells$event_index)
+  cells_no_fe <- cells; cells_no_fe$file_event <- NULL
+  out2 <- suppressMessages(join_external_labels(cells_no_fe, lab_rows))
+  expect_identical(out2$external_label, cells$external_label)
+})
+
+test_that("every gated event's labels can be written without an embedding", {
+  # X9.
+  pops <- list(s1 = list(scored = list(labels = c("T cells", "Other CD45+", NA),
+                                       masks = list(`T cells` = c(TRUE, FALSE, FALSE)))))
+  gates <- list(s1 = list(masks = list(cd45_pos = c(TRUE, TRUE, FALSE))))
+  reads <- list(s1 = list(file_event = c(11L, 25L, 40L)))
+  f <- tempfile(fileext = ".csv.gz")
+  n <- write_cell_labels(pops, gates, reads, f)
+  d <- utils::read.csv(f, check.names = FALSE)
+  expect_identical(n, 2L)
+  expect_identical(d$file_event, c(11L, 25L))
+  expect_identical(d$`T cells`, c(1L, 0L))
 })

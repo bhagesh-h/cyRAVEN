@@ -80,13 +80,25 @@ log_conc <- function(x) {
 #' @param x Values.
 #' @param transform "logit", "asin_sqrt" or "none".
 #' @param absolute TRUE when `x` is a concentration rather than a percentage.
+#' @param count,n_parent each sample's event count and parent count, when
+#'   known: the empirical logit is used then, and `label` says so.
 #' @return list(value, label).
 #' @keywords internal
-parametric_scale <- function(x, transform = "logit", absolute = FALSE) {
+parametric_scale <- function(x, transform = "logit", absolute = FALSE,
+                             count = NULL, n_parent = NULL) {
   if (identical(transform, "none")) return(list(value = x, label = "none"))
   if (isTRUE(absolute)) return(list(value = log_conc(x), label = "log"))
   if (identical(transform, "asin_sqrt"))
     return(list(value = asin_sqrt_pct(x), label = "arcsine sqrt"))
+  # THE EMPIRICAL LOGIT where each sample's own counts are known (Cox 1970):
+  # log((k + 0.5) / (n - k + 0.5)). Its zero correction is half an event in
+  # that sample, so a 3,000-event sample and a 250,000-event one are not given
+  # the same offset, set by whichever sample in the table is rarest.
+  if (!is.null(count) && !is.null(n_parent) && length(count) == length(x) &&
+      all(is.finite(count) & is.finite(n_parent) & n_parent > 0 & count >= 0 &
+            count <= n_parent))
+    return(list(value = log((count + 0.5) / (n_parent - count + 0.5)),
+                label = "empirical logit"))
   list(value = logit_pct(x), label = "logit")
 }
 
@@ -235,7 +247,9 @@ parametric_group_tests <- function(freq, group_of, reference = NULL,
   for (pop in sort(unique(d$population))) {
     dp <- d[d$population == pop, , drop = FALSE]
     raw <- dp[[meas$col]]
-    ps <- parametric_scale(raw, transform, absolute)
+    ps <- parametric_scale(raw, transform, absolute,
+                           count = if (identical(meas$col, "pct_of_cd45_pos")) dp$count,
+                           n_parent = if (identical(meas$col, "pct_of_cd45_pos")) dp$n_parent_events)
     val <- ps$value
     g <- as.character(dp$group)
     n_by <- vapply(groups, function(x) sum(g == x & is.finite(val)), integer(1))
@@ -349,7 +363,9 @@ posthoc_group_tests <- function(freq, group_of, value_col = NULL, min_n = 3L,
   out <- list()
   for (pop in sort(unique(d$population))) {
     dp <- d[d$population == pop, , drop = FALSE]
-    val <- parametric_scale(dp[[meas$col]], transform, absolute)$value
+    val <- parametric_scale(dp[[meas$col]], transform, absolute,
+                            count = if (identical(meas$col, "pct_of_cd45_pos")) dp$count,
+                            n_parent = if (identical(meas$col, "pct_of_cd45_pos")) dp$n_parent_events)$value
     g <- as.character(dp$group)
     if (any(table(g) < min_n)) next
 

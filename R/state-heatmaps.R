@@ -113,12 +113,17 @@ mfi_panel_key <- function(mfi) {
 #' @param measures which per-sample quantities to test
 #' @param min_cells per-sample floor on the population's cell count
 #' @param min_n minimum samples per group for a test to be attempted
+#' @param spec the resolved population specification. When given, each
+#'   population's own defining markers (its conditions, its parent's, and the
+#'   members of an `any_of`) are not tested in it: a marker cannot be read
+#'   inside a gate its own cut drew. Its `pct_positive` there is 100% (or 0%) by
+#'   construction, and its median is truncated at the cut.
 #' @return data.frame, one row per population x marker x comparison x measure,
 #'   or NULL when nothing is testable
 #' @export
 stats_marker_state <- function(mfi, group_of, reference = NULL,
                                measures = c("median_asinh", "pct_positive"),
-                               min_cells = 20L, min_n = 3L) {
+                               min_cells = 20L, min_n = 3L, spec = NULL) {
   if (is.null(mfi) || !nrow(mfi)) return(NULL)
   need <- c("sample_id", "population", "marker", "n_cells")
   if (!all(need %in% names(mfi))) {
@@ -134,6 +139,21 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
   # tube that was not stained, or was stained and failed.
   d0 <- qc_pass_rows(mfi)
   dropped <- nrow(mfi) - nrow(d0)
+  # DEFINITIONAL PAIRS OUT. A population's own markers describe the gate, not
+  # the cells: `pct_positive` of CD3 in T cells is 100% in every sample, its
+  # rank test returns p = 1, and every such row enlarges the BH family of the
+  # real tests. Their medians are truncated at the cut. Neither is a state.
+  if (!is.null(spec) && length(spec)) {
+    defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                               any_of_markers(dd[["any_of"]]))))
+    is_def <- mapply(function(pp, mk) mk %in% (defm[[pp]] %||% character(0)),
+                     as.character(d0$population), as.character(d0$marker))
+    if (any(is_def)) {
+      log_msg("  differential state: ", length(unique(paste(d0$population, d0$marker)[is_def])),
+              " population x marker pair(s) not tested because the marker defines the population")
+      d0 <- d0[!is_def, , drop = FALSE]
+    }
+  }
   d0 <- d0[is.finite(d0$n_cells) & d0$n_cells >= min_cells, , drop = FALSE]
   if (!nrow(d0)) {
     log_msg("NOTE differential state skipped: no population x marker row has ",
@@ -151,6 +171,15 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
   rows <- list()
   for (meas in measures) {
     d <- d0[is.finite(d0[[meas]]), , drop = FALSE]
+    # A share above a cut no density supported (a fixed quantile) is the
+    # quantile, not the sample: those rows are not tested as positivity.
+    if (identical(meas, "pct_positive") && "cut_source" %in% names(d)) {
+      blind <- d$cut_source %in% "quantile_fallback"
+      if (any(blind))
+        log_msg("  differential state: ", sum(blind), " pct_positive row(s) not tested ",
+                "because their cut was a fallback with no density support")
+      d <- d[!blind, , drop = FALSE]
+    }
     if (!nrow(d)) next
     # A control character as the key separator, not a printable string: a
     # population name that happens to contain the separator would otherwise
@@ -166,7 +195,7 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
       # abundance table uses.
       p_omni <- NA_real_
       if (length(groups) > 2L && all(n_by >= min_n)) {
-        kw <- try(stats::kruskal.test(dp[[meas]], factor(dp$group)), silent = TRUE)
+        kw <- try(kruskal_p(dp[[meas]], dp$group), silent = TRUE)
         if (!inherits(kw, "try-error")) p_omni <- kw$p.value
       }
       for (g in others) {
@@ -176,6 +205,7 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
         # Cliff's delta over SAMPLES (not cells). Bounded \co-1 to 1, rank-based, and
         # at single-digit n far more stable than a ratio of means.
         cliff <- mean(outer(b, a, ">")) - mean(outer(b, a, "<"))
+        ci_d <- cliff_delta_ci(a, b)
         rows[[length(rows) + 1L]] <- data.frame(
           population = dp$population[1], marker = dp$marker[1], measure = meas,
           reference_group = reference, comparison_group = g,
@@ -190,6 +220,7 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
           cells_reference  = sum(dp$n_cells[dp$group == reference]),
           cells_comparison = sum(dp$n_cells[dp$group == g]),
           cliffs_delta = round(cliff, 3),
+          cliffs_delta_ci_low = round(ci_d[1], 3), cliffs_delta_ci_high = round(ci_d[2], 3),
           test = "Wilcoxon rank-sum (samples)", p_value = p,
           p_omnibus_kruskal = p_omni, stringsAsFactors = FALSE)
       }
@@ -757,4 +788,124 @@ expected_positive_markers <- function(spec) {
     setdiff(unique(c(direct, anyof)), "any_of")
   })
   out[vapply(out, length, integer(1)) > 0L]
+}
+
+#' Differential state by a moderated linear model (limma), beside the rank test
+#'
+#' WHY. At three samples per group the smallest exact rank-sum p is 0.10, so
+#' no marker-state row can be significant whatever the effect. diffcyt-DS-limma
+#' (Weber et al. 2019) instead fits one linear model per population x marker on
+#' the per-sample values and moderates each variance towards the others
+#' (empirical Bayes; Smyth 2004), which is possible here because there are many
+#' population x marker features to borrow from. With a donor block the
+#' within-donor correlation is estimated (`duplicateCorrelation`) and used.
+#'
+#' Two multiplicity adjustments are written: BH over every row of a comparison
+#' (`p_adj_BH`), and the two-stage Benjamini-Bogomolov procedure (`p_adj_BB`):
+#' populations are selected by BH on their Simes p, then markers are adjusted
+#' by BH within each selected population at the level q R / F (R of F
+#' populations selected); rows of populations not selected are NA.
+#'
+#' Opt-in (`--state-test limma`): the rank test stays the primary result until
+#' both cohorts have been compared. A population's defining markers are left
+#' out (as [stats_marker_state()] does when given the specification).
+#'
+#' @param mfi population_marker_mfi table.
+#' @param group_of named vector, sample id to group.
+#' @param reference reference group.
+#' @param measure the per-sample value modelled. Default `"median_asinh"`.
+#' @param min_cells per-sample floor on the population's cell count.
+#' @param spec resolved specification, or NULL.
+#' @param block named vector, sample id to donor, or NULL.
+#' @return data.frame, or NULL.
+#' @keywords internal
+stats_marker_state_limma <- function(mfi, group_of, reference = NULL,
+                                     measure = "median_asinh", min_cells = 20L,
+                                     spec = NULL, block = NULL) {
+  if (!requireNamespace("limma", quietly = TRUE))
+    stop("--state-test limma needs the Bioconductor package limma", call. = FALSE)
+  d <- qc_pass_rows(mfi)
+  if (is.null(d) || !nrow(d) || !measure %in% names(d)) return(NULL)
+  d <- d[is.finite(d$n_cells) & d$n_cells >= min_cells & is.finite(d[[measure]]), , drop = FALSE]
+  if (!is.null(spec) && length(spec)) {
+    defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                               any_of_markers(dd[["any_of"]]))))
+    is_def <- mapply(function(pp, mk) mk %in% (defm[[pp]] %||% character(0)),
+                     as.character(d$population), as.character(d$marker))
+    d <- d[!is_def, , drop = FALSE]
+  }
+  d$group <- unname(group_of[d$sample_id])
+  d <- d[!is.na(d$group), , drop = FALSE]
+  if (!nrow(d)) return(NULL)
+  d$feature <- paste(d$population, d$marker, sep = "\r")
+  sids <- sort(unique(d$sample_id))
+  Y <- matrix(NA_real_, length(unique(d$feature)), length(sids),
+              dimnames = list(sort(unique(d$feature)), sids))
+  Y[cbind(match(d$feature, rownames(Y)), match(d$sample_id, sids))] <- d[[measure]]
+  grp <- as.character(group_of[sids])
+  if (length(unique(grp)) < 2L) return(NULL)
+  if (is.null(reference) || !reference %in% grp) reference <- sort(unique(grp))[1]
+  g <- stats::relevel(factor(grp), ref = reference)
+  design <- stats::model.matrix(~ g)
+  # features with at least two values in each group
+  ok <- apply(Y, 1, function(v) all(tapply(is.finite(v), g, sum) >= 2L))
+  Y <- Y[ok, , drop = FALSE]
+  if (!nrow(Y)) return(NULL)
+  corr <- NA_real_; donor <- NULL
+  if (!is.null(block)) {
+    donor <- as.character(block[sids])
+    if (anyNA(donor) || length(unique(donor)) == length(donor)) donor <- NULL
+  }
+  fit <- if (!is.null(donor)) {
+    dc <- limma::duplicateCorrelation(Y, design, block = donor)
+    corr <- dc$consensus.correlation
+    limma::lmFit(Y, design, block = donor, correlation = corr)
+  } else limma::lmFit(Y, design)
+  fit <- limma::eBayes(fit)
+  rows <- list()
+  for (j in seq(2L, ncol(design))) {
+    tt <- limma::topTable(fit, coef = j, number = Inf, sort.by = "none", adjust.method = "BH")
+    pm <- do.call(rbind, strsplit(rownames(tt), "\r", fixed = TRUE))
+    lev <- sub("^g", "", colnames(design)[j])
+    out <- data.frame(population = pm[, 1], marker = pm[, 2], measure = measure,
+                      reference_group = reference, comparison_group = lev,
+                      delta = round(tt$logFC, 4), t = round(tt$t, 4),
+                      p_value = tt$P.Value, p_adj_BH = tt$adj.P.Val,
+                      test = paste0("limma moderated t (empirical Bayes)",
+                                    if (!is.null(donor)) paste0(", donor block, correlation ",
+                                                                round(corr, 3)) else ""),
+                      stringsAsFactors = FALSE)
+    out$p_adj_BB <- benjamini_bogomolov(out$p_value, out$population)
+    rows[[length(rows) + 1L]] <- out
+  }
+  res <- do.call(rbind, rows)
+  res$significant_BH <- !is.na(res$p_adj_BH) & res$p_adj_BH < 0.05
+  res[order(res$comparison_group, res$p_value), , drop = FALSE]
+}
+
+#' Two-stage FDR over families: Benjamini and Bogomolov (2014)
+#'
+#' Each family's Simes p; BH over the families; within each of the R selected
+#' families of F, BH-adjusted p-values scaled by F / R (so comparing them with
+#' q is BH at q R / F). Rows of unselected families are NA.
+#' @param p p-values.
+#' @param family family label per p-value.
+#' @param q the level the families are selected at. Default 0.05.
+#' @return adjusted p-values, NA outside the selected families.
+#' @keywords internal
+benjamini_bogomolov <- function(p, family, q = 0.05) {
+  fams <- split(seq_along(p), family)
+  simes <- vapply(fams, function(i) {
+    v <- sort(p[i]); v <- v[is.finite(v)]
+    if (!length(v)) return(NA_real_)
+    min(1, min(v * length(v) / seq_along(v)))
+  }, numeric(1))
+  sel <- names(simes)[is.finite(simes) & stats::p.adjust(simes, "BH") <= q]
+  out <- rep(NA_real_, length(p))
+  R <- length(sel); Fn <- sum(is.finite(simes))
+  for (f in sel) {
+    i <- fams[[f]]
+    out[i] <- pmin(1, stats::p.adjust(p[i], "BH") * Fn / R)
+  }
+  out
 }

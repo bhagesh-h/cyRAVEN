@@ -21,7 +21,8 @@ data.frame(sample_id, event_index, label)
 }
 \description{
 Accepts a CSV carrying one row per cell with a sample identifier, the event's
-index within that sample's file, and a label. Column names are matched
+number within that sample's FCS file (1 = the first event the file stores,
+whatever this run subsampled or removed), and a label. Column names are matched
 loosely, so a table exported from a clustering package usually needs no
 editing.
 }

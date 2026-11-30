@@ -99,3 +99,30 @@ test_that("the singlet gate refuses a ratio of a channel with itself", {
   out2 <- suppressMessages(derive_singlet_band(ex2, sc2, rep(TRUE, 4L)))
   expect_false(out2$skipped)
 })
+
+test_that("each kept event carries its number in the file, through subsampling", {
+  # Labels from another tool index events by their position in the FCS file.
+  # The run keeps every k-th event and drops margin events, so the row of the
+  # matrix is not that position; file_event is.
+  dir <- withr::local_tempdir()
+  n <- 300L
+  set.seed(11)
+  mat <- cbind(`FSC-A` = stats::runif(n, 1e4, 2e5), `SSC-A` = stats::runif(n, 1e3, 1e5),
+               `BV421-A` = seq_len(n) * 10)   # value identifies the event
+  ff <- flowCore::flowFrame(mat)
+  pd <- flowCore::pData(flowCore::parameters(ff))
+  pd$desc <- c("FSC - Area", "SSC - Area", "CD3 : BV421 - Area")
+  flowCore::pData(flowCore::parameters(ff)) <- pd
+  f <- file.path(dir, "s.fcs")
+  suppressWarnings(flowCore::write.FCS(ff, f))
+
+  rd <- suppressMessages(read_fcs_resolved(f, max_events = 50L))
+  expect_length(rd$file_event, rd$n_events)
+  expect_true(all(diff(rd$file_event) > 0))
+  col <- rd$marker_cols[["CD3"]]
+  # The event's own value says which event of the file it is.
+  expect_equal(unname(rd$exprs[, col]), rd$file_event * 10)
+
+  full <- suppressMessages(read_fcs_resolved(f, max_events = 0L))
+  expect_equal(unname(full$exprs[, full$marker_cols[["CD3"]]]), full$file_event * 10)
+})

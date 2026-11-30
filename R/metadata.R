@@ -322,6 +322,10 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
       if (is.na(s) || !nzchar(s)) next
       j <- match(tolower(s), keys)
       if (!is.na(j)) { newv[i] <- vals[j]; next }
+      # ALREADY TRANSLATED: a value that is one of the map's own English
+      # targets, in any case ("Pulmonary"), is correct as it stands and kept as
+      # written.
+      if (tolower(s) %in% tolower(vals)) next
       uncertain <- grepl("\\?\\s*$", s)
       core <- trimws(sub("\\?\\s*$", "", s))
       toks <- trimws(strsplit(core, "\\s*[/,+]\\s*|\\s+und\\s+")[[1]])
@@ -345,8 +349,9 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
   }
   if (length(untranslated)) {
     for (cn in names(untranslated))
-      warning("untranslated value(s) in '", cn, "' (passed through unchanged; ",
-              "add them to value_translations in the config): ",
+      warning("value(s) in '", cn, "' not in the translation map, passed through ",
+              "unchanged (nothing to do if they are already English; otherwise add ",
+              "them to value_translations in the config): ",
               paste(untranslated[[cn]], collapse = ", "))
   }
   # Report completeness PER COLUMN, not per row. A row-level count is misleading:
