@@ -524,6 +524,15 @@ run_cyraven_impl <- function(opt) {
   # at which excluding events is still a coherent operation: every cofactor,
   # threshold and frequency below is computed from whatever events survive this
   # step. Reporting is unconditional; removal is not.
+  # Detector settings across files, and between samples and their controls.
+  if (!.check_only) {
+    .ds <- tryCatch(detector_settings(reads, controls = declared_controls(smap)),
+                    error = function(e) NULL)
+    if (!is.null(.ds$table)) {
+      write.csv(.ds$table, file.path(opt$outdir, "detector_settings.csv"), row.names = FALSE)
+      for (.n in .ds$notes) log_msg("  ", .n)
+    }
+  }
   .aqc <- NULL
   # What removed events before gating, if anything did; the MIFlowCyt record
   # states it.
