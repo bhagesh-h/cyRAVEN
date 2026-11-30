@@ -918,10 +918,25 @@ fig_population_ratios <- function(rt, outfile, group_of = NULL, stats = NULL,
 #' @param min_cells,min_samples a population is tested when it holds at least
 #'   `min_cells` cells in at least `min_samples` samples (default half of them).
 #' @param min_n fewest samples per group for a group to be tested.
+#' @param test `"lrt"` (glmFit + glmLRT, as diffcyt-DA-edgeR) or `"ql"`
+#'   (glmQLFit + glmQLFTest, which carries the uncertainty of the dispersion
+#'   estimate and is the edgeR authors' recommendation at small n; Lund et al.
+#'   2012, Chen, Lun and Smyth 2016).
+#' @param norm `"none"` (library size = column sums, the diffcyt default) or
+#'   `"TMM"` (edgeR::calcNormFactors), which one expanding population cannot move.
+#' @param block named vector, sample id to donor, or NULL. When given, the
+#'   design is `~ donor + group`, so repeated samples of one donor are compared
+#'   within that donor.
+#' @param offset_counts matrix, population x sample, of each count's
+#'   denominator (a parent population's count), or NULL. Used as the model's
+#'   offset, so each population is tested as a share of its parent.
 #' @return data.frame, one row per population and comparison, or NULL.
 #' @keywords internal
 stats_edger_abundance <- function(counts, group_of, reference = NULL,
-                                  min_cells = 3L, min_samples = NULL, min_n = 3L) {
+                                  min_cells = 3L, min_samples = NULL, min_n = 3L,
+                                  test = c("lrt", "ql"), norm = c("none", "TMM"),
+                                  block = NULL, offset_counts = NULL) {
+  test <- match.arg(test); norm <- match.arg(norm)
   if (!requireNamespace("edgeR", quietly = TRUE))
     stop("--edger needs the Bioconductor package edgeR", call. = FALSE)
   d <- qc_pass_rows(counts)
@@ -942,21 +957,52 @@ stats_edger_abundance <- function(counts, group_of, reference = NULL,
   keep <- rowSums(M >= min_cells) >= min_samples
   if (sum(keep) < 1L) return(NULL)
   M <- M[keep, , drop = FALSE]
+  # A DONOR BLOCK where samples are repeated measures: ~ donor + group, so the
+  # group effect is estimated within donors. Used only when the design can
+  # still estimate every group coefficient; otherwise the unblocked model, said.
+  blocked <- FALSE
   design <- stats::model.matrix(~ g)
+  if (!is.null(block)) {
+    donor <- factor(as.character(block[colnames(M)]))
+    if (!anyNA(donor) && nlevels(donor) < ncol(M)) {
+      dz <- stats::model.matrix(~ donor + g)
+      if (qr(dz)$rank == ncol(dz)) { design <- dz; blocked <- TRUE }
+      else log_msg("  NOTE --edger: the donor-blocked design cannot estimate the ",
+                   "group effect on these samples; fitted without the block")
+    }
+  }
+  gcols <- grep("^g", colnames(design))
   y <- edgeR::DGEList(M)
+  if (identical(norm, "TMM")) y <- edgeR::calcNormFactors(y, method = "TMM")
+  # A parent-count offset: each row's count against its own denominator, so a
+  # nested population is tested as a share of its parent.
+  if (!is.null(offset_counts)) {
+    P <- offset_counts[rownames(M), colnames(M), drop = FALSE]
+    P[!is.finite(P) | P <= 0] <- NA
+    if (anyNA(P)) return(NULL)
+    y$offset <- log(P)
+  }
   y <- edgeR::estimateDisp(y, design, trend.method = "none")
-  fit <- edgeR::glmFit(y, design)
+  fit <- if (identical(test, "ql")) edgeR::glmQLFit(y, design) else edgeR::glmFit(y, design)
+  label <- paste0("edgeR negative binomial GLM, ",
+                  if (identical(test, "ql")) "quasi-likelihood F test (glmQLFTest)"
+                  else "likelihood ratio (diffcyt-DA-edgeR)",
+                  if (blocked) ", donor-blocked" else "",
+                  if (identical(norm, "TMM")) ", TMM" else "",
+                  if (!is.null(offset_counts)) ", parent-count offset" else "")
   rows <- list()
-  for (j in seq(2L, ncol(design))) {
-    lrt <- edgeR::glmLRT(fit, coef = j)
-    tt <- edgeR::topTags(lrt, n = Inf, adjust.method = "BH", sort.by = "none")$table
-    lev <- levels(g)[j]
+  for (j in gcols) {
+    tst <- if (identical(test, "ql")) edgeR::glmQLFTest(fit, coef = j)
+           else edgeR::glmLRT(fit, coef = j)
+    tt <- edgeR::topTags(tst, n = Inf, adjust.method = "BH", sort.by = "none")$table
+    lev <- sub("^g", "", colnames(design)[j])
     rows[[length(rows) + 1L]] <- data.frame(
       population = rownames(tt), reference_group = reference, comparison_group = lev,
       n_reference = sum(g == reference), n_comparison = sum(g == lev),
       logFC = round(tt$logFC, 4), logCPM = round(tt$logCPM, 4),
-      LR = round(tt$LR, 4), p_value = tt$PValue, p_adj_BH = tt$FDR,
-      test = "edgeR negative binomial GLM, likelihood ratio (diffcyt-DA-edgeR)",
+      LR = if ("LR" %in% names(tt)) round(tt$LR, 4) else NA_real_,
+      F = if ("F" %in% names(tt)) round(tt$F, 4) else NA_real_,
+      p_value = tt$PValue, p_adj_BH = tt$FDR, test = label,
       row.names = NULL, stringsAsFactors = FALSE)
   }
   out <- do.call(rbind, rows)
