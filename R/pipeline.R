@@ -533,6 +533,30 @@ run_cyraven_impl <- function(opt) {
       for (.n in .ds$notes) log_msg("  ", .n)
     }
   }
+  # Beads or cells: a control that is a bead tube sets cuts at bead background.
+  .bead_controls <- character(0)
+  if (!.check_only) {
+    .core <- tryCatch(scatter_core_table(reads, controls = declared_controls(smap)),
+                      error = function(e) NULL)
+    if (!is.null(.core)) {
+      write.csv(.core, file.path(opt$outdir, "scatter_core.csv"), row.names = FALSE)
+      .bl <- .core$sample_id[.core$bead_like]
+      if (length(.bl))
+        log_msg("  WARNING ", length(.bl), " file(s) have a scatter core more than ten times ",
+                "tighter than the samples' median, as beads do: ", paste(utils::head(.bl, 6), collapse = ", "))
+      .bead_controls <- intersect(.bl, declared_controls(smap))
+      if (length(.bead_controls) && !isTRUE(opt$allow_bead_controls)) {
+        log_msg("  control(s) ", paste(.bead_controls, collapse = ", "), " look like beads and ",
+                "are NOT used to set cuts (--allow-bead-controls to use them anyway)")
+        if (!is.null(.fmo_map))
+          .fmo_map <- .fmo_map[!.fmo_map$sample_id %in% .bead_controls, , drop = FALSE]
+        for (.b in .bead_controls)
+          .ctrl_refused[[length(.ctrl_refused) + 1L]] <- data.frame(
+            sample_id = NA_character_, marker = NA_character_, control = .b,
+            reason = "scatter core as tight as beads (scatter_core.csv)", stringsAsFactors = FALSE)
+      } else .bead_controls <- character(0)
+    }
+  }
   .aqc <- NULL
   # What removed events before gating, if anything did; the MIFlowCyt record
   # states it.
@@ -912,6 +936,7 @@ run_cyraven_impl <- function(opt) {
     discovered <- .rc$keep
   }
 
+  discovered <- setdiff(discovered, .bead_controls)
   for (s in discovered) {
     pn <- fpr$assignment[[s]]
     if (is.null(ctrl_by_panel[[pn]])) ctrl_by_panel[[pn]] <- s
