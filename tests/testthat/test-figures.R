@@ -17,3 +17,14 @@ test_that("subcluster shifts spend no draws from the RNG stream", {
   expect_false(is.null(sh))
   expect_true(all(is.finite(sh[[grep("cliff", names(sh))[1]]])))
 })
+
+test_that("figure pages drawn on several cores are the pages drawn on one", {
+  # S4.
+  skip_on_os("windows")
+  f <- function(i) i^2
+  withr::local_options(cyraven.figure_cores = 1L)
+  a <- figure_lapply(1:6, f)
+  withr::local_options(cyraven.figure_cores = 3L)
+  b <- figure_lapply(1:6, f)
+  expect_identical(a, b)
+})
