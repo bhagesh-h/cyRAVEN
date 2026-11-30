@@ -189,3 +189,20 @@ test_that("the batch diagnostic's Cramer's V and verdict match the refusal's", {
   expect_match(r3$confounding$verdict, "^substantial")
   expect_gt(0.4, cramers_v_limit(mk_cells(t3)$batch, mk_cells(t3)$cohort))
 })
+
+test_that("LISI from neighbours found once equals the one-pass computation", {
+  # S3. The permutation null reuses the neighbour matrix; the result must be the
+  # same as recomputing the neighbours for each label vector.
+  withr::local_seed(4)
+  co <- matrix(stats::rnorm(1200), ncol = 2)
+  lab <- sample(c("A", "B", "C"), 600, replace = TRUE)
+  nbm <- lisi_neighbours(co, 15L)
+  ref <- vapply(seq_len(600), function(i) {
+    d <- sqrt(colSums((t(co) - co[i, ])^2)); d[i] <- Inf
+    p <- table(factor(lab[order(d)[1:15]], levels = c("A", "B", "C"))) / 15
+    1 / sum(p^2)
+  }, numeric(1))
+  expect_equal(lisi_from_neighbours(nbm, lab), ref)
+  perm <- sample(lab)
+  expect_equal(lisi_from_neighbours(nbm, perm), lisi_score(co, perm, 15L))
+})

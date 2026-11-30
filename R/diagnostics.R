@@ -56,14 +56,24 @@
 #' @return numeric vector of per-cell iLISI
 #' @export
 lisi_score <- function(coords, labels, k = 30L) {
+  lisi_from_neighbours(lisi_neighbours(coords, k), labels)
+}
+
+#' The k nearest neighbours of every cell, for LISI
+#'
+#' Exact Euclidean neighbours, a cell excluded from its own list, ties at the
+#' boundary broken by index. Computed once and reused for the observed labels
+#' and every permutation of them: the neighbours depend only on the
+#' coordinates.
+#' @param coords numeric matrix, one row per cell.
+#' @param k neighbours. Default 30L.
+#' @return integer matrix, n x k, or NULL when n < 3.
+#' @keywords internal
+lisi_neighbours <- function(coords, k = 30L) {
   n <- nrow(coords)
-  if (n < 3L) return(rep(NA_real_, n))
+  if (n < 3L) return(NULL)
   k <- max(2L, min(as.integer(k), n - 1L))
-  lab <- factor(labels)
-  L <- nlevels(lab)
-  if (L < 2L) return(rep(1, n))
-  code <- as.integer(lab)
-  out <- numeric(n)
+  nbm <- matrix(NA_integer_, n, k)
   # Blocked distance computation: the full n x n matrix is what makes a naive
   # implementation unusable, so distances are taken a block of rows at a time and
   # discarded immediately. Peak memory is block x n, not n x n.
@@ -75,26 +85,37 @@ lisi_score <- function(coords, labels, k = 30L) {
     for (r in seq_along(idx)) {
       dr <- d2[r, ]
       dr[idx[r]] <- Inf                     # a cell is not its own neighbour
-      # PARTIAL selection, not a full order(). Only the IDENTITY of the k nearest
-      # neighbours matters -- their ordering among themselves never enters the
-      # Simpson index below -- so sorting all n distances is wasted work: O(n) for
-      # a partial select against O(n log n) for a full sort. At 4,000 cells that
-      # is 4,000 complete sorts of 4,000 elements per LISI evaluation, and the
-      # permutation null runs twenty more evaluations on top.
-      #
-      # Two steps because sort.int() cannot return indices and take `partial` at
-      # the same time: find the k-th smallest distance, then resolve which
-      # elements reach it. `which()` yields candidates in index order and
-      # order() is stable, so ties at the boundary break by index -- identical to
-      # the order(dr)[seq_len(k)] this replaces.
+      # PARTIAL selection, not a full order(): only the identity of the k nearest
+      # neighbours enters the Simpson index. which() yields candidates in index
+      # order and order() is stable, so ties at the boundary break by index,
+      # identical to order(dr)[seq_len(k)].
       kth <- sort.int(dr, partial = k)[k]
       nb <- which(dr <= kth)
       if (length(nb) > k) nb <- nb[order(dr[nb])[seq_len(k)]]
-      p <- tabulate(code[nb], nbins = L) / k
-      out[idx[r]] <- 1 / sum(p^2)
+      nbm[idx[r], ] <- nb
     }
   }
-  out
+  nbm
+}
+
+#' LISI from precomputed neighbours
+#' @param nbm neighbour matrix from [lisi_neighbours()].
+#' @param labels one label per cell.
+#' @return numeric vector, the inverse Simpson index per cell.
+#' @keywords internal
+lisi_from_neighbours <- function(nbm, labels) {
+  n <- length(labels)
+  if (is.null(nbm)) return(rep(NA_real_, n))
+  lab <- factor(labels)
+  L <- nlevels(lab)
+  if (L < 2L) return(rep(1, n))
+  code <- as.integer(lab)
+  k <- ncol(nbm)
+  cm <- matrix(code[nbm], nrow(nbm), k)
+  vapply(seq_len(n), function(i) {
+    p <- tabulate(cm[i, ], nbins = L) / k
+    1 / sum(p^2)
+  }, numeric(1))
 }
 
 #' Batch-mixing diagnostic with a permutation null and a confounding check
@@ -143,11 +164,13 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
   co <- as.matrix(cells[idx, c("umap_1", "umap_2"), drop = FALSE])
   bl <- b[idx]
 
-  obs <- lisi_score(co, bl, k = k)
+  # neighbours once: only the labels change under the permutation null
+  nbm <- lisi_neighbours(co, k = k)
+  obs <- lisi_from_neighbours(nbm, bl)
   # Null: the same cells and the same neighbourhood graph, with batch labels
   # shuffled. Anything the geometry alone can produce shows up here.
   perm <- vapply(seq_len(max(1L, n_perm)), function(i)
-    stats::median(lisi_score(co, sample(bl), k = k), na.rm = TRUE), numeric(1))
+    stats::median(lisi_from_neighbours(nbm, sample(bl)), na.rm = TRUE), numeric(1))
 
   med <- stats::median(obs, na.rm = TRUE)
   null_med <- stats::median(perm)
