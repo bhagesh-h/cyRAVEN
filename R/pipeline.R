@@ -2054,6 +2054,17 @@ run_cyraven_impl <- function(opt) {
                                         NA_real_, 3),
     verdict = verdicts[[s]]$verdict, qc_status = verdicts[[s]]$qc_status %||% NA,
     included = verdicts[[s]]$include,
+    # Saturated events removed at reading, as a share of the events read. Above
+    # 1% the scatter gate is drawn without the file's largest or brightest
+    # events, so it is flagged here and not only in the log.
+    pct_margin_removed = {
+      .mg <- reads[[s]]$margin$n %||% 0L
+      round(100 * .mg / max(1L, (reads[[s]]$n_events %||% 0L) + .mg), 3)
+    },
+    margin_flag = {
+      .mg <- reads[[s]]$margin$n %||% 0L
+      100 * .mg / max(1L, (reads[[s]]$n_events %||% 0L) + .mg) > 1
+    },
     stringsAsFactors = FALSE)))
   write.csv(qc, file.path(opt$outdir, "staining_qc.csv"), row.names = FALSE)
 
