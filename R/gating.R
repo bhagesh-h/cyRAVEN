@@ -631,3 +631,63 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
             "--viability-dead-side lower")
   "upper"
 }
+
+#' Whether each lineage marker stained in each sample
+#'
+#' WHY. The staining verdict judges CD45 and viability only. A sample whose CD3
+#' stain failed has no CD3-positive cells; its CD3 cut then has no density
+#' minimum to sit in, is borrowed from the other samples or placed by rule,
+#' and its T-cell populations are reported at almost 0% and tested as if they
+#' were measured. Seen on the sepsis cohort: five samples with T cells at
+#' 0.007-0.26% of CD45+ cells where the others had 7-59%.
+#'
+#' WHAT. For every marker a population requires `above`, the share of each
+#' sample's CD45+ cells above its cut. A sample is flagged for that marker when
+#' its cut had no density minimum (borrowed from peers, tail rule or fixed
+#' quantile) AND the share is under `1 / ratio` of the cohort's median share
+#' (the cohort median at least `min_cohort_pct`). A density minimum, however
+#' few cells lie above it, is evidence the stain worked, so it is never flagged.
+#'
+#' @param pops per-sample scoring results (tmat, thresholds, details).
+#' @param gates per-sample gate objects.
+#' @param spec resolved specification.
+#' @param controls declared control sample ids, left out of the cohort median.
+#' @param ratio how many times below the cohort median counts as absent.
+#'   Default 10.
+#' @param min_cohort_pct smallest cohort median share for a marker to be
+#'   judged. Default 1.
+#' @return data.frame(sample_id, marker, pct_above_cut, cohort_median_pct,
+#'   cut_source, not_measurable), or NULL.
+#' @keywords internal
+lineage_staining_check <- function(pops, gates, spec, controls = character(0),
+                                   ratio = 10, min_cohort_pct = 1) {
+  above <- unique(unlist(lapply(spec, function(d) {
+    dd <- d[setdiff(names(d), c("any_of", "parent"))]
+    names(dd)[vapply(dd, function(v) identical(v, "above"), logical(1))]
+  })))
+  rows <- list()
+  for (s in names(pops)) {
+    P <- pops[[s]]; m <- gates[[s]]$masks$cd45_pos
+    if (is.null(P$tmat) || is.null(m) || !sum(m)) next
+    for (k in intersect(above, colnames(P$tmat))) {
+      thr <- P$thresholds[[k]] %||% NA_real_
+      if (!is.finite(thr)) next
+      rows[[length(rows) + 1L]] <- data.frame(
+        sample_id = s, marker = k, pct_above_cut = 100 * mean(P$tmat[m, k] > thr),
+        cut_source = as.character(P$details[[k]]$source %||% NA_character_),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(rows)) return(NULL)
+  d <- do.call(rbind, rows)
+  med <- tapply(d$pct_above_cut[!d$sample_id %in% controls],
+                d$marker[!d$sample_id %in% controls], stats::median)
+  d$cohort_median_pct <- round(as.numeric(med[d$marker]), 3)
+  no_min <- d$cut_source %in% c("peer_median", "quantile_fallback", "tailgate",
+                                "tailgate_upper", "tailgate_lower")
+  d$not_measurable <- no_min & is.finite(d$cohort_median_pct) &
+    d$cohort_median_pct >= min_cohort_pct &
+    d$pct_above_cut < d$cohort_median_pct / ratio & !d$sample_id %in% controls
+  d$pct_above_cut <- round(d$pct_above_cut, 4)
+  d
+}

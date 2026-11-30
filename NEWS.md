@@ -128,6 +128,16 @@
   scale with its transformation declared; and the gating QC's red as a
   quantile fallback, or a tail gate without `--adaptive-gates`.
 
+## Found by the independent cyCONDOR comparison
+
+- **A failed lineage stain makes its populations not measurable.** Five sepsis
+  samples have no CD3-positive cells; their CD3 cut was borrowed from the other
+  samples, and T cells were reported at 0.007-0.26% of CD45+ cells and tested.
+  `lineage_staining.csv` now gives, per sample and lineage marker, the share
+  above the cut and the cohort median. Where a cut had no density minimum and
+  the share is under a tenth of the median, the populations that marker
+  defines are reported unavailable in that sample, with the reason.
+
 ## New options and methods
 
 - **Empirical logit in the parametric tests.** Where the frequency table has

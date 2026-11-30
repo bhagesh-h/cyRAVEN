@@ -105,3 +105,24 @@ test_that("a live-cell viability dye can be gated with the dead cells on the dim
   expect_identical(suppressMessages(viability_dead_side(NULL, "Zombie NIR")), "upper")
   expect_error(viability_dead_side("sideways"), "upper' or 'lower")
 })
+
+test_that("a lineage stain with no positive cells and a borrowed cut is not measurable", {
+  # X1. Five samples with CD3+ cells, one without; its CD3 cut is a peer median.
+  withr::local_seed(4)
+  mk <- function(pos, src) {
+    n <- 2000L
+    x <- c(stats::rnorm(n * (1 - pos), 0, 0.3), stats::rnorm(n * pos, 3, 0.3))
+    list(P = list(tmat = cbind(CD3 = x), thresholds = c(CD3 = 1.5),
+                  details = list(CD3 = list(source = src))),
+         g = list(masks = list(cd45_pos = rep(TRUE, length(x)))))
+  }
+  s <- list(a = mk(0.3, "valley_s8"), b = mk(0.35, "valley_s8"), c = mk(0.25, "valley_s8"),
+            d = mk(0.3, "valley_s8"), e = mk(0.4, "valley_s8"), bad = mk(0.002, "peer_median"),
+            dim = mk(0.002, "valley_s8"))
+  pops <- lapply(s, `[[`, "P"); gates <- lapply(s, `[[`, "g")
+  spec <- list(`T cells` = list(CD3 = "above"))
+  r <- lineage_staining_check(pops, gates, spec)
+  expect_true(r$not_measurable[r$sample_id == "bad"])
+  expect_false(r$not_measurable[r$sample_id == "dim"])   # a density minimum: stain worked
+  expect_false(any(r$not_measurable[!r$sample_id %in% c("bad")]))
+})

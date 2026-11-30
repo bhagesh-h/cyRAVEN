@@ -1245,6 +1245,46 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- did each lineage marker stain? ----------------------------------------
+  # A marker with no positive cells in a sample, whose cut had to come from
+  # outside that sample's own density, cannot define populations there: they
+  # are reported not measurable rather than as almost 0%. See
+  # lineage_staining_check().
+  .lst <- tryCatch(lineage_staining_check(pops, gates, spec, controls = declared_controls(smap)),
+                   error = function(e) NULL)
+  if (!is.null(.lst)) {
+    write.csv(.lst, file.path(opt$outdir, "lineage_staining.csv"), row.names = FALSE)
+    .bad <- .lst[.lst$not_measurable, , drop = FALSE]
+    if (nrow(.bad)) {
+      log_msg("WARNING ", nrow(.bad), " sample x marker stain(s) show no positive cells ",
+              "(lineage_staining.csv); the populations they define are reported NOT ",
+              "MEASURABLE there:")
+      for (r in seq_len(nrow(.bad)))
+        log_msg("    ", .bad$sample_id[r], " / ", .bad$marker[r], ": ",
+                signif(.bad$pct_above_cut[r], 3), "% above the ", .bad$cut_source[r],
+                " cut, cohort median ", signif(.bad$cohort_median_pct[r], 3), "%")
+      for (s in unique(.bad$sample_id)) {
+        mk <- .bad$marker[.bad$sample_id == s]
+        P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
+        thr2 <- P$thresholds; thr2[mk] <- NA_real_
+        hi <- derive_intermediate_bounds(P$tmat, thr2, cd45, spec)
+        sc <- score_populations(P$tmat, thr2, cd45, spec, hi_thr = hi, scoped = P$scoped,
+                                quiet = TRUE)
+        for (nm in names(sc$unavailable))
+          if (any(vapply(mk, function(k) grepl(k, sc$unavailable[[nm]], fixed = TRUE), logical(1))))
+            sc$unavailable[[nm]] <- paste0("not measurable: no ", paste(mk, collapse = ", "),
+                                           "-positive cells in this sample (stain failed?); ",
+                                           "see lineage_staining.csv")
+        pops[[s]]$scored <- sc
+        pops[[s]]$hi_thresholds <- hi
+        for (k in mk) {
+          kk <- thr_row_index(thr_rows)[[paste(s, k, sep = "\r")]]
+          if (!is.null(kk)) thr_rows[[kk]]$needs_review <- TRUE
+        }
+      }
+    }
+  }
+
   # The controls held back above are released now that every sample that could
   # reference them has been scored.
   if (!isTRUE(opt$keep_exprs))

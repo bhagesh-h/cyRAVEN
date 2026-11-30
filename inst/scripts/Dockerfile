@@ -131,7 +131,8 @@ RUN { find /usr/local/lib/R -name '*.so*' -type f; echo /usr/local/lib/R/bin/exe
  && while read -r f; do \
       dpkg -S "$f" 2>/dev/null || dpkg -S "$(readlink -f "$f")" 2>/dev/null \
         || dpkg -S "/usr$f" 2>/dev/null || dpkg -S "${f#/usr}" 2>/dev/null || echo "UNOWNED: $f" >&2; \
-    done < /tmp/libs.txt | cut -d: -f1 | sort -u > /opt/cyraven/runtime-packages.txt \
+    done < /tmp/libs.txt | grep -v '^diversion by' | sed 's/: \/.*//' | tr ',' '\n' \
+      | sed 's/^ *//; s/:.*//' | sort -u > /opt/cyraven/runtime-packages.txt \
  && cat /opt/cyraven/runtime-packages.txt
 
 # =============================================================================
@@ -154,6 +155,7 @@ COPY --from=builder /opt/cyraven/runtime-packages.txt /opt/cyraven/runtime-packa
 RUN apt-get update \
  && xargs -a /opt/cyraven/runtime-packages.txt apt-get install -y --no-install-recommends \
  && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig tzdata ca-certificates \
+        libreadline8t64 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /usr/local/lib/R /usr/local/lib/R
