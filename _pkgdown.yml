@@ -321,25 +321,24 @@ reference:
   - set_reference_group
 
 articles:
-# Six chapters read in order, like a book. The navbar below mirrors this, so the
-# articles index and the menu cannot disagree about what comes next. cyRAVEN.Rmd
-# is the "Get started" chapter and is also pkgdown's intro entry.
-- title: The manual, in reading order
+# The home page is the quick start. cyRAVEN.Rmd ("Inputs and options") is
+# pkgdown's intro entry. The navbar below lists the same pages in this order.
+- title: The manual
   navbar: ~
   desc: >
-    What cyRAVEN is, the background it assumes, how to run it, what to do beyond
-    a first run, what every figure means, and what not to claim from a result.
+    Inputs and options, how each step works, explore mode and every output, the
+    figures, the limitations, and the terms used.
   contents:
-  - about
-  - flow-cytometry
   - cyRAVEN
+  - about
   - advanced
   - gallery
   - limitations
+  - flow-cytometry
 
 navbar:
   structure:
-    left:  [about, flowcyt, intro, advanced, gallery, limitations, news]
+    left:  [intro, about, advanced, gallery, limitations, flowcyt, news]
     right: [manual, search, github, lightswitch]
   components:
     # The entire site as one PDF, one chapter per page, built by
@@ -353,11 +352,14 @@ navbar:
     # One entry per chapter, in reading order, rather than two dropdown menus
     # grouping fifteen pages. A dropdown hides the order, and the order is the
     # point: each chapter assumes the one before it.
+    intro:
+      text: Inputs and options
+      href: articles/cyRAVEN.html
     about:
       text: About
       href: articles/about.html
     flowcyt:
-      text: Flow cytometry
+      text: Terms
       href: articles/flow-cytometry.html
     advanced:
       text: Advanced
