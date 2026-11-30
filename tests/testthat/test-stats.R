@@ -344,3 +344,12 @@ test_that("every rank-sum row carries an interval on Cliff's delta", {
   invisible(cliff_delta_ci(xa, xb))
   expect_identical(.Random.seed, before)
 })
+
+test_that("positivity judged against a blind cut is not tested", {
+  # C2. Rows whose cut was a fallback are dropped from the pct_positive tests.
+  m <- synth_mfi()
+  m$cut_needs_review <- m$population == "B cells"
+  res <- suppressMessages(stats_marker_state(m, synth_groups(), reference = "HC"))
+  expect_false(any(res$population == "B cells" & res$measure == "pct_positive"))
+  expect_true(any(res$population == "B cells" & res$measure == "median_asinh"))
+})

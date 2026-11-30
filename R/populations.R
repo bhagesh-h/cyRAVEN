@@ -532,22 +532,23 @@ is_catch_all_label <- function(x) {
 #' @param resolve `function(x)` returning a [resolve_threshold()] result.
 #' @param min_events fewest events a within-population cut is derived from.
 #'   Default 200, as [derive_scoped_cuts()].
-#' @return list(threshold, scope, source).
+#' @param cd45_detail the CD45+ cut's [resolve_threshold()] result, for the
+#'   source and review flag of a fallback to it.
+#' @return list(threshold, scope, source, needs_review).
 #' @keywords internal
 within_population_cut <- function(x, cd45_cut, defining = FALSE, resolve,
-                                  min_events = 200L) {
+                                  min_events = 200L, cd45_detail = NULL) {
   x <- x[is.finite(x)]
-  if (isTRUE(defining))
-    return(list(threshold = cd45_cut, scope = "CD45+ (defining marker)",
-                source = "cd45"))
+  cd45 <- function(scope)
+    list(threshold = cd45_cut, scope = scope,
+         source = as.character(cd45_detail$source %||% NA_character_),
+         needs_review = isTRUE(cd45_detail$needs_review))
+  if (isTRUE(defining)) return(cd45("CD45+ (defining marker)"))
   if (length(x) < min_events)
-    return(list(threshold = cd45_cut,
-                scope = paste0("CD45+ (fewer than ", min_events, " events)"),
-                source = "cd45"))
+    return(cd45(paste0("CD45+ (fewer than ", min_events, " events)")))
   rr <- tryCatch(resolve(x), error = function(e) NULL)
   if (is.null(rr) || !is.finite(rr$threshold))
-    return(list(threshold = cd45_cut, scope = "CD45+ (no cut within population)",
-                source = "cd45"))
+    return(cd45("CD45+ (no cut within population)"))
   list(threshold = rr$threshold, scope = "within population",
-       source = as.character(rr$source))
+       source = as.character(rr$source), needs_review = isTRUE(rr$needs_review))
 }

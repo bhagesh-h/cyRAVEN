@@ -107,6 +107,10 @@
   `cliffs_delta_ci_low` and `cliffs_delta_ci_high`, a percentile bootstrap
   stratified by group (none below four values per group). The volcano caption,
   which already promised an interval, is now true.
+- **Positivity tables name the rule behind each cut.** `population_marker_mfi.csv`
+  and `functional_markers.csv` gain `cut_source` and `cut_needs_review`; a
+  share judged against a fallback cut with no density support is no longer
+  tested in `marker_state_stats.csv`, and the log says how many were left out.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
