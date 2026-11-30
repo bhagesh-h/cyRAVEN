@@ -158,6 +158,11 @@
   concordance (`manual_agreement.csv`), per sample the largest deviation, and
   every manual population that could not be compared with the reason (a parent
   other than CD45+, or no mapping). Names are mapped explicitly, never guessed.
+- **`detector_settings.csv`.** Each file's detector voltage (`$PnV`) or gain
+  (`$PnG`) per channel used, and its instrument and serial. The log names any
+  channel whose setting differs between samples, any control acquired at
+  settings other than the samples', and files from more than one instrument;
+  files that carry no setting are reported as unknown, not as consistent.
 
 ## Faster runs, same numbers
 
