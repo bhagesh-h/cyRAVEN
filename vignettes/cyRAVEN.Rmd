@@ -618,7 +618,12 @@ subset is the one `intermediate` describes. A specification that writes
 non-classical monocytes as `CD14: below` (the shipped cohort config does) uses
 the CD45+-level CD14 cut as an operational approximation to CD14-dim; that
 valley separates the bright classical monocytes from CD14-negative cells and can
-split a dim population. The upper bound of the intermediate interval is
+split a dim population. Write non-classical monocytes with `HLA-DR: above` and
+`CD56: below` (and `SSC-A: below` in whole blood): CD3− CD14− CD16+ alone also
+describes CD16+ NK cells and neutrophils, and because the exclusive label goes to
+the matching definition with the most conditions, those cells are then counted
+as monocytes. On the sepsis PBMC cohort a definition without them labelled
+mostly granulocytes and NK cells as non-classical monocytes. The upper bound of the intermediate interval is
 derived from a second density minimum within the positive fraction. Where no
 second minimum exists the population is reported UNAVAILABLE rather than being
 merged into the bright fraction.
