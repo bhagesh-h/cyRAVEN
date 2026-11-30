@@ -15,3 +15,17 @@ test_that("positivity inside a population uses the population's own negative edg
   expect_identical(within_population_cut(t_cells, 2.2, defining = TRUE, resolve = res)$threshold, 2.2)
   expect_match(within_population_cut(t_cells[1:100], 2.2, resolve = res)$scope, "fewer than 200")
 })
+
+test_that("the positivity cut records its rule and review flag", {
+  # C2.
+  set.seed(8)
+  x <- c(stats::rnorm(4000, 0, 0.25), stats::rnorm(600, 1.2, 0.2))
+  res <- function(z) resolve_threshold("HLA-DR", z, adaptive = TRUE, floor = 0)
+  w <- within_population_cut(x, 2.2, resolve = res)
+  expect_true(is.character(w$source) && nzchar(w$source))
+  expect_false(w$needs_review)
+  f <- within_population_cut(x[1:50], 2.2, resolve = res,
+                             cd45_detail = list(source = "quantile_fallback", needs_review = TRUE))
+  expect_identical(f$source, "quantile_fallback")
+  expect_true(f$needs_review)
+})

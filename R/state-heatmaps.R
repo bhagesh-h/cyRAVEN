@@ -171,6 +171,15 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
   rows <- list()
   for (meas in measures) {
     d <- d0[is.finite(d0[[meas]]), , drop = FALSE]
+    # A share above a cut no density supported (a fixed quantile) is the
+    # quantile, not the sample: those rows are not tested as positivity.
+    if (identical(meas, "pct_positive") && "cut_needs_review" %in% names(d)) {
+      blind <- d$cut_needs_review %in% TRUE
+      if (any(blind))
+        log_msg("  differential state: ", sum(blind), " pct_positive row(s) not tested ",
+                "because their cut was a fallback with no density support")
+      d <- d[!blind, , drop = FALSE]
+    }
     if (!nrow(d)) next
     # A control character as the key separator, not a printable string: a
     # population name that happens to contain the separator would otherwise

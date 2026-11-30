@@ -2443,6 +2443,7 @@ run_cyraven_impl <- function(opt) {
     is_mk <- k %in% names(reads[[s]]$marker_cols %||% list())
     out <- within_population_cut(
       P$tmat[sel, k], P$thresholds[[k]], defining = k %in% (.defm[[nm]] %||% character(0)),
+      cd45_detail = P$details[[k]],
       resolve = function(x) resolve_threshold(
         k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
         floor = if (is_mk && !is.null(trs)) trs$fn(0, k) else -Inf))
@@ -2473,6 +2474,8 @@ run_cyraven_impl <- function(opt) {
                    100 * mean(tm[sel, mk] > P$thresholds[[mk]]), numeric(1)),
                  positive_cut = vapply(wc, `[[`, numeric(1), "threshold"),
                  cut_scope = vapply(wc, `[[`, character(1), "scope"),
+                 cut_source = vapply(wc, `[[`, character(1), "source"),
+                 cut_needs_review = vapply(wc, `[[`, logical(1), "needs_review"),
                  is_control = isTRUE(verdicts[[s]]$is_control),
                  qc_status = verdicts[[s]]$qc_status %||% "pass",
                  row.names = NULL, stringsAsFactors = FALSE)
@@ -2532,6 +2535,8 @@ run_cyraven_impl <- function(opt) {
                      100 * mean(tm[sel, k] > P$thresholds[[k]]), numeric(1)),
                    positive_cut = vapply(wc, `[[`, numeric(1), "threshold"),
                    cut_scope = vapply(wc, `[[`, character(1), "scope"),
+                   cut_source = vapply(wc, `[[`, character(1), "source"),
+                   cut_needs_review = vapply(wc, `[[`, logical(1), "needs_review"),
                    is_control = isTRUE(verdicts[[s]]$is_control),
                    qc_status = verdicts[[s]]$qc_status %||% "pass",
                    row.names = NULL, stringsAsFactors = FALSE)
