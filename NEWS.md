@@ -143,6 +143,10 @@
   the one with more conditions. `definition_overlaps.csv` now counts every such
   pair per sample, the log names pairs above 1% of CD45+, and
   `--ambiguous-label` gives those cells the label "Several definitions".
+- **Tail-rule cuts are flagged for review under `--adaptive-gates` too.** They
+  were flagged only on the default path. No cut moves; the gating QC marks
+  them red, and the marker-state tests leave out only fixed-quantile
+  positivity cuts.
 
 ## New options and methods
 

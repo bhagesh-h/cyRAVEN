@@ -349,8 +349,12 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     if (is.finite(b$threshold)) {
       tc <- take_control(b)
       if (!is.null(tc)) return(tc)
+      # No density minimum (a fixed quantile or a tail rule) is flagged for
+      # review on this path as on the default one below: a tail cut is a
+      # convention, not a boundary the data show.
       return(out(b$threshold, b$source,
-                 identical(b$source, "quantile_fallback")))
+                 identical(b$source, "quantile_fallback") ||
+                   startsWith(b$source %||% "", "tailgate")))
     }
   }
 

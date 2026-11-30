@@ -348,7 +348,7 @@ test_that("every rank-sum row carries an interval on Cliff's delta", {
 test_that("positivity judged against a blind cut is not tested", {
   # C2. Rows whose cut was a fallback are dropped from the pct_positive tests.
   m <- synth_mfi()
-  m$cut_needs_review <- m$population == "B cells"
+  m$cut_source <- ifelse(m$population == "B cells", "quantile_fallback", "valley_s8")
   res <- suppressMessages(stats_marker_state(m, synth_groups(), reference = "HC"))
   expect_false(any(res$population == "B cells" & res$measure == "pct_positive"))
   expect_true(any(res$population == "B cells" & res$measure == "median_asinh"))
@@ -417,4 +417,14 @@ test_that("the limma marker-state test finds a planted shift that rank tests can
   # two-stage adjustment: NA outside selected families
   expect_true(all(is.na(benjamini_bogomolov(c(0.5, 0.6, 0.7), c("x", "x", "y")))))
   expect_equal(benjamini_bogomolov(c(0.001, 0.5), c("x", "y"))[1], 0.002)
+})
+
+test_that("only fixed-quantile positivity cuts are left out of the marker-state tests", {
+  # C2 with X4: tail-rule cuts are flagged for review but still measured.
+  m <- synth_mfi()
+  m$cut_source <- ifelse(m$population == "B cells", "quantile_fallback",
+                         ifelse(m$population == "NK cells", "tailgate", "valley_s8"))
+  res <- suppressMessages(stats_marker_state(m, synth_groups(), reference = "HC"))
+  expect_false(any(res$population == "B cells" & res$measure == "pct_positive"))
+  expect_true(any(res$population == "NK cells" & res$measure == "pct_positive"))
 })
