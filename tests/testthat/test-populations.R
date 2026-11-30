@@ -29,3 +29,11 @@ test_that("the positivity cut records its rule and review flag", {
   expect_identical(f$source, "quantile_fallback")
   expect_true(f$needs_review)
 })
+
+test_that("a quiet re-score does not repeat the unavailable-populations line", {
+  # S6.
+  tm <- cbind(CD3 = c(0, 5, 5))
+  spec <- list(`T cells` = list(CD3 = "above"), `B cells` = list(CD19 = "above"))
+  expect_silent(score_populations(tm, c(CD3 = 1), rep(TRUE, 3), spec, quiet = TRUE))
+  expect_message(score_populations(tm, c(CD3 = 1), rep(TRUE, 3), spec), "UNAVAILABLE")
+})
