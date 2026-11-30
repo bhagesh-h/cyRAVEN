@@ -196,6 +196,7 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
         # Cliff's delta over SAMPLES (not cells). Bounded \co-1 to 1, rank-based, and
         # at single-digit n far more stable than a ratio of means.
         cliff <- mean(outer(b, a, ">")) - mean(outer(b, a, "<"))
+        ci_d <- cliff_delta_ci(a, b)
         rows[[length(rows) + 1L]] <- data.frame(
           population = dp$population[1], marker = dp$marker[1], measure = meas,
           reference_group = reference, comparison_group = g,
@@ -210,6 +211,7 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
           cells_reference  = sum(dp$n_cells[dp$group == reference]),
           cells_comparison = sum(dp$n_cells[dp$group == g]),
           cliffs_delta = round(cliff, 3),
+          cliffs_delta_ci_low = round(ci_d[1], 3), cliffs_delta_ci_high = round(ci_d[2], 3),
           test = "Wilcoxon rank-sum (samples)", p_value = p,
           p_omnibus_kruskal = p_omni, stringsAsFactors = FALSE)
       }

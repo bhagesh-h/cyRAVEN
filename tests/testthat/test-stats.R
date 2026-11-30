@@ -328,3 +328,19 @@ test_that("normality is judged on the scale the parametric tests use", {
                signif(stats::shapiro.test(logit_pct(p)[g == "x"])$p.value, 4))
   expect_equal(one$median, round(stats::median(p[g == "x"]), 6))
 })
+
+test_that("every rank-sum row carries an interval on Cliff's delta", {
+  # C1. The planted CD4 shift's interval excludes zero; a null population's
+  # covers it; an arm under four values gets none.
+  res <- suppressMessages(stats_group_comparison(synth_freq(), synth_groups(), reference = "HC"))
+  expect_true(all(c("cliffs_delta_ci_low", "cliffs_delta_ci_high") %in% names(res)))
+  ok <- is.finite(res$cliffs_delta_ci_low)
+  expect_true(all(res$cliffs_delta_ci_low[ok] <= res$cliffs_delta[ok] + 1e-9 &
+                    res$cliffs_delta[ok] <= res$cliffs_delta_ci_high[ok] + 1e-9))
+  cd4 <- res[res$population == "CD4 T cells", ]
+  expect_true(all(cd4$cliffs_delta_ci_high < 0 | cd4$cliffs_delta_ci_low > 0))
+  expect_identical(cliff_delta_ci(1:3, 4:9), c(NA_real_, NA_real_))
+  set.seed(5); xa <- stats::rnorm(6); xb <- stats::rnorm(6); before <- .Random.seed
+  invisible(cliff_delta_ci(xa, xb))
+  expect_identical(.Random.seed, before)
+})
