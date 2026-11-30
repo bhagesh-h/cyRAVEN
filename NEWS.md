@@ -155,6 +155,10 @@
   variable whose levels hold a single patient each (microbiology on the sepsis
   cohort) was skipped silently; the log and `clinical_variables_not_tested.csv`
   now give the reason and the subjects per level.
+- **English values are not called untranslated.** A patient-table value that is
+  already one of the translation map's English terms, in any case, passes
+  without a warning; other unmapped values are reported as "not in the
+  translation map, passed through unchanged".
 
 ## New options and methods
 
