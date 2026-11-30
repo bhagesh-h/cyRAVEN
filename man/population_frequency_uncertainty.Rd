@@ -16,7 +16,9 @@ population_frequency_uncertainty(
   cd45_u = NA_real_,
   lod_events = 20L,
   loq_events = 50L,
-  scoped = NULL
+  scoped = NULL,
+  scoped_u = NULL,
+  gate_terms = NULL
 )
 }
 \arguments{
@@ -44,8 +46,17 @@ population_frequency_uncertainty(
 quantified}
 
 \item{scoped}{cuts derived within parent populations, from
-\code{\link[=derive_scoped_cuts]{derive_scoped_cuts()}}, or NULL. Held fixed while the CD45+ cuts are
-perturbed, so the budget covers the CD45+ cuts only.}
+\code{\link[=derive_scoped_cuts]{derive_scoped_cuts()}}, or NULL.}
+
+\item{scoped_u}{standard uncertainties of the scoped cuts, a list keyed by
+parent population of named numeric vectors (marker -> u), or NULL. Each
+finite one adds a term \verb{within <parent>: <marker>} to the populations
+whose definition takes that marker's cut from that parent.}
+
+\item{gate_terms}{the pre-gates' terms: a list of \code{list(name, u, parent_at)},
+\code{parent_at(delta)} returning the CD45+ parent with that gate's cut moved
+by \code{delta} and every other gate held where it was. Each adds a term named
+\code{name} to every population. A term whose \code{u} is NA is counted missing.}
 }
 \value{
 list(per_population = data.frame, budget = data.frame)

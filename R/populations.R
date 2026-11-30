@@ -139,6 +139,20 @@ resolve_block_populations <- function(block, spec, available) {
   setdiff(available, block$exclude %||% character(0))
 }
 
+#' The markers an `any_of` group reads
+#'
+#' A member of the group is either one condition (`CD56: above`) or a named set
+#' of conditions that must all hold (`CD16, not HLA-DR: {CD16: above, HLA-DR:
+#' below}`), so "CD56+, or CD16+ and HLA-DR-" can be written as one population.
+#' @param a an `any_of` list, or NULL.
+#' @return character vector of marker names.
+#' @keywords internal
+any_of_markers <- function(a) {
+  if (is.null(a) || !length(a)) return(character(0))
+  unique(unlist(lapply(names(a), function(k) if (is.list(a[[k]])) names(a[[k]]) else k),
+                use.names = FALSE))
+}
+
 #' Evaluate the population spec against one file's thresholded markers
 #'
 #' @param tmat matrix of transformed marker values (cells x markers, named cols)
@@ -163,20 +177,10 @@ resolve_block_populations <- function(block, spec, available) {
 #'   the log saying one of two things, which buries the NOTEs that do differ
 #'   between samples. Callers that score once leave it FALSE and see it once per
 #'   sample; callers that score in a loop pass TRUE.
-#' The markers an `any_of` group reads
-#'
-#' A member of the group is either one condition (`CD56: above`) or a named set
-#' of conditions that must all hold (`CD16, not HLA-DR: {CD16: above, HLA-DR:
-#' below}`), so "CD56+, or CD16+ and HLA-DR-" can be written as one population.
-#' @param a an `any_of` list, or NULL.
-#' @return character vector of marker names.
-#' @keywords internal
-any_of_markers <- function(a) {
-  if (is.null(a) || !length(a)) return(character(0))
-  unique(unlist(lapply(names(a), function(k) if (is.list(a[[k]])) names(a[[k]]) else k),
-                use.names = FALSE))
-}
-
+#' @param ambiguous Give cells that match two definitions, neither nested in
+#'   the other, the label "Several definitions" instead of the one with more
+#'   conditions. Default `getOption("cyraven.ambiguous_label", FALSE)`, which
+#'   `--ambiguous-label` sets.
 score_populations <- function(tmat, thr, parent, spec = default_population_spec(),
                               hi_thr = NULL, quiet = FALSE, scoped = NULL,
                               ambiguous = getOption("cyraven.ambiguous_label", FALSE)) {

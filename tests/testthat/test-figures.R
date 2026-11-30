@@ -24,7 +24,7 @@ test_that("figure pages drawn on several cores are the pages drawn on one", {
   f <- function(i) i^2
   withr::local_options(cyraven.figure_cores = 1L)
   a <- figure_lapply(1:6, f)
-  withr::local_options(cyraven.figure_cores = 3L)
+  withr::local_options(cyraven.figure_cores = 2L)  # R CMD check allows 2
   b <- figure_lapply(1:6, f)
   expect_identical(a, b)
 })
