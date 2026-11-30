@@ -324,3 +324,16 @@ test_that("no interval is quoted when one arm has fewer than four patients", {
   expect_true(any(is.finite(a5$ci_low[a5$kind == "two-level"])))
   expect_true(all(is.finite(a2$p_value[a2$kind == "two-level"])))
 })
+
+test_that("a categorical variable with single-subject levels is reported, not dropped silently", {
+  # X6.
+  ids <- names(synth_groups())
+  bug <- stats::setNames(c("E. coli", "Klebsiella", "Pseudomonas", "Proteus", "Serratia",
+                           "Enterococcus", rep(NA, length(ids) - 6)), ids)
+  cl <- c(clin_fixture(), list(pathogen = bug))
+  expect_message(a <- clin_associate(planted_freq(), "population", "pct_of_cd45_pos", cl),
+                 "clinical variable 'pathogen' not tested")
+  sk <- attr(a, "skipped")
+  expect_true("pathogen" %in% sk$variable)
+  expect_match(sk$levels[sk$variable == "pathogen"], "E. coli \\(1\\)")
+})
