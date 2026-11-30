@@ -1287,6 +1287,20 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- the cells no definition describes -------------------------------------
+  .unl <- tryCatch(unlabelled_cells_table(pops, gates), error = function(e) NULL)
+  if (!is.null(.unl) && nrow(.unl)) {
+    write.csv(.unl, file.path(opt$outdir, "unlabelled_cells.csv"), row.names = FALSE)
+    .us <- .unl[!.unl$sample_id %in% declared_controls(smap), , drop = FALSE]
+    .mp <- stats::median(.us$pct_unlabelled, na.rm = TRUE)
+    .mr <- stats::median(.us$ssc_ratio, na.rm = TRUE)
+    if (is.finite(.mp) && .mp >= 20 && is.finite(.mr) && .mr >= 2)
+      log_msg("WARNING a median ", signif(.mp, 3), "% of CD45+ cells match no definition, ",
+              "and their side scatter is ", signif(.mr, 2), "x the labelled cells' ",
+              "(unlabelled_cells.csv): granulocytes, most likely. They stay in the CD45+ ",
+              "denominator; consider a granulocyte definition (SSC-A above, CD16 where present)")
+  }
+
   # ---- definitions that overlap without being nested --------------------------
   .ovl <- do.call(rbind, lapply(names(pops), function(s) {
     o <- pops[[s]]$scored$overlaps

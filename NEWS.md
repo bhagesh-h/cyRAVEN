@@ -147,6 +147,10 @@
   were flagged only on the default path. No cut moves; the gating QC marks
   them red, and the marker-state tests leave out only fixed-quantile
   positivity cuts.
+- **`unlabelled_cells.csv`.** The share of CD45+ cells no definition matches,
+  and their side scatter beside the labelled cells'. When a median 20% or more
+  is unlabelled with at least twice the side scatter, the log says these are
+  most likely granulocytes that stay in every percentage's denominator.
 
 ## New options and methods
 

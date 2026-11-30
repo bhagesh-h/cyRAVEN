@@ -126,3 +126,16 @@ test_that("a lineage stain with no positive cells and a borrowed cut is not meas
   expect_false(r$not_measurable[r$sample_id == "dim"])   # a density minimum: stain worked
   expect_false(any(r$not_measurable[!r$sample_id %in% c("bad")]))
 })
+
+test_that("an unlabelled remainder with high side scatter is described", {
+  # X5.
+  n <- 100L
+  lab <- c(rep("T cells", 60), rep("Other CD45+", 40))
+  ssc <- c(rep(4, 60), rep(4.6, 40))
+  pops <- list(s = list(scored = list(labels = lab)))
+  gates <- list(s = list(masks = list(cd45_pos = rep(TRUE, n)),
+                         scatter_gate = list(ssc_log10 = ssc)))
+  u <- unlabelled_cells_table(pops, gates)
+  expect_equal(u$pct_unlabelled, 40)
+  expect_equal(u$ssc_ratio, round(10^0.6, 3))
+})
