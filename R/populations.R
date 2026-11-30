@@ -139,6 +139,20 @@ resolve_block_populations <- function(block, spec, available) {
   setdiff(available, block$exclude %||% character(0))
 }
 
+#' The markers an `any_of` group reads
+#'
+#' A member of the group is either one condition (`CD56: above`) or a named set
+#' of conditions that must all hold (`CD16, not HLA-DR: {CD16: above, HLA-DR:
+#' below}`), so "CD56+, or CD16+ and HLA-DR-" can be written as one population.
+#' @param a an `any_of` list, or NULL.
+#' @return character vector of marker names.
+#' @keywords internal
+any_of_markers <- function(a) {
+  if (is.null(a) || !length(a)) return(character(0))
+  unique(unlist(lapply(names(a), function(k) if (is.list(a[[k]])) names(a[[k]]) else k),
+                use.names = FALSE))
+}
+
 #' Evaluate the population spec against one file's thresholded markers
 #'
 #' @param tmat matrix of transformed marker values (cells x markers, named cols)
@@ -163,22 +177,13 @@ resolve_block_populations <- function(block, spec, available) {
 #'   the log saying one of two things, which buries the NOTEs that do differ
 #'   between samples. Callers that score once leave it FALSE and see it once per
 #'   sample; callers that score in a loop pass TRUE.
-#' The markers an `any_of` group reads
-#'
-#' A member of the group is either one condition (`CD56: above`) or a named set
-#' of conditions that must all hold (`CD16, not HLA-DR: {CD16: above, HLA-DR:
-#' below}`), so "CD56+, or CD16+ and HLA-DR-" can be written as one population.
-#' @param a an `any_of` list, or NULL.
-#' @return character vector of marker names.
-#' @keywords internal
-any_of_markers <- function(a) {
-  if (is.null(a) || !length(a)) return(character(0))
-  unique(unlist(lapply(names(a), function(k) if (is.list(a[[k]])) names(a[[k]]) else k),
-                use.names = FALSE))
-}
-
+#' @param ambiguous Give cells that match two definitions, neither nested in
+#'   the other, the label "Several definitions" instead of the one with more
+#'   conditions. Default `getOption("cyraven.ambiguous_label", FALSE)`, which
+#'   `--ambiguous-label` sets.
 score_populations <- function(tmat, thr, parent, spec = default_population_spec(),
-                              hi_thr = NULL, quiet = FALSE, scoped = NULL) {
+                              hi_thr = NULL, quiet = FALSE, scoped = NULL,
+                              ambiguous = getOption("cyraven.ambiguous_label", FALSE)) {
   avail <- colnames(tmat)
   masks <- list(); unavailable <- list()
   cut_scope <- attr(spec, "cut_scope")
@@ -300,11 +305,52 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
   ord <- names(masks)[order(depth, decreasing = TRUE)]
   labels <- rep(NA_character_, nrow(tmat))
   for (nm in ord) labels[is.na(labels) & masks[[nm]]] <- nm
+  # OVERLAPS OF DEFINITIONS THAT ARE NOT NESTED. The rule above is right for a
+  # subset inside its parent (CD4 T cells inside T cells). Two definitions where
+  # neither contains the other (NK cells: CD3- CD56+; non-classical monocytes:
+  # CD3- CD14- CD16+) can both match a cell, and the one with more conditions
+  # wins whether or not it is the right one. Those overlaps are counted, so the
+  # run can name them; with ambiguous = TRUE such cells get their own label.
+  conds <- lapply(spec[names(masks)], definition_conditions)
+  nested <- function(a, b) all(conds[[a]] %in% conds[[b]]) || all(conds[[b]] %in% conds[[a]])
+  nms <- names(masks); ov <- list()
+  if (length(nms) > 1L) for (i in seq_len(length(nms) - 1L)) for (j in (i + 1L):length(nms)) {
+    a <- nms[i]; b <- nms[j]
+    if (nested(a, b)) next
+    n_ab <- sum(masks[[a]] & masks[[b]])
+    if (n_ab) ov[[length(ov) + 1L]] <- data.frame(definition_a = a, definition_b = b,
+      cells_matching_both = n_ab, pct_of_parent = 100 * n_ab / max(1L, sum(parent)),
+      label_given = labels[which(masks[[a]] & masks[[b]])[1]], stringsAsFactors = FALSE)
+    if (isTRUE(ambiguous) && n_ab)
+      labels[masks[[a]] & masks[[b]]] <- ambiguous_label()
+  }
   labels[is.na(labels) & parent] <- catch_all_label()
-  if (length(unavailable))
+  if (length(unavailable) && !isTRUE(quiet))
     log_msg("  UNAVAILABLE populations: ", paste(names(unavailable), collapse = "; "))
-  list(masks = masks, labels = labels, unavailable = unavailable)
+  list(masks = masks, labels = labels, unavailable = unavailable,
+       overlaps = if (length(ov)) do.call(rbind, ov) else NULL)
 }
+
+#' The conditions of one definition, as strings
+#'
+#' `marker=direction` for each direct requirement, and one string for an
+#' `any_of` group (it counts as one condition, as in the label depth). Used to
+#' decide whether one definition is nested in another.
+#' @param d one resolved definition.
+#' @return character vector.
+#' @keywords internal
+definition_conditions <- function(d) {
+  direct <- d[setdiff(names(d), c("any_of", "parent"))]
+  out <- paste0(names(direct), "=", vapply(direct, function(v) paste(v, collapse = ","), ""))
+  if (!is.null(d[["any_of"]]))
+    out <- c(out, paste0("any_of(", paste(sort(names(d[["any_of"]])), collapse = "|"), ")"))
+  out
+}
+
+#' The label for cells matching two definitions neither of which contains the other
+#' @return A single string.
+#' @keywords internal
+ambiguous_label <- function() "Several definitions"
 
 # =============================================================================
 
@@ -504,4 +550,51 @@ is_catch_all_label <- function(x) {
   is.na(x) | !nzchar(trimws(x)) |
     grepl("^[[:space:]]*(other|unclassified|unlabelled|unlabeled|unassigned|none|ungated)([[:space:]]|$|[+-])",
           x, ignore.case = TRUE)
+}
+
+# =============================================================================
+# POSITIVITY OF A MARKER READ INSIDE A POPULATION
+# =============================================================================
+
+#' The cut that decides whether a cell of one population is positive for a marker
+#'
+#' WHY NOT THE CD45+ CUT. A marker's cut over all CD45+ cells sits wherever the
+#' lineages that dominate that mixture put a valley. For HLA-DR, CD38, CD25 or
+#' CD69 that is the gap between the bright monocytes and B cells and everything
+#' else, not the edge of the T cells' own negative population, so activated
+#' (dim to intermediate) T cells fall below it, and the share depends on each
+#' sample's monocyte and B-cell content. Positivity within a subset is gated on
+#' that subset's own events (openCyto gating templates; Finak et al. 2014).
+#' This applies the rule the CD45+ cuts use (`resolve`) to the population's
+#' events, as [derive_scoped_cuts()] does for `parent:` definitions.
+#'
+#' A population's own defining markers keep the CD45+ cut: a cut derived on
+#' events already selected by that marker describes nothing. So does a
+#' population with fewer than `min_events` events. `scope` says which applied.
+#'
+#' @param x the population's values for the marker, on the analysis scale.
+#' @param cd45_cut the marker's CD45+ cut in this sample.
+#' @param defining TRUE when the marker is one of the population's own.
+#' @param resolve `function(x)` returning a [resolve_threshold()] result.
+#' @param min_events fewest events a within-population cut is derived from.
+#'   Default 200, as [derive_scoped_cuts()].
+#' @param cd45_detail the CD45+ cut's [resolve_threshold()] result, for the
+#'   source and review flag of a fallback to it.
+#' @return list(threshold, scope, source, needs_review).
+#' @keywords internal
+within_population_cut <- function(x, cd45_cut, defining = FALSE, resolve,
+                                  min_events = 200L, cd45_detail = NULL) {
+  x <- x[is.finite(x)]
+  cd45 <- function(scope)
+    list(threshold = cd45_cut, scope = scope,
+         source = as.character(cd45_detail$source %||% NA_character_),
+         needs_review = isTRUE(cd45_detail$needs_review))
+  if (isTRUE(defining)) return(cd45("CD45+ (defining marker)"))
+  if (length(x) < min_events)
+    return(cd45(paste0("CD45+ (fewer than ", min_events, " events)")))
+  rr <- tryCatch(resolve(x), error = function(e) NULL)
+  if (is.null(rr) || !is.finite(rr$threshold))
+    return(cd45("CD45+ (no cut within population)"))
+  list(threshold = rr$threshold, scope = "within population",
+       source = as.character(rr$source), needs_review = isTRUE(rr$needs_review))
 }

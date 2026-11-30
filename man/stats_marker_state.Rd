@@ -10,7 +10,8 @@ stats_marker_state(
   reference = NULL,
   measures = c("median_asinh", "pct_positive"),
   min_cells = 20L,
-  min_n = 3L
+  min_n = 3L,
+  spec = NULL
 )
 }
 \arguments{
@@ -27,6 +28,12 @@ documented in the README -- is_control and qc_status)}
 \item{min_cells}{per-sample floor on the population's cell count}
 
 \item{min_n}{minimum samples per group for a test to be attempted}
+
+\item{spec}{the resolved population specification. When given, each
+population's own defining markers (its conditions, its parent's, and the
+members of an \code{any_of}) are not tested in it: a marker cannot be read
+inside a gate its own cut drew. Its \code{pct_positive} there is 100\% (or 0\%) by
+construction, and its median is truncated at the cut.}
 }
 \value{
 data.frame, one row per population x marker x comparison x measure,

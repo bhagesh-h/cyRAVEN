@@ -27,8 +27,10 @@ scale}
 
 \item{seed}{seed for the local RNG stream}
 
-\item{max_events}{cap on events per bootstrap replicate; the cut is a
-histogram feature and stops moving long before the full parent gate is used}
+\item{max_events}{cap on events per bootstrap replicate. When the parent
+holds more events, the replicates are an m-out-of-n bootstrap and their SD
+is rescaled to the parent's size: by (m/n)^(1/3) for valley and tail
+cuts, by (m/n)^(1/2) for quantile cuts}
 
 \item{fallback_q}{the quantile \code{\link[=resolve_threshold]{resolve_threshold()}} falls back to}
 

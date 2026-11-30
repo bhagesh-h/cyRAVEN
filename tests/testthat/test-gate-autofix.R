@@ -68,3 +68,92 @@ test_that("a peer replacement is written to its own sample's threshold row", {
   expect_equal(unname(ix[paste("S2", "CD3", sep = "\r")]), 3L)
   expect_equal(rows[[ix[[paste("S1", "CD3", sep = "\r")]]]]$sample_id, "S1")
 })
+
+test_that("the live share of CD45+ singlets scales a WBC-based concentration", {
+  # B4. 1,000 CD45+ singlets of which 800 passed the live gate: 0.8. No live
+  # gate: 1.
+  n <- 1200L
+  cd45 <- c(rep(5, 1000), rep(0, 200))
+  live <- c(rep(TRUE, 800), rep(FALSE, 200), rep(TRUE, 200))
+  g <- list(masks = list(single_cells = rep(TRUE, n), cd45_pos = live & cd45 > 1),
+            cd45_x = cd45, cd45_threshold = 1, viability_threshold = 2)
+  expect_equal(live_share_of_cd45(g), 0.8)
+  g$viability_threshold <- NA_real_
+  expect_identical(live_share_of_cd45(g), 1)
+})
+
+test_that("a live-cell viability dye can be gated with the dead cells on the dim side", {
+  # B5. Living cells bright (calcein-like), 15% dead and dim: with
+  # dead_side = "lower" the live gate keeps the bright ones.
+  withr::local_seed(3)
+  n <- 30000L
+  fsc <- 10^stats::rnorm(n, 5, 0.1)
+  dead <- stats::runif(n) < 0.15
+  dye <- ifelse(dead, stats::rnorm(n, 0, 150), stats::rnorm(n, 8000, 1200))
+  ex <- cbind(`FSC-A` = fsc, `FSC-H` = fsc * 0.9 * stats::rnorm(n, 1, 0.02),
+              `SSC-A` = 10^stats::rnorm(n, 4.5, 0.2), Calcein = dye,
+              CD45 = stats::rnorm(n, 4000, 400))
+  rd <- list(exprs = ex, scatter_cols = c(`FSC-A` = 1L, `FSC-H` = 2L, `SSC-A` = 3L),
+             marker_cols = c(Calcein = 4L, CD45 = 5L), sample_id = "s")
+  g <- suppressMessages(apply_gate_hierarchy(rd, cofactor = 150, viability_name = "Calcein",
+                                             dead_side = "lower"))
+  kept <- g$masks$live_cells
+  expect_gt(mean(!dead[kept]), 0.97)
+  expect_gt(mean(kept[!dead & g$masks$single_cells]), 0.9)
+  expect_identical(g$viability_sign, -1)
+  expect_message(viability_dead_side(NULL, "Calcein"), "not a known dead-cell dye")
+  expect_identical(suppressMessages(viability_dead_side(NULL, "Zombie NIR")), "upper")
+  expect_error(viability_dead_side("sideways"), "upper' or 'lower")
+})
+
+test_that("a lineage stain with no positive cells and a borrowed cut is not measurable", {
+  # X1. Five samples with CD3+ cells, one without; its CD3 cut is a peer median.
+  withr::local_seed(4)
+  mk <- function(pos, src, thr = 1.5) {
+    n <- 2000L
+    x <- c(stats::rnorm(n * (1 - pos), 0, 0.3), stats::rnorm(n * pos, 3, 0.3))
+    list(P = list(tmat = cbind(CD3 = x), thresholds = c(CD3 = thr),
+                  details = list(CD3 = list(source = src))),
+         g = list(masks = list(cd45_pos = rep(TRUE, length(x)))))
+  }
+  s <- list(a = mk(0.3, "valley_s8"), b = mk(0.35, "valley_s8"), c = mk(0.25, "valley_s8"),
+            d = mk(0.3, "valley_s8"), e = mk(0.4, "valley_s8"), bad = mk(0.002, "peer_median"),
+            dim = mk(0.002, "valley_s8"),
+            # A stain that worked, whose tail cut went above its positive cells
+            # (as CD16 above the neutrophils on KMT2 whole blood).
+            tail = mk(0.3, "tailgate", thr = 4.5),
+            # A failed stain whose own split fell inside the negatives (an
+            # Otsu cut at 0.2 where the others sit at 1.5).
+            split = mk(0.002, "otsu", thr = 0.2))
+  pops <- lapply(s, `[[`, "P"); gates <- lapply(s, `[[`, "g")
+  spec <- list(`T cells` = list(CD3 = "above"))
+  r <- lineage_staining_check(pops, gates, spec)
+  expect_true(r$not_measurable[r$sample_id == "bad"])
+  expect_false(r$not_measurable[r$sample_id == "dim"])   # a density minimum: stain worked
+  expect_true(r$cut_low_outlier[r$sample_id == "split"])
+  expect_true(r$not_measurable[r$sample_id == "split"])
+  expect_false(any(r$not_measurable[!r$sample_id %in% c("bad", "split")]))
+  expect_lt(r$pct_above_cut[r$sample_id == "tail"], 0.1)
+  expect_gt(r$pct_above_reference[r$sample_id == "tail"], 20)
+  expect_equal(unique(r$reference_cut), 1.5)
+  # The reference is taken within a panel; a panel with too few cuts at a
+  # density minimum is not judged.
+  r2 <- lineage_staining_check(pops, gates, spec,
+                               panel = c(a = "p1", b = "p1", c = "p1", d = "p1", e = "p2",
+                                         bad = "p2", dim = "p1", tail = "p1", split = "p2"))
+  expect_true(all(is.na(r2$reference_cut[r2$sample_id %in% c("e", "bad", "split")])))
+  expect_false(any(r2$not_measurable))
+})
+
+test_that("an unlabelled remainder with high side scatter is described", {
+  # X5.
+  n <- 100L
+  lab <- c(rep("T cells", 60), rep("Other CD45+", 40))
+  ssc <- c(rep(4, 60), rep(4.6, 40))
+  pops <- list(s = list(scored = list(labels = lab)))
+  gates <- list(s = list(masks = list(cd45_pos = rep(TRUE, n)),
+                         scatter_gate = list(ssc_log10 = ssc)))
+  u <- unlabelled_cells_table(pops, gates)
+  expect_equal(u$pct_unlabelled, 40)
+  expect_equal(u$ssc_ratio, round(10^0.6, 3))
+})

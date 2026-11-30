@@ -94,7 +94,20 @@ plan_subsample <- function(n_per_sample, cap = 20000L, equalise = TRUE,
     # -- 35 demo samples at explore's default 6,000 cells each against its
     # 150,000 cap -- every lookup failed and explore mode stopped with
     # "subscript out of bounds".
-    take <- pmax(floor(take * total_cap / sum(take)), 1L)
+    # WATER-FILLING, not proportional scaling. Scaling every sample by the same
+    # factor also cut the samples below the equalising level, so a sample with
+    # fewer cells than the others got proportionally fewer than the new level
+    # (14,058 CD45+ cells -> 4,957 embedded while the rest got 7,052). The level L
+    # is the largest with sum(min(take, L)) <= total_cap; every sample takes
+    # min(its share, L), so equal numbers stay equal and smaller ones are kept.
+    lv <- sort(unique(c(0, take)))
+    tot <- vapply(lv, function(L) sum(pmin(take, L)), numeric(1))
+    k <- max(which(tot <= total_cap))
+    L <- if (k < length(lv)) {
+      rest <- take > lv[k]
+      lv[k] + floor((total_cap - tot[k]) / sum(rest))
+    } else lv[k]
+    take <- pmax(pmin(take, L), 1L)
     message("[subsample] total cap ", total_cap, " applied -> at most ",
             max(take), " cells/sample")
   }
@@ -147,8 +160,13 @@ draw_subsample <- function(gated_idx, n_take, seed = 1L) {
 
 #' Inverse-density sampling weights in marker space
 #'
-#' The weight is the distance to the k-th nearest neighbour, which is a standard
-#' non-parametric density estimate: large in sparse regions, small in dense ones.
+#' The k-nearest-neighbour density estimate in d dimensions is
+#' f = k / (n V_d r_k^d), with r_k the distance to the k-th neighbour, so the
+#' inverse density is proportional to r_k^d. That, not r_k, is the weight:
+#' r_k alone is the d-th root of the inverse density, which with 13 markers
+#' would draw a population 100 times sparser only 1.4 times more often. The
+#' estimate's relative error is about 1/sqrt(k) whatever d is, because r_k^d is
+#' a volume. Weights are returned scaled so their largest is 1.
 #' Distances are computed on a bounded random reference subset rather than
 #' between all pairs, which makes the cost linear in cells rather than quadratic.
 #'
@@ -184,15 +202,46 @@ density_weights <- function(X, k = 20L, n_ref = 2000L, seed = 1L) {
   # Blocked, because an n x n_ref distance matrix at 200,000 cells is 3 GB.
   w <- numeric(n)
   step <- max(1L, floor(2e6 / max(1L, nrow(ref))))
+  # Only the block-to-reference distances are needed; dist() of the stacked
+  # rows also computed block-to-block and reference-to-reference ones and threw
+  # them away. |x - r|^2 = |x|^2 + |r|^2 - 2 x.r, clamped at 0 against rounding.
+  rsq <- rowSums(ref^2)
   for (from in seq(1L, n, by = step)) {
     to <- min(n, from + step - 1L)
-    d <- as.matrix(stats::dist(rbind(X[from:to, , drop = FALSE], ref)))
-    m <- nrow(X[from:to, , drop = FALSE])
-    d <- d[seq_len(m), (m + 1L):(m + nrow(ref)), drop = FALSE]
+    xb <- X[from:to, , drop = FALSE]
+    d <- sqrt(pmax(outer(rowSums(xb^2), rsq, "+") - 2 * (xb %*% t(ref)), 0))
     w[from:to] <- apply(d, 1, function(r) sort(r, partial = kk)[kk])
   }
   w[!is.finite(w) | w < 0] <- 0
+  # r_k^d on the log scale, normalised, so 13 dimensions cannot overflow
+  pos <- w > 0
+  if (any(pos)) {
+    lw <- ncol(X) * log(w[pos])
+    w[pos] <- exp(lw - max(lw))
+  }
   w
+}
+
+#' Inclusion probabilities proportional to a weight, for a fixed sample size
+#'
+#' pi_i = min(1, c w_i), with c chosen so the pi sum to `n` (cells whose
+#' weight would exceed 1 are taken with certainty and c is re-solved on the
+#' rest). The design of probability-proportional-to-size sampling.
+#' @param w non-negative weights.
+#' @param n sample size.
+#' @return inclusion probabilities, summing to `n`.
+#' @keywords internal
+pps_inclusion <- function(w, n) {
+  pi <- numeric(length(w)); free <- w > 0
+  repeat {
+    m <- n - sum(pi == 1)
+    c <- m / sum(w[free & pi < 1])
+    new1 <- free & pi < 1 & c * w >= 1
+    if (!any(new1)) break
+    pi[new1] <- 1
+  }
+  pi[free & pi < 1] <- c * w[free & pi < 1]
+  pmin(pi, 1)
 }
 
 #' Draw a subsample that preserves sparse regions of marker space
@@ -221,16 +270,28 @@ draw_subsample_rare <- function(gated_idx, X, n_take, seed = 1L, k = 20L) {
     idx <- sort(sample(gated_idx, n_take))
     return(list(idx = idx, weight = rep(1, length(idx))))
   }
-  # A floor on the probability, so no cell is unreachable and the draw remains a
+  # A floor on the weight, so no cell is unreachable and the draw remains a
   # sample of the whole gate rather than of its outskirts only.
   p <- w + stats::quantile(w[w > 0], 0.05, names = FALSE)
-  pick <- sample(seq_along(gated_idx), n_take, replace = FALSE, prob = p)
-  ord <- order(gated_idx[pick])
-  pick <- pick[ord]
+  # FIXED-SIZE SAMPLING WITH KNOWN INCLUSION PROBABILITIES. sample(prob =)
+  # without replacement draws successively, and its inclusion probability is not
+  # n p_i / sum(p) once that approaches 1, which the sparse cells' do; the
+  # Horvitz-Thompson weights computed from it were then wrong exactly where the
+  # draw is meant to work. Instead: pi_i = min(1, c p_i) summing to n_take, and
+  # randomised systematic sampling (Madow 1949; Hartley and Rao 1962), which
+  # takes exactly n_take cells with inclusion probabilities exactly pi_i. This is
+  # density-dependent downsampling as SPADE does it (Qiu et al. 2011), with the
+  # sample size fixed.
+  pi <- pps_inclusion(p, n_take)
+  ord <- sample.int(length(pi))
+  cum <- cumsum(pi[ord])
+  u <- stats::runif(1)
+  pts <- pmin(u + seq(0, n_take - 1), cum[length(cum)])
+  pick <- ord[findInterval(pts, c(0, cum), left.open = TRUE)]
+  pick <- sort(unique(pick))
   # The weight to reweight BY is the reciprocal of the inclusion probability,
   # normalised so an unbiased draw would give 1 throughout.
-  pr <- p[pick] / sum(p)
-  wt <- (1 / pr); wt <- wt / stats::median(wt)
+  wt <- 1 / pi[pick]; wt <- wt / stats::median(wt)
   list(idx = gated_idx[pick], weight = wt)
 }
 

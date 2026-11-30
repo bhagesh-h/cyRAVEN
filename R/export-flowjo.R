@@ -65,7 +65,7 @@
 # Columns that are metadata rather than measured signal. Everything NOT in this
 # list is treated as a marker channel, so a panel change needs no edit here.
 FLOWJO_META_COLS <- c("patient_id", "sample_id", "population_label", "panel",
-                      "event_index", "umap_1", "umap_2", "timepoint", "sex",
+                      "event_index", "file_event", "umap_1", "umap_2", "timepoint", "sex",
                       "age_years", "cohort")
 
 #' Write UMAP-annotated FCS files for FlowJo
@@ -313,4 +313,39 @@ if (sys.nframe() == 0L) {
                     concat    = !isTRUE(opts$no_concat),
                     groups    = !isTRUE(opts$no_groups),
                     group_col = opts$group_col)
+}
+
+#' Every gated event's labels, without an embedding
+#'
+#' One row per CD45+ event of every sample: its sample, its number in the FCS
+#' file (`file_event`, the same numbering `cells_umap.csv` and
+#' `--external-labels` use), its exclusive label, and one 0/1 column per
+#' population. Written gzipped. Before this, a label for every gated event was
+#' available only by embedding every cell (`--no-equalise` with very large
+#' caps), which forces a UMAP of a million cells.
+#'
+#' @param pops per-sample scoring results.
+#' @param gates per-sample gate objects.
+#' @param reads per-sample read results (for `file_event`).
+#' @param path output path, `.csv.gz`.
+#' @return the number of rows written, invisibly.
+#' @keywords internal
+write_cell_labels <- function(pops, gates, reads, path) {
+  con <- gzfile(path, "w"); on.exit(close(con), add = TRUE)
+  first <- TRUE; n <- 0L
+  pop_names <- unique(unlist(lapply(pops, function(P) names(P$scored$masks))))
+  for (s in names(pops)) {
+    P <- pops[[s]]; m <- gates[[s]]$masks$cd45_pos
+    if (is.null(m) || is.null(P$scored$labels)) next
+    fe <- reads[[s]]$file_event
+    idx <- which(m)
+    d <- data.frame(sample_id = rep(s, length(idx)),
+                    file_event = if (length(fe) == length(m)) fe[idx] else NA_integer_,
+                    label = P$scored$labels[idx], stringsAsFactors = FALSE)
+    for (nm in pop_names)
+      d[[nm]] <- if (is.null(P$scored$masks[[nm]])) NA_integer_ else as.integer(P$scored$masks[[nm]][idx])
+    utils::write.table(d, con, sep = ",", row.names = FALSE, col.names = first, qmethod = "double")
+    first <- FALSE; n <- n + nrow(d)
+  }
+  invisible(n)
 }

@@ -2,8 +2,8 @@
 #
 # This file pairs with a sample sheet: one CSV with a row per FCS file, carrying
 # what each file is, whose it is and which group and batch it belongs to. The
-# two together specify a run completely. See "Inputs: the sample sheet and the
-# config" in the Get started article, and
+# two together specify a run completely. See "Sample sheet" and "Config" in
+# the Inputs and options article, and
 # system.file("examples", "analysis_template.yaml", package = "cyRAVEN") for an
 # annotated skeleton of every section this file may contain.
 #
@@ -85,6 +85,10 @@ populations:
     HLA-DR: above
     SSC-A: below
 
+  # CD14 below is an operational approximation to the consensus CD14-dim
+  # (Ziegler-Heitbrock et al. 2010): the dim band lies under the CD45+ CD14
+  # valley that separates the bright classical monocytes from CD14-negative
+  # cells, and a single cut cannot express "dim".
   # SSC-A below: neutrophils are CD3- CD14- CD16+ too. HLA-DR above and CD56
   # below: CD56-dim NK cells are CD3- CD14- CD16+ with low side scatter as well,
   # and only their missing HLA-DR and their CD56 tell them apart from these

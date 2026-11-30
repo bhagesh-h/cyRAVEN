@@ -273,3 +273,158 @@ test_that("the edgeR count model finds a planted change and not the others", {
   expect_gt(er$logFC[er$population == "C"], 0.7)
   expect_lt(sum(er$significant_BH[er$population != "C"]), 2)
 })
+
+test_that("a population's own defining markers are not tested in it", {
+  # A2. With the specification given, (population, defining marker) pairs leave
+  # the table and its BH family; every other pair is unchanged.
+  spec <- resolve_population_parents(list(
+    "CD4 T cells" = list(CD3 = "above", CD4 = "above"),
+    "B cells"     = list(any_of = list(CD19 = "above", CD20 = "above"))))
+  without <- suppressMessages(stats_marker_state(synth_mfi(), synth_groups(), reference = "HC"))
+  with    <- suppressMessages(stats_marker_state(synth_mfi(), synth_groups(), reference = "HC",
+                                                 spec = spec))
+  key <- function(d) paste(d$population, d$marker, d$measure, d$comparison_group)
+  gone <- setdiff(key(without), key(with))
+  expect_true(all(sub(" (median_asinh|pct_positive) .*$", "", gone) %in%
+                    c("CD4 T cells CD3", "CD4 T cells CD4", "B cells CD19", "B cells CD20")))
+  expect_false(any(with$population == "CD4 T cells" & with$marker %in% c("CD3", "CD4")))
+  expect_true(any(with$population != "CD4 T cells" & with$marker == "CD4"))
+  kept <- merge(without, with, by = c("population", "marker", "measure", "comparison_group"))
+  expect_equal(kept$p_value.x, kept$p_value.y)
+})
+
+test_that("a zero share is replaced at its own sample's detection limit", {
+  # A6. Delta = 0.65 x one event over the sample's parent count, so a small
+  # sample's zeros are not set by a large sample's rarest label.
+  f <- data.frame(sample_id = rep(c("small", "large"), each = 3),
+                  population = rep(c("A", "B", "C"), 2),
+                  pct_of_cd45_pos = c(60, 40, 0, 59.999, 40, 0.001),
+                  n_parent_events = rep(c(3000L, 250000L), each = 3),
+                  stringsAsFactors = FALSE)
+  z <- clr_frequencies(f)
+  zs <- z[z$sample_id == "small", ]
+  # the replaced zero, rebuilt from the CLR: exp(clr) is proportional to the part
+  parts <- exp(zs$clr) / sum(exp(zs$clr)) * 100
+  expect_equal(parts[zs$population == "C"], 0.65 * 100 / 3000, tolerance = 1e-6)
+  # without the column, the old table-wide rule applies
+  z2 <- clr_frequencies(f[, -4])
+  p2 <- exp(z2$clr[z2$sample_id == "small"]); p2 <- p2 / sum(p2) * 100
+  expect_equal(p2[3], 0.65 * 0.001, tolerance = 1e-6)
+})
+
+test_that("normality is judged on the scale the parametric tests use", {
+  # A10. Percentages that are log-normal-ish are skewed on the raw scale and
+  # symmetric on the logit; the report tests the logit, as the t-test does.
+  set.seed(4)
+  ids <- paste0("s", 1:24)
+  p <- 100 * plogis(stats::rnorm(24, -3, 1))
+  freq <- data.frame(sample_id = ids, population = "A", pct_of_cd45_pos = p,
+                     stringsAsFactors = FALSE)
+  g <- setNames(rep(c("x", "y"), 12), ids)
+  nt <- normality_report(freq, g)
+  expect_true(all(nt$tested_on == "logit"))
+  one <- nt[nt$group == "x", ]
+  expect_equal(one$shapiro_p,
+               signif(stats::shapiro.test(logit_pct(p)[g == "x"])$p.value, 4))
+  expect_equal(one$median, round(stats::median(p[g == "x"]), 6))
+})
+
+test_that("every rank-sum row carries an interval on Cliff's delta", {
+  # C1. The planted CD4 shift's interval excludes zero; a null population's
+  # covers it; an arm under four values gets none.
+  res <- suppressMessages(stats_group_comparison(synth_freq(), synth_groups(), reference = "HC"))
+  expect_true(all(c("cliffs_delta_ci_low", "cliffs_delta_ci_high") %in% names(res)))
+  ok <- is.finite(res$cliffs_delta_ci_low)
+  expect_true(all(res$cliffs_delta_ci_low[ok] <= res$cliffs_delta[ok] + 1e-9 &
+                    res$cliffs_delta[ok] <= res$cliffs_delta_ci_high[ok] + 1e-9))
+  cd4 <- res[res$population == "CD4 T cells", ]
+  expect_true(all(cd4$cliffs_delta_ci_high < 0 | cd4$cliffs_delta_ci_low > 0))
+  expect_identical(cliff_delta_ci(1:3, 4:9), c(NA_real_, NA_real_))
+  set.seed(5); xa <- stats::rnorm(6); xb <- stats::rnorm(6); before <- .Random.seed
+  invisible(cliff_delta_ci(xa, xb))
+  expect_identical(.Random.seed, before)
+})
+
+test_that("positivity judged against a blind cut is not tested", {
+  # C2. Rows whose cut was a fallback are dropped from the pct_positive tests.
+  m <- synth_mfi()
+  m$cut_source <- ifelse(m$population == "B cells", "quantile_fallback", "valley_s8")
+  res <- suppressMessages(stats_marker_state(m, synth_groups(), reference = "HC"))
+  expect_false(any(res$population == "B cells" & res$measure == "pct_positive"))
+  expect_true(any(res$population == "B cells" & res$measure == "median_asinh"))
+})
+
+test_that("the parametric logit uses each sample's own counts when it has them", {
+  # M6. Empirical logit log((k + 0.5) / (n - k + 0.5)); a zero in a small
+  # sample and a zero in a large one are no longer given the same value.
+  ps <- parametric_scale(c(0, 0, 50), count = c(0, 0, 500), n_parent = c(3000, 250000, 1000))
+  expect_identical(ps$label, "empirical logit")
+  expect_equal(ps$value, log((c(0, 0, 500) + 0.5) / (c(3000, 250000, 1000) - c(0, 0, 500) + 0.5)))
+  expect_gt(ps$value[1], ps$value[2])
+  expect_identical(parametric_scale(c(0, 10, 50))$label, "logit")
+})
+
+test_that("edgeR offers a QL F test, TMM, a donor block and a parent offset", {
+  # M3, M4.
+  skip_if_not_installed("edgeR")
+  withr::local_seed(12)
+  donors <- sprintf("D%d", 1:6)
+  sids <- c(paste0(donors, "_a"), paste0(donors, "_b")); grp <- rep(c("A", "B"), each = 6)
+  base <- c(A = 4000, B = 2000, C = 300, D = 800, E = 2900)
+  dfx <- stats::setNames(stats::runif(6, 0.6, 1.6), donors)
+  rows <- do.call(rbind, lapply(seq_along(sids), function(i) {
+    mu <- base * dfx[[sub("_.*", "", sids[i])]]
+    if (grp[i] == "B") mu["C"] <- mu["C"] * 2
+    data.frame(sample_id = sids[i], population = names(mu),
+               count = stats::rnbinom(5, mu = mu, size = 30), qc_status = "pass",
+               is_control = FALSE, stringsAsFactors = FALSE)
+  }))
+  g <- setNames(grp, sids); blk <- setNames(sub("_.*", "", sids), sids)
+  ql <- stats_edger_abundance(rows, g, reference = "A", test = "ql")
+  expect_match(ql$test[1], "quasi-likelihood")
+  expect_true(all(is.finite(ql$F)))
+  bl <- stats_edger_abundance(rows, g, reference = "A", block = blk)
+  expect_match(bl$test[1], "donor-blocked")
+  expect_true(bl$significant_BH[bl$population == "C"])
+  tmm <- stats_edger_abundance(rows, g, reference = "A", norm = "TMM")
+  expect_match(tmm$test[1], "TMM")
+  # a parent offset: C tested as a share of A
+  P <- stats::xtabs(count ~ population + sample_id, data = rows)
+  P <- matrix(as.numeric(P), nrow(P), dimnames = dimnames(P))
+  off <- P; off[] <- rep(P["A", ], each = nrow(P))
+  po <- stats_edger_abundance(rows, g, reference = "A", offset_counts = off)
+  expect_match(po$test[1], "parent-count offset")
+  expect_gt(po$logFC[po$population == "C"], 0.5)
+})
+
+test_that("the limma marker-state test finds a planted shift that rank tests cannot at n = 3", {
+  # M5. Three samples per group: the exact rank-sum floor is 0.10, while the
+  # moderated t borrows variance across features.
+  skip_if_not_installed("limma")
+  withr::local_seed(2)
+  sids <- sprintf("s%d", 1:6); g <- setNames(rep(c("A", "B"), each = 3), sids)
+  feats <- expand.grid(population = sprintf("P%d", 1:8), marker = sprintf("M%d", 1:6),
+                       stringsAsFactors = FALSE)
+  mfi <- do.call(rbind, lapply(sids, function(s) data.frame(
+    sample_id = s, feats, n_cells = 500L, qc_status = "pass", is_control = FALSE,
+    median_asinh = stats::rnorm(nrow(feats), 2, 0.1) +
+      ifelse(g[[s]] == "B" & feats$population == "P1" & feats$marker == "M1", 1, 0))))
+  res <- stats_marker_state_limma(mfi, g, reference = "A")
+  hit <- res[res$population == "P1" & res$marker == "M1", ]
+  expect_true(hit$significant_BH)
+  expect_lt(hit$p_value, 0.01)
+  expect_true(is.finite(hit$p_adj_BB))
+  # two-stage adjustment: NA outside selected families
+  expect_true(all(is.na(benjamini_bogomolov(c(0.5, 0.6, 0.7), c("x", "x", "y")))))
+  expect_equal(benjamini_bogomolov(c(0.001, 0.5), c("x", "y"))[1], 0.002)
+})
+
+test_that("only fixed-quantile positivity cuts are left out of the marker-state tests", {
+  # C2 with X4: tail-rule cuts are flagged for review but still measured.
+  m <- synth_mfi()
+  m$cut_source <- ifelse(m$population == "B cells", "quantile_fallback",
+                         ifelse(m$population == "NK cells", "tailgate", "valley_s8"))
+  res <- suppressMessages(stats_marker_state(m, synth_groups(), reference = "HC"))
+  expect_false(any(res$population == "B cells" & res$measure == "pct_positive"))
+  expect_true(any(res$population == "NK cells" & res$measure == "pct_positive"))
+})

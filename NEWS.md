@@ -1,5 +1,284 @@
 # cyRAVEN (development)
 
+## Documentation rewritten
+
+- The home page is the quick start: the demo, the input files and the command
+  that makes each template (`--write-samples`, `--write-template`, exporting a
+  file's spillover matrix to CSV), `--check`, the run, and a table of gating
+  adjustments. The PDF manual opens with it.
+- "Get started" is now **Inputs and options**: every sheet column, config
+  section, control, compensation and count input, the `source` values, task
+  recipes and every option, as tables.
+- **About** is the one page that explains why each step works as it does.
+  Advanced, Gallery, Limitations and the flow cytometry terms page keep the
+  facts, commands and tables. About 52,000 words became 16,000.
+
+## Fixes from the scientific audit
+
+- **Gate uncertainty describes the gated parent, not 20,000 events.** Bootstrap
+  replicates are capped at `--uncertainty-max-events` (20,000), and their spread
+  was reported as is, so every parent above 20,000 events had its sampling
+  uncertainty overstated, about 2.1x at 250,000 events. The spread is now
+  rescaled to the parent's size, at the rate each cut converges at: the cube
+  root for valley and tail cuts, the square root for quantile cuts (measured
+  on a PBMC file: 0.37, 0.33, 0.59). `basis` in `threshold_uncertainty.csv`
+  says when it was applied. Every `u_*` column and the gate-uncertainty ratios
+  in the statistics tables become smaller for large parents.
+- **A population's defining markers are no longer tested in it.**
+  `marker_state_stats.csv` tested every marker in every population, CD3 in T
+  cells included: 100% positive in every sample, p = 1, and one more test in the
+  BH family of every real one (70 of 697 percent-positive tests on the sepsis
+  cohort). Those pairs are left out, and the log says how many.
+- **A missing CD45 uncertainty term is counted.** When the CD45 cut came from
+  the debris reference, a control or the other samples' median, its
+  uncertainty cannot be resampled and the parent term is absent from
+  `u_pct_points`; `n_terms_missing` said 0. It now counts it (8 of 30 samples
+  on the sepsis cohort).
+- **Spearman p-values are exact at small n.** The clinical associations used
+  the t approximation down to n = 4 (perfect agreement at n = 5: exact p
+  0.017, approximation 4e-24). They now use R's exact algorithm without ties,
+  every permutation of the midranks with ties up to n = 8, and a seeded
+  permutation test above that up to 60, as the rank tests do.
+- **Zero shares in the compositional test are replaced at each sample's own
+  detection limit.** The replacement was 65% of the smallest non-zero share
+  anywhere in the table, so a 3,000-event sample's zeros were set by a
+  250,000-event sample's rarest label. It is now 65% of one event in that
+  sample's CD45+ count (Martin-Fernandez et al. 2003).
+- **Batch drift is scaled by the within-batch spread.** `emd_over_mad`
+  divided by the MAD of the batches pooled, which contains the shift being
+  measured: two batches far apart read about 1.35 however far apart they were.
+  It now divides by the median of each batch's own MAD; the column is
+  `within_batch_mad` (was `pooled_mad`).
+- **A spillover matrix naming detectors the file lacks is refused when they
+  spill into present ones.** Only the present detectors' sub-matrix was
+  inverted, which is not the compensation the full matrix defines. The file is
+  now used as stored and its compensation status says why.
+- **Subcluster shifts no longer move the next panel's UMAP.** Their Cliff's
+  delta subsampled 2,000 cells from the global random stream inside the
+  per-panel loop; it is now computed exactly from all cells and draws nothing.
+- **`normality_tests.csv` tests the scale the t-test uses.** Shapiro-Wilk and
+  Brown-Forsythe ran on raw percentages while `parametric_tests.csv` tests
+  logits; they now run on the logit too (column `tested_on`), median and IQR
+  still in percent.
+- **`--subsample rare` draws by inverse density, with exact weights.** The
+  weight was the distance to the 20th neighbour, the 13th root of the inverse
+  density with 13 markers, so a population 100 times sparser was drawn only
+  1.4 times more often. It is now r_k^d. Cells are drawn by randomised
+  systematic sampling with inclusion probabilities min(1, c w) (density-
+  dependent downsampling as in SPADE, Qiu et al. 2011, with a fixed sample
+  size), so `sampling_weight` is exactly the reciprocal inclusion probability.
+- **Percent positive within a population uses that population's own cut.**
+  HLA-DR, CD38, CD25 or CD69 positivity inside T cells was read against the
+  CD45+ cut, which sits between the bright monocytes and B cells and the rest,
+  so activated (dim) T cells were counted negative and the share moved with
+  each sample's monocyte content. `pct_positive` in `population_marker_mfi.csv`
+  and `functional_markers.csv` is now against a cut derived on the
+  population's own events by the same rule (`positive_cut`, `cut_scope`); the
+  CD45+-cut share stays beside it as `pct_positive_cd45_cut`. Defining markers
+  and populations under 200 events keep the CD45+ cut. Every marker-state,
+  functional-marker and clinical-marker test reads the new column.
+- **Monocyte subsets follow the consensus nomenclature in explore mode.**
+  Explore's intermediate monocytes were the CD14-dim band, which is the
+  non-classical level; they are now CD14++ CD16+ (HLA-DR+ where the panel has
+  it), and the labels read CD14++ / CD14dim CD16++ (Ziegler-Heitbrock et al.
+  2010). The cyRAVEN article and the cohort config say the same.
+- **The scatter, singlet and viability gates are in the uncertainty budget.**
+  Only the marker cuts and the CD45 cut had terms; the first three gates,
+  which move every population's denominator, had none, and within-parent
+  (`parent:`) cuts were held fixed. Each now gets a term by the same rule:
+  its cut re-derived on bootstrap replicates, displaced by its uncertainty,
+  the other gates held. `uncertainty_budget.csv` and
+  `threshold_uncertainty.csv` list them; a gate that cannot be resampled is
+  counted in `n_terms_missing`.
+- **`cells_per_ul` accounts for dead leukocytes.** The blood count's WBC
+  includes dead cells while `pct_of_cd45_pos` is a share of live CD45+ cells;
+  the share is now scaled by each sample's live fraction of CD45+ singlets
+  before it multiplies the WBC, as dual-platform protocols require.
+- **`--viability-dead-side`.** The live gate assumed dead cells are bright,
+  true of every amine-reactive and DNA dye, and a named live-cell dye
+  (calcein-AM) was gated backwards without a word. `--viability-dead-side
+  lower` mirrors the rule; a named marker that is not a known dead-cell dye
+  and has no side declared is gated as before, with a warning.
+- **Kruskal-Wallis p-values are exact-by-permutation for small groups.** With
+  any group under five values the omnibus p now comes from 20,000 seeded
+  permutations of the ranks, not the chi-square approximation, which at three
+  or four per group is conservative (it rejected 1.2% of null datasets at a
+  nominal 5% for 3 x 3) and missed real differences. Group comparisons,
+  marker state, clinical associations, threshold drift and the compositional
+  covariate check all use it.
+- **`frequency_uncertainty.png` compares like with like.** Its count of
+  populations whose uncertainty is as wide as the between-sample spread set a
+  standard uncertainty against an interquartile range (about 1.35 SD); the
+  spread is now a robust SD (IQR / 1.349), and the subtitle says so.
+- **No clinical interval from an arm of two or three.** The two-group
+  bootstrap interval was gated on the total n, so a 2-against-14 split quoted
+  an interval built from three distinct resamples of the small arm; it now
+  needs four patients in each arm.
+- **Cliff's delta carries a 95% interval in every rank-test table.**
+  `group_comparison_stats.csv`, `functional_markers_stats.csv`,
+  `population_ratios_stats.csv` and `marker_state_stats.csv` gain
+  `cliffs_delta_ci_low` and `cliffs_delta_ci_high`, a percentile bootstrap
+  stratified by group (none below four values per group). The volcano caption,
+  which already promised an interval, is now true.
+- **Positivity tables name the rule behind each cut.** `population_marker_mfi.csv`
+  and `functional_markers.csv` gain `cut_source` and `cut_needs_review`; a
+  share judged against a fallback cut with no density support is no longer
+  tested in `marker_state_stats.csv`, and the log says how many were left out.
+- **Scatter gates are not reported as markers.** A specification that gates
+  on SSC-A put SSC-A into `population_marker_mfi.csv` and tested it as marker
+  state; those tables now hold stained markers only.
+- **`cells_per_ul` has an uncertainty.** `cells_per_ul_u` combines the share's
+  total uncertainty with the blood count's own relative error, read from an
+  optional `wbc_cv` column of the patient table; `cells_per_ul_u_basis` says
+  when the WBC's error was not supplied and is therefore not included.
+- **Documentation corrected where it misstated the method.** The newcomer
+  page's worked example no longer requires CD45 twice, and its tail-gate and
+  singlet descriptions match the code (side declared, not inferred; a lower
+  bound only). The scatter gate is described as the lowest qualifying minimum,
+  the fallback order as valley, control, tail gate, quantile. Per-marker
+  cofactors are described as available and why they are not the default;
+  explore mode as using single cells; the Gating-ML export as on the analysis
+  scale with its transformation declared; and the gating QC's red as a
+  quantile fallback, or a tail gate without `--adaptive-gates`.
+
+## Found by the independent cyCONDOR comparison
+
+- **Gates for another tool's labels are fitted on the labelled cells.**
+  `--external-labels` counted every cell without a label as a negative, but a
+  tool that subsamples leaves most cells unlabelled, and their type is unknown.
+  On the sepsis comparison 5.3% of embedded cells carried a cyCONDOR label and
+  every held-out F1 was 0.02-0.11 for that reason. Unlabelled cells are now left
+  out; give removed cells a label of their own to score them as negatives.
+- **A failed lineage stain makes its populations not measurable.** Five sepsis
+  samples have no CD3-positive cells; their CD3 cut was borrowed from the other
+  samples, and T cells were reported at 0.007-0.26% of CD45+ cells and tested.
+  `lineage_staining.csv` now gives, per sample and lineage marker, the share
+  of CD45+ cells above a reference cut common to the panel (the median of the
+  cuts found at a density minimum) and the cohort median of that share. Where
+  the sample's own cut had no density minimum and the share is under a tenth
+  of the median, the populations that marker defines are reported unavailable
+  in that sample, with the reason. The share is not read above the sample's
+  own cut: on KMT2 whole blood the CD16 tail cut lay above the neutrophils in
+  five samples whose manual gating found normal NK cells and granulocytes. A
+  density-minimum cut is evidence of staining unless it lies more than 3.5
+  robust SDs below the panel's other ones (`cut_low_outlier`): on the sepsis
+  cohort an Otsu split at 0.20, against a reference of 4.06, called 51.5% of one
+  sample's cells CD16-positive in a file with no CD16-bright cells.
+- **Overlapping definitions are named.** When two definitions, neither nested
+  in the other, match the same cells (NK cells and a non-classical monocyte
+  definition without HLA-DR, for example), the exclusive label went silently to
+  the one with more conditions. `definition_overlaps.csv` now counts every such
+  pair per sample, the log names pairs above 1% of CD45+, and
+  `--ambiguous-label` gives those cells the label "Several definitions".
+- **Tail-rule cuts are flagged for review under `--adaptive-gates` too.** They
+  were flagged only on the default path. No cut moves; the gating QC marks
+  them red, and the marker-state tests leave out only fixed-quantile
+  positivity cuts.
+- **`unlabelled_cells.csv`.** The share of CD45+ cells no definition matches,
+  and their side scatter beside the labelled cells'. When a median 20% or more
+  is unlabelled with at least twice the side scatter, the log says these are
+  most likely granulocytes that stay in every percentage's denominator.
+- **Clinical variables that cannot be tested are named.** A categorical
+  variable whose levels hold a single patient each (microbiology on the sepsis
+  cohort) was skipped silently; the log and `clinical_variables_not_tested.csv`
+  now give the reason and the subjects per level.
+- **English values are not called untranslated.** A patient-table value that is
+  already one of the translation map's English terms, in any case, passes
+  without a warning; other unmapped values are reported as "not in the
+  translation map, passed through unchanged".
+- **`--export-cell-labels`.** Writes `cell_labels.csv.gz`: every CD45+ event with
+  its number in the FCS file, its exclusive label and a 0/1 column per
+  population, without embedding it.
+- **Equal sampling under the total cap.** When the embedding's total cap
+  applied, every sample was scaled by the same factor, so a sample below the
+  equalising level lost cells too (14,058 CD45+ cells -> 4,957 embedded while
+  the others got 7,052). The cap now fills to a common level: every sample
+  takes the smaller of its cells and that level.
+- **`staining_qc.csv` carries the saturated-event share.** `pct_margin_removed`
+  and `margin_flag` (over 1%) per file; one sepsis file lost 9% at the SSC-A
+  margin, which moved its scatter gate and was visible only in the log.
+
+## New options and methods
+
+- **Empirical logit in the parametric tests.** Where the frequency table has
+  each sample's count and parent count, the t-test, ANOVA and their normality
+  checks use log((k + 0.5) / (n - k + 0.5)) (Cox 1970) instead of one offset
+  for the whole table; the `transform` column says which was used.
+- **`--edger` options.** `--edger-test ql` uses edgeR's quasi-likelihood F
+  test (Lund et al. 2012), which carries the dispersion's uncertainty;
+  `--edger-norm TMM` uses TMM library sizes; `--edger-nested` tests every
+  declared population, nested ones included, as a share of its parent with a
+  parent-count offset (`edger_nested_stats.csv`). With `--paired-column` the
+  count model is now blocked by donor (`~ donor + group`), so repeated samples
+  are no longer treated as independent; the `test` column says what was fitted.
+- **`--state-test limma`.** Adds `marker_state_stats_limma.csv`: a moderated
+  linear model on the per-sample marker medians (diffcyt-DS-limma; Smyth
+  2004), donor-blocked under `--paired-column`, with BH and the two-stage
+  Benjamini-Bogomolov adjustment (populations, then markers within them). At
+  three samples per group the exact rank test cannot go below p = 0.10; the
+  moderated test can. The rank test stays the primary result.
+- **`sample_ordination.png`.** A PCA of whole samples, on their CLR population
+  composition and on their per-population marker medians, coloured by group
+  and shaped by batch (Nowicka et al. 2017): an outlier sample or a batch that
+  separates the cohort shows before any test is read. Coordinates in
+  `sample_ordination.csv`; descriptive only.
+- **`--manual-frequencies` (with `--manual-map`).** Compares the run's
+  percentages with manual gating as a step of the run: per population the
+  bias, median absolute error, Bland-Altman limits of agreement and Lin's
+  concordance (`manual_agreement.csv`), per sample the largest deviation, and
+  every manual population that could not be compared with the reason (a parent
+  other than CD45+, or no mapping). Names are mapped explicitly, never guessed.
+- **`detector_settings.csv`.** Each file's detector voltage (`$PnV`) or gain
+  (`$PnG`) per channel used, and its instrument and serial. The log names any
+  channel whose setting differs between samples, any control acquired at
+  settings other than the samples', and files from more than one instrument;
+  files that carry no setting are reported as unknown, not as consistent.
+- **Beads are not used as cell controls.** `scatter_core.csv` gives each file's
+  scatter-core area (the tightest ellipse holding a quarter of the events in
+  log10 FSC x SSC, by FAST-MCD concentration steps). A file more than ten
+  times tighter than the samples' median is flagged bead-like, and a bead-like
+  declared control is not used to set cuts unless `--allow-bead-controls`.
+  On the sepsis cohort the cells span -2.34 to -1.39 (log10 area), both
+  control tubes included.
+
+## Faster runs, same numbers
+
+- The gate-uncertainty bootstrap runs one sample per core (`--threads`).
+  Every draw is seeded by sample and marker, so the tables do not change.
+- The gating QC densities are drawn unstacked (each panel holds one sample),
+  which was most of that figure's time; LISI finds each cell's neighbours once
+  for the observed labels and the 20 permutations; the rare-cell density
+  weights compute only the distances they use.
+- `--umap-fast` (opt-in) runs the UMAP's optimisation on every thread with
+  uwot's `batch = TRUE`: about 2.5x faster, reproducible with a seed, but a
+  different layout from the default. Gate-based numbers are unaffected.
+
+## Four fixes found while documenting every feature on the sepsis cohort
+
+- **Batch drift no longer tests sample attributes as markers.**
+  `marker_batch_drift.csv` listed `age_years` as "differs between batches": the
+  check took every numeric column of the cell table, and columns joined on from
+  the sample sheet are numeric too. It now tests the embedding's features, and
+  by default skips any column that is constant within every sample.
+- **Conformance says when a cut was placed by a different method.** A baseline
+  whose cuts for a marker all came from one control tube has no spread, so the
+  tolerance fell to its floor and a new batch acquired without the control
+  passed although its cuts came from the samples (CCR9 moved from 0.72 to 0.09
+  on the arcsinh scale and passed). The baseline now records the share of each
+  marker's cuts set by a control; where that share differs by half or more,
+  the verdict is `method changed`, with the distance still shown. Baselines
+  written before this are compared as before.
+- **`--external-labels` joins on the file's own event numbers.** The help and
+  the documentation said "event index within the file", but the join used the
+  row after `--max-events-per-file` and margin-event removal. Each event now
+  keeps its number in the FCS file through subsampling, margin removal,
+  `--peacoqc` and `--drop-unstable-events`; `cells_umap.csv` carries it as
+  `file_event`, and the label join uses it. The advanced article's cyCONDOR
+  export example, which could not have run, is corrected.
+- **`--check` writes nothing.** It created the output directory and, on exit,
+  tried to write a run manifest for a run that never happened, printing a
+  warning when the default directory was not writable.
+
 ## A yellow logo
 
 The logo's hexagon is yellow (`#FFCC00`) where it was orange. The shape, the

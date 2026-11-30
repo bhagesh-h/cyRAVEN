@@ -14,7 +14,8 @@ run_gate_uncertainty(
   seed = 42L,
   max_events = 20000L,
   lod_events = 20L,
-  loq_events = 50L
+  loq_events = 50L,
+  cores = 1L
 )
 }
 \arguments{
@@ -38,6 +39,9 @@ run_gate_uncertainty(
 
 \item{loq_events}{events below which a population is detected but not
 quantified}
+
+\item{cores}{samples processed at once (forked workers, Unix only). The
+numbers do not depend on it. Default 1L.}
 }
 \value{
 list(thresholds, frequencies, budget), each a data.frame or NULL

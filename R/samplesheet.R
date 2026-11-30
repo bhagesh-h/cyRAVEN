@@ -359,7 +359,7 @@ write_samplesheet_template <- function(fcs_files, path, sample_ids = NULL,
           "because it is keyed by patient and timepoint rather than by file")
   log_msg("  fill in patient_id, cohort and any study variable, then re-run ",
           "with --samples ", path)
-  log_msg("  every column is documented in the Get started chapter; ",
+  log_msg("  every column is documented in the Inputs and options article; ",
           "--check validates the sheet without running the analysis")
   invisible(tmpl)
 }

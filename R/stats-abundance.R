@@ -51,9 +51,10 @@ abundance_measure <- function(freq, prefer = c("auto", "absolute", "frequency"))
 #' Wilcoxon rank-sum (Mann-Whitney) assumes only independence and ordinal
 #' comparability. Its p-value is computed exactly, ties included (see
 #' [rank_sum_p()]), so it behaves sensibly at n = 6. Kruskal-Wallis is its
-#' multi-group extension; its p-value is R's chi-squared approximation, which is
-#' rough at a handful of donors per group, and it is read as an omnibus screen
-#' before the pairwise columns.
+#' multi-group extension; its p-value comes from rank permutations when any
+#' group has fewer than five donors, where the chi-squared approximation is
+#' conservative, and from the chi-squared otherwise (`kruskal_p()`). It is read
+#' as an omnibus screen before the pairwise columns.
 #'
 #' WHY BOTH RAW AND ADJUSTED p: testing 12 populations x 2 groups is 24 tests, at
 #' which, under the null and taking the tests as independent, about one
@@ -96,7 +97,7 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
     # the pairwise columns.
     p_omni <- NA_real_
     if (length(groups) > 2L && all(n_by >= min_n)) {
-      kw <- try(stats::kruskal.test(dp[[meas$col]], factor(dp$group)), silent = TRUE)
+      kw <- try(kruskal_p(dp[[meas$col]], dp$group), silent = TRUE)
       if (!inherits(kw, "try-error")) p_omni <- kw$p.value
     }
     for (g in others) {
@@ -109,6 +110,9 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
       # small n where a ratio of means is dominated by single outliers.
       cliff <- if (length(a) && length(b))
         mean(outer(b, a, ">")) - mean(outer(b, a, "<")) else NA_real_
+      # Its 95% interval, stratified by group: an effect at five per group
+      # without an interval is not interpretable.
+      ci_d <- cliff_delta_ci(a, b)
       rows[[length(rows) + 1L]] <- data.frame(
         population = pop, measure = meas$col,
         reference_group = reference, comparison_group = g,
@@ -118,6 +122,7 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
         sd_reference = stats::sd(a), sd_comparison = stats::sd(b),
         fold_change = if (median(a) > 0) median(b) / median(a) else NA_real_,
         cliffs_delta = round(cliff, 3),
+        cliffs_delta_ci_low = round(ci_d[1], 3), cliffs_delta_ci_high = round(ci_d[2], 3),
         test = "Wilcoxon rank-sum", p_value = p,
         p_omnibus_kruskal = p_omni,
         stringsAsFactors = FALSE)
@@ -681,8 +686,8 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
              ", so the ceiling of each panel is a "
            else " ",
            if (nrow(fl_by)) "property of the design rather than of the data. " else "",
-           "Every point is in group_comparison_stats.csv with its interval and ",
-           "its uncertainty columns."), if (ncomp > 1L) 10.4 else 7.8)) +
+           "Every point is in group_comparison_stats.csv with its 95% bootstrap ",
+           "interval on Cliff's delta and its uncertainty columns."), if (ncomp > 1L) 10.4 else 7.8)) +
     theme_cyto(9, colors = colors) +
     theme(legend.position = "right", legend.justification = "top",
           legend.direction = "vertical",
@@ -913,10 +918,25 @@ fig_population_ratios <- function(rt, outfile, group_of = NULL, stats = NULL,
 #' @param min_cells,min_samples a population is tested when it holds at least
 #'   `min_cells` cells in at least `min_samples` samples (default half of them).
 #' @param min_n fewest samples per group for a group to be tested.
+#' @param test `"lrt"` (glmFit + glmLRT, as diffcyt-DA-edgeR) or `"ql"`
+#'   (glmQLFit + glmQLFTest, which carries the uncertainty of the dispersion
+#'   estimate and is the edgeR authors' recommendation at small n; Lund et al.
+#'   2012, Chen, Lun and Smyth 2016).
+#' @param norm `"none"` (library size = column sums, the diffcyt default) or
+#'   `"TMM"` (edgeR::calcNormFactors), which one expanding population cannot move.
+#' @param block named vector, sample id to donor, or NULL. When given, the
+#'   design is `~ donor + group`, so repeated samples of one donor are compared
+#'   within that donor.
+#' @param offset_counts matrix, population x sample, of each count's
+#'   denominator (a parent population's count), or NULL. Used as the model's
+#'   offset, so each population is tested as a share of its parent.
 #' @return data.frame, one row per population and comparison, or NULL.
 #' @keywords internal
 stats_edger_abundance <- function(counts, group_of, reference = NULL,
-                                  min_cells = 3L, min_samples = NULL, min_n = 3L) {
+                                  min_cells = 3L, min_samples = NULL, min_n = 3L,
+                                  test = c("lrt", "ql"), norm = c("none", "TMM"),
+                                  block = NULL, offset_counts = NULL) {
+  test <- match.arg(test); norm <- match.arg(norm)
   if (!requireNamespace("edgeR", quietly = TRUE))
     stop("--edger needs the Bioconductor package edgeR", call. = FALSE)
   d <- qc_pass_rows(counts)
@@ -937,21 +957,52 @@ stats_edger_abundance <- function(counts, group_of, reference = NULL,
   keep <- rowSums(M >= min_cells) >= min_samples
   if (sum(keep) < 1L) return(NULL)
   M <- M[keep, , drop = FALSE]
+  # A DONOR BLOCK where samples are repeated measures: ~ donor + group, so the
+  # group effect is estimated within donors. Used only when the design can
+  # still estimate every group coefficient; otherwise the unblocked model, said.
+  blocked <- FALSE
   design <- stats::model.matrix(~ g)
+  if (!is.null(block)) {
+    donor <- factor(as.character(block[colnames(M)]))
+    if (!anyNA(donor) && nlevels(donor) < ncol(M)) {
+      dz <- stats::model.matrix(~ donor + g)
+      if (qr(dz)$rank == ncol(dz)) { design <- dz; blocked <- TRUE }
+      else log_msg("  NOTE --edger: the donor-blocked design cannot estimate the ",
+                   "group effect on these samples; fitted without the block")
+    }
+  }
+  gcols <- grep("^g", colnames(design))
   y <- edgeR::DGEList(M)
+  if (identical(norm, "TMM")) y <- edgeR::calcNormFactors(y, method = "TMM")
+  # A parent-count offset: each row's count against its own denominator, so a
+  # nested population is tested as a share of its parent.
+  if (!is.null(offset_counts)) {
+    P <- offset_counts[rownames(M), colnames(M), drop = FALSE]
+    P[!is.finite(P) | P <= 0] <- NA
+    if (anyNA(P)) return(NULL)
+    y$offset <- log(P)
+  }
   y <- edgeR::estimateDisp(y, design, trend.method = "none")
-  fit <- edgeR::glmFit(y, design)
+  fit <- if (identical(test, "ql")) edgeR::glmQLFit(y, design) else edgeR::glmFit(y, design)
+  label <- paste0("edgeR negative binomial GLM, ",
+                  if (identical(test, "ql")) "quasi-likelihood F test (glmQLFTest)"
+                  else "likelihood ratio (diffcyt-DA-edgeR)",
+                  if (blocked) ", donor-blocked" else "",
+                  if (identical(norm, "TMM")) ", TMM" else "",
+                  if (!is.null(offset_counts)) ", parent-count offset" else "")
   rows <- list()
-  for (j in seq(2L, ncol(design))) {
-    lrt <- edgeR::glmLRT(fit, coef = j)
-    tt <- edgeR::topTags(lrt, n = Inf, adjust.method = "BH", sort.by = "none")$table
-    lev <- levels(g)[j]
+  for (j in gcols) {
+    tst <- if (identical(test, "ql")) edgeR::glmQLFTest(fit, coef = j)
+           else edgeR::glmLRT(fit, coef = j)
+    tt <- edgeR::topTags(tst, n = Inf, adjust.method = "BH", sort.by = "none")$table
+    lev <- sub("^g", "", colnames(design)[j])
     rows[[length(rows) + 1L]] <- data.frame(
       population = rownames(tt), reference_group = reference, comparison_group = lev,
       n_reference = sum(g == reference), n_comparison = sum(g == lev),
       logFC = round(tt$logFC, 4), logCPM = round(tt$logCPM, 4),
-      LR = round(tt$LR, 4), p_value = tt$PValue, p_adj_BH = tt$FDR,
-      test = "edgeR negative binomial GLM, likelihood ratio (diffcyt-DA-edgeR)",
+      LR = if ("LR" %in% names(tt)) round(tt$LR, 4) else NA_real_,
+      F = if ("F" %in% names(tt)) round(tt$F, 4) else NA_real_,
+      p_value = tt$PValue, p_adj_BH = tt$FDR, test = label,
       row.names = NULL, stringsAsFactors = FALSE)
   }
   out <- do.call(rbind, rows)

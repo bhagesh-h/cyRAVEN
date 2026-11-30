@@ -56,14 +56,24 @@
 #' @return numeric vector of per-cell iLISI
 #' @export
 lisi_score <- function(coords, labels, k = 30L) {
+  lisi_from_neighbours(lisi_neighbours(coords, k), labels)
+}
+
+#' The k nearest neighbours of every cell, for LISI
+#'
+#' Exact Euclidean neighbours, a cell excluded from its own list, ties at the
+#' boundary broken by index. Computed once and reused for the observed labels
+#' and every permutation of them: the neighbours depend only on the
+#' coordinates.
+#' @param coords numeric matrix, one row per cell.
+#' @param k neighbours. Default 30L.
+#' @return integer matrix, n x k, or NULL when n < 3.
+#' @keywords internal
+lisi_neighbours <- function(coords, k = 30L) {
   n <- nrow(coords)
-  if (n < 3L) return(rep(NA_real_, n))
+  if (n < 3L) return(NULL)
   k <- max(2L, min(as.integer(k), n - 1L))
-  lab <- factor(labels)
-  L <- nlevels(lab)
-  if (L < 2L) return(rep(1, n))
-  code <- as.integer(lab)
-  out <- numeric(n)
+  nbm <- matrix(NA_integer_, n, k)
   # Blocked distance computation: the full n x n matrix is what makes a naive
   # implementation unusable, so distances are taken a block of rows at a time and
   # discarded immediately. Peak memory is block x n, not n x n.
@@ -75,26 +85,37 @@ lisi_score <- function(coords, labels, k = 30L) {
     for (r in seq_along(idx)) {
       dr <- d2[r, ]
       dr[idx[r]] <- Inf                     # a cell is not its own neighbour
-      # PARTIAL selection, not a full order(). Only the IDENTITY of the k nearest
-      # neighbours matters -- their ordering among themselves never enters the
-      # Simpson index below -- so sorting all n distances is wasted work: O(n) for
-      # a partial select against O(n log n) for a full sort. At 4,000 cells that
-      # is 4,000 complete sorts of 4,000 elements per LISI evaluation, and the
-      # permutation null runs twenty more evaluations on top.
-      #
-      # Two steps because sort.int() cannot return indices and take `partial` at
-      # the same time: find the k-th smallest distance, then resolve which
-      # elements reach it. `which()` yields candidates in index order and
-      # order() is stable, so ties at the boundary break by index -- identical to
-      # the order(dr)[seq_len(k)] this replaces.
+      # PARTIAL selection, not a full order(): only the identity of the k nearest
+      # neighbours enters the Simpson index. which() yields candidates in index
+      # order and order() is stable, so ties at the boundary break by index,
+      # identical to order(dr)[seq_len(k)].
       kth <- sort.int(dr, partial = k)[k]
       nb <- which(dr <= kth)
       if (length(nb) > k) nb <- nb[order(dr[nb])[seq_len(k)]]
-      p <- tabulate(code[nb], nbins = L) / k
-      out[idx[r]] <- 1 / sum(p^2)
+      nbm[idx[r], ] <- nb
     }
   }
-  out
+  nbm
+}
+
+#' LISI from precomputed neighbours
+#' @param nbm neighbour matrix from [lisi_neighbours()].
+#' @param labels one label per cell.
+#' @return numeric vector, the inverse Simpson index per cell.
+#' @keywords internal
+lisi_from_neighbours <- function(nbm, labels) {
+  n <- length(labels)
+  if (is.null(nbm)) return(rep(NA_real_, n))
+  lab <- factor(labels)
+  L <- nlevels(lab)
+  if (L < 2L) return(rep(1, n))
+  code <- as.integer(lab)
+  k <- ncol(nbm)
+  cm <- matrix(code[nbm], nrow(nbm), k)
+  vapply(seq_len(n), function(i) {
+    p <- tabulate(cm[i, ], nbins = L) / k
+    1 / sum(p^2)
+  }, numeric(1))
 }
 
 #' Batch-mixing diagnostic with a permutation null and a confounding check
@@ -143,11 +164,13 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
   co <- as.matrix(cells[idx, c("umap_1", "umap_2"), drop = FALSE])
   bl <- b[idx]
 
-  obs <- lisi_score(co, bl, k = k)
+  # neighbours once: only the labels change under the permutation null
+  nbm <- lisi_neighbours(co, k = k)
+  obs <- lisi_from_neighbours(nbm, bl)
   # Null: the same cells and the same neighbourhood graph, with batch labels
   # shuffled. Anything the geometry alone can produce shows up here.
   perm <- vapply(seq_len(max(1L, n_perm)), function(i)
-    stats::median(lisi_score(co, sample(bl), k = k), na.rm = TRUE), numeric(1))
+    stats::median(lisi_from_neighbours(nbm, sample(bl)), na.rm = TRUE), numeric(1))
 
   med <- stats::median(obs, na.rm = TRUE)
   null_med <- stats::median(perm)
@@ -400,7 +423,7 @@ stats_threshold_drift <- function(thr, group_of, spec = NULL, min_n = 3L) {
     dm <- d[d$marker == mk, , drop = FALSE]
     n_by <- table(dm$group)
     if (length(n_by) < 2L || any(n_by < min_n)) next
-    kw <- try(stats::kruskal.test(dm$threshold, factor(dm$group)), silent = TRUE)
+    kw <- try(kruskal_p(dm$threshold, dm$group), silent = TRUE)
     if (inherits(kw, "try-error")) next
     med <- vapply(split(dm$threshold, dm$group), stats::median, numeric(1))
     # Spread expressed against the WITHIN-cohort variability, because a threshold
@@ -651,4 +674,88 @@ write_run_manifest <- function(path, opt = NULL, files = NULL, extra = NULL,
                                 error = function(e) "unavailable")))
   writeLines(ln, path)
   invisible(path)
+}
+
+#' Where whole samples lie relative to one another
+#'
+#' A principal component analysis of the samples (classical MDS on Euclidean
+#' distances, which is the same thing): once on each sample's centred
+#' log-ratio composition of the exclusive labels, once on its per-population
+#' marker medians, as the standard first look of the reference cytometry
+#' workflow (Nowicka et al. 2017). An outlier sample, or a batch that separates
+#' the cohort, shows before any test is read. Descriptive only: no test.
+#'
+#' Features missing in any sample (a population too small to have a median
+#' there) are left out rather than imputed.
+#'
+#' @param clr_tab table from [clr_frequencies()], or NULL.
+#' @param mfi population_marker_mfi table, or NULL.
+#' @param min_cells per-sample floor for a median to count. Default 20L.
+#' @return data.frame(sample_id, basis, PC1, PC2, pct_var_PC1, pct_var_PC2,
+#'   n_features), or NULL.
+#' @keywords internal
+sample_ordination <- function(clr_tab = NULL, mfi = NULL, min_cells = 20L) {
+  pca <- function(M, basis) {
+    M <- M[, colSums(!is.finite(M)) == 0, drop = FALSE]
+    M <- M[, apply(M, 2, stats::sd) > 0, drop = FALSE]
+    if (nrow(M) < 3L || ncol(M) < 2L) return(NULL)
+    p <- stats::prcomp(M, center = TRUE, scale. = FALSE)
+    ve <- 100 * p$sdev^2 / sum(p$sdev^2)
+    data.frame(sample_id = rownames(M), basis = basis, PC1 = p$x[, 1], PC2 = p$x[, 2],
+               pct_var_PC1 = round(ve[1], 1), pct_var_PC2 = round(ve[2], 1),
+               n_features = ncol(M), row.names = NULL, stringsAsFactors = FALSE)
+  }
+  out <- list()
+  if (!is.null(clr_tab) && nrow(clr_tab)) {
+    M <- stats::xtabs(clr ~ sample_id + population, data = clr_tab)
+    M <- matrix(as.numeric(M), nrow(M), dimnames = dimnames(M))
+    out[[1]] <- pca(M, "population composition (CLR)")
+  }
+  if (!is.null(mfi) && nrow(mfi)) {
+    d <- qc_pass_rows(mfi)
+    d <- d[is.finite(d$median_asinh) & d$n_cells >= min_cells, , drop = FALSE]
+    if (nrow(d)) {
+      d$feature <- paste(d$population, d$marker, sep = ": ")
+      sids <- sort(unique(d$sample_id)); fts <- sort(unique(d$feature))
+      M <- matrix(NA_real_, length(sids), length(fts), dimnames = list(sids, fts))
+      M[cbind(match(d$sample_id, sids), match(d$feature, fts))] <- d$median_asinh
+      out[[2]] <- pca(M, "marker medians per population")
+    }
+  }
+  out <- out[!vapply(out, is.null, logical(1))]
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+#' Figure for [sample_ordination()]
+#' @param ord its result.
+#' @param outfile PNG path.
+#' @param group_of,batch_of named vectors, sample id to group / batch, or NULL.
+#' @param colors palette. Default `fcs_colors()`.
+#' @return the plot, invisibly.
+#' @keywords internal
+fig_sample_ordination <- function(ord, outfile, group_of = NULL, batch_of = NULL,
+                                  colors = fcs_colors()) {
+  if (is.null(ord) || !nrow(ord)) return(invisible(NULL))
+  ord$group <- if (!is.null(group_of)) unname(group_of[ord$sample_id]) else "all"
+  ord$group[is.na(ord$group)] <- "(none)"
+  ord$batch <- if (!is.null(batch_of)) unname(batch_of[ord$sample_id]) else "all"
+  ord$batch[is.na(ord$batch)] <- "(none)"
+  ord$facet <- sprintf("%s\nPC1 %.0f%%, PC2 %.0f%% of variance, %d features",
+                       ord$basis, ord$pct_var_PC1, ord$pct_var_PC2, ord$n_features)
+  fills <- population_colours(sort(unique(ord$group)), colors = colors)
+  fig <- ggplot(ord, aes(PC1, PC2)) +
+    geom_point(aes(colour = group, shape = batch), size = 2.6, alpha = 0.9) +
+    geom_text(aes(label = sample_id), size = 2.2, vjust = -1, check_overlap = TRUE,
+              colour = colors$axis_text %||% "grey30") +
+    scale_colour_manual(values = fills) +
+    facet_wrap(~facet, scales = "free") +
+    labs(title = "Samples relative to one another",
+         subtitle = paste("PCA of each sample's population composition and of its marker",
+                          "medians; colour = group, shape = batch. Descriptive: no test."),
+         colour = "group", shape = "batch") +
+    theme_cyto(9, colors = colors)
+  safe_ggsave(outfile, plot = fig, width = 11, height = 5.2, dpi = 150)
+  log_msg("[fig] wrote ", outfile)
+  invisible(fig)
 }

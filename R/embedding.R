@@ -110,11 +110,13 @@ scale_features <- function(mat, method = "range") {
 #'   CONSEQUENCE FOR --save-umap-model: adding that flag to a finished analysis
 #'   re-draws the UMAP. Decide to persist the model at the START of a study, not
 #'   after the figures have been circulated.
+#' @param fast run the SGD on `n_threads` with `batch = TRUE`: faster and
+#'   reproducible with a seed, but not the default layout (`--umap-fast`).
 #' @export
 run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
                      min_dist = 0.3, metric = "euclidean", n_epochs = 200L,
                      seed = 42L, n_threads = max(1L, parallel::detectCores() - 1L),
-                     ret_model = FALSE) {
+                     ret_model = FALSE, fast = FALSE) {
   stopifnot(is.matrix(mat), ncol(mat) >= 2L)
   keep_col <- apply(mat, 2, function(x) is.finite(sd(x)) && sd(x) > 0)
   if (any(!keep_col)) {
@@ -133,10 +135,21 @@ run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
   mat[!is.finite(mat)] <- 0
   n_neighbors <- min(n_neighbors, max(2L, nrow(mat) - 1L))
   set.seed(seed)
-  res <- uwot::umap(mat, n_neighbors = n_neighbors, min_dist = min_dist,
-                    metric = metric, n_epochs = n_epochs, n_components = 2L,
-                    verbose = FALSE, n_threads = n_threads,
-                    ret_model = isTRUE(ret_model))
+  # FAST: the SGD on every thread. uwot runs it on one thread by default
+  # because several are not reproducible, unless batch = TRUE, which updates
+  # the coordinates once per epoch and is reproducible with a seed. On 304,094
+  # sepsis cells: 114.9 s -> 46.8 s, identical coordinates over two runs, and
+  # the same neighbourhood preservation. Opt-in: it moves every coordinate.
+  res <- if (isTRUE(fast))
+    uwot::umap(mat, n_neighbors = n_neighbors, min_dist = min_dist,
+               metric = metric, n_epochs = n_epochs, n_components = 2L,
+               verbose = FALSE, n_threads = n_threads, batch = TRUE,
+               n_sgd_threads = if (is.null(n_threads)) "auto" else n_threads,
+               ret_model = isTRUE(ret_model))
+  else uwot::umap(mat, n_neighbors = n_neighbors, min_dist = min_dist,
+                  metric = metric, n_epochs = n_epochs, n_components = 2L,
+                  verbose = FALSE, n_threads = n_threads,
+                  ret_model = isTRUE(ret_model))
   # With ret_model the return is a list whose $embedding holds the coordinates;
   # without it, it is the coordinate matrix itself. Unwrap so every caller sees
   # the same `coords` it always did.
@@ -148,7 +161,8 @@ run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
        params = list(n_cells = nrow(mat), n_features = ncol(mat),
                      features = colnames(mat), scale_method = scale_method,
                      n_neighbors = n_neighbors, min_dist = min_dist,
-                     metric = metric, n_epochs = n_epochs, seed = seed))
+                     metric = metric, n_epochs = n_epochs, seed = seed,
+                     fast = isTRUE(fast)))
 }
 
 # =============================================================================

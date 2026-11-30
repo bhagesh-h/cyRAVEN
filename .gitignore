@@ -65,6 +65,8 @@ ToDo.md
 # working copy.
 comparison.md
 todo.md
+todo-archive-*.md
+diff.md
 
 # Patient data must never enter this repository. The analyses this package was
 # written for keep their FCS files, sample sheets and results OUTSIDE the

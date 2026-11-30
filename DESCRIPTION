@@ -46,6 +46,7 @@ Suggests:
     FlowSOM,
     hexbin,
     knitr,
+    limma,
     optparse,
     PeacoQC,
     readxl,

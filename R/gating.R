@@ -199,6 +199,8 @@ detect_viability_marker <- function(markers, explicit = NULL) {
 #' @param adaptive Sweep the kernel bandwidth and try the tail and Otsu rules
 #'   before falling back to a quantile, for both hierarchy gates. See
 #'   [best_threshold()]. `FALSE` by default, because it moves thresholds.
+#' @param dead_side `"upper"` (dead cells bright, the default: amine-reactive
+#'   and DNA dyes) or `"lower"` (a live-cell dye, bright on the living).
 #' @param autofix Skip a hierarchy gate whose threshold came from
 #'   `quantile_fallback`, carrying its parent through unchanged. Such a gate
 #'   has its retention decided by the fallback constant rather than by the
@@ -211,7 +213,8 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                                  singlet_k = 3, viability_name = NULL,
                                  cd45_name = "CD45", transform = NULL,
                                  overrides = NULL, autofix = FALSE,
-                                 adaptive = FALSE) {
+                                 adaptive = FALSE, dead_side = c("upper", "lower")) {
+  dead_side <- match.arg(dead_side)
   ex <- rd$exprs; sc <- rd$scatter_cols; mc <- rd$marker_cols
   sg <- derive_scatter_gate(ex, sc)
   sb <- derive_singlet_band(ex, sc, sg$mask, k = singlet_k)
@@ -234,7 +237,13 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   live <- sb$mask; v_thr <- NA_real_; v_src <- "skipped"; v_alt_live <- NA_real_
   adjustments <- list()
   if (!is.na(vmk)) {
-    vx <- tf(vmk)
+    vx_raw <- tf(vmk)
+    # DEAD-CELL SIDE. Amine-reactive and DNA dyes stain dead cells brightly, and
+    # everything below is written for that case. A live-cell dye (calcein-AM and
+    # the like) is bright on the living, so with dead_side = "lower" the rule is
+    # applied to the negated values: the same arithmetic, mirrored.
+    vsign <- if (identical(dead_side, "lower")) -1 else 1
+    vx <- vsign * vx_raw
     # THE LIVE/DEAD BOUNDARY LIES ABOVE THE LIVE CELLS. Dead cells take up more
     # amine-reactive dye than live ones (Perfetto et al. 2006), so the cut sits
     # between the dominant, live mode and a brighter one. A valley at or below
@@ -244,19 +253,25 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # CD45 gate no parent and failed the sample. Floored at the live mode, such
     # a dye resolves no valley and gets the tail gate above the live cells.
     vmode <- live_mode(vx[sb$mask])
-    vfloor <- max(tr$fn(0, vmk), vmode, na.rm = TRUE)
+    vfloor <- if (vsign > 0) max(tr$fn(0, vmk), vmode, na.rm = TRUE) else vmode
     # A SECOND READING, FOR REVIEW. A minimum BELOW the dominant mode means
     # either that the dominant mode is the dead cells, a mostly dead sample the
     # rule above reads as mostly live, or a second live mode near zero, which
     # whole blood often shows. The share below it is what the live share would
     # be in the first case; staining_qc.csv reports it beside the share kept,
     # and only the dye's plot can say which case it is.
-    v_alt <- if (is.finite(vmode))
+    v_alt <- if (is.finite(vmode) && vsign > 0)
       density_valley(vx[sb$mask], floor = tr$fn(0, vmk), ceiling = vmode) else NA_real_
     v_alt_live <- if (is.finite(v_alt)) 100 * mean(vx[sb$mask] < v_alt) else NA_real_
-    rr <- resolve_threshold(vmk, vx[sb$mask], cfg_threshold(cfg[[vmk]]),
+    .cfgv <- cfg_threshold(cfg[[vmk]])
+    rr <- resolve_threshold(vmk, vx[sb$mask], if (!is.null(.cfgv)) vsign * .cfgv else NULL,
                             control_ref[[vmk]], fallback_q = 0.90,
-                            override = sample_override(list(x = overrides), "x", vmk),
+                            override = {
+                              .ov <- sample_override(list(x = overrides), "x", vmk)
+                              if (!is.null(.ov) && vsign < 0)
+                                .ov$threshold <- -as.numeric(.ov$threshold)
+                              .ov
+                            },
                             adaptive = adaptive, floor = vfloor)
     v_thr <- rr$threshold; v_src <- rr$source
     # The candidate mask is built BEFORE the gate is judged, because one of the
@@ -268,17 +283,20 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                               parent = sum(sb$mask))
     if (isTRUE(.fx$skip)) {
       adjustments[[length(adjustments) + 1L]] <- gate_adjustment_row(
-        rd$sample_id %||% NA_character_, "live_cells", vmk, v_src, v_thr,
+        rd$sample_id %||% NA_character_, "live_cells", vmk, v_src, vsign * v_thr,
         "skipped", .fx$reason, sum(sb$mask), sum(sb$mask))
       v_src <- "skipped_autofix"; v_thr <- NA_real_
       log_msg("  viability '", vmk, "' gate SKIPPED (--auto-fix-gates): ",
               .fx$reason, " Every singlet is carried through.")
     } else {
       live <- .live_try
-      log_msg("  viability '", vmk, "' threshold ", round(v_thr, 2), " (", v_src, ")")
+      log_msg("  viability '", vmk, "' threshold ", round(vsign * v_thr, 2), " (", v_src,
+              if (vsign < 0) "; live cells are the bright side" else "", ")")
       if (!is.na(.fx$reason))
         log_msg("  NOTE live_cells: ", .fx$reason)
     }
+    # reported, and kept, on the dye's own scale
+    if (is.finite(v_thr)) v_thr <- vsign * v_thr
   } else {
     log_msg("  no viability dye detected, live gate skipped")
   }
@@ -363,6 +381,10 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
        viability_marker = vmk, viability_threshold = v_thr, viability_source = v_src,
        live_pct_if_dominant_dead = v_alt_live,
        cd45_threshold = c_thr, cd45_source = c_src, cd45_x = cd45_x,
+       # kept for the gate-uncertainty budget, which re-derives the live cut
+       viability_x = if (!is.na(vmk)) vx_raw else NULL,
+       viability_floor = if (!is.na(vmk)) vfloor else NA_real_,
+       viability_sign = if (!is.na(vmk)) vsign else 1,
        cd45_floor = if (cd45_name %in% names(mc)) tr$fn(0, cd45_name) else -Inf,
        cofactor = cofactor,
        # Empty on a run without --auto-fix-gates, and on any sample whose gates
@@ -557,3 +579,201 @@ cd45_verdict <- function(gate, declared_control = NA, min_cd45_pct = 5,
 }
 
 # =============================================================================
+
+
+#' The live share of a sample's CD45+ singlets
+#'
+#' The fraction of CD45+ single cells that passed the viability gate:
+#' `sum(cd45_pos) / sum(single_cells & cd45_x > cd45_threshold)`. It turns a
+#' share of live CD45+ cells into a share of all CD45+ cells, the denominator
+#' a haemogram's WBC describes. 1 when no viability gate was applied, NA when
+#' it cannot be formed.
+#'
+#' @param g one sample's gate object from [apply_gate_hierarchy()].
+#' @return a number in (0, 1], or NA.
+#' @keywords internal
+live_share_of_cd45 <- function(g) {
+  if (is.null(g) || is.null(g$masks$cd45_pos)) return(NA_real_)
+  if (!is.finite(g$viability_threshold %||% NA_real_)) return(1)
+  if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_)) {
+    den <- sum(g$masks$single_cells)
+  } else {
+    den <- sum(g$masks$single_cells & g$cd45_x > g$cd45_threshold, na.rm = TRUE)
+  }
+  if (!den) return(NA_real_)
+  sum(g$masks$cd45_pos) / den
+}
+
+
+#' The side of the viability dye the dead cells are on
+#'
+#' `upper` (dead cells bright) unless declared otherwise. A viability marker
+#' named on the command line that is not a known dead-cell dye, with no side
+#' declared, is gated as `upper` with a warning, because a live-cell dye gated
+#' that way keeps the dead cells and removes the living.
+#'
+#' @param declared `--viability-dead-side`, or NULL.
+#' @param named `--viability-marker`, or NULL.
+#' @return "upper" or "lower".
+#' @keywords internal
+viability_dead_side <- function(declared = NULL, named = NULL) {
+  if (!is.null(declared) && nzchar(declared)) {
+    d <- tolower(trimws(declared))
+    if (!d %in% c("upper", "lower"))
+      stop("--viability-dead-side must be 'upper' or 'lower', not '", declared, "'",
+           call. = FALSE)
+    return(d)
+  }
+  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable"
+  if (!is.null(named) && nzchar(named) && !grepl(dead_dyes, named, ignore.case = TRUE))
+    log_msg("  WARNING viability marker '", named, "' is not a known dead-cell dye; gated ",
+            "with dead cells on the BRIGHT side. For a live-cell dye pass ",
+            "--viability-dead-side lower")
+  "upper"
+}
+
+#' Whether each lineage marker stained in each sample
+#'
+#' WHY. The staining verdict judges CD45 and viability only. A sample whose CD3
+#' stain failed has no CD3-positive cells; its CD3 cut then has no density
+#' minimum to sit in, is borrowed from the other samples or placed by rule,
+#' and its T-cell populations are reported at almost 0% and tested as if they
+#' were measured. Seen on the sepsis cohort: five samples with T cells at
+#' 0.007-0.26% of CD45+ cells where the others had 7-59%.
+#'
+#' WHAT. For every marker a population requires `above`, the share of each
+#' sample's CD45+ cells above a REFERENCE cut common to the panel: the median of
+#' the cuts that sat at a density minimum in the panel's samples (controls left
+#' out). A sample is flagged for that marker when its own cut had no density
+#' minimum (borrowed from peers, tail rule or fixed quantile) AND its share above
+#' the reference is under `1 / ratio` of the cohort's median share (the cohort
+#' median at least `min_cohort_pct`). A density minimum, however few cells lie
+#' above it, is evidence the stain worked, so it is not flagged, unless it lies
+#' more than `z_low` robust SDs below the panel's other density-minimum cuts
+#' (the `scale_outlier` rule of `thresholds_used.csv`, MAD floored at 0.25): a
+#' split found inside the cohort's negative range is not the same boundary. On
+#' the sepsis cohort an Otsu split at 0.20 against a reference of 4.06 called
+#' 51.5% of one sample's cells CD16-positive; the file's 99th percentile of raw
+#' CD16 was 3,933 against about 100,000 in the others.
+#'
+#' The share is not read above the sample's own cut: a tail rule can place that
+#' cut above the positive cells of a stain that worked. On whole blood the CD16
+#' tail cut went above the neutrophils in five KMT2 samples, leaving 0-0.2% of
+#' cells above it while the manual gating found 47-71% granulocytes and 2.5-6%
+#' NK cells in the same samples. That share is still reported
+#' (`pct_above_cut`), but it does not decide.
+#'
+#' @param pops per-sample scoring results (tmat, thresholds, details).
+#' @param gates per-sample gate objects.
+#' @param spec resolved specification.
+#' @param controls declared control sample ids, left out of the reference cut
+#'   and the cohort median.
+#' @param panel optional named vector, sample id to panel; the reference cut is
+#'   taken within a panel. Default: one panel.
+#' @param ratio how many times below the cohort median counts as absent.
+#'   Default 10.
+#' @param min_cohort_pct smallest cohort median share for a marker to be
+#'   judged. Default 1.
+#' @param min_resolved fewest density-minimum cuts in a panel for a reference;
+#'   with fewer the marker is not judged in that panel. Default 3.
+#' @param z_low robust z below which a sample's own density-minimum cut is not
+#'   taken as evidence of staining. Default 3.5.
+#' @return data.frame(sample_id, marker, pct_above_cut, cut_source,
+#'   cut_low_outlier, reference_cut, pct_above_reference, cohort_median_pct,
+#'   not_measurable), or NULL.
+#' @keywords internal
+lineage_staining_check <- function(pops, gates, spec, controls = character(0),
+                                   panel = NULL, ratio = 10, min_cohort_pct = 1,
+                                   min_resolved = 3L, z_low = 3.5) {
+  above <- unique(unlist(lapply(spec, function(d) {
+    dd <- d[setdiff(names(d), c("any_of", "parent"))]
+    names(dd)[vapply(dd, function(v) identical(v, "above"), logical(1))]
+  })))
+  no_min_sources <- c("peer_median", "quantile_fallback", "tailgate",
+                      "tailgate_upper", "tailgate_lower")
+  rows <- list()
+  for (s in names(pops)) {
+    P <- pops[[s]]; m <- gates[[s]]$masks$cd45_pos
+    if (is.null(P$tmat) || is.null(m) || !sum(m)) next
+    for (k in intersect(above, colnames(P$tmat))) {
+      thr <- P$thresholds[[k]] %||% NA_real_
+      if (!is.finite(thr)) next
+      rows[[length(rows) + 1L]] <- data.frame(
+        sample_id = s, marker = k, threshold = thr,
+        pct_above_cut = 100 * mean(P$tmat[m, k] > thr),
+        cut_source = as.character(P$details[[k]]$source %||% NA_character_),
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(rows)) return(NULL)
+  d <- do.call(rbind, rows)
+  d$panel <- if (is.null(panel)) "all" else as.character(panel[d$sample_id])
+  d$panel[is.na(d$panel)] <- "all"
+  resolved <- !d$cut_source %in% no_min_sources & !is.na(d$cut_source) &
+    !d$sample_id %in% controls
+  key <- paste(d$panel, d$marker, sep = "\r")
+  ref <- vapply(split(seq_len(nrow(d)), key), function(i) {
+    v <- d$threshold[i][resolved[i]]
+    if (length(v) >= min_resolved) stats::median(v) else NA_real_
+  }, numeric(1))
+  d$reference_cut <- as.numeric(ref[key])
+  # A density-minimum cut far below the panel's other ones (leave-one-out
+  # median and MAD, as for scale_outlier) is a split inside the negatives.
+  d$cut_low_outlier <- FALSE
+  for (i in which(resolved)) {
+    j <- which(key == key[i] & resolved); j <- j[j != i]
+    if (length(j) < min_resolved - 1L) next
+    o <- d$threshold[j]
+    d$cut_low_outlier[i] <- (d$threshold[i] - stats::median(o)) / max(stats::mad(o), 0.25) < -z_low
+  }
+  d$pct_above_reference <- NA_real_
+  for (i in which(is.finite(d$reference_cut))) {
+    s <- d$sample_id[i]
+    d$pct_above_reference[i] <- 100 * mean(pops[[s]]$tmat[gates[[s]]$masks$cd45_pos, d$marker[i]] >
+                                             d$reference_cut[i])
+  }
+  peers <- !d$sample_id %in% controls & is.finite(d$pct_above_reference)
+  med <- vapply(split(d$pct_above_reference[peers], key[peers]), stats::median, numeric(1))
+  d$cohort_median_pct <- round(as.numeric(med[key]), 3)
+  d$not_measurable <- (d$cut_source %in% no_min_sources | d$cut_low_outlier) &
+    is.finite(d$cohort_median_pct) &
+    d$cohort_median_pct >= min_cohort_pct & is.finite(d$pct_above_reference) &
+    d$pct_above_reference < d$cohort_median_pct / ratio & !d$sample_id %in% controls
+  d$pct_above_cut <- round(d$pct_above_cut, 4)
+  d$pct_above_reference <- round(d$pct_above_reference, 4)
+  d$reference_cut <- round(d$reference_cut, 4)
+  d[, c("sample_id", "marker", "pct_above_cut", "cut_source", "cut_low_outlier",
+        "reference_cut", "pct_above_reference", "cohort_median_pct", "not_measurable")]
+}
+
+#' The cells no definition describes, and whether they look like granulocytes
+#'
+#' A PBMC preparation from a septic patient carries low-density granulocytes;
+#' a specification without a granulocyte definition leaves them in the
+#' remainder ("Other CD45+") or lets them into a definition that does not
+#' exclude them, and they stay in the CD45+ denominator of every percentage.
+#' Per sample: the remainder's share of CD45+ cells and its median log10 SSC-A
+#' beside the labelled cells'.
+#' @param pops per-sample scoring results (labels).
+#' @param gates per-sample gate objects (scatter values, CD45+ mask).
+#' @return data.frame, or NULL.
+#' @keywords internal
+unlabelled_cells_table <- function(pops, gates) {
+  rows <- lapply(names(pops), function(s) {
+    lab <- pops[[s]]$scored$labels; g <- gates[[s]]
+    m <- g$masks$cd45_pos; ssc <- g$scatter_gate$ssc_log10
+    if (is.null(lab) || is.null(m) || is.null(ssc) || length(lab) != length(m)) return(NULL)
+    rest <- m & lab %in% catch_all_label(); named <- m & !is.na(lab) & !rest
+    data.frame(sample_id = s, pct_unlabelled = 100 * sum(rest) / max(1L, sum(m)),
+               median_log10_ssc_unlabelled = if (sum(rest)) stats::median(ssc[rest]) else NA_real_,
+               median_log10_ssc_labelled = if (sum(named)) stats::median(ssc[named]) else NA_real_,
+               stringsAsFactors = FALSE)
+  })
+  d <- do.call(rbind, rows[!vapply(rows, is.null, logical(1))])
+  if (is.null(d)) return(NULL)
+  d$ssc_ratio <- 10^(d$median_log10_ssc_unlabelled - d$median_log10_ssc_labelled)
+  d[, c("pct_unlabelled", "median_log10_ssc_unlabelled", "median_log10_ssc_labelled", "ssc_ratio")] <-
+    lapply(d[, c("pct_unlabelled", "median_log10_ssc_unlabelled", "median_log10_ssc_labelled", "ssc_ratio")],
+           round, 3)
+  d
+}

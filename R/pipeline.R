@@ -95,7 +95,11 @@ run_cyraven_impl <- function(opt) {
     list_channels(fcs); return(invisible(NULL))
   }
 
-  dir.create(opt$outdir, showWarnings = FALSE, recursive = TRUE)
+  # --check reads headers and stops: it writes nothing, so it needs no output
+  # directory and leaves no manifest claiming a run that never happened.
+  .check_only <- isTRUE(opt[["check_only", exact = TRUE]])
+  if (!.check_only)
+    dir.create(opt$outdir, showWarnings = FALSE, recursive = TRUE)
   log_step("INPUT: ", length(fcs), " FCS file(s) -> ", opt$outdir)
 
   # ---- run manifest, written NOW and rewritten at the end -------------------
@@ -105,7 +109,7 @@ run_cyraven_impl <- function(opt) {
   # status: running is itself the diagnosis.
   .run_started <- Sys.time()
   .manifest <- file.path(opt$outdir, "run_manifest.txt")
-  if (TRUE)
+  if (!.check_only)
     try(write_run_manifest(.manifest, opt = opt, files = fcs,
                            status = "running", started = .run_started),
         silent = TRUE)
@@ -114,7 +118,7 @@ run_cyraven_impl <- function(opt) {
   # "running" that a later reader would mistake for a run still in progress.
   .finished_ok <- FALSE
   on.exit({
-    if (TRUE)
+    if (!.check_only)
       try(write_run_manifest(
             .manifest, opt = opt, files = fcs,
             extra = {
@@ -138,6 +142,11 @@ run_cyraven_impl <- function(opt) {
             status = if (.finished_ok) "completed" else "failed",
             started = .run_started), silent = TRUE)
   }, add = TRUE)
+  # Figure pages are drawn serially. Forked workers deadlocked once the main
+  # process had drawn with cairo (fontconfig holds locks across the fork); see
+  # figure_lapply(), which forks only when cyraven.figure_cores is set above 1.
+  .amb_opt <- options(cyraven.ambiguous_label = isTRUE(opt$ambiguous_label))
+  on.exit(options(.amb_opt), add = TRUE)
 
   cfg <- if (!is.null(opt$config)) yaml::read_yaml(opt$config) else list()
   # Asked-for methods that cannot run stop the run here, before any file is
@@ -513,6 +522,39 @@ run_cyraven_impl <- function(opt) {
   # at which excluding events is still a coherent operation: every cofactor,
   # threshold and frequency below is computed from whatever events survive this
   # step. Reporting is unconditional; removal is not.
+  # Detector settings across files, and between samples and their controls.
+  if (!.check_only) {
+    .ds <- tryCatch(detector_settings(reads, controls = declared_controls(smap)),
+                    error = function(e) NULL)
+    if (!is.null(.ds$table)) {
+      write.csv(.ds$table, file.path(opt$outdir, "detector_settings.csv"), row.names = FALSE)
+      for (.n in .ds$notes) log_msg("  ", .n)
+    }
+  }
+  # Beads or cells: a control that is a bead tube sets cuts at bead background.
+  .bead_controls <- character(0)
+  if (!.check_only) {
+    .core <- tryCatch(scatter_core_table(reads, controls = declared_controls(smap)),
+                      error = function(e) NULL)
+    if (!is.null(.core)) {
+      write.csv(.core, file.path(opt$outdir, "scatter_core.csv"), row.names = FALSE)
+      .bl <- .core$sample_id[.core$bead_like]
+      if (length(.bl))
+        log_msg("  WARNING ", length(.bl), " file(s) have a scatter core more than ten times ",
+                "tighter than the samples' median, as beads do: ", paste(utils::head(.bl, 6), collapse = ", "))
+      .bead_controls <- intersect(.bl, declared_controls(smap))
+      if (length(.bead_controls) && !isTRUE(opt$allow_bead_controls)) {
+        log_msg("  control(s) ", paste(.bead_controls, collapse = ", "), " look like beads and ",
+                "are NOT used to set cuts (--allow-bead-controls to use them anyway)")
+        if (!is.null(.fmo_map))
+          .fmo_map <- .fmo_map[!.fmo_map$sample_id %in% .bead_controls, , drop = FALSE]
+        for (.b in .bead_controls)
+          .ctrl_refused[[length(.ctrl_refused) + 1L]] <- data.frame(
+            sample_id = NA_character_, marker = NA_character_, control = .b,
+            reason = "scatter core as tight as beads (scatter_core.csv)", stringsAsFactors = FALSE)
+      } else .bead_controls <- character(0)
+    }
+  }
   .aqc <- NULL
   # What removed events before gating, if anything did; the MIFlowCyt record
   # states it.
@@ -558,6 +600,8 @@ run_cyraven_impl <- function(opt) {
           fl <- .aqc$flagged[[s]]
           if (is.null(fl) || !any(fl) || length(fl) != nrow(reads[[s]]$exprs)) next
           reads[[s]]$exprs <- reads[[s]]$exprs[!fl, , drop = FALSE]
+          if (!is.null(reads[[s]]$file_event))
+            reads[[s]]$file_event <- reads[[s]]$file_event[!fl]
           reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
           n_drop <- n_drop + sum(fl); n_files <- n_files + 1L
         }
@@ -595,6 +639,8 @@ run_cyraven_impl <- function(opt) {
       ok <- !is.null(r$good) && length(r$good) == n0
       if (ok) {
         reads[[s]]$exprs <- reads[[s]]$exprs[r$good, , drop = FALSE]
+        if (!is.null(reads[[s]]$file_event))
+          reads[[s]]$file_event <- reads[[s]]$file_event[r$good]
         reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
       }
       .pq[[s]] <- data.frame(sample_id = s, events_before = n0,
@@ -787,6 +833,7 @@ run_cyraven_impl <- function(opt) {
     for (s in sids) {
       log_msg("gating ", s)
       rd <- reads[[s]]
+      .dead_side <- viability_dead_side(opt$viability_dead_side, opt$viability_marker)
       declared <- if (!is.null(smap) && "is_control" %in% names(smap))
         isTRUE(smap$is_control[smap$file == rd$file][1]) else NA
       g <- apply_gate_hierarchy(rd, cf, cfg_thr, control_ref = NULL,
@@ -795,7 +842,8 @@ run_cyraven_impl <- function(opt) {
                                 transform = transforms[[p$name]],
                                 overrides = cfg_ovr[[s]],
                                 autofix = isTRUE(opt$auto_fix_gates),
-                                adaptive = isTRUE(opt$adaptive_gates))
+                                adaptive = isTRUE(opt$adaptive_gates),
+                                dead_side = .dead_side)
       v <- staining_verdict(g, declared, min_cd45 * 1,
                             force_include = isTRUE(opt$include_qc_failed),
                             min_live_pct = min_live)
@@ -886,6 +934,7 @@ run_cyraven_impl <- function(opt) {
     discovered <- .rc$keep
   }
 
+  discovered <- setdiff(discovered, .bead_controls)
   for (s in discovered) {
     pn <- fpr$assignment[[s]]
     if (is.null(ctrl_by_panel[[pn]])) ctrl_by_panel[[pn]] <- s
@@ -1194,6 +1243,92 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- did each lineage marker stain? ----------------------------------------
+  # A marker with no positive cells in a sample, whose cut had to come from
+  # outside that sample's own density, cannot define populations there: they
+  # are reported not measurable rather than as almost 0%. See
+  # lineage_staining_check().
+  .lst <- tryCatch(lineage_staining_check(pops, gates, spec, controls = declared_controls(smap),
+                                                panel = unlist(fpr$assignment)),
+                   error = function(e) NULL)
+  if (!is.null(.lst)) {
+    write.csv(.lst, file.path(opt$outdir, "lineage_staining.csv"), row.names = FALSE)
+    .bad <- .lst[.lst$not_measurable, , drop = FALSE]
+    if (nrow(.bad)) {
+      log_msg("WARNING ", nrow(.bad), " sample x marker stain(s) show no positive cells ",
+              "(lineage_staining.csv); the populations they define are reported NOT ",
+              "MEASURABLE there:")
+      for (r in seq_len(nrow(.bad)))
+        log_msg("    ", .bad$sample_id[r], " / ", .bad$marker[r], ": ",
+                signif(.bad$pct_above_reference[r], 3), "% above the panel's reference cut ",
+                .bad$reference_cut[r], ", cohort median ", signif(.bad$cohort_median_pct[r], 3),
+                "% (own cut: ", .bad$cut_source[r], ")")
+      for (s in unique(.bad$sample_id)) {
+        mk <- .bad$marker[.bad$sample_id == s]
+        P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
+        thr2 <- P$thresholds; thr2[mk] <- NA_real_
+        hi <- derive_intermediate_bounds(P$tmat, thr2, cd45, spec)
+        sc <- score_populations(P$tmat, thr2, cd45, spec, hi_thr = hi, scoped = P$scoped,
+                                quiet = TRUE)
+        for (nm in names(sc$unavailable))
+          if (any(vapply(mk, function(k) grepl(k, sc$unavailable[[nm]], fixed = TRUE), logical(1))))
+            sc$unavailable[[nm]] <- paste0("not measurable: no ", paste(mk, collapse = ", "),
+                                           "-positive cells in this sample (stain failed?); ",
+                                           "see lineage_staining.csv")
+        pops[[s]]$scored <- sc
+        pops[[s]]$hi_thresholds <- hi
+        for (k in mk) {
+          kk <- thr_row_index(thr_rows)[[paste(s, k, sep = "\r")]]
+          if (!is.null(kk)) thr_rows[[kk]]$needs_review <- TRUE
+        }
+      }
+    }
+  }
+
+  # ---- the cells no definition describes -------------------------------------
+  .unl <- tryCatch(unlabelled_cells_table(pops, gates), error = function(e) NULL)
+  if (!is.null(.unl) && nrow(.unl)) {
+    write.csv(.unl, file.path(opt$outdir, "unlabelled_cells.csv"), row.names = FALSE)
+    .us <- .unl[!.unl$sample_id %in% declared_controls(smap), , drop = FALSE]
+    .mp <- stats::median(.us$pct_unlabelled, na.rm = TRUE)
+    .mr <- stats::median(.us$ssc_ratio, na.rm = TRUE)
+    if (is.finite(.mp) && .mp >= 20 && is.finite(.mr) && .mr >= 2)
+      log_msg("WARNING a median ", signif(.mp, 3), "% of CD45+ cells match no definition, ",
+              "and their side scatter is ", signif(.mr, 2), "x the labelled cells' ",
+              "(unlabelled_cells.csv): granulocytes, most likely. They stay in the CD45+ ",
+              "denominator; consider a granulocyte definition (SSC-A above, CD16 where present)")
+  }
+
+  # ---- definitions that overlap without being nested --------------------------
+  .ovl <- do.call(rbind, lapply(names(pops), function(s) {
+    o <- pops[[s]]$scored$overlaps
+    if (is.null(o) || !nrow(o)) return(NULL)
+    cbind(sample_id = s, o, stringsAsFactors = FALSE)
+  }))
+  if (!is.null(.ovl) && nrow(.ovl)) {
+    write.csv(.ovl, file.path(opt$outdir, "definition_overlaps.csv"), row.names = FALSE)
+    .ovs <- .ovl[!.ovl$sample_id %in% declared_controls(smap), , drop = FALSE]
+    .agg <- stats::aggregate(pct_of_parent ~ definition_a + definition_b, data = .ovs,
+                             FUN = stats::median)
+    .agg <- .agg[.agg$pct_of_parent >= 1, , drop = FALSE]
+    if (nrow(.agg)) {
+      log_msg("WARNING ", nrow(.agg), " pair(s) of definitions, neither nested in the other, ",
+              "match the same cells (median share of CD45+ >= 1%; definition_overlaps.csv). ",
+              if (isTRUE(opt$ambiguous_label)) "Those cells are labelled 'Several definitions'."
+              else "Each such cell takes the label with more conditions; check the definitions, or use --ambiguous-label:")
+      for (r in seq_len(nrow(.agg)))
+        log_msg("    ", .agg$definition_a[r], " & ", .agg$definition_b[r], ": median ",
+                signif(.agg$pct_of_parent[r], 3), "% of CD45+")
+    }
+  }
+
+  if (isTRUE(opt$export_cell_labels))
+    tryCatch({
+      .n <- write_cell_labels(pops, gates, reads, file.path(opt$outdir, "cell_labels.csv.gz"))
+      log_msg("wrote cell_labels.csv.gz (", .n, " CD45+ events: file_event, exclusive ",
+              "label and one 0/1 column per population)")
+    }, error = function(e) log_msg("  WARNING cell labels not written: ", conditionMessage(e)))
+
   # The controls held back above are released now that every sample that could
   # reference them has been scored.
   if (!isTRUE(opt$keep_exprs))
@@ -1281,6 +1416,11 @@ run_cyraven_impl <- function(opt) {
                            seed = opt$seed %||% 42L,
                            max_events = opt$uncertainty_max_events %||% 20000L,
                            lod_events = opt$lod_events %||% 20L,
+                           cores = {
+                             .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+                             if (is.na(.t) || .t < 1L)
+                               max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+                           },
                            loq_events = opt$loq_events %||% 50L),
       error = function(e) {
         log_msg("  WARNING uncertainty analysis failed: ", conditionMessage(e),
@@ -1436,6 +1576,12 @@ run_cyraven_impl <- function(opt) {
       d$population_label <- pops[[s]]$scored$labels[take]
       d$panel <- p$name
       d$event_index <- take
+      # event_index is the row in this run's event matrix (after
+      # --max-events-per-file, margin removal and any cleaning); file_event is
+      # the event's number in the FCS file, which is what another tool's label
+      # table refers to.
+      .fe <- reads[[s]]$file_event
+      d$file_event <- if (length(.fe) == nrow(tm)) .fe[take] else NA_integer_
       if (!is.null(wts)) d$sampling_weight <- round(wts, 5)
       rows[[s]] <- d
     }
@@ -1545,7 +1691,8 @@ run_cyraven_impl <- function(opt) {
                       n_neighbors = opt$n_neighbors, min_dist = opt$min_dist,
                       n_threads = if (opt$threads > 0) opt$threads else NULL,
                       seed = opt$seed,
-                      ret_model = !is.null(opt$save_umap_model))
+                      ret_model = !is.null(opt$save_umap_model),
+                      fast = isTRUE(opt$umap_fast))
     if (!is.null(opt$save_umap_model) && !is.null(emb$model) &&
         TRUE) {
       # One model per panel when there is more than one: populations scored under
@@ -1905,6 +2052,17 @@ run_cyraven_impl <- function(opt) {
                                         NA_real_, 3),
     verdict = verdicts[[s]]$verdict, qc_status = verdicts[[s]]$qc_status %||% NA,
     included = verdicts[[s]]$include,
+    # Saturated events removed at reading, as a share of the events read. Above
+    # 1% the scatter gate is drawn without the file's largest or brightest
+    # events, so it is flagged here and not only in the log.
+    pct_margin_removed = {
+      .mg <- reads[[s]]$margin$n %||% 0L
+      round(100 * .mg / max(1L, (reads[[s]]$n_events %||% 0L) + .mg), 3)
+    },
+    margin_flag = {
+      .mg <- reads[[s]]$margin$n %||% 0L
+      100 * .mg / max(1L, (reads[[s]]$n_events %||% 0L) + .mg) > 1
+    },
     stringsAsFactors = FALSE)))
   write.csv(qc, file.path(opt$outdir, "staining_qc.csv"), row.names = FALSE)
 
@@ -2268,8 +2426,20 @@ run_cyraven_impl <- function(opt) {
   }
   if (!is.null(wbc_lookup)) {
     hit <- freq$sample_id %in% names(wbc_lookup)
+    # THE DENOMINATOR THE BLOOD COUNT DESCRIBES. A haemogram's WBC counts every
+    # leukocyte, dead ones included, and dual-platform protocols take the share
+    # of CD45+ events without a viability gate for that reason (Brando et al.
+    # 2000). pct_of_cd45_pos is a share of LIVE CD45+ cells, so it is scaled by
+    # the live fraction of the CD45+ singlets before it multiplies the WBC.
+    .live_f <- vapply(unique(freq$sample_id[hit]), function(s)
+      live_share_of_cd45(gates[[s]]), numeric(1))
     freq$cells_per_ul[hit] <- round(
-      freq$pct_of_cd45_pos[hit] / 100 * wbc_lookup[freq$sample_id[hit]], 2)
+      freq$pct_of_cd45_pos[hit] / 100 * .live_f[freq$sample_id[hit]] *
+        wbc_lookup[freq$sample_id[hit]], 2)
+    if (any(.live_f < 1, na.rm = TRUE))
+      log_msg("  cells_per_ul scaled by the live share of CD45+ singlets (median ",
+              signif(stats::median(.live_f, na.rm = TRUE), 3), "), since the WBC ",
+              "counts dead leukocytes too")
     n_s <- length(unique(freq$sample_id[hit]))
     log_msg("absolute concentrations derived for ", n_s, "/",
             length(unique(freq$sample_id)), " sample(s) from wbc_per_ul")
@@ -2316,6 +2486,23 @@ run_cyraven_impl <- function(opt) {
       freq$loq_pct    <- .uf$loq_pct[.k]
       freq$detection  <- .uf$detection[.k]
     }
+  }
+  # ---- the uncertainty of cells_per_ul ---------------------------------------
+  # A concentration is a share times a blood count, so its relative
+  # uncertainty is the two relative uncertainties in quadrature: the share's
+  # (gate placement and counting, u_total_pct_points) and the WBC's own. The
+  # WBC's is not in the FCS data; a `wbc_cv` column in the patient table
+  # (relative, 0.05 or 5 for 5%) supplies it, and without one the column says
+  # the haemogram's error is not included.
+  if (any(is.finite(freq$cells_per_ul)) && "u_total_pct_points" %in% names(freq)) {
+    .cv <- sample_wbc_cv(patients, smap)
+    .rel <- ifelse(freq$pct_of_cd45_pos > 0, freq$u_total_pct_points / freq$pct_of_cd45_pos, NA_real_)
+    .cvs <- unname(.cv[freq$sample_id]); .has <- is.finite(.cvs)
+    freq$cells_per_ul_u <- round(freq$cells_per_ul *
+                                   sqrt(.rel^2 + ifelse(.has, .cvs, 0)^2), 2)
+    freq$cells_per_ul_u_basis <- ifelse(!is.finite(freq$cells_per_ul), NA_character_,
+      ifelse(.has, "share and WBC (wbc_cv)",
+             "share only: the WBC's own error is not included (no wbc_cv)"))
   }
   # ---- external total cell counts -------------------------------------------
   # One measured yield per acquisition, joined on patient AND timepoint. Loaded
@@ -2400,12 +2587,40 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(unav))
     write.csv(unav, file.path(opt$outdir, "populations_unavailable.csv"), row.names = FALSE)
 
+  # POSITIVITY WITHIN EACH POPULATION, derived once and shared by the MFI and
+  # functional-marker tables. See within_population_cut().
+  .defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                              any_of_markers(dd[["any_of"]]))))
+  .wcut <- list()
+  within_cut <- function(s, nm, k) {
+    key <- paste(s, nm, k, sep = "\r")
+    if (!is.null(.wcut[[key]])) return(.wcut[[key]])
+    P <- pops[[s]]; sel <- P$scored$masks[[nm]]
+    trs <- transforms[[fpr$assignment[[s]]]]
+    # zero signal on this marker's scale; scatter used as a gate is log10 and
+    # strictly positive, so it has no floor (as the CD45+ cuts)
+    is_mk <- k %in% names(reads[[s]]$marker_cols %||% list())
+    out <- within_population_cut(
+      P$tmat[sel, k], P$thresholds[[k]], defining = k %in% (.defm[[nm]] %||% character(0)),
+      cd45_detail = P$details[[k]],
+      resolve = function(x) resolve_threshold(
+        k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
+        floor = if (is_mk && !is.null(trs)) trs$fn(0, k) else -Inf))
+    .wcut[[key]] <<- out
+    out
+  }
   mfi <- do.call(rbind, lapply(names(pops), function(s) {
-    P <- pops[[s]]; tm <- P$tmat; m <- P$scored$masks
+    P <- pops[[s]]; m <- P$scored$masks
     if (!length(m)) return(NULL)
+    # MARKERS ONLY. Scatter channels a specification uses as gates (SSC-A) sit
+    # in tmat on log10 for gating; they are not stained markers, have no
+    # intensity in that sense, and are not a marker state to test.
+    tm <- P$tmat[, intersect(colnames(P$tmat), names(reads[[s]]$marker_cols)), drop = FALSE]
+    if (!ncol(tm)) return(NULL)
     do.call(rbind, lapply(names(m), function(nm) {
       sel <- m[[nm]]
       if (sum(sel) < 10L) return(NULL)
+      wc <- lapply(colnames(tm), function(mk) within_cut(s, nm, mk))
       # is_control / qc_status added here so qc_pass_rows() can do its job on this
       # table too. Without them a control tube's marker medians -- real numbers
       # describing an UNSTAINED sample -- enter the differential-state tests and
@@ -2417,8 +2632,14 @@ run_cyraven_impl <- function(opt) {
       data.frame(sample_id = s, panel = fpr$assignment[[s]], population = nm,
                  n_cells = sum(sel), marker = colnames(tm),
                  median_asinh = apply(tm[sel, , drop = FALSE], 2, median),
-                 pct_positive = vapply(colnames(tm), function(mk)
+                 pct_positive = vapply(seq_along(wc), function(i)
+                   100 * mean(tm[sel, i] > wc[[i]]$threshold), numeric(1)),
+                 pct_positive_cd45_cut = vapply(colnames(tm), function(mk)
                    100 * mean(tm[sel, mk] > P$thresholds[[mk]]), numeric(1)),
+                 positive_cut = vapply(wc, `[[`, numeric(1), "threshold"),
+                 cut_scope = vapply(wc, `[[`, character(1), "scope"),
+                 cut_source = vapply(wc, `[[`, character(1), "source"),
+                 cut_needs_review = vapply(wc, `[[`, logical(1), "needs_review"),
                  is_control = isTRUE(verdicts[[s]]$is_control),
                  qc_status = verdicts[[s]]$qc_status %||% "pass",
                  row.names = NULL, stringsAsFactors = FALSE)
@@ -2467,12 +2688,19 @@ run_cyraven_impl <- function(opt) {
       do.call(rbind, lapply(pop_use, function(nm) {
         sel <- m[[nm]]
         if (sum(sel) < 10L) return(NULL)
+        wc <- lapply(mk_use, function(k) within_cut(s, nm, k))
         data.frame(sample_id = s, panel = fpr$assignment[[s]], block = bn,
                    population = nm, n_cells = sum(sel), marker = mk_use,
                    median_asinh = vapply(mk_use, function(k)
                      median(tm[sel, k]), numeric(1)),
-                   pct_positive = vapply(mk_use, function(k)
+                   pct_positive = vapply(seq_along(mk_use), function(i)
+                     100 * mean(tm[sel, mk_use[i]] > wc[[i]]$threshold), numeric(1)),
+                   pct_positive_cd45_cut = vapply(mk_use, function(k)
                      100 * mean(tm[sel, k] > P$thresholds[[k]]), numeric(1)),
+                   positive_cut = vapply(wc, `[[`, numeric(1), "threshold"),
+                   cut_scope = vapply(wc, `[[`, character(1), "scope"),
+                   cut_source = vapply(wc, `[[`, character(1), "source"),
+                   cut_needs_review = vapply(wc, `[[`, logical(1), "needs_review"),
                    is_control = isTRUE(verdicts[[s]]$is_control),
                    qc_status = verdicts[[s]]$qc_status %||% "pass",
                    row.names = NULL, stringsAsFactors = FALSE)
@@ -3072,7 +3300,19 @@ run_cyraven_impl <- function(opt) {
     .ext_ok("differential state", {
       ms <- if (group_tests)
         stats_marker_state(mfi, group_of, reference = opt$reference_group,
-                           min_n = min_group_n) else NULL
+                           min_n = min_group_n, spec = spec) else NULL
+      if (group_tests && identical(tolower(opt$state_test %||% "rank"), "limma")) {
+        .blk <- if (!is.null(opt$paired_column) && !is.null(smap) &&
+                    all(c("sample_id", opt$paired_column) %in% names(smap)))
+          setNames(as.character(smap[[opt$paired_column]]), as.character(smap$sample_id)) else NULL
+        .ml <- stats_marker_state_limma(mfi, group_of, reference = opt$reference_group,
+                                        spec = spec, block = .blk)
+        if (!is.null(.ml)) {
+          write.csv(.ml, file.path(opt$outdir, "marker_state_stats_limma.csv"), row.names = FALSE)
+          log_msg("wrote marker_state_stats_limma.csv (", nrow(.ml), " moderated test(s); ",
+                  sum(.ml$significant_BH), " with BH p < 0.05; the rank test stays primary)")
+        }
+      }
       if (!is.null(ms)) {
         write.csv(ms, file.path(opt$outdir, "marker_state_stats.csv"), row.names = FALSE)
         log_msg("wrote marker_state_stats.csv (", nrow(ms), " tests; ",
@@ -3199,8 +3439,10 @@ run_cyraven_impl <- function(opt) {
                     row.names = FALSE)
           log_msg("wrote compositional_clr_stats.csv (", nrow(cstats),
                   " tests on centred log-ratios; ", attr(fclr, "clr_n_zeros"),
-                  " zero value(s) replaced at delta = ",
-                  signif(attr(fclr, "clr_delta"), 3), ")")
+                  " zero value(s) replaced at ",
+                  if (is.finite(attr(fclr, "clr_delta") %||% NA_real_))
+                    paste0("delta = ", signif(attr(fclr, "clr_delta"), 3))
+                  else "65% of each sample's one-event detection limit", ")")
           raw <- try(stats_group_comparison(fexcl, group_of,
                                             reference = opt$reference_group,
                                             value_col = "pct_of_cd45_pos"),
@@ -3234,18 +3476,26 @@ run_cyraven_impl <- function(opt) {
   # diffcyt-DA-edgeR on each panel's exclusive-label counts; beside the rank
   # tests, never instead of them. See stats_edger_abundance().
   if (isTRUE(opt$edger) && group_tests && !is.null(pops)) {
+    .edger_test <- match.arg(tolower(opt$edger_test %||% "lrt"), c("lrt", "ql"))
+    .edger_norm <- if (identical(toupper(opt$edger_norm %||% "none"), "TMM")) "TMM" else "none"
+    # Paired designs are blocked by donor; see stats_edger_abundance().
+    .edger_block <- if (!is.null(opt$paired_column) && !is.null(smap) &&
+                        all(c("sample_id", opt$paired_column) %in% names(smap)))
+      setNames(as.character(smap[[opt$paired_column]]), as.character(smap$sample_id)) else NULL
     .ext_ok("edgeR count-model abundance", {
       .cnt <- exclusive_label_frequencies(pops, gates, verdicts, fpr$assignment)
       .res <- list()
       for (.pn in unique(stats::na.omit(.cnt$panel %||% NA_character_))) {
         .r <- stats_edger_abundance(.cnt[.cnt$panel == .pn, , drop = FALSE],
                                     group_of, reference = opt$reference_group,
-                                    min_n = min_group_n)
+                                    min_n = min_group_n, test = .edger_test,
+                                    norm = .edger_norm, block = .edger_block)
         if (!is.null(.r)) { .r$panel <- .pn; .res[[.pn]] <- .r }
       }
       if (all(is.na(.cnt$panel))) {
         .r <- stats_edger_abundance(.cnt, group_of, reference = opt$reference_group,
-                                    min_n = min_group_n)
+                                    min_n = min_group_n, test = .edger_test,
+                                    norm = .edger_norm, block = .edger_block)
         if (!is.null(.r)) .res[["all"]] <- .r
       }
       if (length(.res)) {
@@ -3260,6 +3510,32 @@ run_cyraven_impl <- function(opt) {
                 "populations with enough cells to test")
       }
     })
+    if (isTRUE(opt$edger_nested) && !is.null(freq) && all(c("count", "n_parent_events") %in% names(freq)))
+      .ext_ok("edgeR nested populations", {
+        .fq <- freq[!is.na(freq$count), , drop = FALSE]
+        .par <- attr(spec, "parents") %||% list()
+        # each population's denominator: its declared parent's count in that
+        # sample, else the CD45+ count
+        .den <- vapply(seq_len(nrow(.fq)), function(i) {
+          pp <- .par[[.fq$population[i]]] %||% NA_character_
+          if (!is.na(pp)) {
+            v <- .fq$count[.fq$sample_id == .fq$sample_id[i] & .fq$population == pp]
+            if (length(v)) return(as.numeric(v[1]))
+          }
+          as.numeric(.fq$n_parent_events[i])
+        }, numeric(1))
+        .Pm <- stats::xtabs(.den ~ population + sample_id, data = cbind(.fq, .den = .den))
+        .Pm <- matrix(as.numeric(.Pm), nrow(.Pm), dimnames = dimnames(.Pm))
+        .rn <- stats_edger_abundance(.fq, group_of, reference = opt$reference_group,
+                                     min_n = min_group_n, test = .edger_test,
+                                     norm = "none", block = .edger_block,
+                                     offset_counts = .Pm)
+        if (!is.null(.rn)) {
+          write.csv(.rn, file.path(opt$outdir, "edger_nested_stats.csv"), row.names = FALSE)
+          log_msg("wrote edger_nested_stats.csv (", nrow(.rn), " test(s), each population ",
+                  "as a share of its parent, count model with a parent-count offset)")
+        }
+      })
   } else if (isTRUE(opt$edger)) {
     log_msg("  NOTE --edger: no between-group test runs on this cohort (",
             if (isTRUE(opt$no_group_tests)) "--no-group-tests" else "no grouping",
@@ -3370,6 +3646,10 @@ run_cyraven_impl <- function(opt) {
             write.csv(ca$populations,
                       file.path(opt$outdir, "clinical_association.csv"),
                       row.names = FALSE)
+            if (!is.null(attr(ca$populations, "skipped")))
+              write.csv(attr(ca$populations, "skipped"),
+                        file.path(opt$outdir, "clinical_variables_not_tested.csv"),
+                        row.names = FALSE)
             log_msg("wrote clinical_association.csv (", nrow(ca$populations),
                     " population x variable test(s), ",
                     sum(ca$populations$significant_BH, na.rm = TRUE),
@@ -3437,6 +3717,44 @@ run_cyraven_impl <- function(opt) {
         file.path(opt$outdir, "populations_by_batch.png"))
     })
   }
+
+  # ---- agreement with manual gating -----------------------------------------
+  if (!is.null(opt$manual_frequencies) && !is.null(freq)) {
+    .ext_ok("agreement with manual gating", {
+      .man <- read_manual_frequencies(opt$manual_frequencies, opt$manual_map)
+      .ag <- manual_agreement(qc_pass_rows(freq), .man)
+      if (!is.null(.ag$populations)) {
+        write.csv(.ag$populations, file.path(opt$outdir, "manual_agreement.csv"), row.names = FALSE)
+        write.csv(.ag$samples, file.path(opt$outdir, "manual_agreement_samples.csv"),
+                  row.names = FALSE)
+        log_msg("wrote manual_agreement.csv (", nrow(.ag$populations), " population(s); ",
+                "median absolute error ", signif(stats::median(.ag$populations$median_abs_error), 3),
+                " points)")
+      }
+      if (nrow(.ag$unmatched)) {
+        write.csv(.ag$unmatched, file.path(opt$outdir, "manual_agreement_unmatched.csv"),
+                  row.names = FALSE)
+        log_msg("  NOTE ", nrow(.ag$unmatched), " manual population(s) not compared; ",
+                "see manual_agreement_unmatched.csv")
+      }
+    })
+  }
+
+  # ---- samples relative to one another (descriptive) -------------------------
+  .ext_ok("sample ordination", {
+    .clr <- tryCatch(clr_frequencies(qc_pass_rows(exclusive_label_frequencies(
+      pops, gates, verdicts, fpr$assignment))), error = function(e) NULL)
+    .ord <- sample_ordination(.clr, mfi)
+    if (!is.null(.ord)) {
+      write.csv(.ord, file.path(opt$outdir, "sample_ordination.csv"), row.names = FALSE)
+      .sidb <- if (!is.null(smap)) as.character(smap$sample_id %||% smap$file) else NULL
+      .bo <- if (!is.null(.bc) && !is.null(smap) && .bc %in% names(smap))
+        stats::setNames(as.character(smap[[.bc]]), .sidb) else NULL
+      fig_sample_ordination(.ord, file.path(opt$outdir, "sample_ordination.png"),
+                            group_of = if (exists("group_of")) group_of else NULL,
+                            batch_of = .bo)
+    }
+  })
 
   # ---- paired / repeated-measures design ------------------------------------
   if (!is.null(opt$paired_column) && !is.null(freq) && TRUE) {
@@ -3620,7 +3938,12 @@ run_cyraven_impl <- function(opt) {
         # The distributional test sees a marker that changed its spread or lost
         # its separation while the density minimum between the modes stayed put,
         # which the first cannot detect at all.
-        mbd <- marker_batch_drift(bcells, bcol, seed = opt$seed %||% 42L)
+        # The embedding's own features: the cell table also carries columns
+        # joined on from the sample sheet (age, BMI), which are not markers.
+        .mbd_feats <- unique(unlist(lapply(embeddings, `[[`, "features")))
+        mbd <- marker_batch_drift(bcells, bcol,
+                                  markers = if (length(.mbd_feats)) .mbd_feats,
+                                  seed = opt$seed %||% 42L)
         if (!is.null(mbd)) {
           write.csv(mbd, file.path(opt$outdir, "marker_batch_drift.csv"),
                     row.names = FALSE)
@@ -3770,8 +4093,8 @@ run_cyraven_impl <- function(opt) {
       .lab <- read_external_labels(opt$external_labels)
       for (pn in names(embeddings)) {
         sfx3 <- if (length(embeddings) > 1L) paste0("_", pn) else ""
-        # Every embedded cell: the unlabelled remainder are candidate false
-        # positives for a learned gate, and leaving them out overstated precision.
+        # Every gated cell is joined; explain_external_labels() fits on the
+        # labelled ones only, since an unlabelled cell's type is unknown.
         .ec <- join_external_labels(all_cells[[pn]] %||% embeddings[[pn]]$cells, .lab)
         if (is.null(.ec)) next
         .xl <- explain_external_labels(
@@ -3857,7 +4180,13 @@ run_cyraven_impl <- function(opt) {
                   "specification_changes.csv"), row.names = FALSE)
       log_msg("conformance against baseline of ", .cf$summary$baseline_created,
               ": ", .cf$summary$n_fail, " failure(s), ",
-              .cf$summary$n_qualify, " qualified")
+              .cf$summary$n_qualify, " qualified, ",
+              .cf$summary$n_method_changed %||% 0L, " placed by a different method")
+      if ((.cf$summary$n_method_changed %||% 0L) > 0)
+        log_msg("  NOTE for some markers the baseline's cuts came from a control ",
+                "tube and this run's from the samples (or the reverse); their ",
+                "verdict is 'method changed', not a pass or a fail. Acquire the ",
+                "same control with the new batch, or re-baseline.")
       if (isTRUE(.cf$summary$transform_changed))
         log_msg("  NOTE the transform differs from the baseline's, so thresholds ",
                 "are on a different scale and no marker comparison is meaningful. ",

@@ -20,7 +20,7 @@
 # the cells have to move", it needs no binning choice, and it is in the units of
 # the analysis scale so it can be reported as a distance rather than as a score.
 # Because those units differ per marker, it is also reported divided by the
-# marker's own pooled MAD, which is what makes two markers comparable.
+# marker's own within-batch MAD, which is what makes two markers comparable.
 #
 # RNG. Subsampling consumes draws, so the stream is saved and restored on the way
 # out. See uncertainty.R for why: run_cyraven() seeds once and the UMAP cell
@@ -49,8 +49,11 @@ emd_1d <- function(a, b, n = 512L) {
 #' Per-marker distributional drift between acquisition batches
 #'
 #' For each marker, the largest Earth Mover's distance between any two batches,
-#' reported in analysis units and scaled by the marker's pooled MAD so markers can
-#' be compared with each other.
+#' reported in analysis units and scaled by the marker's within-batch MAD (the
+#' median of each batch's own MAD) so markers can be compared with each other.
+#' The pooled MAD is not used: it contains the between-batch shift being
+#' measured, so for two batches far apart it grows with the shift and the ratio
+#' levels off near 1.35 however large the shift.
 #'
 #' WHAT A FLAG MEANS. A marker whose distribution differs between batches by an
 #' appreciable fraction of its own spread was measured differently in them. That
@@ -63,7 +66,8 @@ emd_1d <- function(a, b, n = 512L) {
 #'   column per marker on the analysis scale
 #' @param batch_col name of the batch column in `cells`
 #' @param markers marker columns to test; defaults to every numeric column that
-#'   is not structural
+#'   is not structural and that varies between cells of the same sample (a
+#'   column constant within each sample is a sample attribute such as age)
 #' @param max_cells cells sampled per batch before the distances are computed;
 #'   the quantile function stops moving long before the whole batch is used
 #' @param min_cells smallest batch worth comparing
@@ -84,7 +88,20 @@ marker_batch_drift <- function(cells, batch_col, markers = NULL,
     drop_pat <- "^FSC|^SSC|^Time|^Event|Width$|Height$|-H$|-W$|^umap|^cluster"
     num <- names(cells)[vapply(cells, is.numeric, logical(1))]
     markers <- setdiff(num[!grepl(drop_pat, num, ignore.case = TRUE)],
-                       c("event_index", "sample_id"))
+                       c("event_index", "file_event", "sample_id", "sampling_weight"))
+    # A column that takes one value per sample is a sample attribute joined on
+    # from the sheet (age, BMI, a lab value), not a measurement on cells. Tested
+    # here it reports that the batches hold different patients, which is true
+    # and says nothing about a reagent or a detector.
+    if ("sample_id" %in% names(cells) && length(markers)) {
+      sid <- as.character(cells$sample_id)
+      per_cell <- vapply(markers, function(m) {
+        v <- cells[[m]]
+        any(tapply(v, sid, function(x) length(unique(x[is.finite(x)])) > 1L),
+            na.rm = TRUE)
+      }, logical(1))
+      markers <- markers[per_cell]
+    }
   }
   markers <- intersect(markers, names(cells))
   if (!length(markers)) return(NULL)
@@ -110,10 +127,10 @@ marker_batch_drift <- function(cells, batch_col, markers = NULL,
   rows <- lapply(markers, function(mk) {
     x <- cells[[mk]]
     vals <- lapply(idx, function(i) x[i])
-    # Pooled MAD over the batches actually compared, so the scaling matches the
-    # comparison rather than the whole table.
-    pooled <- unlist(vals, use.names = FALSE)
-    mad <- stats::mad(pooled, na.rm = TRUE)
+    # WITHIN-batch spread over the batches actually compared: the median of each
+    # batch's own MAD. The pooled MAD contains the shift being measured.
+    mad <- stats::median(vapply(vals, function(v) stats::mad(v, na.rm = TRUE), numeric(1)),
+                         na.rm = TRUE)
     d <- vapply(pairs, function(p) emd_1d(vals[[p[1]]], vals[[p[2]]]), numeric(1))
     if (!any(is.finite(d))) return(NULL)
     w <- which.max(replace(d, !is.finite(d), -Inf))
@@ -121,10 +138,10 @@ marker_batch_drift <- function(cells, batch_col, markers = NULL,
     data.frame(
       marker = mk,
       n_batches = length(keep_b),
-      n_cells_compared = length(pooled),
+      n_cells_compared = sum(lengths(vals)),
       emd_max = round(d[w], 4),
       worst_pair = paste(pairs[[w]], collapse = " vs "),
-      pooled_mad = round(mad, 4),
+      within_batch_mad = round(mad, 4),
       emd_over_mad = if (is.finite(mad) && mad > 0) round(d[w] / mad, 3) else NA_real_,
       medians_by_batch = paste(sprintf("%s=%.3f", names(med), med), collapse = "; "),
       stringsAsFactors = FALSE)
