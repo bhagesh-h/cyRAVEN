@@ -2451,8 +2451,13 @@ run_cyraven_impl <- function(opt) {
     out
   }
   mfi <- do.call(rbind, lapply(names(pops), function(s) {
-    P <- pops[[s]]; tm <- P$tmat; m <- P$scored$masks
+    P <- pops[[s]]; m <- P$scored$masks
     if (!length(m)) return(NULL)
+    # MARKERS ONLY. Scatter channels a specification uses as gates (SSC-A) sit
+    # in tmat on log10 for gating; they are not stained markers, have no
+    # intensity in that sense, and are not a marker state to test.
+    tm <- P$tmat[, intersect(colnames(P$tmat), names(reads[[s]]$marker_cols)), drop = FALSE]
+    if (!ncol(tm)) return(NULL)
     do.call(rbind, lapply(names(m), function(nm) {
       sel <- m[[nm]]
       if (sum(sel) < 10L) return(NULL)
