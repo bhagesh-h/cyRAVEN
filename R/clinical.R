@@ -263,7 +263,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
   d <- d[is.finite(d[[value_col]]), , drop = FALSE]
   if (!nrow(d)) return(NULL)
 
-  rows <- list()
+  rows <- list(); skipped <- list()
   for (cv in names(clin)) {
     v_all <- clin[[cv]]
     numeric_cv <- clin_is_numeric(v_all)
@@ -322,7 +322,17 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
           stringsAsFactors = FALSE)
       } else {
         f <- factor(trimws(as.character(dk$cv)))
-        if (nlevels(f) < 2L || min(table(f)) < 2L) next
+        if (nlevels(f) < 2L || min(table(f)) < 2L) {
+          # Said, not skipped silently: a level held by one subject cannot be
+          # compared with anything.
+          tb <- table(f)
+          skipped[[cv]] <- data.frame(variable = cv, unit = unit,
+            reason = if (nlevels(f) < 2L) "fewer than two levels with data"
+                     else "a level is held by fewer than 2 subjects",
+            levels = paste0(names(tb), " (", as.integer(tb), ")", collapse = "; "),
+            stringsAsFactors = FALSE)
+          next
+        }
         if (nlevels(f) == 2L) {
           a <- y[f == levels(f)[1]]; b <- y[f == levels(f)[2]]
           # Exact, ties included: see R/rank-tests.R.
@@ -371,8 +381,13 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
       }
     }
   }
+  sk <- if (length(skipped)) do.call(rbind, skipped) else NULL
+  if (!is.null(sk)) for (r in seq_len(nrow(sk)))
+    log_msg("  NOTE clinical variable '", sk$variable[r], "' not tested: ", sk$reason[r],
+            " (", sk$unit[r], "s per level: ", sk$levels[r], ")")
   if (!length(rows)) return(NULL)
   out <- do.call(rbind, rows)
+  attr(out, "skipped") <- sk
   names(out)[names(out) == "key"] <- key_col
   # BH WITHIN a variable, across the populations tested against it. Each clinical
   # variable is its own question asked of every population, which is the family;

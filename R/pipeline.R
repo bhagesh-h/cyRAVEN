@@ -3630,6 +3630,10 @@ run_cyraven_impl <- function(opt) {
             write.csv(ca$populations,
                       file.path(opt$outdir, "clinical_association.csv"),
                       row.names = FALSE)
+            if (!is.null(attr(ca$populations, "skipped")))
+              write.csv(attr(ca$populations, "skipped"),
+                        file.path(opt$outdir, "clinical_variables_not_tested.csv"),
+                        row.names = FALSE)
             log_msg("wrote clinical_association.csv (", nrow(ca$populations),
                     " population x variable test(s), ",
                     sum(ca$populations$significant_BH, na.rm = TRUE),

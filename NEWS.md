@@ -151,6 +151,10 @@
   and their side scatter beside the labelled cells'. When a median 20% or more
   is unlabelled with at least twice the side scatter, the log says these are
   most likely granulocytes that stay in every percentage's denominator.
+- **Clinical variables that cannot be tested are named.** A categorical
+  variable whose levels hold a single patient each (microbiology on the sepsis
+  cohort) was skipped silently; the log and `clinical_variables_not_tested.csv`
+  now give the reason and the subjects per level.
 
 ## New options and methods
 

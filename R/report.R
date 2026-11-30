@@ -184,6 +184,7 @@ report_table_note <- function(file) {
     "normality_tests.csv" = "Shapiro-Wilk per population and group, and Brown-Forsythe across groups: the evidence for using rank tests.",
     "statistical_methods.csv" = "Every method commonly reported in this literature, whether this run computed it, and why.",
     # ---- clinical ----
+    "clinical_variables_not_tested.csv" = "Clinical variables that could not be tested, with the reason and the number of subjects per level (a categorical variable needs at least two subjects in every level).",
     "clinical_association.csv" = "One row per population and clinical variable: the test, n, the effect with its bootstrap interval, raw and BH-adjusted p, and an underpowered flag.",
     "clinical_association_markers.csv" = "The same clinical association against each population's median marker intensity, one test per population and marker (the pairs in functional_markers.csv).",
     # ---- diagnostics ----
