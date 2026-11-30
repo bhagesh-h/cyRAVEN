@@ -134,6 +134,13 @@
   each sample's count and parent count, the t-test, ANOVA and their normality
   checks use log((k + 0.5) / (n - k + 0.5)) (Cox 1970) instead of one offset
   for the whole table; the `transform` column says which was used.
+- **`--edger` options.** `--edger-test ql` uses edgeR's quasi-likelihood F
+  test (Lund et al. 2012), which carries the dispersion's uncertainty;
+  `--edger-norm TMM` uses TMM library sizes; `--edger-nested` tests every
+  declared population, nested ones included, as a share of its parent with a
+  parent-count offset (`edger_nested_stats.csv`). With `--paired-column` the
+  count model is now blocked by donor (`~ donor + group`), so repeated samples
+  are no longer treated as independent; the `test` column says what was fitted.
 
 ## Faster runs, same numbers
 
