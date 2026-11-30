@@ -189,11 +189,14 @@ density_weights <- function(X, k = 20L, n_ref = 2000L, seed = 1L) {
   # Blocked, because an n x n_ref distance matrix at 200,000 cells is 3 GB.
   w <- numeric(n)
   step <- max(1L, floor(2e6 / max(1L, nrow(ref))))
+  # Only the block-to-reference distances are needed; dist() of the stacked
+  # rows also computed block-to-block and reference-to-reference ones and threw
+  # them away. |x - r|^2 = |x|^2 + |r|^2 - 2 x.r, clamped at 0 against rounding.
+  rsq <- rowSums(ref^2)
   for (from in seq(1L, n, by = step)) {
     to <- min(n, from + step - 1L)
-    d <- as.matrix(stats::dist(rbind(X[from:to, , drop = FALSE], ref)))
-    m <- nrow(X[from:to, , drop = FALSE])
-    d <- d[seq_len(m), (m + 1L):(m + nrow(ref)), drop = FALSE]
+    xb <- X[from:to, , drop = FALSE]
+    d <- sqrt(pmax(outer(rowSums(xb^2), rsq, "+") - 2 * (xb %*% t(ref)), 0))
     w[from:to] <- apply(d, 1, function(r) sort(r, partial = kk)[kk])
   }
   w[!is.finite(w) | w < 0] <- 0

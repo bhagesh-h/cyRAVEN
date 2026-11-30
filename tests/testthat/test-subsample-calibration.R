@@ -227,3 +227,17 @@ test_that("a bead file without stain names is mapped to the samples by detector"
   expect_equal(out$exprs[, 2], c(1000, 10000), tolerance = 0.05 * 10000)
   expect_identical(out$exprs[, 1], sample_ex[, 1])
 })
+
+test_that("density weights match a full distance computation", {
+  # S5. The block-to-reference distances give the same k-th neighbour distance
+  # as dist() over all pairs.
+  withr::local_seed(6)
+  X <- matrix(stats::rnorm(600), ncol = 3)
+  w <- density_weights(X, k = 5L, n_ref = 200L, seed = 1L)
+  Xs <- sweep(X, 2, apply(X, 2, stats::mad), "/")
+  set.seed(1); ref <- Xs[sample.int(200, 200), ]
+  D <- as.matrix(stats::dist(rbind(Xs, ref)))[1:200, 201:400]
+  rk <- apply(D, 1, function(r) sort(r)[5])
+  lw <- 3 * log(rk); ref_w <- exp(lw - max(lw))
+  expect_equal(w, unname(ref_w), tolerance = 1e-8)
+})
