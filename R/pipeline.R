@@ -4093,8 +4093,8 @@ run_cyraven_impl <- function(opt) {
       .lab <- read_external_labels(opt$external_labels)
       for (pn in names(embeddings)) {
         sfx3 <- if (length(embeddings) > 1L) paste0("_", pn) else ""
-        # Every embedded cell: the unlabelled remainder are candidate false
-        # positives for a learned gate, and leaving them out overstated precision.
+        # Every gated cell is joined; explain_external_labels() fits on the
+        # labelled ones only, since an unlabelled cell's type is unknown.
         .ec <- join_external_labels(all_cells[[pn]] %||% embeddings[[pn]]$cells, .lab)
         if (is.null(.ec)) next
         .xl <- explain_external_labels(

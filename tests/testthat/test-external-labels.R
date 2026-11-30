@@ -94,6 +94,18 @@ test_that("transferability scores each donor and refuses below three", {
     as.integer(two$external_label == "target"), two$sample_id)))
 })
 
+test_that("cells without a label are left out of the fit, not counted as negatives", {
+  # The other tool labelled a 10% subsample; the other 90% are unknown.
+  cells <- planted_donor_cells(per = 2000L)
+  withr::local_seed(5)
+  cells$external_label[stats::runif(nrow(cells)) > 0.1] <- NA
+  xl <- suppressMessages(explain_external_labels(
+    cells, c("CD3", "CD4", "CD8", "CD19"), min_cells = 50L, max_depth = 2L, seed = 3))
+  skip_if(is.null(xl$transfer_summary), "no gate fitted on this fixture")
+  ts <- xl$transfer_summary[xl$transfer_summary$label == "target", ]
+  expect_gt(ts$f1_min, 0.5)
+})
+
 test_that("transferability leaves the RNG stream where it found it", {
   cells <- planted_donor_cells()
   X <- as.matrix(cells[, c("CD3", "CD4", "CD8", "CD19")])

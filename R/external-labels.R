@@ -272,6 +272,14 @@ gate_transferability <- function(X, y, donor, min_donors = 3L, max_donors = 8L,
 
 #' Learn and validate a gate for each externally supplied label
 #'
+#' Only cells that carry a label are used. A cell without one was not seen by
+#' the other tool (it drew its own subsample), so its type is unknown, not
+#' "another label": counting those cells as negatives made every gate look
+#' imprecise. On a sepsis comparison where 5.3% of embedded cells carried a
+#' cyCONDOR label, every held-out F1 came out between 0.02 and 0.11 for that
+#' reason. To score cells the other tool removed as negatives, give them a
+#' label of their own in the label file (for example `removed`).
+#'
 #' @param cells embedding cell table carrying `external_label`
 #' @param features marker columns to gate on
 #' @param min_cells smallest label worth gating
@@ -289,6 +297,7 @@ explain_external_labels <- function(cells, features, min_cells = 200L,
                                     seed = 42L, ...) {
   feats <- intersect(features, names(cells))
   if (length(feats) < 2L) return(NULL)
+  cells <- cells[!is.na(cells$external_label), , drop = FALSE]
   lab <- cells$external_label
   tab <- sort(table(lab[!is.na(lab)]), decreasing = TRUE)
   tab <- tab[tab >= min_cells]

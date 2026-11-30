@@ -463,7 +463,9 @@ write.csv(data.frame(
 ```
 
 Check the order: within each file a raw channel must rank exactly like the
-values of the events you assigned. Then:
+values of the events you assigned. Gates are fitted on labelled cells only; a
+cell without a label is unknown, not a negative. To score the cells the other
+tool removed as negatives, give them a label of their own (`removed`). Then:
 
 ```bash
 --external-labels /data/labels.csv --export-gates

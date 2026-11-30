@@ -143,6 +143,12 @@
 
 ## Found by the independent cyCONDOR comparison
 
+- **Gates for another tool's labels are fitted on the labelled cells.**
+  `--external-labels` counted every cell without a label as a negative, but a
+  tool that subsamples leaves most cells unlabelled, and their type is unknown.
+  On the sepsis comparison 5.3% of embedded cells carried a cyCONDOR label and
+  every held-out F1 was 0.02-0.11 for that reason. Unlabelled cells are now left
+  out; give removed cells a label of their own to score them as negatives.
 - **A failed lineage stain makes its populations not measurable.** Five sepsis
   samples have no CD3-positive cells; their CD3 cut was borrowed from the other
   samples, and T cells were reported at 0.007-0.26% of CD45+ cells and tested.
