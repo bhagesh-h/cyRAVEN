@@ -58,7 +58,8 @@ few seconds.
 
 `learn_convex_gate()` and `explain_cluster()` are validated on held-out cells,
 and, where donor count allows, leave-one-donor-out. Both of those are internal:
-the only cohort they have been measured on is the demonstration one. Nothing
+they have been measured on the demonstration cohort and on the 21-donor cohort
+below, never against an independent expert's gating of the same cells. Nothing
 here establishes that the defaults generalise to a different panel, a different
 instrument, or a different laboratory's staining.
 
@@ -239,15 +240,24 @@ prior becomes informative and mixed models can accommodate repeated measures.
 
 ### 4. Per-marker cofactors
 
-`derive_cofactor()` computes per-marker candidates and returns them in
-`attr(cf, "per_marker")`. Application is not implemented.
+Available, not the default. `--per-marker-cofactor` gives each marker its own
+arcsinh cofactor, estimated from that marker's values below zero, mirrored
+(`attr(cf, "per_marker_negative")` from `derive_cofactor()`). One cofactor per
+channel is the published recommendation for fluorescence data, because detectors
+differ many-fold in negative spread.
 
-Applying them alters the arcsinh scale per channel, displacing every threshold,
-marker median and embedding distance. Validation requires re-derivation and
-re-inspection of every gating QC figure in the affected dataset.
+It stays off by default because of what it did when scored. On the whole-blood
+cohort it left the mean Spearman correlation against manual gating where it was
+(0.64) but raised the worst sample's error from 2.1 to 3.9 points and failed one
+more file; on the PBMC cohort it emptied CD4 T cells in 3 of 30 samples and
+regulatory T cells and NKT cells in 6 each. The mirrored-below-zero estimate
+assumes each negative population is centred at zero; autofluorescence and
+spreading lift negatives above zero, which gives too small a cofactor for those
+channels. `--transform logicle`, whose width W is fitted per channel, is the
+per-channel alternative already available.
 
-**Revisit when** gating QC demonstrates channels whose background distributions
-differ in scale. The data required for that judgement is already collected.
+**Revisit when** a per-channel estimate without the centred-at-zero assumption
+(flowVS's Bartlett criterion, for example) has been scored on both cohorts.
 
 ### 5. Trajectory inference
 

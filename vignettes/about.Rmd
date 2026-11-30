@@ -46,7 +46,7 @@ size without a p-value.
 | You supply | A list of populations and their marker rules | Only the FCS files |
 | You get | Named populations, with uncertainty and statistics | Numbered clusters over every usable channel |
 | It can find | Only what you listed | Populations nobody listed |
-| Cells used | The CD45+ parent gate | Every event, after its own debris and dead-cell screen |
+| Cells used | The CD45+ parent gate | Single cells (scatter and singlet gates), after its own debris and dead-cell screen |
 
 Explore writes to `<outdir>/explore/` and changes nothing else, so adding it to
 a run is safe. `--explore-only` needs no population list at all. The two halves
