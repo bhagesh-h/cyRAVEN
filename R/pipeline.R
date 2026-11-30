@@ -1324,6 +1324,13 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  if (isTRUE(opt$export_cell_labels))
+    tryCatch({
+      .n <- write_cell_labels(pops, gates, reads, file.path(opt$outdir, "cell_labels.csv.gz"))
+      log_msg("wrote cell_labels.csv.gz (", .n, " CD45+ events: file_event, exclusive ",
+              "label and one 0/1 column per population)")
+    }, error = function(e) log_msg("  WARNING cell labels not written: ", conditionMessage(e)))
+
   # The controls held back above are released now that every sample that could
   # reference them has been scored.
   if (!isTRUE(opt$keep_exprs))

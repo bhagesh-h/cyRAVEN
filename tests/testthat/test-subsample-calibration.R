@@ -241,3 +241,14 @@ test_that("density weights match a full distance computation", {
   lw <- 3 * log(rk); ref_w <- exp(lw - max(lw))
   expect_equal(w, unname(ref_w), tolerance = 1e-8)
 })
+
+test_that("the total cap keeps samples below the equalising level whole", {
+  # X9. Proportional scaling cut every sample; water-filling caps only the
+  # large ones.
+  n <- c(a = 20000L, b = 20000L, c = 20000L, d = 6000L, e = 3000L)
+  p <- plan_subsample(n, cap = 20000L, equalise = FALSE, total_cap = 40000L)
+  expect_lte(sum(p), 40000L)
+  expect_identical(unname(p[c("d", "e")]), c(6000L, 3000L))
+  expect_true(all(p[c("a", "b", "c")] == p[["a"]]))
+  expect_gte(sum(p), 40000L - 3L)
+})

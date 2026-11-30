@@ -346,3 +346,17 @@ test_that("the join uses the file's event number when the run kept it", {
   out2 <- suppressMessages(join_external_labels(cells_no_fe, lab_rows))
   expect_identical(out2$external_label, cells$external_label)
 })
+
+test_that("every gated event's labels can be written without an embedding", {
+  # X9.
+  pops <- list(s1 = list(scored = list(labels = c("T cells", "Other CD45+", NA),
+                                       masks = list(`T cells` = c(TRUE, FALSE, FALSE)))))
+  gates <- list(s1 = list(masks = list(cd45_pos = c(TRUE, TRUE, FALSE))))
+  reads <- list(s1 = list(file_event = c(11L, 25L, 40L)))
+  f <- tempfile(fileext = ".csv.gz")
+  n <- write_cell_labels(pops, gates, reads, f)
+  d <- utils::read.csv(f, check.names = FALSE)
+  expect_identical(n, 2L)
+  expect_identical(d$file_event, c(11L, 25L))
+  expect_identical(d$`T cells`, c(1L, 0L))
+})
