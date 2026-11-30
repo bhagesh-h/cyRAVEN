@@ -111,6 +111,9 @@
   and `functional_markers.csv` gain `cut_source` and `cut_needs_review`; a
   share judged against a fallback cut with no density support is no longer
   tested in `marker_state_stats.csv`, and the log says how many were left out.
+- **Scatter gates are not reported as markers.** A specification that gates
+  on SSC-A put SSC-A into `population_marker_mfi.csv` and tested it as marker
+  state; those tables now hold stained markers only.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 
