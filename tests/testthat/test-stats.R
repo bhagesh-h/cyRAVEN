@@ -363,3 +363,36 @@ test_that("the parametric logit uses each sample's own counts when it has them",
   expect_gt(ps$value[1], ps$value[2])
   expect_identical(parametric_scale(c(0, 10, 50))$label, "logit")
 })
+
+test_that("edgeR offers a QL F test, TMM, a donor block and a parent offset", {
+  # M3, M4.
+  skip_if_not_installed("edgeR")
+  withr::local_seed(12)
+  donors <- sprintf("D%d", 1:6)
+  sids <- c(paste0(donors, "_a"), paste0(donors, "_b")); grp <- rep(c("A", "B"), each = 6)
+  base <- c(A = 4000, B = 2000, C = 300, D = 800, E = 2900)
+  dfx <- stats::setNames(stats::runif(6, 0.6, 1.6), donors)
+  rows <- do.call(rbind, lapply(seq_along(sids), function(i) {
+    mu <- base * dfx[[sub("_.*", "", sids[i])]]
+    if (grp[i] == "B") mu["C"] <- mu["C"] * 2
+    data.frame(sample_id = sids[i], population = names(mu),
+               count = stats::rnbinom(5, mu = mu, size = 30), qc_status = "pass",
+               is_control = FALSE, stringsAsFactors = FALSE)
+  }))
+  g <- setNames(grp, sids); blk <- setNames(sub("_.*", "", sids), sids)
+  ql <- stats_edger_abundance(rows, g, reference = "A", test = "ql")
+  expect_match(ql$test[1], "quasi-likelihood")
+  expect_true(all(is.finite(ql$F)))
+  bl <- stats_edger_abundance(rows, g, reference = "A", block = blk)
+  expect_match(bl$test[1], "donor-blocked")
+  expect_true(bl$significant_BH[bl$population == "C"])
+  tmm <- stats_edger_abundance(rows, g, reference = "A", norm = "TMM")
+  expect_match(tmm$test[1], "TMM")
+  # a parent offset: C tested as a share of A
+  P <- stats::xtabs(count ~ population + sample_id, data = rows)
+  P <- matrix(as.numeric(P), nrow(P), dimnames = dimnames(P))
+  off <- P; off[] <- rep(P["A", ], each = nrow(P))
+  po <- stats_edger_abundance(rows, g, reference = "A", offset_counts = off)
+  expect_match(po$test[1], "parent-count offset")
+  expect_gt(po$logFC[po$population == "C"], 0.5)
+})

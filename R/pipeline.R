@@ -3335,18 +3335,26 @@ run_cyraven_impl <- function(opt) {
   # diffcyt-DA-edgeR on each panel's exclusive-label counts; beside the rank
   # tests, never instead of them. See stats_edger_abundance().
   if (isTRUE(opt$edger) && group_tests && !is.null(pops)) {
+    .edger_test <- match.arg(tolower(opt$edger_test %||% "lrt"), c("lrt", "ql"))
+    .edger_norm <- if (identical(toupper(opt$edger_norm %||% "none"), "TMM")) "TMM" else "none"
+    # Paired designs are blocked by donor; see stats_edger_abundance().
+    .edger_block <- if (!is.null(opt$paired_column) && !is.null(smap) &&
+                        all(c("sample_id", opt$paired_column) %in% names(smap)))
+      setNames(as.character(smap[[opt$paired_column]]), as.character(smap$sample_id)) else NULL
     .ext_ok("edgeR count-model abundance", {
       .cnt <- exclusive_label_frequencies(pops, gates, verdicts, fpr$assignment)
       .res <- list()
       for (.pn in unique(stats::na.omit(.cnt$panel %||% NA_character_))) {
         .r <- stats_edger_abundance(.cnt[.cnt$panel == .pn, , drop = FALSE],
                                     group_of, reference = opt$reference_group,
-                                    min_n = min_group_n)
+                                    min_n = min_group_n, test = .edger_test,
+                                    norm = .edger_norm, block = .edger_block)
         if (!is.null(.r)) { .r$panel <- .pn; .res[[.pn]] <- .r }
       }
       if (all(is.na(.cnt$panel))) {
         .r <- stats_edger_abundance(.cnt, group_of, reference = opt$reference_group,
-                                    min_n = min_group_n)
+                                    min_n = min_group_n, test = .edger_test,
+                                    norm = .edger_norm, block = .edger_block)
         if (!is.null(.r)) .res[["all"]] <- .r
       }
       if (length(.res)) {
@@ -3361,6 +3369,32 @@ run_cyraven_impl <- function(opt) {
                 "populations with enough cells to test")
       }
     })
+    if (isTRUE(opt$edger_nested) && !is.null(freq) && all(c("count", "n_parent_events") %in% names(freq)))
+      .ext_ok("edgeR nested populations", {
+        .fq <- freq[!is.na(freq$count), , drop = FALSE]
+        .par <- attr(spec, "parents") %||% list()
+        # each population's denominator: its declared parent's count in that
+        # sample, else the CD45+ count
+        .den <- vapply(seq_len(nrow(.fq)), function(i) {
+          pp <- .par[[.fq$population[i]]] %||% NA_character_
+          if (!is.na(pp)) {
+            v <- .fq$count[.fq$sample_id == .fq$sample_id[i] & .fq$population == pp]
+            if (length(v)) return(as.numeric(v[1]))
+          }
+          as.numeric(.fq$n_parent_events[i])
+        }, numeric(1))
+        .Pm <- stats::xtabs(.den ~ population + sample_id, data = cbind(.fq, .den = .den))
+        .Pm <- matrix(as.numeric(.Pm), nrow(.Pm), dimnames = dimnames(.Pm))
+        .rn <- stats_edger_abundance(.fq, group_of, reference = opt$reference_group,
+                                     min_n = min_group_n, test = .edger_test,
+                                     norm = "none", block = .edger_block,
+                                     offset_counts = .Pm)
+        if (!is.null(.rn)) {
+          write.csv(.rn, file.path(opt$outdir, "edger_nested_stats.csv"), row.names = FALSE)
+          log_msg("wrote edger_nested_stats.csv (", nrow(.rn), " test(s), each population ",
+                  "as a share of its parent, count model with a parent-count offset)")
+        }
+      })
   } else if (isTRUE(opt$edger)) {
     log_msg("  NOTE --edger: no between-group test runs on this cohort (",
             if (isTRUE(opt$no_group_tests)) "--no-group-tests" else "no grouping",
