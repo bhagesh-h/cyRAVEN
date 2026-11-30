@@ -149,6 +149,8 @@ run_cyraven_impl <- function(opt) {
     if (is.na(.t) || .t < 1L) max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
   })
   on.exit(options(.fig_opt), add = TRUE)
+  .amb_opt <- options(cyraven.ambiguous_label = isTRUE(opt$ambiguous_label))
+  on.exit(options(.amb_opt), add = TRUE)
 
   cfg <- if (!is.null(opt$config)) yaml::read_yaml(opt$config) else list()
   # Asked-for methods that cannot run stop the run here, before any file is
@@ -1282,6 +1284,29 @@ run_cyraven_impl <- function(opt) {
           if (!is.null(kk)) thr_rows[[kk]]$needs_review <- TRUE
         }
       }
+    }
+  }
+
+  # ---- definitions that overlap without being nested --------------------------
+  .ovl <- do.call(rbind, lapply(names(pops), function(s) {
+    o <- pops[[s]]$scored$overlaps
+    if (is.null(o) || !nrow(o)) return(NULL)
+    cbind(sample_id = s, o, stringsAsFactors = FALSE)
+  }))
+  if (!is.null(.ovl) && nrow(.ovl)) {
+    write.csv(.ovl, file.path(opt$outdir, "definition_overlaps.csv"), row.names = FALSE)
+    .ovs <- .ovl[!.ovl$sample_id %in% declared_controls(smap), , drop = FALSE]
+    .agg <- stats::aggregate(pct_of_parent ~ definition_a + definition_b, data = .ovs,
+                             FUN = stats::median)
+    .agg <- .agg[.agg$pct_of_parent >= 1, , drop = FALSE]
+    if (nrow(.agg)) {
+      log_msg("WARNING ", nrow(.agg), " pair(s) of definitions, neither nested in the other, ",
+              "match the same cells (median share of CD45+ >= 1%; definition_overlaps.csv). ",
+              if (isTRUE(opt$ambiguous_label)) "Those cells are labelled 'Several definitions'."
+              else "Each such cell takes the label with more conditions; check the definitions, or use --ambiguous-label:")
+      for (r in seq_len(nrow(.agg)))
+        log_msg("    ", .agg$definition_a[r], " & ", .agg$definition_b[r], ": median ",
+                signif(.agg$pct_of_parent[r], 3), "% of CD45+")
     }
   }
 

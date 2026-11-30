@@ -178,7 +178,8 @@ any_of_markers <- function(a) {
 }
 
 score_populations <- function(tmat, thr, parent, spec = default_population_spec(),
-                              hi_thr = NULL, quiet = FALSE, scoped = NULL) {
+                              hi_thr = NULL, quiet = FALSE, scoped = NULL,
+                              ambiguous = getOption("cyraven.ambiguous_label", FALSE)) {
   avail <- colnames(tmat)
   masks <- list(); unavailable <- list()
   cut_scope <- attr(spec, "cut_scope")
@@ -300,11 +301,52 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
   ord <- names(masks)[order(depth, decreasing = TRUE)]
   labels <- rep(NA_character_, nrow(tmat))
   for (nm in ord) labels[is.na(labels) & masks[[nm]]] <- nm
+  # OVERLAPS OF DEFINITIONS THAT ARE NOT NESTED. The rule above is right for a
+  # subset inside its parent (CD4 T cells inside T cells). Two definitions where
+  # neither contains the other (NK cells: CD3- CD56+; non-classical monocytes:
+  # CD3- CD14- CD16+) can both match a cell, and the one with more conditions
+  # wins whether or not it is the right one. Those overlaps are counted, so the
+  # run can name them; with ambiguous = TRUE such cells get their own label.
+  conds <- lapply(spec[names(masks)], definition_conditions)
+  nested <- function(a, b) all(conds[[a]] %in% conds[[b]]) || all(conds[[b]] %in% conds[[a]])
+  nms <- names(masks); ov <- list()
+  if (length(nms) > 1L) for (i in seq_len(length(nms) - 1L)) for (j in (i + 1L):length(nms)) {
+    a <- nms[i]; b <- nms[j]
+    if (nested(a, b)) next
+    n_ab <- sum(masks[[a]] & masks[[b]])
+    if (n_ab) ov[[length(ov) + 1L]] <- data.frame(definition_a = a, definition_b = b,
+      cells_matching_both = n_ab, pct_of_parent = 100 * n_ab / max(1L, sum(parent)),
+      label_given = labels[which(masks[[a]] & masks[[b]])[1]], stringsAsFactors = FALSE)
+    if (isTRUE(ambiguous) && n_ab)
+      labels[masks[[a]] & masks[[b]]] <- ambiguous_label()
+  }
   labels[is.na(labels) & parent] <- catch_all_label()
   if (length(unavailable) && !isTRUE(quiet))
     log_msg("  UNAVAILABLE populations: ", paste(names(unavailable), collapse = "; "))
-  list(masks = masks, labels = labels, unavailable = unavailable)
+  list(masks = masks, labels = labels, unavailable = unavailable,
+       overlaps = if (length(ov)) do.call(rbind, ov) else NULL)
 }
+
+#' The conditions of one definition, as strings
+#'
+#' `marker=direction` for each direct requirement, and one string for an
+#' `any_of` group (it counts as one condition, as in the label depth). Used to
+#' decide whether one definition is nested in another.
+#' @param d one resolved definition.
+#' @return character vector.
+#' @keywords internal
+definition_conditions <- function(d) {
+  direct <- d[setdiff(names(d), c("any_of", "parent"))]
+  out <- paste0(names(direct), "=", vapply(direct, function(v) paste(v, collapse = ","), ""))
+  if (!is.null(d[["any_of"]]))
+    out <- c(out, paste0("any_of(", paste(sort(names(d[["any_of"]])), collapse = "|"), ")"))
+  out
+}
+
+#' The label for cells matching two definitions neither of which contains the other
+#' @return A single string.
+#' @keywords internal
+ambiguous_label <- function() "Several definitions"
 
 # =============================================================================
 
