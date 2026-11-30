@@ -167,6 +167,9 @@
   equalising level lost cells too (14,058 CD45+ cells -> 4,957 embedded while
   the others got 7,052). The cap now fills to a common level: every sample
   takes the smaller of its cells and that level.
+- **`staining_qc.csv` carries the saturated-event share.** `pct_margin_removed`
+  and `margin_flag` (over 1%) per file; one sepsis file lost 9% at the SSC-A
+  margin, which moved its scatter gate and was visible only in the log.
 
 ## New options and methods
 
