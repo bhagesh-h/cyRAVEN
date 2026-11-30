@@ -118,6 +118,15 @@
   total uncertainty with the blood count's own relative error, read from an
   optional `wbc_cv` column of the patient table; `cells_per_ul_u_basis` says
   when the WBC's error was not supplied and is therefore not included.
+- **Documentation corrected where it misstated the method.** The newcomer
+  page's worked example no longer requires CD45 twice, and its tail-gate and
+  singlet descriptions match the code (side declared, not inferred; a lower
+  bound only). The scatter gate is described as the lowest qualifying minimum,
+  the fallback order as valley, control, tail gate, quantile. Per-marker
+  cofactors are described as available and why they are not the default;
+  explore mode as using single cells; the Gating-ML export as on the analysis
+  scale with its transformation declared; and the gating QC's red as a
+  quantile fallback, or a tail gate without `--adaptive-gates`.
 
 ## Four fixes found while documenting every feature on the sepsis cohort
 

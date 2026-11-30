@@ -100,8 +100,9 @@ cut moves with the data. `above` means "bright for this tube", never "above
 1500". The values actually used are written to `thresholds_used.csv`.
 
 When no dip can be found, cyRAVEN does not invent one. It places the cut just
-beyond the spread of the sample's main peak (a tail gate: above a negative
-peak, below a positive one), records that in `thresholds_used.csv` as
+beyond the spread of the sample's main peak (a tail gate: above that peak,
+unless the config declares the peak positive with
+`thresholds: <marker>: {tail: lower}`, when it goes below it), records that in `thresholds_used.csv` as
 `tailgate`, and draws the line in red in `gating_qc.png` so you can see which
 cuts to distrust. A fixed percentile, `quantile_fallback`, is the last resort
 where even a tail gate cannot be placed, because it calls the same share of
@@ -133,13 +134,19 @@ an invented boundary.
 ```yaml
 populations:
   Granulocytes:
-    CD45: above   # a white blood cell
     SSC-A: above  # grainy inside
     CD15: above   # carries CD15
 ```
 
-Read as one sentence: count a cell as a granulocyte if it is above the CD45 cut
-**and** above the SSC-A cut **and** above the CD15 cut.
+Read as one sentence: count a CD45+ cell as a granulocyte if it is above the
+SSC-A cut **and** above the CD15 cut.
+
+There is no `CD45: above` line, on purpose. Every population is already counted
+inside the CD45+ gate, so a second CD45 condition asks for a second CD45 cut,
+derived among cells that are all CD45-positive. That cut lands inside the
+positive population and removes the CD45-dim cells, and granulocytes are the
+CD45-dim leukocytes: on a whole-blood cohort a specification with the line
+scored them at a median of 1.5% of CD45+ cells where clustering found 59%. Do not require the parent marker twice.
 
 `SSC-A` is the odd one out, and explaining it is the rest of this page.
 
@@ -191,8 +198,9 @@ It matters more than it sounds. A clump of a T cell and a B cell stuck together
 is recorded as one event positive for both CD3 and CD19, which reads as a cell
 type that does not exist. Left in, clumps manufacture rare populations.
 
-cyRAVEN takes the FSC-H to FSC-A ratio for every cell and keeps those within
-3 MAD of that sample's median. Events off that line are doublets and are dropped
+cyRAVEN takes the FSC-H to FSC-A ratio for every cell and keeps those above
+that sample's median minus 3 MAD (a lower bound only: doublets have a low
+height for their area). Events off that line are doublets and are dropped
 before anything is counted.
 
 ## 8. How cyRAVEN uses each channel

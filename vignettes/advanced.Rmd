@@ -681,7 +681,10 @@ declines below a hundred cells.
 
 Output: `external_label_gates.csv`, `gate_transferability.csv`,
 `gate_transferability_summary.csv`, and with `--export-gates`, a Gating-ML 2.0
-document in the linear units the FCS file stores.
+document on the analysis scale (the polygons sit on Gating-ML's `fasinh` or
+`logicle` transformation, declared in the file, so a reader that applies it
+reproduces the fitted region exactly), with the vertices in the FCS file's
+linear units beside it as a table.
 
 ### 8. Gate geometry
 
@@ -1365,17 +1368,19 @@ Written by `--external-labels`, and by `--export-gates` for the last two.
 | `gate_transferability.csv` | Precision, recall and F1 on each donor, from a strategy refitted without that donor |
 | `gate_transferability_summary.csv` | Minimum, median, maximum and IQR of F1 across donors |
 | `external_label_strategy_<label>.png` | One figure per label |
-| `*.gatingml.xml` | ISAC Gating-ML 2.0, linear units, levels chained parent to child |
+| `*.gatingml.xml` | ISAC Gating-ML 2.0 on the analysis scale (`fasinh` or `logicle` declared in the file), levels chained parent to child |
 | `*_polygons_linear.csv` | The same vertices as a table, for redrawing by hand |
 
 Read `f1_min` from the summary, not `f1_median`. A gate scoring 0.9 on every donor
 and a gate scoring 1.0 on nine donors and 0.1 on one have the same median and are
 not the same gate.
 
-The Gating-ML vertices are subdivided along each edge. An edge that is straight
-on the analysis scale is a curve in the linear units the FCS file stores, so a
-polygon built from the corners alone would describe a different region from the
-one that was fitted and validated. Dimensions are named by marker symbol, which
+In the linear-unit form (the `*_linear.csv` vertex table, and Gating-ML written
+with `space = "linear"`) the vertices are subdivided along each edge. An edge
+that is straight on the analysis scale is a curve in the linear units the FCS
+file stores, so a polygon built from the corners alone would describe a
+different region from the one that was fitted and validated. The default
+Gating-ML needs no subdivision, because it states the transformation. Dimensions are named by marker symbol, which
 is what cyRAVEN resolves from `$PnS`.
 
 ### 10. Auxiliary
@@ -2256,7 +2261,7 @@ recovers rare populations that neither approach resolves independently
 | Detection of an undeclared population | Both | cyRAVEN identifies the discordance, cyCONDOR characterises the population |
 | Conversion of a cluster into executable gate geometry | cyRAVEN | `--explain-clusters`, or `--external-labels` for a labelling cyCONDOR produced |
 | Whether that gate works on the next donor | cyRAVEN | Leave-one-donor-out refitting |
-| A gate file the instrument or Cytobank can read | cyRAVEN | `--export-gates`, Gating-ML 2.0 in linear units |
+| A gate file the instrument or Cytobank can read | cyRAVEN | `--export-gates`, Gating-ML 2.0 with its transformation declared |
 | How precisely a reported frequency is determined | cyRAVEN | Threshold resampling propagated to the population |
 | Differentiation trajectory | cyCONDOR | Diffusion maps and Slingshot |
 | Label transfer to an independent cohort | cyCONDOR | Trained classifiers |

@@ -370,8 +370,10 @@ data rather than transferred between samples.
 if (file.exists("images/gate-hierarchy-inheritance.png")) knitr::include_graphics("images/gate-hierarchy-inheritance.png")
 ```
 
-**1.1 Scatter.** The lower forward-scatter bound is placed at the deepest minimum
-of the log<sub>10</sub> FSC-A density. Sub-cellular debris forms a distinct
+**1.1 Scatter.** The lower forward-scatter bound is placed at the lowest
+qualifying minimum of the log<sub>10</sub> FSC-A density (not the deepest: in
+whole blood the deepest can be a gap between two groups of cells above the
+debris, and cutting there removed the granulocytes). Sub-cellular debris forms a distinct
 low-scatter mode separated from intact cells; the minimum between them is the
 boundary.
 
@@ -418,8 +420,12 @@ configuration most likely to be confounded with study group.
 For each marker, within each sample, the density of cells passing the parent gate
 is evaluated and the threshold placed at the minimum separating the negative from
 the positive mode. `density_valley()` returns `NA` where the distribution is
-unimodal. `resolve_threshold()` then attempts an unstained control if one is
-declared in the sample map, and falls back to a fixed quantile otherwise.
+unimodal. `resolve_threshold()` then works through, in order: the density
+valley; a declared control (unstained, FMO or minus-multiple) where one applies;
+the tail gate above the dominant peak; and a fixed quantile as the last resort,
+flagged for review. With `--adaptive-gates` the valley step tries a ladder of
+smoothing widths, the tail rule and Otsu's rule and keeps the cut in the deepest
+gap.
 
 #### 2.3 Interpretation
 
