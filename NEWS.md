@@ -1,5 +1,18 @@
 # cyRAVEN (development)
 
+## Documentation rewritten
+
+- The home page is the quick start: the demo, the input files and the command
+  that makes each template (`--write-samples`, `--write-template`, exporting a
+  file's spillover matrix to CSV), `--check`, the run, and a table of gating
+  adjustments. The PDF manual opens with it.
+- "Get started" is now **Inputs and options**: every sheet column, config
+  section, control, compensation and count input, the `source` values, task
+  recipes and every option, as tables.
+- **About** is the one page that explains why each step works as it does.
+  Advanced, Gallery, Limitations and the flow cytometry terms page keep the
+  facts, commands and tables. About 52,000 words became 16,000.
+
 ## Fixes from the scientific audit
 
 - **Gate uncertainty describes the gated parent, not 20,000 events.** Bootstrap

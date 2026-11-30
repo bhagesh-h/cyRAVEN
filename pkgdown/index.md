@@ -9,7 +9,7 @@ Every sample is gated separately, and the report is one file.
 </p>
 <p class="cy-hero-actions">
 <a class="cy-btn cy-btn-primary" href="#quick-start">Quick start</a>
-<a class="cy-btn" href="articles/cyRAVEN.html">Get started</a>
+<a class="cy-btn" href="articles/cyRAVEN.html">Inputs and options</a>
 </p>
 </div>
 <div class="cy-hero-logo">
@@ -19,47 +19,28 @@ Every sample is gated separately, and the report is one file.
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/). Four commands, then
-open one file.
+You need [Docker](https://docs.docker.com/get-docker/). On Windows, use Git
+Bash or WSL and put `MSYS_NO_PATHCONV=1` in front of each command.
 
-**1. Get the image**
+### 1. Get the image
 
 ```bash
 docker pull bhagesh/cyraven:1.0.0
-docker tag bhagesh/cyraven:1.0.0 \
-  cyraven:1.0.0
+docker tag bhagesh/cyraven:1.0.0 cyraven:1.0.0
 ```
 
-**2. Write the demo data**: 35 FCS files, a sample sheet and a config.
+### 2. Run the demo
+
+Writes 35 FCS files, a sample sheet and a config into `demo/`, then analyses
+them.
 
 ```bash
-docker run --rm -v "$PWD:/w" \
-  cyraven:1.0.0 --demo /w/demo
+docker run --rm -v "$PWD:/w" cyraven:1.0.0 --demo /w/demo
 ```
-
-**3. Check the inputs.** Takes seconds. It should end with
-`no problems found`.
 
 ```bash
 docker run --rm \
-  -v "$PWD/demo:/data:ro" \
-  -v "$PWD/results:/results" \
-  cyraven:1.0.0 \
-  --dir /data/fcs \
-  --samples /data/samples.csv \
-  --config /data/panel.yaml \
-  --group-column cohort \
-  --reference-group "GvHD grade 1" \
-  --outdir /results \
-  --check
-```
-
-**4. Run it.** A few minutes.
-
-```bash
-docker run --rm \
-  -v "$PWD/demo:/data:ro" \
-  -v "$PWD/results:/results" \
+  -v "$PWD/demo:/data:ro" -v "$PWD/results:/results" \
   cyraven:1.0.0 \
   --dir /data/fcs \
   --samples /data/samples.csv \
@@ -69,145 +50,212 @@ docker run --rm \
   --outdir /results
 ```
 
-**5. Open `results/report.html`.** Every figure and table is in that one
-file, numbered, with a search bar at the top that finds sections, figures,
-tables and table rows.
+Open `results/report.html`.
 
-On Windows, run these in Git Bash or WSL with `MSYS_NO_PATHCONV=1` in front
-of each command. In PowerShell, end each continued line with a backtick
-instead of `\`, and write `${PWD}` for `$PWD`.
+## Your data
 
-## How it works
+### Input files
 
 ```
-FCS files · sample sheet · config
-                ▼
-        1  Read the files
-                ▼
-       2  Gate each sample
-                ▼
-      3  Score populations
-                ▼
-     4  Uncertainty and UMAP
-                ▼
-        5  Compare groups
-                ▼
-           report.html
+data/
+  fcs/            FCS files, subfolders allowed
+  samples.csv     one row per FCS file
+  analysis.yaml   the populations to score
+  spillover.csv   only if the files carry no usable spillover matrix
 ```
 
-1. **Read.** Each file is opened and its channels are matched to markers.
-   Acquisition stability over time is checked.
-   → `acquisition_qc.csv`
-2. **Gate each sample.** Leukocytes, singlets, live cells and CD45+ cells are
-   found first. Then each marker is cut at the lowest point between its
-   negative and positive peaks, inside that sample.
-   → `thresholds_used.csv`, `gating_qc.png`
-3. **Score populations.** Cells meeting each rule in your YAML are counted,
-   for example `CD3: above` and `CD4: above`.
-   → `population_frequencies.csv`
-4. **Uncertainty and UMAP.** Each cut is re-derived on resampled events to
-   see how far it moves. A UMAP is built with about the same number of cells
-   from each sample, or every gated cell with `--no-equalise`.
-   → `threshold_uncertainty.csv`, `umap_overview.png`
-5. **Compare.** Groups are tested with one value per sample. Populations are
-   tested against clinical variables and followed across visits.
-   → `group_comparison_stats.csv`, `clinical_association.csv`
+| File | Needed | Made by |
+|---|---|---|
+| FCS files | yes | the cytometer (see below) |
+| `samples.csv` | yes | `--write-samples`, then you fill in the columns |
+| `analysis.yaml` | yes | `--write-template`, then you edit `populations:` |
+| `spillover.csv` | no | exported from one FCS file, or from your compensation software |
+| Unstained or FMO tubes | no | rows in `samples.csv` (`is_control`, `fmo_for`) |
+| Absolute counts | no | `count.<Population>` columns in `samples.csv` |
 
-If a marker shows no gap between negative and positive cells, step 2 uses a
-fixed percentile instead and labels the cut `quantile_fallback`. The
-population is still reported; check it before you use the number.
+**FCS files.** Export FCS 3.0 or 3.1 with uncompensated channel values. The
+spillover matrix stays in the file (`$SPILLOVER`) and cyRAVEN applies it.
+Spectral data: export the unmixed values. Name each marker in the stain
+description (`$PnS`), for example `CD3`. Files whose path contains
+`compensation`, `single stain` or `comp control` are skipped
+(`--exclude ''` keeps them).
 
-## What it can do
+### 1. List the marker names
 
-| Feature | Flag |
-|---|---|
-| A gate placed inside each sample | always on |
-| Uncertainty for every cut and frequency | on by default |
-| Several smoothing levels and gate shapes | `--adaptive-gates` |
-| Skip a gate the data cannot support | `--auto-fix-gates` |
-| Tests between groups | `--group-column` |
-| Clinical scores and lab values | `--clinical-columns` |
-| Absolute cell numbers | `--total-counts` |
-| Every figure again per visit | `--split-by-timepoint` |
-| Batch check, and correction | `--batch-column`, `--correct-batch` |
-| Clustering, for unlisted populations | `--explore` |
-| FMO controls as gate references | `fmo_for` column |
-| FCS files with gate columns, for FlowJo | `--flowjo-export` |
-| Gating-ML 2.0 gate export | `--export-gates` |
+These are the names `analysis.yaml` must use.
 
-## Your own data
+```bash
+docker run --rm -v "$PWD/data:/data:ro" \
+  cyraven:1.0.0 --dir /data/fcs --recursive --list-channels
+```
 
-You write two files: a **sample sheet** (one row per FCS file) and a
-**config** (the populations to score). Start both from a template.
+### 2. Make the sample sheet
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-  cyraven:1.0.0 \
-  --dir /data/fcs --recursive \
+  cyraven:1.0.0 --dir /data/fcs --recursive \
   --write-samples /data/samples.csv
 ```
 
+Fill in `patient_id`, `cohort` and any other column you have. Set
+`is_control` to `TRUE` for unstained and FMO tubes, and write the markers an
+FMO tube lacks in `fmo_for` (for example `CD25`). Leave a column empty if you
+don't have it.
+
+### 3. Make the config
+
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-  cyraven:1.0.0 \
-  --write-template /data/analysis.yaml
+  cyraven:1.0.0 --write-template /data/analysis.yaml
 ```
 
-Fill in the sheet's `patient_id` and group columns, and edit the
-`populations:` section of the config. Run with `--check` until it reports no
-problems, then run without it.
-[Get started](articles/cyRAVEN.html) explains both files and every
-option.
+Replace the `populations:` section with your panel's populations, using the
+names from step 1:
 
-## Before you use a number
+```yaml
+populations:
+  T cells:
+    CD3: above
+  CD4 T cells:
+    CD3: above
+    CD4: above
+    CD8: below
+  B cells:
+    CD3: below
+    CD19: above
+```
 
-- **Open `gating_qc.png` first.** It draws each cut on the data it came
-  from. A cut on the side of a peak, instead of in the gap, is visible there
-  and in no table.
-- **A `quantile_fallback` cut found no gap.** Look at that population before
-  you report it.
-- **Frequencies are shares of CD45+ cells.** One population's share can rise
-  because another fell, with no change in its cell number. Only
-  `--total-counts` shows a change in size.
-- **Tests use one value per sample**, never single cells, so a longer
-  acquisition does not inflate significance. With several samples per
-  patient, pair them with `--paired-column patient_id` and
-  `--condition-column timepoint`.
+Do not add `CD45: above`; every population is already counted inside the
+CD45+ gate.
 
-## Why gate each sample separately
+### 4. Compensation (only if needed)
 
-Manual gating varies between operators. When 38 operators gated the same
-files, the median expanded uncertainty was 3.6%, and experience made no
-significant difference (Grant et al., 2021, *PDA J Pharm Sci Technol* 75:33).
-Across 320 clinical samples analysed by six technologists, the remaining
-spread followed the operator more than the instrument (Mead et al., 2026,
-*Cytometry B*, doi:10.1002/cyto.b.70048).
+Skip this if the files carry their own `$SPILLOVER` matrix; the log says
+`applying file $SPILLOVER`. To check or edit a file's matrix, write it to a
+CSV:
 
-Copying one set of gate coordinates to every sample does not fix this.
-Samples stain with different intensity, so a fixed cut suits some and not
-others. cyRAVEN places each cut inside its own sample and reports how
-precisely that cut is determined.
+```bash
+docker run --rm -v "$PWD/data:/data" --entrypoint Rscript cyraven:1.0.0 -e '
+f  <- list.files("/data/fcs", "[.]fcs$", full.names = TRUE, recursive = TRUE)[1]
+ff <- flowCore::read.FCS(f, transformation = FALSE)
+sp <- Filter(Negate(is.null), flowCore::spillover(ff))[[1]]
+write.csv(sp, "/data/spillover.csv", row.names = FALSE)'
+```
+
+The CSV has one column per detector and ones on the diagonal (the layout
+FlowJo and AutoSpill export). Add `--spillover /data/spillover.csv` to the run
+to apply it to every file.
+
+### 5. Check, then run
+
+```bash
+docker run --rm \
+  -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
+  cyraven:1.0.0 \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --outdir /results \
+  --check
+```
+
+Fix what it reports until it ends with `no problems found`. Then run the same
+command without `--check`, with your groups:
+
+```bash
+docker run --rm \
+  -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
+  cyraven:1.0.0 \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --group-column cohort \
+  --reference-group "Healthy controls" \
+  --outdir /results
+```
+
+## Adjust the gating
+
+Open `results/gating_qc.png`. It draws every cut on its sample's data. Then
+change the config or the command and run again.
+
+| What you see | Change |
+|---|---|
+| One sample's cut is wrong | `sample_overrides:` in the config, below |
+| A marker is cut wrongly in every sample | `thresholds:` in the config, below |
+| A subset needs its cut inside its parent (Tregs in CD4 T cells) | `parent:` in the population, below |
+| Many cuts are `tailgate` or `quantile_fallback` in `thresholds_used.csv` | `--adaptive-gates`; or `--transform logicle`; or an FMO tube |
+| Some samples cannot place a cut the others can | `--peer-cuts` |
+| A live or CD45 gate found no density minimum, so it keeps a fixed share | `--auto-fix-gates`: skips that gate (also turns on `--peer-cuts`) |
+| Singlet gate too tight or too loose | `--singlet-mad-k 4` (default 3) |
+| Wrong viability channel | `--viability-marker "Zombie NIR"` |
+| Live-cell dye (calcein), bright on living cells | `--viability-dead-side lower` |
+| Few CD45+ cells by design, so samples fail staining QC | `--min-cd45-pct 2` (default 5) |
+| Extra channels split one cohort into panels | `--ignore-channels '[AF color*'` |
+| A marker stained in only some files | `--panel-optional-markers CD16` |
+
+```yaml
+# one sample, one marker
+sample_overrides:
+  PT-01_v1:
+    CD14:
+      threshold: 2.4
+      set_by: "your initials"
+      reason: "valley in the shoulder, see gating_qc.png"
+
+# one marker, every sample
+thresholds:
+  CD38:
+    threshold: 2.1    # fixed cut
+  CD127:
+    tail: lower       # the main peak is the positive cells
+
+# a cut inside a parent population
+populations:
+  Tregs:
+    parent: CD4 T cells
+    CD25: above
+    CD127: below
+```
+
+Cut values are on the scale of `gating_qc.png` and `thresholds_used.csv`,
+where these cuts are marked `manual` and `config`. Overrides are also listed in
+`run_manifest.txt`; `--auto-fix-gates` and `--peer-cuts` changes in
+`gate_adjustments.csv`.
+
+## Read the results
+
+| Open | For |
+|---|---|
+| `report.html` | everything, numbered and searchable |
+| `gating_qc.png` | every cut, per sample; read it first |
+| `thresholds_used.csv` | each cut and how it was placed (`source`) |
+| `staining_qc.csv` | samples that failed QC, and why |
+| `population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
+| `group_comparison_stats.csv` | group tests, one value per sample |
+
+A `tailgate` or `quantile_fallback` cut found no gap between negative and
+positive cells. Check that population before you report it.
 
 ## Documentation
 
-| Page | For |
+| Page | Contents |
 |---|---|
-| [Get started](articles/cyRAVEN.html) | The two input files and every option |
-| [About](articles/about.html) | What each stage does, and why |
-| [Flow cytometry](articles/flow-cytometry.html) | Events, gates and channels, for newcomers |
-| [Advanced](articles/advanced.html) | Explore mode, diagnostics, every output |
-| [Gallery](articles/gallery.html) | Every figure, and how to read it |
-| [Limitations](articles/limitations.html) | What results can and cannot support |
-| [Reference](reference/index.html) | Every exported R function |
+| [Inputs and options](articles/cyRAVEN.html) | every input column, config section and option |
+| [About](articles/about.html) | how each step works, and why |
+| [Terms](articles/flow-cytometry.html) | flow cytometry terms used here |
+| [Advanced](articles/advanced.html) | explore mode, diagnostics, every output file, statistics |
+| [Gallery](articles/gallery.html) | every figure, and what to check in it |
+| [Limitations](articles/limitations.html) | what a result can and cannot support |
+| [Reference](reference/index.html) | every exported R function |
 
-Everything is also in one PDF:
+All of it as one PDF:
 [cyRAVEN-manual.pdf](cyRAVEN-manual.pdf).
 
 ## Without Docker
 
-Docker pins R 4.4.3, a dated CRAN snapshot and Bioconductor 3.20. Newer
-package versions can move gates and UMAP coordinates slightly, so results
-may differ a little outside it.
+Outside the image, other package versions can move gates and UMAP coordinates
+slightly.
 
 ```r
 install.packages("BiocManager")
@@ -226,18 +274,17 @@ run_cyraven(list(
   reference_group = "GvHD grade 1"))
 ```
 
-The chapters are not installed with the package, so `browseVignettes()`
-returns nothing; function help such as `?run_cyraven` is installed.
-
 ## Citation
 
 ```r
 citation("cyRAVEN")
 ```
 
-If you use the clustering, also cite FlowSOM (Van Gassen et al., 2015,
-*Cytometry A* 87:636). For the differential state tests, also cite diffcyt
-(Weber et al., 2019, *Commun Biol* 2:183).
+Also cite FlowSOM (Van Gassen et al., 2015, *Cytometry A* 87:636) if you use
+the clustering, and diffcyt (Weber et al., 2019, *Commun Biol* 2:183) for the
+differential state tests. With `--edger`, also cite edgeR (Robinson et al.,
+2010, *Bioinformatics* 26:139); with `--peacoqc`, PeacoQC (Emmaneel et al.,
+2022, *Cytometry A* 101:325).
 
 ## How parts of this were written
 
