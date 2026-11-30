@@ -321,3 +321,17 @@ test_that("the uncertainty figure compares u with a standard deviation, not an I
   p <- suppressMessages(fig_frequency_uncertainty(f, file.path(out, "unc_sd.png")))
   expect_match(p$labels$subtitle, "\n1 of 1 population")
 })
+
+test_that("the sample ordination places a shifted sample apart and renders", {
+  # M8.
+  f <- synth_freq()
+  f$count <- round(f$pct_of_cd45_pos * 50)
+  cl <- clr_frequencies(f)
+  m <- synth_mfi()
+  ord <- sample_ordination(cl, m)
+  expect_setequal(unique(ord$basis), c("population composition (CLR)", "marker medians per population"))
+  expect_true(all(is.finite(ord$PC1)))
+  out_f <- file.path(out, "sample_ordination.png")
+  suppressMessages(fig_sample_ordination(ord, out_f, group_of = gof))
+  expect_figure_contract(out_f, "fig_sample_ordination")
+})

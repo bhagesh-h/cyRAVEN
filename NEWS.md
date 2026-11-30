@@ -147,6 +147,11 @@
   Benjamini-Bogomolov adjustment (populations, then markers within them). At
   three samples per group the exact rank test cannot go below p = 0.10; the
   moderated test can. The rank test stays the primary result.
+- **`sample_ordination.png`.** A PCA of whole samples, on their CLR population
+  composition and on their per-population marker medians, coloured by group
+  and shaped by batch (Nowicka et al. 2017): an outlier sample or a batch that
+  separates the cohort shows before any test is read. Coordinates in
+  `sample_ordination.csv`; descriptive only.
 
 ## Faster runs, same numbers
 

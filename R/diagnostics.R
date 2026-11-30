@@ -675,3 +675,87 @@ write_run_manifest <- function(path, opt = NULL, files = NULL, extra = NULL,
   writeLines(ln, path)
   invisible(path)
 }
+
+#' Where whole samples lie relative to one another
+#'
+#' A principal component analysis of the samples (classical MDS on Euclidean
+#' distances, which is the same thing): once on each sample's centred
+#' log-ratio composition of the exclusive labels, once on its per-population
+#' marker medians, as the standard first look of the reference cytometry
+#' workflow (Nowicka et al. 2017). An outlier sample, or a batch that separates
+#' the cohort, shows before any test is read. Descriptive only: no test.
+#'
+#' Features missing in any sample (a population too small to have a median
+#' there) are left out rather than imputed.
+#'
+#' @param clr_tab table from [clr_frequencies()], or NULL.
+#' @param mfi population_marker_mfi table, or NULL.
+#' @param min_cells per-sample floor for a median to count. Default 20L.
+#' @return data.frame(sample_id, basis, PC1, PC2, pct_var_PC1, pct_var_PC2,
+#'   n_features), or NULL.
+#' @keywords internal
+sample_ordination <- function(clr_tab = NULL, mfi = NULL, min_cells = 20L) {
+  pca <- function(M, basis) {
+    M <- M[, colSums(!is.finite(M)) == 0, drop = FALSE]
+    M <- M[, apply(M, 2, stats::sd) > 0, drop = FALSE]
+    if (nrow(M) < 3L || ncol(M) < 2L) return(NULL)
+    p <- stats::prcomp(M, center = TRUE, scale. = FALSE)
+    ve <- 100 * p$sdev^2 / sum(p$sdev^2)
+    data.frame(sample_id = rownames(M), basis = basis, PC1 = p$x[, 1], PC2 = p$x[, 2],
+               pct_var_PC1 = round(ve[1], 1), pct_var_PC2 = round(ve[2], 1),
+               n_features = ncol(M), row.names = NULL, stringsAsFactors = FALSE)
+  }
+  out <- list()
+  if (!is.null(clr_tab) && nrow(clr_tab)) {
+    M <- stats::xtabs(clr ~ sample_id + population, data = clr_tab)
+    M <- matrix(as.numeric(M), nrow(M), dimnames = dimnames(M))
+    out[[1]] <- pca(M, "population composition (CLR)")
+  }
+  if (!is.null(mfi) && nrow(mfi)) {
+    d <- qc_pass_rows(mfi)
+    d <- d[is.finite(d$median_asinh) & d$n_cells >= min_cells, , drop = FALSE]
+    if (nrow(d)) {
+      d$feature <- paste(d$population, d$marker, sep = ": ")
+      sids <- sort(unique(d$sample_id)); fts <- sort(unique(d$feature))
+      M <- matrix(NA_real_, length(sids), length(fts), dimnames = list(sids, fts))
+      M[cbind(match(d$sample_id, sids), match(d$feature, fts))] <- d$median_asinh
+      out[[2]] <- pca(M, "marker medians per population")
+    }
+  }
+  out <- out[!vapply(out, is.null, logical(1))]
+  if (!length(out)) return(NULL)
+  do.call(rbind, out)
+}
+
+#' Figure for [sample_ordination()]
+#' @param ord its result.
+#' @param outfile PNG path.
+#' @param group_of,batch_of named vectors, sample id to group / batch, or NULL.
+#' @param colors palette. Default `fcs_colors()`.
+#' @return the plot, invisibly.
+#' @keywords internal
+fig_sample_ordination <- function(ord, outfile, group_of = NULL, batch_of = NULL,
+                                  colors = fcs_colors()) {
+  if (is.null(ord) || !nrow(ord)) return(invisible(NULL))
+  ord$group <- if (!is.null(group_of)) unname(group_of[ord$sample_id]) else "all"
+  ord$group[is.na(ord$group)] <- "(none)"
+  ord$batch <- if (!is.null(batch_of)) unname(batch_of[ord$sample_id]) else "all"
+  ord$batch[is.na(ord$batch)] <- "(none)"
+  ord$facet <- sprintf("%s\nPC1 %.0f%%, PC2 %.0f%% of variance, %d features",
+                       ord$basis, ord$pct_var_PC1, ord$pct_var_PC2, ord$n_features)
+  fills <- population_colours(sort(unique(ord$group)), colors = colors)
+  fig <- ggplot(ord, aes(PC1, PC2)) +
+    geom_point(aes(colour = group, shape = batch), size = 2.6, alpha = 0.9) +
+    geom_text(aes(label = sample_id), size = 2.2, vjust = -1, check_overlap = TRUE,
+              colour = colors$axis_text %||% "grey30") +
+    scale_colour_manual(values = fills) +
+    facet_wrap(~facet, scales = "free") +
+    labs(title = "Samples relative to one another",
+         subtitle = paste("PCA of each sample's population composition and of its marker",
+                          "medians; colour = group, shape = batch. Descriptive: no test."),
+         colour = "group", shape = "batch") +
+    theme_cyto(9, colors = colors)
+  safe_ggsave(outfile, plot = fig, width = 11, height = 5.2, dpi = 150)
+  log_msg("[fig] wrote ", outfile)
+  invisible(fig)
+}

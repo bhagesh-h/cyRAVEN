@@ -3585,6 +3585,22 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- samples relative to one another (descriptive) -------------------------
+  .ext_ok("sample ordination", {
+    .clr <- tryCatch(clr_frequencies(qc_pass_rows(exclusive_label_frequencies(
+      pops, gates, verdicts, fpr$assignment))), error = function(e) NULL)
+    .ord <- sample_ordination(.clr, mfi)
+    if (!is.null(.ord)) {
+      write.csv(.ord, file.path(opt$outdir, "sample_ordination.csv"), row.names = FALSE)
+      .sidb <- if (!is.null(smap)) as.character(smap$sample_id %||% smap$file) else NULL
+      .bo <- if (!is.null(.bc) && !is.null(smap) && .bc %in% names(smap))
+        stats::setNames(as.character(smap[[.bc]]), .sidb) else NULL
+      fig_sample_ordination(.ord, file.path(opt$outdir, "sample_ordination.png"),
+                            group_of = if (exists("group_of")) group_of else NULL,
+                            batch_of = .bo)
+    }
+  })
+
   # ---- paired / repeated-measures design ------------------------------------
   if (!is.null(opt$paired_column) && !is.null(freq) && TRUE) {
     .ext_ok("paired comparison", {
