@@ -487,7 +487,7 @@ others, 2012 (EuroFlow, *Leukemia* 26:1986).
 
 ## Assistant skill
 
-The repository ships a Claude Code skill at `.claude/skills/cyraven/`: the
+The repository ships an assistant skill at `.claude/skills/cyraven/`: the
 Docker commands, gate hierarchy, specification syntax and the order to read
 outputs. It changes nothing in the pipeline.
 
