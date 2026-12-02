@@ -181,6 +181,11 @@ test_that("threshold drift flags the marker whose gate moves, and only that one"
   expect_identical(nrow(cd4), 1L)
   expect_match(cd4$drift_flag, "^FLAGGED")
   expect_false(any(grepl("^FLAGGED", td$drift_flag[td$marker != "CD4"])))
+  # a group with fewer than min_n samples is left out and named, not every marker skipped
+  g2 <- synth_groups(); g2[names(g2)[1:2]] <- "tiny"
+  td2 <- stats_threshold_drift(synth_thresholds(), g2, spec = default_population_spec())
+  expect_false(is.null(td2))
+  expect_true(all(td2$groups_left_out == "tiny"))
 })
 
 test_that("a comparison with too few samples returns NULL, not a fake number", {
@@ -395,6 +400,12 @@ test_that("edgeR offers a QL F test, TMM, a donor block and a parent offset", {
   po <- stats_edger_abundance(rows, g, reference = "A", offset_counts = off)
   expect_match(po$test[1], "parent-count offset")
   expect_gt(po$logFC[po$population == "C"], 0.5)
+  # a population whose parent is missing in one sample is left out, not the test
+  off2 <- off; off2["B", 1] <- NA
+  po2 <- suppressMessages(stats_edger_abundance(rows, g, reference = "A", offset_counts = off2))
+  expect_false(is.null(po2))
+  expect_false("B" %in% po2$population)
+  expect_true("C" %in% po2$population)
 })
 
 test_that("the limma marker-state test finds a planted shift that rank tests cannot at n = 3", {

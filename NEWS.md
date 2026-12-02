@@ -143,6 +143,13 @@
 
 ## Found by the independent cyCONDOR comparison
 
+- **Two outputs no longer vanish silently.** `threshold_batch_drift.csv` was
+  not written when any batch had fewer than three samples, because every marker
+  was then skipped; small batches are now left out of the test and named
+  (`groups_left_out`). `edger_nested_stats.csv` was not written when any
+  population's parent count was missing in a sample (a marker absent from a
+  file); those populations are now left out, named in the log, and the rest
+  tested.
 - **A patient table with a row per visit is collapsed to one row per patient.**
   A table repeating each patient once per visit made every later join on
   `patient_id` multiply the cells, and the run stopped in the embedding with a

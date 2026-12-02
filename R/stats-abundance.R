@@ -972,16 +972,27 @@ stats_edger_abundance <- function(counts, group_of, reference = NULL,
     }
   }
   gcols <- grep("^g", colnames(design))
-  y <- edgeR::DGEList(M)
-  if (identical(norm, "TMM")) y <- edgeR::calcNormFactors(y, method = "TMM")
   # A parent-count offset: each row's count against its own denominator, so a
-  # nested population is tested as a share of its parent.
+  # nested population is tested as a share of its parent. A population whose
+  # parent count is missing or zero in some sample (not measurable there: a
+  # marker absent from the file) cannot take an offset; it is left out and
+  # named, rather than the whole test returning nothing.
   if (!is.null(offset_counts)) {
     P <- offset_counts[rownames(M), colnames(M), drop = FALSE]
     P[!is.finite(P) | P <= 0] <- NA
-    if (anyNA(P)) return(NULL)
-    y$offset <- log(P)
+    bad <- rownames(P)[rowSums(is.na(P)) > 0]
+    if (length(bad)) {
+      log_msg("  NOTE --edger-nested: ", length(bad), " population(s) left out, their ",
+              "parent count is missing or zero in some sample: ",
+              paste(utils::head(bad, 8), collapse = ", "), if (length(bad) > 8) ", ...")
+      M <- M[setdiff(rownames(M), bad), , drop = FALSE]
+      P <- P[rownames(M), , drop = FALSE]
+    }
+    if (!nrow(M)) return(NULL)
   }
+  y <- edgeR::DGEList(M)
+  if (identical(norm, "TMM")) y <- edgeR::calcNormFactors(y, method = "TMM")
+  if (!is.null(offset_counts)) y$offset <- log(P)
   y <- edgeR::estimateDisp(y, design, trend.method = "none")
   fit <- if (identical(test, "ql")) edgeR::glmQLFit(y, design) else edgeR::glmFit(y, design)
   label <- paste0("edgeR negative binomial GLM, ",
