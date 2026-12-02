@@ -168,17 +168,20 @@
   On the sepsis comparison 5.3% of embedded cells carried a cyCONDOR label and
   every held-out F1 was 0.02-0.11 for that reason. Unlabelled cells are now left
   out; give removed cells a label of their own to score them as negatives.
-- **A failed lineage stain makes its populations not measurable.** Five sepsis
-  samples have no CD3-positive cells; their CD3 cut was borrowed from the other
-  samples, and T cells were reported at 0.007-0.26% of CD45+ cells and tested.
-  `lineage_staining.csv` now gives, per sample and lineage marker, the share
-  of CD45+ cells above a reference cut common to the panel (the median of the
-  cuts found at a density minimum) and the cohort median of that share. Where
-  the sample's own cut had no density minimum and the share is under a tenth
-  of the median, the populations that marker defines are reported unavailable
-  in that sample, with the reason. The share is not read above the sample's
-  own cut: on KMT2 whole blood the CD16 tail cut lay above the neutrophils in
-  five samples whose manual gating found normal NK cells and granulocytes. A
+- **A lineage stain with no positive cells is flagged.** Five sepsis samples
+  have almost no CD3-positive cells (0.007-0.26% of CD45+, against 7-59% in the
+  rest), with a CD3 cut borrowed from the other samples. `lineage_staining.csv`
+  gives, per sample and lineage marker, the share of CD45+ cells above a
+  reference cut common to the panel (the median of the cuts found at a density
+  minimum) and the cohort median of that share. Where the sample's own cut had
+  no density minimum and the share is under a tenth of the median,
+  `suspect_failed_stain` is set, the cut is marked `needs_review` and the log
+  names the sample. The populations are still reported and tested, as cyCONDOR
+  reports every cluster in every sample: a failed stain and a sample with almost
+  none of those cells cannot be told apart from the data, so the user decides
+  whether to leave the sample out. The share is not read above the sample's own
+  cut: on KMT2 whole blood the CD16 tail cut lay above the neutrophils in five
+  samples whose manual gating found normal NK cells and granulocytes. A
   density-minimum cut is evidence of staining unless it lies more than 3.5
   robust SDs below the panel's other ones (`cut_low_outlier`): on the sepsis
   cohort an Otsu split at 0.20, against a reference of 4.06, called 51.5% of one

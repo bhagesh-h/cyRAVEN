@@ -44,15 +44,19 @@ taken as evidence of staining. Default 3.5.}
 \value{
 data.frame(sample_id, marker, pct_above_cut, cut_source,
 cut_low_outlier, reference_cut, pct_above_reference, cohort_median_pct,
-not_measurable), or NULL.
+suspect_failed_stain), or NULL.
 }
 \description{
 WHY. The staining verdict judges CD45 and viability only. A sample whose CD3
 stain failed has no CD3-positive cells; its CD3 cut then has no density
 minimum to sit in, is borrowed from the other samples or placed by rule,
-and its T-cell populations are reported at almost 0\% and tested as if they
-were measured. Seen on the sepsis cohort: five samples with T cells at
-0.007-0.26\% of CD45+ cells where the others had 7-59\%.
+and its T-cell populations come out at almost 0\%. Seen on the sepsis cohort:
+five samples with T cells at 0.007-0.26\% of CD45+ cells where the others had
+7-59\%. Whether such a sample lost the stain or has almost no T cells cannot
+be told from the data, so the flag does not remove anything: the populations
+are reported and tested as measured (as cyCONDOR reports every cluster in
+every sample), and the user decides from the gating pages whether to exclude
+the sample.
 }
 \details{
 WHAT. For every marker a population requires \code{above}, the share of each
