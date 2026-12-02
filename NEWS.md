@@ -143,6 +143,12 @@
 
 ## Found by the independent cyCONDOR comparison
 
+- **A patient table with a row per visit is collapsed to one row per patient.**
+  A table repeating each patient once per visit made every later join on
+  `patient_id` multiply the cells, and the run stopped in the embedding with a
+  data.table cartesian-join error. Rows of one patient that agree are now
+  collapsed (blanks filled from the other rows), and rows that disagree stop
+  the run naming each conflict, as the sample sheet does.
 - **A supplied spillover matrix is matched in whichever spelling fits.**
   `--spillover` renamed a matrix's detectors to the data's `make.names`
   spelling only when none matched as written, so one coincidental match (a
