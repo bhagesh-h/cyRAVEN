@@ -422,7 +422,11 @@ stats_threshold_drift <- function(thr, group_of, spec = NULL, min_n = 3L) {
   for (mk in sort(unique(d$marker))) {
     dm <- d[d$marker == mk, , drop = FALSE]
     n_by <- table(dm$group)
-    if (length(n_by) < 2L || any(n_by < min_n)) next
+    # A group under min_n samples (a small batch) is left out of this marker's
+    # test and named, rather than the marker going untested.
+    small <- names(n_by)[n_by < min_n]
+    if (length(small)) { dm <- dm[!dm$group %in% small, , drop = FALSE]; n_by <- table(dm$group) }
+    if (length(n_by) < 2L) next
     kw <- try(kruskal_p(dm$threshold, dm$group), silent = TRUE)
     if (inherits(kw, "try-error")) next
     med <- vapply(split(dm$threshold, dm$group), stats::median, numeric(1))
@@ -440,6 +444,7 @@ stats_threshold_drift <- function(thr, group_of, spec = NULL, min_n = 3L) {
       typical_within_group_sd = round(within_sd, 4),
       gap_over_sd = round(gap / max(within_sd, 1e-9), 2),
       medians_by_group = paste(sprintf("%s=%.3f", names(med), med), collapse = "; "),
+      groups_left_out = paste(small, collapse = ", "),
       dominant_source = names(sort(table(dm$source %||% "unknown"),
                                    decreasing = TRUE))[1] %||% NA_character_,
       test = "Kruskal-Wallis", p_value = kw$p.value,
