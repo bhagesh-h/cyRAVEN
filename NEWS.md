@@ -143,6 +143,12 @@
 
 ## Found by the independent cyCONDOR comparison
 
+- **A supplied spillover matrix is matched in whichever spelling fits.**
+  `--spillover` renamed a matrix's detectors to the data's `make.names`
+  spelling only when none matched as written, so one coincidental match (a
+  `TIME` column) left the other detectors unmatched and the whole matrix was
+  refused ("names no data column"). The spelling matching more data columns is
+  now used.
 - **Gates for another tool's labels are fitted on the labelled cells.**
   `--external-labels` counted every cell without a label as a negative, but a
   tool that subsamples leaves most cells unlabelled, and their type is unknown.
