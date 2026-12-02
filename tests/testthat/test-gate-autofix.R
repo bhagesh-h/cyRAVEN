@@ -106,7 +106,7 @@ test_that("a live-cell viability dye can be gated with the dead cells on the dim
   expect_error(viability_dead_side("sideways"), "upper' or 'lower")
 })
 
-test_that("a lineage stain with no positive cells and a borrowed cut is not measurable", {
+test_that("a lineage stain with no positive cells and a borrowed cut is flagged", {
   # X1. Five samples with CD3+ cells, one without; its CD3 cut is a peer median.
   withr::local_seed(4)
   mk <- function(pos, src, thr = 1.5) {
@@ -128,11 +128,11 @@ test_that("a lineage stain with no positive cells and a borrowed cut is not meas
   pops <- lapply(s, `[[`, "P"); gates <- lapply(s, `[[`, "g")
   spec <- list(`T cells` = list(CD3 = "above"))
   r <- lineage_staining_check(pops, gates, spec)
-  expect_true(r$not_measurable[r$sample_id == "bad"])
-  expect_false(r$not_measurable[r$sample_id == "dim"])   # a density minimum: stain worked
+  expect_true(r$suspect_failed_stain[r$sample_id == "bad"])
+  expect_false(r$suspect_failed_stain[r$sample_id == "dim"])   # a density minimum: stain worked
   expect_true(r$cut_low_outlier[r$sample_id == "split"])
-  expect_true(r$not_measurable[r$sample_id == "split"])
-  expect_false(any(r$not_measurable[!r$sample_id %in% c("bad", "split")]))
+  expect_true(r$suspect_failed_stain[r$sample_id == "split"])
+  expect_false(any(r$suspect_failed_stain[!r$sample_id %in% c("bad", "split")]))
   expect_lt(r$pct_above_cut[r$sample_id == "tail"], 0.1)
   expect_gt(r$pct_above_reference[r$sample_id == "tail"], 20)
   expect_equal(unique(r$reference_cut), 1.5)
@@ -142,7 +142,7 @@ test_that("a lineage stain with no positive cells and a borrowed cut is not meas
                                panel = c(a = "p1", b = "p1", c = "p1", d = "p1", e = "p2",
                                          bad = "p2", dim = "p1", tail = "p1", split = "p2"))
   expect_true(all(is.na(r2$reference_cut[r2$sample_id %in% c("e", "bad", "split")])))
-  expect_false(any(r2$not_measurable))
+  expect_false(any(r2$suspect_failed_stain))
 })
 
 test_that("an unlabelled remainder with high side scatter is described", {
