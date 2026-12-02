@@ -637,9 +637,13 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 #' WHY. The staining verdict judges CD45 and viability only. A sample whose CD3
 #' stain failed has no CD3-positive cells; its CD3 cut then has no density
 #' minimum to sit in, is borrowed from the other samples or placed by rule,
-#' and its T-cell populations are reported at almost 0% and tested as if they
-#' were measured. Seen on the sepsis cohort: five samples with T cells at
-#' 0.007-0.26% of CD45+ cells where the others had 7-59%.
+#' and its T-cell populations come out at almost 0%. Seen on the sepsis cohort:
+#' five samples with T cells at 0.007-0.26% of CD45+ cells where the others had
+#' 7-59%. Whether such a sample lost the stain or has almost no T cells cannot
+#' be told from the data, so the flag does not remove anything: the populations
+#' are reported and tested as measured (as cyCONDOR reports every cluster in
+#' every sample), and the user decides from the gating pages whether to exclude
+#' the sample.
 #'
 #' WHAT. For every marker a population requires `above`, the share of each
 #' sample's CD45+ cells above a REFERENCE cut common to the panel: the median of
@@ -680,7 +684,7 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 #'   taken as evidence of staining. Default 3.5.
 #' @return data.frame(sample_id, marker, pct_above_cut, cut_source,
 #'   cut_low_outlier, reference_cut, pct_above_reference, cohort_median_pct,
-#'   not_measurable), or NULL.
+#'   suspect_failed_stain), or NULL.
 #' @keywords internal
 lineage_staining_check <- function(pops, gates, spec, controls = character(0),
                                    panel = NULL, ratio = 10, min_cohort_pct = 1,
@@ -735,7 +739,7 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
   peers <- !d$sample_id %in% controls & is.finite(d$pct_above_reference)
   med <- vapply(split(d$pct_above_reference[peers], key[peers]), stats::median, numeric(1))
   d$cohort_median_pct <- round(as.numeric(med[key]), 3)
-  d$not_measurable <- (d$cut_source %in% no_min_sources | d$cut_low_outlier) &
+  d$suspect_failed_stain <- (d$cut_source %in% no_min_sources | d$cut_low_outlier) &
     is.finite(d$cohort_median_pct) &
     d$cohort_median_pct >= min_cohort_pct & is.finite(d$pct_above_reference) &
     d$pct_above_reference < d$cohort_median_pct / ratio & !d$sample_id %in% controls
@@ -743,7 +747,7 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
   d$pct_above_reference <- round(d$pct_above_reference, 4)
   d$reference_cut <- round(d$reference_cut, 4)
   d[, c("sample_id", "marker", "pct_above_cut", "cut_source", "cut_low_outlier",
-        "reference_cut", "pct_above_reference", "cohort_median_pct", "not_measurable")]
+        "reference_cut", "pct_above_reference", "cohort_median_pct", "suspect_failed_stain")]
 }
 
 #' The cells no definition describes, and whether they look like granulocytes

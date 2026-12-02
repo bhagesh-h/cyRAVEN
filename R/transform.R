@@ -319,8 +319,13 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
   }
   # A supplied matrix names detectors as they are written ("FITC-A"); the data
   # carry them as alter.names makes them ("FITC.A"). Accept either spelling.
-  if (!is.null(external) && !any(colnames(sp) %in% colnames(ff_exprs)))
-    colnames(sp) <- make.names(colnames(sp))
+  # Whichever spelling matches more data columns: one coincidental match as
+  # written (a "TIME" column, say) must not stop the other detectors matching.
+  if (!is.null(external)) {
+    mk <- make.names(colnames(sp))
+    if (sum(mk %in% colnames(ff_exprs)) > sum(colnames(sp) %in% colnames(ff_exprs)))
+      colnames(sp) <- mk
+  }
   # Index the matrix POSITIONALLY via its column names.
   #
   # WHY not sp[cn, cn]: an FCS spillover matrix is square and its row order is

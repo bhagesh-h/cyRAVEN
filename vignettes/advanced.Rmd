@@ -110,7 +110,7 @@ Written on every run:
 | 1 | `gating_qc.png`, `recon_diagnostics.png` | a cut on the side of a peak instead of in the gap | adjust the gating |
 | 1a | `acquisition_qc.csv`, `.png`, `acquisition_qc_impact.csv` | clogs, bubbles, drift over time | compare `pct_delta_if_cleaned` with `u_pct_points`; `--drop-unstable-events` only if it is larger |
 | 1b | `spreading_receivers.csv`, `spreading_pairs.csv` | a marker with no minimum in most samples and high spreading received | a panel design problem: change the fluorochrome, not the gate |
-| 2 | `staining_qc.csv`, `lineage_staining.csv` | failed samples; a lineage marker with no positive cells in one sample | those populations are excluded or not measurable |
+| 2 | `staining_qc.csv`, `lineage_staining.csv` | failed samples; a lineage marker with no positive cells in one sample (`suspect_failed_stain`) | a failed sample is excluded; a flagged lineage stain is only reported: check its gating page and leave the sample out if the stain failed |
 | 3 | `population_marker_heatmap.png` | a population not expressing what its definition requires (outlined) | the gate behind it is wrong |
 | 4 | `threshold_drift_stats.csv`, `.png` | a marker whose cuts differ between groups | differences in its populations are partly definitional |
 | 5 | `threshold_uncertainty.csv`, `uncertainty_budget.csv`, `frequency_uncertainty.png` | low `bootstrap_valley_rate`; uncertainty bars as wide as the spread between samples | the variation is the cut moving, not biology |
@@ -175,7 +175,7 @@ Notes:
 | `gating_qc.png` | every cut on its sample's density |
 | `recon_diagnostics.png` | scatter, singlet and hierarchy gates per sample |
 | `staining_qc.csv` | per sample: verdict and reason, CD45+ share of live, live share of singlets (`pct_live_of_singlets`), `pct_live_if_dominant_dead`, `pct_margin_removed`, `margin_flag` |
-| `lineage_staining.csv` | per sample and lineage marker: share above the panel's reference cut, cohort median, `not_measurable` |
+| `lineage_staining.csv` | per sample and lineage marker: share above the panel's reference cut, cohort median, `suspect_failed_stain` |
 | `margin_events.csv` | per file: margin events removed or capped, events below range (counted, not removed), linearised channels, compensation applied |
 | `thresholds_used.csv` | per sample and marker: `threshold`, `source`, `needs_review`, cofactor, `derived_threshold`, `derived_source`, `peer_median`, `robust_z`, `scale_outlier`; `override_reason`, `override_by` when overrides exist |
 | `thresholds_within_parents.csv` | cuts for populations with `parent:` |

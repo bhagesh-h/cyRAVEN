@@ -4,7 +4,7 @@
 \alias{assert_subject_consistent}
 \title{Check that a subject attribute does not disagree between a patient's rows}
 \usage{
-assert_subject_consistent(df, key, cols)
+assert_subject_consistent(df, key, cols, what = "the sample sheet")
 }
 \arguments{
 \item{df}{the sheet.}

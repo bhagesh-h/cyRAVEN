@@ -181,8 +181,10 @@ Positivity of a measured marker (`functional_blocks:`, `population_marker_mfi.cs
 is read against a cut derived inside each population, for the same reason.
 
 A lineage marker with almost no cells above the panel's reference cut in one
-sample, while the others have many, has failed in that sample. Its populations
-are reported not measurable there, not as near 0% (`lineage_staining.csv`).
+sample, while the others have many, may have failed in that sample. It is
+flagged (`lineage_staining.csv`, `suspect_failed_stain`) and its cut marked for
+review, but its populations are still reported: a failed stain and a sample with
+almost none of those cells look the same, and the decision to exclude is the user's.
 Seen on a sepsis cohort: five samples with T cells at 0.007-0.26% of CD45+
 cells where the rest had 7-59%.
 
