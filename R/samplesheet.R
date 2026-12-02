@@ -87,7 +87,7 @@ match_sheet_column <- function(nms, canon, column_map = default_column_map()) {
 #' @param cols subject columns present in the sheet.
 #' @return invisible TRUE, or stops naming every conflict.
 #' @keywords internal
-assert_subject_consistent <- function(df, key, cols) {
+assert_subject_consistent <- function(df, key, cols, what = "the sample sheet") {
   bad <- character(0)
   for (cn in cols) {
     v <- trimws(as.character(df[[cn]]))
@@ -101,7 +101,7 @@ assert_subject_consistent <- function(df, key, cols) {
     }
   }
   if (length(bad))
-    stop("the sample sheet gives conflicting values for the same subject.\n",
+    stop(what, " gives conflicting values for the same subject.\n",
          "  A subject attribute repeats on every row of that subject, so the ",
          "rows must agree.\n",
          paste(utils::head(bad, 20), collapse = "\n"),
