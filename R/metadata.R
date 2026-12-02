@@ -216,8 +216,32 @@ load_patient_table <- function(path, column_map = default_column_map(),
     out[[eng]] <- df[[hit]]
   }
   if (!ncol(out)) stop("none of the requested columns were found in the patient table")
-  normalise_patient_columns(out, value_map = value_map,
-                            reference_date = reference_date)
+  pt <- normalise_patient_columns(out, value_map = value_map,
+                                  reference_date = reference_date)
+  # ONE ROW PER PATIENT. A table exported with a row per patient and visit
+  # repeats the patient; downstream joins on patient_id then multiply every
+  # cell by the number of visits (a run on such a table failed in the
+  # embedding with data.table's cartesian-join error). Rows of one patient
+  # that agree are collapsed, blanks filled from the patient's other rows, as
+  # the sample sheet does; rows that disagree stop the run with each conflict.
+  if ("patient_id" %in% names(pt) && anyDuplicated(stats::na.omit(pt$patient_id))) {
+    assert_subject_consistent(pt, pt$patient_id, setdiff(names(pt), "patient_id"),
+                              what = "the patient table")
+    keep_attr <- attributes(pt)[setdiff(names(attributes(pt)), c("names", "row.names", "class"))]
+    n0 <- nrow(pt)
+    first_value <- function(v) { v <- v[!is.na(v)]; if (length(v)) v[1] else NA }
+    ids <- unique(stats::na.omit(pt$patient_id))
+    no_id <- pt[is.na(pt$patient_id), , drop = FALSE]
+    pt <- do.call(rbind, c(lapply(ids, function(id) {
+      d <- pt[which(pt$patient_id == id), , drop = FALSE]
+      d[1, ] <- lapply(d, first_value); d[1, , drop = FALSE]
+    }), list(no_id)))
+    rownames(pt) <- NULL
+    for (nm in names(keep_attr)) attr(pt, nm) <- keep_attr[[nm]]
+    log_msg("  patient table: ", n0 - nrow(pt), " repeated row(s) of the same patient ",
+            "agree and were collapsed to one row per patient")
+  }
+  pt
 }
 
 #' Coerce, derive and translate the subject columns of a metadata table

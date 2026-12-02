@@ -139,6 +139,17 @@ test_that("per-marker cofactors come from each marker's negative population", {
   expect_equal(tr$inv(tr$fn(777, "CD45"), "CD45"), 777)
 })
 
+test_that("a supplied matrix in FCS spelling matches though one name matches as written", {
+  # Data columns are in make.names spelling ("FITC.A"); the matrix names one
+  # detector that needs no change ("TIME"). Every detector must still match.
+  ex <- matrix(c(100, 200, 50, 80, 1, 2), 2, dimnames = list(NULL, c("FITC.A", "PE.A", "TIME")))
+  sup <- matrix(c(1, 0.2, 0, 0, 1, 0, 0, 0, 1), 3, byrow = TRUE,
+                dimnames = list(NULL, c("FITC-A", "PE-A", "TIME")))
+  out <- suppressMessages(maybe_compensate(ex, list(), external = sup))
+  expect_match(attr(out, "compensation"), "^compensated")
+  expect_equal(unname(out[, "PE.A"]), unname(ex[, "PE.A"] - 0.2 * ex[, "FITC.A"]))
+})
+
 test_that("maybe_compensate survives a spillover matrix with no rownames", {
   # FCS writers frequently emit column names only. Indexing the matrix by
   # character row name then fails with "subscript out of bounds" on a file that
