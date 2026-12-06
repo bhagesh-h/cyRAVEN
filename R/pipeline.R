@@ -1342,6 +1342,9 @@ run_cyraven_impl <- function(opt) {
     })
     write_config(opt$write_config, derived, cofactors, spec, blocks,
                  colors = fcs_colors(), transform_method = opt$transform %||% "arcsinh")
+    # Writing the config is where this run ends by design; without this the
+    # on.exit manifest writer records a successful run as "failed".
+    .finished_ok <- TRUE
     return(invisible(NULL))
   }
 
