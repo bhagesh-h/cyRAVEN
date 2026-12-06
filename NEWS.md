@@ -275,7 +275,7 @@
   uwot's `batch = TRUE`: about 2.5x faster, reproducible with a seed, but a
   different layout from the default. Gate-based numbers are unaffected.
 
-## Four fixes found while documenting every feature on the sepsis cohort
+## Five fixes found while documenting every feature on the sepsis cohort
 
 - **Batch drift no longer tests sample attributes as markers.**
   `marker_batch_drift.csv` listed `age_years` as "differs between batches": the
@@ -300,6 +300,10 @@
 - **`--check` writes nothing.** It created the output directory and, on exit,
   tried to write a run manifest for a run that never happened, printing a
   warning when the default directory was not writable.
+- **A `--write-config` run is recorded as completed.** The run ends once the
+  derived config is written, and that early return skipped the step that marks
+  the run finished, so `run_manifest.txt` said `status: failed` for a run that
+  had done what was asked.
 
 ## A yellow logo
 
