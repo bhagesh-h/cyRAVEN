@@ -411,7 +411,8 @@ Details:
   observations, and are not written below six.
 - **Underpowered.** Clinical tests on fewer than ten samples are marked
   `underpowered`; a null result there says little.
-- **Not implemented.** Mixed models (CytoGLMM), repeated-measures correlation
+- **Not implemented.** Mixed models (diffcyt's GLMM for abundance, CytoGLMM for
+  marker expression), repeated-measures correlation
   (`rmcorr`) and beta regression. They need more donors per group; the paired
   flags cover two timepoints.
 
