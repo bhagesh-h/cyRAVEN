@@ -2241,6 +2241,45 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- residual spillover: compensation and unmixing errors -----------------
+  # CompensAID's Secondary Stain Index on this run's own cuts, and AutoSpectral's
+  # residual slope on the linear scale; see residual-spillover.R. Diagnostic
+  # only, under the same switch as the spreading report.
+  if (!isTRUE(opt$no_spreading)) {
+    .rs <- tryCatch(run_residual_spillover_report(pops, gates, transforms, fpr$assignment,
+                      max_samples = opt$spreading_max_samples %||% 8L,
+                      exclude = c(declared_controls(smap),
+                        names(verdicts)[vapply(verdicts, function(v)
+                          !identical(v$qc_status %||% "pass", "pass"), logical(1))])),
+                    error = function(e) {
+                      log_msg("  WARNING residual spillover screen failed: ",
+                              conditionMessage(e), ", every other output is unaffected")
+                      NULL
+                    })
+    if (!is.null(.rs)) {
+      write.csv(.rs$pairs, file.path(opt$outdir, "residual_spillover_pairs.csv"),
+                row.names = FALSE)
+      write.csv(.rs$per_sample, file.path(opt$outdir, "residual_spillover_samples.csv"),
+                row.names = FALSE)
+      .vt <- table(factor(.rs$pairs$verdict, levels = c("over-compensated",
+        "lower background without a trend: cell type, not compensation",
+        "possible under-compensation or co-expression", "not identifiable: co-expression",
+        "higher background without a trend: cell type, not compensation")))
+      log_msg("wrote residual_spillover_pairs.csv (", nrow(.rs$pairs), " pair(s): ",
+              .vt[[1]], " over-compensated (median SSI < -1 with a trend), ", .vt[[3]],
+              " possible under-compensation or co-expression, ", .vt[[4]],
+              " not identifiable, ", .vt[[2]] + .vt[[5]],
+              " background offsets without a trend)")
+      .oc <- .rs$pairs[.rs$pairs$verdict == "over-compensated", , drop = FALSE]
+      for (.i in seq_len(min(5L, nrow(.oc))))
+        log_msg("  NOTE ", .oc$source[.i], " -> ", .oc$receiver[.i], ": median SSI ",
+                .oc$median_ssi[.i], ", slope among source-positives ",
+                .oc$median_slope_within_positives[.i],
+                " (", .oc$n_samples_ssi_below_minus1[.i], " of ", .oc$n_samples[.i],
+                " samples below -1). Check this pair's spillover value or reference control")
+    }
+  }
+
   # ---- controls that could not serve as controls -----------------------------
   # A refused control is a finding about the experiment, not an internal detail.
   # Either the tube is brighter than the sample in a channel it is supposed to

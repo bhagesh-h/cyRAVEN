@@ -102,6 +102,8 @@ reference:
   - fig_acquisition_qc
   - spreading_pairs
   - run_spreading_report
+  - residual_spillover_pairs
+  - run_residual_spillover_report
   - spillover_spreading_matrix
 
 - title: Calibration
