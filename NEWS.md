@@ -39,6 +39,17 @@
   `drift_over_time_outside.csv` lists samples of other groups acquired outside
   the reference dates, to which the trend cannot be carried over. Descriptive;
   nothing is gated on it.
+- **A shared-day sensitivity test.** `shared_day_sensitivity.csv` compares
+  each group with the reference only on acquisition days holding both, by the
+  van Elteren test (ranks within day, weighted 1/(n + 1)), with its p taken by
+  permuting labels within days: exactly when the arrangements are few, by a
+  seeded Monte Carlo otherwise. It gives the within-day and unstratified
+  median differences, the samples used of all, and the smallest p the days can
+  give at all. On a conventional cohort where one patient group shared three days with the controls,
+  no result could go below p = 0.125 for
+  most populations; a group that shares no day is reported as not separable from
+  acquisition date. A sensitivity analysis beside the main tests; not run on
+  repeated measures. Listed in `statistical_methods.csv`.
 - **The suggested `--ignore-channels` pattern now matches Sony's
   autofluorescence channels.** On the ID7000 the bracket is only in `$PnN`
   (`[AF color 2]-A`); the resolved name is `$PnS`, `AF color 2 - Area`. The

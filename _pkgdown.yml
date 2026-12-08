@@ -260,6 +260,7 @@ reference:
   contents:
   - acquisition_design
   - drift_over_time
+  - stats_shared_day_sensitivity
   - lisi_score
   - batch_mixing_report
   - marker_batch_drift
