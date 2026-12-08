@@ -3873,6 +3873,53 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- drift over calendar time, inside the reference group ----------------
+  # Batches compare everyone; inside one group a trend with date is the
+  # instrument or the reagents. Descriptive: never gated on. See
+  # drift-over-time.R.
+  if (!is.null(.acq_dates)) {
+    .ext_ok("drift over time", {
+      .dts <- parse_fcs_date(.acq_dates)
+      names(.dts) <- names(.acq_dates)
+      .tp_of <- if (!is.null(smap) && all(c("sample_id", "timepoint") %in% names(smap)))
+        setNames(as.character(smap$timepoint), smap$sample_id) else NULL
+      dot <- drift_over_time(.dts, thr = thr_all, freq = freq,
+                             mfi = if (exists("mfi", inherits = FALSE)) mfi else NULL,
+                             group_of = group_of, reference = opt$reference_group,
+                             timepoint_of = .tp_of,
+                             group_is_timepoint = identical(gcol, "timepoint"),
+                             seed = opt$seed %||% 42L)
+      if (is.null(dot$table)) {
+        log_msg("  drift over time not described: ", dot$reason)
+      } else {
+        write.csv(dot$table, file.path(opt$outdir, "drift_over_time.csv"),
+                  row.names = FALSE)
+        if (nrow(dot$outside))
+          write.csv(dot$outside, file.path(opt$outdir, "drift_over_time_outside.csv"),
+                    row.names = FALSE)
+        .top <- dot$table[dot$table$interval_excludes_zero, , drop = FALSE]
+        log_msg("wrote drift_over_time.csv (", dot$rule, ", ", length(dot$samples),
+                " samples, ", dot$date_range[1], " to ", dot$date_range[2], "; ",
+                nrow(.top), " of ", nrow(dot$table),
+                " features with a slope interval excluding zero)")
+        for (.i in seq_len(min(3L, nrow(.top))))
+          log_msg("  ", .top$feature_type[.i], " ",
+                  paste(stats::na.omit(c(.top$population[.i], .top$marker[.i])), collapse = " / "),
+                  ": rho ", .top$spearman_rho[.i], ", ", .top$change_over_span_sd[.i],
+                  " SD over ", .top$span_days[.i], " days")
+        if (nrow(dot$outside))
+          log_msg("  NOTE ", nrow(dot$outside), " sample(s) of other groups were ",
+                  "acquired outside these dates (drift_over_time_outside.csv); the ",
+                  "trend cannot be carried over to them")
+        if (!is.null(thr_all))
+          fig_drift_over_time(thr_all, .dts, dot$samples,
+                              file.path(opt$outdir, "drift_over_time.png"),
+                              stats = dot$table, rule = dot$rule,
+                              y_label = paste0("cut (", .scale_lab, ")"))
+      }
+    })
+  }
+
   # ---- batch-effect diagnostic ---------------------------------------------
   if (!is.null(.cells_all) && TRUE) {
     .ext_ok("batch diagnostic", {

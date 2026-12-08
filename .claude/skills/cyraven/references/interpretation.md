@@ -507,6 +507,21 @@ example); the dates are then examined as well and get their own rows in the two
 tables below. `control_date_distance` is how far, in days, samples lie from the
 nearest control acquisition.
 
+**`drift_over_time.csv`**, **`drift_over_time.png`**: inside the reference
+group only (and only its first visit on a longitudinal sheet), each cut,
+abundance and population intensity against acquisition date. Inside one group
+a trend with date is the instrument, the reagents or the handling, which a
+comparison between batches cannot separate from biology when batch and group
+are confounded. Read `spearman_rho` for direction and `change_over_span_sd`
+for size: the change over the whole span in units of the group's SD (at most
+about 3.5 for a linear trend). `interval_excludes_zero` uses a bootstrap
+interval for the Theil-Sen slope; with ten samples it is wide, so this is read,
+not gated on. The figure is a Levey-Jennings chart of the cuts: filled points
+are the reference samples, open points everyone else.
+`drift_over_time_outside.csv` lists samples of other groups acquired outside
+the reference dates: the trend cannot be
+carried over to them.
+
 **`batch_mixing_stats.csv`**, **`batch_group_confounding.csv`**: from
 `--batch-column`, or from the FCS `$DATE` when none is given. `batch_column`
 names which.

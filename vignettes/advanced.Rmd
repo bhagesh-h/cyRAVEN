@@ -271,6 +271,8 @@ tables give each cell one label.
 | `confounding_diagnostics.csv` | covariate imbalance, outcome association (partial Spearman, group fixed), `confounder_risk` |
 | `acquisition_design.csv` | one row per `$DATE`: samples, controls, per-group and per-timepoint counts, declared batch levels |
 | `acquisition_design_checks.csv` | groups sharing no date with the reference; a group acquired wholly outside the reference group's dates; a declared batch level spanning several dates; days from samples to the nearest control acquisition |
+| `drift_over_time.csv`, `.png` | inside the reference group (first visit on a longitudinal sheet): each cut, abundance and population intensity against acquisition date; Spearman's rho, Theil-Sen slope per 30 days with a bootstrap interval, change over the span in SD; the figure is a Levey-Jennings chart of the cuts |
+| `drift_over_time_outside.csv` | samples of other groups acquired outside the reference group's dates, to which the trend cannot be carried over |
 | `batch_mixing_stats.csv`, `batch_diagnostic.png` | iLISI against a permutation null; a second row for `acquisition_date` when the declared batch spans several dates |
 | `batch_group_confounding.csv` | Cramér's *V* with group and timepoint, correction verdict |
 | `marker_batch_drift.csv` | Earth Mover's distance per marker between batches, `emd_max`, `emd_over_mad`, `worst_pair` |
