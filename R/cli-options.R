@@ -591,7 +591,7 @@ build_option_list <- function() list(
                            "thresholds; autofluorescence channels from spectral",
                            "unmixing do this routinely. Names are matched whole",
                            "and case-insensitively, and a name containing '*'",
-                           "is a glob, so '[AF color*' catches all of them while",
+                           "is a glob, so '*AF color*' catches all of them while",
                            "'CD16' matches CD16 and not CD161. Use",
                            "--list-channels to see the names")),
   optparse::make_option("--no-group-tests", action = "store_true", default = FALSE,
