@@ -533,6 +533,18 @@ days of one control each it is 0.125, and no result can reach 0.05. A row with
 on repeated measures. A sensitivity analysis beside the main tests, never a
 replacement.
 
+**`mixed_abundance_stats.csv`** (`--mixed-model`): a binomial GLMM per
+population over visits, every sample included, so donors with missing visits
+still count. `row` is `coefficient` (one per level against the reference: a
+logit, so exp(estimate) is the odds ratio, with a 95% Wald interval) or `term`
+(the test of the visit, a between-donor group, or their interaction). Read
+`p_bootstrap` and `p_adj`, not `p_lrt`: on 13 donors the chi-squared `p_lrt`
+rejected 7-18% of null data sets at 0.05. `p_bootstrap` cannot go below
+1/(n+1) for `--mixed-bootstrap` n. `singular` TRUE means a random-effect
+variance was estimated at zero, common with `--mixed-random acquisition_date`
+when days explain little; the fixed-effect test still holds. A group that varies
+within a donor is not fitted as a group.
+
 **`batch_mixing_stats.csv`**, **`batch_group_confounding.csv`**: from
 `--batch-column`, or from the FCS `$DATE` when none is given. `batch_column`
 names which.

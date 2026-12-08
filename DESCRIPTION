@@ -47,6 +47,7 @@ Suggests:
     hexbin,
     knitr,
     limma,
+    lme4,
     optparse,
     PeacoQC,
     readxl,
