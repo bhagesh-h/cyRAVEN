@@ -104,6 +104,8 @@ reference:
   - run_spreading_report
   - residual_spillover_pairs
   - run_residual_spillover_report
+  - read_reference_spectra
+  - panel_spectral_complexity
   - spillover_spreading_matrix
 
 - title: Calibration

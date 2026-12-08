@@ -337,6 +337,7 @@ allowed. The inverse (a compensation matrix) is refused. Then add
 |---|---|
 | `--spillover file.csv` | apply this matrix to every file instead of `$SPILLOVER` |
 | `--single-stains dir/` | single-stain controls; writes `spillover_spreading_matrix.csv`. Not analysed as samples |
+| `--reference-spectra dir/` | AutoSpectral's `fluorophore_database.csv` and `<instrument>_spectral_reference_library.csv`; writes `panel_spectral_complexity.csv`. Without it an installed AutoSpectral is used; with neither, skipped |
 
 ### Absolute counts
 
@@ -496,6 +497,7 @@ a result.
 | `--total-counts` | none | total yield per draw |
 | `--spillover` | none | spillover CSV for every file |
 | `--single-stains` | none | single-stain folder for the spreading matrix |
+| `--reference-spectra` | installed AutoSpectral, if any | library spectra for the expected spreading |
 | `--calibration-beads`, `--calibration-values`, `--calibration-min-r2` | none, none, 0.98 | bead calibration |
 
 ### Gating
