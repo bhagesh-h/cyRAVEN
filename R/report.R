@@ -192,6 +192,8 @@ report_table_note <- function(file) {
     "confounding_diagnostics.csv" = "Per covariate and population: whether the covariate differs between groups, whether it tracks the population within groups, and the verdict from both.",
     "acquisition_design.csv" = "One row per acquisition date ($DATE): samples and controls acquired that day, per group and per timepoint, and the declared batch levels present.",
     "acquisition_design_checks.csv" = "What the acquisition dates do to the design: groups sharing no date with the reference group, a group acquired wholly outside the reference group's dates, a declared batch level spanning several dates, and the distance from samples to the nearest control acquisition.",
+    "drift_over_time.csv" = "Inside the reference group, each cut, abundance and population intensity against acquisition date: Spearman's rho, Theil-Sen slope per 30 days with a bootstrap interval, and the change over the span in SD. Descriptive, never gated on.",
+    "drift_over_time_outside.csv" = "Samples of other groups acquired outside the reference group's dates; the trend in drift_over_time.csv cannot be carried over to them.",
     "batch_mixing_stats.csv" = "iLISI batch mixing in the embedding against a permutation null; a second row for the acquisition date when the declared batch column spans several dates.",
     "batch_group_confounding.csv" = "Cramer's V between batch and each design variable (the study group, and the timepoint where the sheet has one), graded on Cohen's scale for the table's size; the substantial grade is where --correct-batch refuses.",
     "marker_batch_drift.csv" = "Earth Mover's distance between batches per marker, in analysis units and scaled by the marker's own MAD.",
@@ -1785,10 +1787,11 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
       # populations_by_batch asks a different question from batch_diagnostic:
       # whether the REPORTED NUMBERS step with batch, rather than whether the
       # embedding separates by it.
-      figures = c("threshold_drift.png", "batch_diagnostic.png",
+      figures = c("threshold_drift.png", "drift_over_time.png", "batch_diagnostic.png",
                   "populations_by_batch.png", "sample_ordination.png"),
       tables = c("threshold_drift_stats.csv", "confounding_diagnostics.csv",
                  "acquisition_design_checks.csv", "acquisition_design.csv",
+                 "drift_over_time.csv", "drift_over_time_outside.csv",
                  "batch_group_confounding.csv", "batch_mixing_stats.csv",
                  "marker_batch_drift.csv")),
 

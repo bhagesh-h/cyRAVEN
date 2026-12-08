@@ -28,6 +28,17 @@
   The distance from samples to the nearest control acquisition is reported:
   FMO controls acquired once can lie weeks from the samples they set
   cuts for.
+- **Drift with calendar time, inside the reference group.** Where batch and
+  group are confounded, a difference between batches is instrument and
+  biology at once. Inside the reference group (its first visit on a
+  longitudinal sheet) a trend with acquisition date is the instrument, the
+  reagents or the handling. `drift_over_time.csv` gives, for each cut,
+  abundance and population intensity, Spearman's rho with date, a Theil-Sen
+  slope per 30 days with a bootstrap interval, and the change over the span in
+  SD. `drift_over_time.png` is a Levey-Jennings chart of the cuts.
+  `drift_over_time_outside.csv` lists samples of other groups acquired outside
+  the reference dates, to which the trend cannot be carried over. Descriptive;
+  nothing is gated on it.
 - **The suggested `--ignore-channels` pattern now matches Sony's
   autofluorescence channels.** On the ID7000 the bracket is only in `$PnN`
   (`[AF color 2]-A`); the resolved name is `$PnS`, `AF color 2 - Area`. The

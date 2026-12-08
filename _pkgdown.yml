@@ -259,6 +259,7 @@ reference:
     removes the other.
   contents:
   - acquisition_design
+  - drift_over_time
   - lisi_score
   - batch_mixing_report
   - marker_batch_drift
