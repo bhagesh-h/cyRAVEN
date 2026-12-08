@@ -3833,6 +3833,46 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- acquisition-day design: report only ---------------------------------
+  # Which groups, visits and controls were acquired on which day. Read from the
+  # headers, so it runs with or without an embedding and with or without a
+  # declared batch column; it changes no cut and no test. See
+  # acquisition-design.R for why the day, not Cramer's V alone, is reported.
+  .acq_dates <- NULL; .acq_design <- NULL
+  if (length(reads)) {
+    .ext_ok("acquisition design", {
+      .acq_dates <- acquisition_dates(reads)
+      .smap_col <- function(cn)
+        if (!is.null(cn) && !is.null(smap) && cn %in% names(smap) &&
+            "sample_id" %in% names(smap))
+          setNames(as.character(smap[[cn]]), smap$sample_id) else NULL
+      .acq_design <- acquisition_design(
+        .acq_dates,
+        is_control = vapply(names(reads), function(s)
+          isTRUE(verdicts[[s]]$is_control), logical(1)),
+        group_of = group_of, timepoint_of = .smap_col("timepoint"),
+        batch_of = .smap_col(opt$batch_column),
+        batch_name = opt$batch_column %||% "batch",
+        reference = opt$reference_group)
+      if (!is.null(.acq_design)) {
+        write.csv(.acq_design$table, file.path(opt$outdir, "acquisition_design.csv"),
+                  row.names = FALSE)
+        write.csv(.acq_design$checks,
+                  file.path(opt$outdir, "acquisition_design_checks.csv"),
+                  row.names = FALSE)
+        log_msg("wrote acquisition_design.csv (", nrow(.acq_design$table),
+                " acquisition date(s)) and acquisition_design_checks.csv")
+        .ck <- .acq_design$checks
+        for (.i in seq_len(nrow(.ck))) {
+          .warn <- (.ck$check[.i] == "shared_dates" && .ck$value[.i] == 0) ||
+            .ck$check[.i] %in% c("outside_reference_dates",
+                                 "declared_batch_spans_dates", "dates_unparsed")
+          log_msg("  ", if (.warn) "NOTE " else "", .ck$statement[.i])
+        }
+      }
+    })
+  }
+
   # ---- batch-effect diagnostic ---------------------------------------------
   if (!is.null(.cells_all) && TRUE) {
     .ext_ok("batch diagnostic", {
@@ -3885,24 +3925,52 @@ run_cyraven_impl <- function(opt) {
         br <- batch_mixing_report(bcells, bcol,
                                   group_col = c(gcol, "timepoint"),
                                   seed = opt$seed)
+        # A DECLARED COLUMN THAT IS NOT AN ACQUISITION BATCH. When one of its
+        # levels spans several acquisition dates, the dates are examined too
+        # and their rows added beside the declared column's (`batch_column`
+        # tells them apart). The figure and the drift tables stay on the
+        # declared column, which is what the user asked about.
+        .br_summary <- br$summary; .br_conf <- br$confounding
+        if (!is.null(br) && !identical(bcol, "acquisition_date") &&
+            !is.null(.acq_design) &&
+            "declared_batch_spans_dates" %in% .acq_design$checks$check &&
+            length(unique(stats::na.omit(.acq_dates[unique(bcells$sample_id)]))) > 1L) {
+          .bc2 <- bcells
+          .bc2$acquisition_date <- unname(.acq_dates[.bc2$sample_id])
+          br_d <- batch_mixing_report(.bc2, "acquisition_date",
+                                      group_col = c(gcol, "timepoint"),
+                                      seed = opt$seed)
+          if (!is.null(br_d)) {
+            .br_summary <- rbind(.br_summary, br_d$summary)
+            if (!is.null(br_d$confounding)) {
+              .br_conf <- rbind(.br_conf, br_d$confounding)
+              .br_conf <- .br_conf[order(-.br_conf$cramers_v), , drop = FALSE]
+            }
+            log_msg("  batch variable also examined: FCS $DATE (",
+                    length(unique(stats::na.omit(.bc2$acquisition_date))),
+                    " distinct dates), because '", bcol, "' spans several")
+          }
+        }
         if (!is.null(br)) {
-          write.csv(br$summary, file.path(opt$outdir, "batch_mixing_stats.csv"),
+          write.csv(.br_summary, file.path(opt$outdir, "batch_mixing_stats.csv"),
                     row.names = FALSE)
-          if (!is.null(br$confounding))
-            write.csv(br$confounding,
+          if (!is.null(.br_conf))
+            write.csv(.br_conf,
                       file.path(opt$outdir, "batch_group_confounding.csv"),
                       row.names = FALSE)
-          log_msg("wrote batch_mixing_stats.csv, ", br$summary$verdict)
+          log_msg("wrote batch_mixing_stats.csv, ",
+                  paste0(.br_summary$batch_column, ": ", .br_summary$verdict,
+                         collapse = "; "))
           # Every variable that is at least moderately entangled with batch, not
           # only the one that crosses the "no correction is safe" line. A
           # moderate association still means a difference along that variable is
           # partly an acquisition difference, and the reader has to be told
           # which variable it is.
-          if (!is.null(br$confounding)) {
-            .cf <- br$confounding[!grepl("^(low|not estimable)", br$confounding$verdict),
-                                  , drop = FALSE]
+          if (!is.null(.br_conf)) {
+            .cf <- .br_conf[!grepl("^(low|not estimable)", .br_conf$verdict),
+                            , drop = FALSE]
             for (.i in seq_len(nrow(.cf)))
-              log_msg("  NOTE batch overlaps ", .cf$group_column[.i],
+              log_msg("  NOTE ", .cf$batch_column[.i], " overlaps ", .cf$group_column[.i],
                       " (Cramer's V = ", .cf$cramers_v[.i], ", ",
                       .cf$verdict[.i], "). A difference along ",
                       .cf$group_column[.i], " is partly an acquisition ",
