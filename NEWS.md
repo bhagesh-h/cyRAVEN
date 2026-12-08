@@ -68,6 +68,25 @@
   CD56, HLA-DR -> CD3, CD14 -> CD56); whether those are matrix errors or
   brightness differences between HLA-DR+ cell types is not decided by the data.
   Diagnostic only, under the same switch as the spreading report.
+- **The residual SSI now reproduces CompensAID's.** CompensAID 0.99.7 was run
+  in a container on 3 conventional and 3 spectral files, preprocessed as its vignette
+  does. Given CompensAID's own cuts and events, cyRAVEN's SSI first differed
+  by up to 3.5 on a pair: CompensAID's segments start at the smallest
+  positive, its width uses the positives' receiver values as well, and an
+  event on a segment boundary counts in both segments. With 50 events as the
+  merge minimum that one event decides merges (one sample's CD16 -> CD8: SSI
+  -2.59, not 0.96). These rules are now copied: over 2,449 pairs the largest
+  difference is 0.005, CompensAID's rounding. Within a full run the two
+  answers differ for a reason that is not the code. cyRAVEN screens CD45+
+  events after its own cleaning; CompensAID screens every event left after
+  PeacoQC. On the three spectral files CompensAID flagged 233 pairs below -1 and
+  cyRAVEN 31. The same calculation on every event, with cyRAVEN's arcsinh and
+  cuts, flagged 228. With CompensAID's logicle it flagged 223, and with
+  CompensAID's events and cyRAVEN's cuts 222. The event set, not the cuts or
+  the transform, makes the difference. Also: a marker without a linear
+  inverse now loses only its own residual slopes (one scatter channel gated
+  in `config_cohorts.yaml` had emptied every slope), and scatter
+  channels are no longer screened.
 - **A mixed-effects abundance model for repeated measures (`--mixed-model`).**
   The paired tests drop donors with missing visits: on a longitudinal sheet the
   Friedman omnibus used about half the patients. `mixed_abundance_stats.csv` fits

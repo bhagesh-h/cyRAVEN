@@ -125,30 +125,45 @@ ssi_pair <- function(xs, ys, cut_s, cut_r, d, n_seg = 4L, min_events = 50L) {
   pos <- rneg & xs >= cut_s + d
   if (sum(neg) < min_events || sum(pos) < min_events)
     return(list(ssi = NA_real_, ssi_first = NA_real_, n_pos_last = sum(pos), n_neg = sum(neg)))
-  lo <- cut_s + d
-  width <- (max(xs[pos]) - lo) / n_seg
-  seg <- if (width > 0) pmin(n_seg, floor((xs[pos] - lo) / width) + 1L) else rep(1L, sum(pos))
-  cnt <- tabulate(seg, n_seg)
+  xp <- xs[pos]; yp <- ys[pos]
+  # Segments exactly as CompensAID's .UpdateMatrixInfo and .GetSegment draw
+  # them, since its -1 rule was validated on them: the width is a quarter of
+  # (maximum - (cut + d)), where the maximum is taken over the positives'
+  # source AND receiver values (max() of its two-column matrix); boundaries are
+  # laid from the smallest positive, each at the largest event not beyond it;
+  # and each segment after the first includes the event at the previous
+  # segment's upper boundary, so a boundary event counts in both. With 50 as the
+  # merge minimum that one event decides merges: in one sample, CD16 -> CD8
+  # holds 34 + 17 events this way and 33 + 16 without it, and the SSI is -2.59
+  # rather than 0.96.
+  width <- (max(c(xp, yp)) - (cut_s + d)) / n_seg
+  x0 <- min(xp)
+  edge <- function(k) { v <- xp[xp <= x0 + k * width]; if (length(v)) max(v) else -Inf }
+  bnd <- vapply(seq_len(n_seg), edge, numeric(1))
+  lo_k <- c(x0, bnd[-n_seg]); hi_k <- bnd
+  cnt <- vapply(seq_len(n_seg), function(k) sum(xp >= lo_k[k] & xp <= hi_k[k]), numeric(1))
   # Merge from the top down until a group holds min_events; a remainder joins
-  # the last group formed. The first group formed contains the brightest
-  # segment, and its SSI is the one reported.
-  groups <- list(); buf <- 0L; cur <- integer(0)
+  # the last group formed (.MergeSegments). A merged group spans its segments'
+  # outer bounds. The first group formed holds the brightest segment and its
+  # SSI is the one reported.
+  groups <- list(); buf <- 0; cur <- integer(0)
   for (i in rev(seq_len(n_seg))) {
     buf <- buf + cnt[i]; cur <- c(cur, i)
-    if (buf >= min_events) { groups[[length(groups) + 1L]] <- cur; buf <- 0L; cur <- integer(0) }
+    if (buf >= min_events) { groups[[length(groups) + 1L]] <- cur; buf <- 0; cur <- integer(0) }
   }
   if (length(cur)) {
     if (length(groups)) groups[[length(groups)]] <- c(groups[[length(groups)]], cur)
     else groups <- list(cur)
   }
-  top <- seg %in% groups[[1]]
-  low <- seg %in% groups[[length(groups)]]
+  in_group <- function(g) xp >= min(lo_k[g]) & xp <= max(hi_k[g])
+  top <- in_group(groups[[1]])
+  low <- in_group(groups[[length(groups)]])
   sd_neg <- stats::sd(ys[neg])
   if (!is.finite(sd_neg) || sd_neg <= 0)
     return(list(ssi = NA_real_, ssi_first = NA_real_, n_pos_last = sum(top), n_neg = sum(neg)))
   m0 <- stats::median(ys[neg])
-  list(ssi = (stats::median(ys[pos][top]) - m0) / (2 * sd_neg),
-       ssi_first = (stats::median(ys[pos][low]) - m0) / (2 * sd_neg),
+  list(ssi = (stats::median(yp[top]) - m0) / (2 * sd_neg),
+       ssi_first = (stats::median(yp[low]) - m0) / (2 * sd_neg),
        n_pos_last = sum(top), n_neg = sum(neg))
 }
 
@@ -219,19 +234,22 @@ residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
                                      min_events = 50L) {
   if (is.null(tmat) || !ncol(tmat)) return(NULL)
   mk <- intersect(colnames(tmat), names(thr))
-  mk <- mk[is.finite(thr[mk])]
+  # Scatter is gated on by some configs but carries no fluorochrome to spill.
+  mk <- mk[is.finite(thr[mk]) & !grepl("^FSC|^SSC|^Time", mk, ignore.case = TRUE)]
   if (length(mk) < 2L) return(NULL)
   if (is.null(parent)) parent <- rep(TRUE, nrow(tmat))
   tm <- tmat[parent, mk, drop = FALSE]
   if (nrow(tm) < min_events * 2L) return(NULL)
   d <- ssi_band(tm)
+  # Per marker: one marker without an inverse (a logicle channel with no fitted
+  # parameters) must cost that marker's pairs only, not every pair's slope.
   lin <- NULL
   if (!is.null(inv)) {
-    lin <- tryCatch({
-      L <- tm
-      for (m in mk) L[, m] <- inv(tm[, m], m)
-      L
-    }, error = function(e) NULL)
+    lin <- tm
+    for (m in mk) {
+      v <- tryCatch(inv(tm[, m], m), error = function(e) NULL)
+      lin[, m] <- if (is.null(v) || length(v) != nrow(tm)) NA_real_ else v
+    }
   }
   rows <- list()
   for (src in mk) for (rec in setdiff(mk, src)) {
@@ -240,7 +258,8 @@ residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
     if (!is.null(lin)) {
       ts <- tryCatch(inv(thr[[src]], src), error = function(e) NA_real_)
       tr <- tryCatch(inv(thr[[rec]], rec), error = function(e) NA_real_)
-      if (is.finite(ts) && is.finite(tr))
+      if (is.finite(ts) && is.finite(tr) && !all(is.na(lin[, src])) &&
+          !all(is.na(lin[, rec])))
         rs <- residual_slope_pair(lin[, src], lin[, rec], ts, tr)
     }
     rows[[length(rows) + 1L]] <- data.frame(

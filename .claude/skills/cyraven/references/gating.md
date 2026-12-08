@@ -146,7 +146,10 @@ slope, so the cells express it). `median_ssi_first_segment` against
 `median_ssi` shows the same thing by eye: an offset is equal in both, an error
 grows. `median_residual_slope` is the error on the linear scale: -0.02 means 2%
 of the source too much was subtracted. The -1 rule was validated by CompensAID
-on a logicle scale.
+on a logicle scale. The segments are CompensAID's own; given its cuts and
+events the SSI matches CompensAID to 0.01. The screen reads CD45+ events only,
+so CompensAID run on whole files flags many more pairs (233 against 31 on
+three spectral files), nearly all from the events outside that gate.
 
 `fmo_agreement.csv` checks the cuts that did resolve: the distance between the
 derived cut and its FMO equivalent, in units of that cut's own uncertainty.

@@ -93,3 +93,20 @@ test_that("Huber regression ignores gross outliers", {
   expect_equal(b[2], 0.5, tolerance = 0.02)
   expect_true(is.finite(b[3]) && b[3] > 0)
 })
+
+test_that("a marker without an inverse costs only its own pairs", {
+  s <- spill_sim(-0.02)
+  tm <- cbind(s$tm, OTHER = s$tm[, "REC"])
+  thr <- c(s$thr, OTHER = s$thr[["REC"]])
+  inv <- function(y, m) if (m == "OTHER") stop("no parameters") else s$inv(y, m)
+  r <- cyRAVEN:::residual_spillover_pairs(tm, thr, inv = inv)
+  expect_true(is.finite(r$residual_slope[r$source == "SRC" & r$receiver == "REC"]))
+  expect_true(is.na(r$residual_slope[r$source == "SRC" & r$receiver == "OTHER"]))
+})
+
+test_that("scatter is not screened", {
+  s <- spill_sim(0)
+  tm <- cbind(s$tm, `SSC-A` = s$tm[, "SRC"])
+  r <- cyRAVEN:::residual_spillover_pairs(tm, c(s$thr, `SSC-A` = 1), inv = s$inv)
+  expect_false(any(c(r$source, r$receiver) == "SSC-A"))
+})
