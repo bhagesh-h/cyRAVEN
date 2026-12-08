@@ -110,6 +110,7 @@ Written on every run:
 | 1 | `gating_qc.png`, `recon_diagnostics.png` | a cut on the side of a peak instead of in the gap | adjust the gating |
 | 1a | `acquisition_qc.csv`, `.png`, `acquisition_qc_impact.csv` | clogs, bubbles, drift over time | compare `pct_delta_if_cleaned` with `u_pct_points`; `--drop-unstable-events` only if it is larger |
 | 1b | `spreading_receivers.csv`, `spreading_pairs.csv` | a marker with no minimum in most samples and high spreading received | a panel design problem: change the fluorochrome, not the gate |
+| 1c | `residual_spillover_pairs.csv` | `over-compensated`: median SSI below -1 and a slope among the source-positives | correct that pair's spillover value or reference control; the cut of the receiver moves with it |
 | 2 | `staining_qc.csv`, `lineage_staining.csv` | failed samples; a lineage marker with no positive cells in one sample (`suspect_failed_stain`) | a failed sample is excluded; a flagged lineage stain is only reported: check its gating page and leave the sample out if the stain failed |
 | 3 | `population_marker_heatmap.png` | a population not expressing what its definition requires (outlined) | the gate behind it is wrong |
 | 4 | `threshold_drift_stats.csv`, `.png` | a marker whose cuts differ between groups | differences in its populations are partly definitional |
@@ -189,6 +190,7 @@ Notes:
 | `fmo_agreement.csv` | derived cut against its FMO, in units of its uncertainty (`distance_in_u` empty where the control set the cut) |
 | `controls_refused.csv` | controls not used, and why |
 | `spreading_pairs.csv`, `spreading_receivers.csv` | spillover spreading per channel pair and per receiver; `trend_rho` screens for compensation errors |
+| `residual_spillover_pairs.csv`, `residual_spillover_samples.csv` | per ordered pair: CompensAID's Secondary Stain Index on the run's own cuts (`median_ssi` in the brightest segment, `median_ssi_first_segment` in the dimmest, samples below -1 and above 1), AutoSpectral's residual slope on the linear scale and its `coverage`, the slope among the source-positives and its z (`median_trend_z`), and the verdict (`over-compensated`, `possible under-compensation or co-expression`, `not identifiable: co-expression`, `lower` or `higher background without a trend`, `no residual`) |
 | `spillover_spreading_matrix.csv` | `--single-stains` |
 | `calibration.csv` | `--calibration-beads`: bead fit per channel |
 

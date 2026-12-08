@@ -50,6 +50,24 @@
   most populations; a group that shares no day is reported as not separable from
   acquisition date. A sensitivity analysis beside the main tests; not run on
   repeated measures. Listed in `statistical_methods.csv`.
+- **A residual spillover screen.** `residual_spillover_pairs.csv` checks the
+  compensation or unmixing for every ordered marker pair on up to eight
+  samples: CompensAID's Secondary Stain Index (Olsman et al. 2026) on the
+  run's own cuts, and AutoSpectral's residual slope on the linear scale with
+  its coverage, both reimplemented. SSI alone confuses a cell type's lower
+  background with over-compensation: on conventional whole blood with the files' own
+  matrix, CD19 -> CD56 and CD19 -> CD3 sit at SSI -1.8 and -1.3 equally in the
+  dimmest and brightest B cells. A pair is therefore flagged only with a slope
+  among the receiver-negative source-positives (|z| > 1.96). Checked by
+  scaling one CD4 -> CD19 spillover value (BV570 into BV605, 0.561): the
+  residual slope moved from -0.007 at the files' value to -0.046, -0.085 and
+  -0.163 at +5, +10 and +20%, and to +0.032, +0.070 and +0.148 at -5, -10 and
+  -20%; the pair was flagged over-compensated from +10%. Under-compensation of
+  the same size is caught by the slope but stays inside SSI +1 until -20%.
+  With the files' own matrix three pairs remain flagged with a trend (HLA-DR ->
+  CD56, HLA-DR -> CD3, CD14 -> CD56); whether those are matrix errors or
+  brightness differences between HLA-DR+ cell types is not decided by the data.
+  Diagnostic only, under the same switch as the spreading report.
 - **The suggested `--ignore-channels` pattern now matches Sony's
   autofluorescence channels.** On the ID7000 the bracket is only in `$PnN`
   (`[AF color 2]-A`); the resolved name is `$PnS`, `AF color 2 - Area`. The

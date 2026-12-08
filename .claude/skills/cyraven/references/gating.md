@@ -131,6 +131,23 @@ population without moving it, which fills in the valley a threshold would sit in
 A marker that both falls back in most samples and receives substantial spreading
 is reported as a panel design problem, and no gating strategy recovers it.
 
+`residual_spillover_pairs.csv` checks the compensation or unmixing itself. A
+wrong spillover value leaves the receiver's median moving with the source, and
+the receiver's cut moves with it. `median_ssi` is CompensAID's Secondary Stain
+Index on this run's cuts. A compensation error grows with source intensity, so
+a flag also needs a slope among the receiver-negative source-positives
+(`median_trend_z` beyond +/-1.96). Below -1 with that trend the pair is
+`over-compensated`; below -1 without it, the source-positives are a cell type
+with a lower background in that channel (`lower background without a trend`),
+and the spillover value is not the cause. Above 1 with a trend it is `possible
+under-compensation or co-expression`, and `not identifiable` when
+`median_coverage` is below 0.10 (the receiver signal does not leave with the
+slope, so the cells express it). `median_ssi_first_segment` against
+`median_ssi` shows the same thing by eye: an offset is equal in both, an error
+grows. `median_residual_slope` is the error on the linear scale: -0.02 means 2%
+of the source too much was subtracted. The -1 rule was validated by CompensAID
+on a logicle scale.
+
 `fmo_agreement.csv` checks the cuts that did resolve: the distance between the
 derived cut and its FMO equivalent, in units of that cut's own uncertainty.
 Within about one they agree; beyond about three, a cut above the FMO is
