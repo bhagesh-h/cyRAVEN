@@ -305,6 +305,38 @@ kw_value <- function(kw, i, suffix) {
 # between files, which is the failure worth catching before a run rather than
 # during one.
 
+#' Is a channel an extracted autofluorescence or unmixing channel
+#'
+#' Spectral unmixing writes extracted autofluorescence back as extra channels,
+#' named `[AF color 2]` on the Sony ID7000 or `AF` elsewhere. Alexa Fluor
+#' stains share the prefix: `AF488-A` and `AF700-A` are Alexa Fluor 488 and 700,
+#' real stains. So `AF` counts only as a whole word (followed by a space,
+#' `_`, `-` or the end), never when a wavelength follows it. A looser `^AF`
+#' would offer to drop two real markers without an error.
+#'
+#' @param x Character vector of channel or marker names.
+#' @return Logical vector the length of `x`.
+#' @keywords internal
+is_autofluorescence_channel <- function(x) {
+  grepl("^\\[?AF([ _-]|\\]|$)|autofluor|unmix", x, ignore.case = TRUE)
+}
+
+#' The --ignore-channels patterns that drop these autofluorescence channels
+#'
+#' Sony writes `$PnN` `[AF color 2]-A` with `$PnS` `AF color 2 - Area`, and the
+#' resolved name is the `$PnS` one, without the bracket. A suggested
+#' `[AF color*` therefore matched nothing on ID7000 files. `*AF color*`
+#' matches both spellings; any other autofluorescence channel is named exactly.
+#'
+#' @param af Character vector of channel names, already judged autofluorescence.
+#' @return Character vector of patterns, empty when `af` is.
+#' @keywords internal
+af_ignore_patterns <- function(af) {
+  if (!length(af)) return(character(0))
+  sony <- grepl("AF color", af, ignore.case = TRUE)
+  unique(c(if (any(sony)) "*AF color*", af[!sony]))
+}
+
 #' List the acquisition parameters and the names the run resolves them to
 #'
 #' One row per parameter: index, the detector name (`$PnN`), the description
@@ -441,8 +473,7 @@ list_channels <- function(fcs) {
       .varies <- names(.n_with)[.n_with < length(others)]
       # 1. Spectral unmixing writes extracted autofluorescence back as extra
       #    channels, and how many appear varies per acquisition. Not stains.
-      .af <- grep("^\\[?AF([ _-]|$)|autofluor|unmix", .varies,
-                  ignore.case = TRUE, value = TRUE)
+      .af <- .varies[is_autofluorescence_channel(.varies)]
       # 2. A real marker stained in only a minority of files. Legitimate, but it
       #    still splits the cohort, so the choice has to be made deliberately.
       .minority <- setdiff(.varies[.n_with[.varies] < length(others) / 2], .af)
@@ -455,7 +486,7 @@ list_channels <- function(fcs) {
         for (s in .minority)
           log_msg("  '", s, "' is present in only ", .n_with[[s]], " of ",
                   length(others), " file(s)")
-        .pat <- c(if (length(.af)) "[AF color*", .minority)
+        .pat <- c(af_ignore_patterns(.af), .minority)
         log_msg("  Dropping them merges the cohort into one panel:")
         log_msg("    --ignore-channels '", paste(.pat, collapse = ","), "'")
         log_msg("  Quote it, or the shell expands [ and * itself. Dropped ",

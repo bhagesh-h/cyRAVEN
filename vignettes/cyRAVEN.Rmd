@@ -79,7 +79,7 @@ docker run --rm -v "$PWD/data:/data:ro" \
 | Files in subfolders | `--recursive` |
 | Only some files | `--pattern 'd7.*[.]fcs$'` (regex on the file name), or `--files a.fcs,b.fcs` |
 | Drop files | `--exclude 'unstained'`. The default drops paths containing `compensation`, `single stain` or `comp control`; `--exclude ''` keeps everything |
-| Autofluorescence channels from unmixing split one cohort into panels | `--ignore-channels '[AF color*'` (whole names, case-insensitive, `*` is a glob) |
+| Autofluorescence channels from unmixing split one cohort into panels | `--ignore-channels '*AF color*'` (whole names, case-insensitive, `*` is a glob; the leading `*` also covers the bracketed `[AF color 2]` spelling) |
 | A marker stained in only some files | `--panel-optional-markers CD16,LAG-3`: one panel; populations needing it are UNAVAILABLE where it is absent |
 | Large files | `--max-events-per-file 300000`: events sampled evenly through the acquisition |
 

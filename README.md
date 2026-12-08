@@ -189,7 +189,7 @@ change the config or the command and run again.
 | Wrong viability channel | `--viability-marker "Zombie NIR"` |
 | Live-cell dye (calcein), bright on living cells | `--viability-dead-side lower` |
 | Few CD45+ cells by design, so samples fail staining QC | `--min-cd45-pct 2` (default 5) |
-| Extra channels split one cohort into panels | `--ignore-channels '[AF color*'` |
+| Extra channels split one cohort into panels | `--ignore-channels '*AF color*'` |
 | A marker stained in only some files | `--panel-optional-markers CD16` |
 
 ```yaml

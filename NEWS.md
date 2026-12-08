@@ -13,6 +13,17 @@
   Advanced, Gallery, Limitations and the flow cytometry terms page keep the
   facts, commands and tables. About 52,000 words became 16,000.
 
+## Batch, longitudinal and QC checks
+
+- **The suggested `--ignore-channels` pattern now matches Sony's
+  autofluorescence channels.** On the ID7000 the bracket is only in `$PnN`
+  (`[AF color 2]-A`); the resolved name is `$PnS`, `AF color 2 - Area`. The
+  log, README and vignette suggested `'[AF color*'`, which matched neither
+  ID7000 AF channel. They now suggest `'*AF color*'`, which matches both
+  spellings. The autofluorescence test is a named function with tests pinning
+  that `AF488-A` and `AF700-A` (Alexa Fluor stains) are never
+  taken for autofluorescence.
+
 ## Fixes from the scientific audit
 
 - **Gate uncertainty describes the gated parent, not 20,000 events.** Bootstrap
