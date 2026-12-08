@@ -379,6 +379,7 @@ number are opt-in. That rule is deliberate and worth preserving in any change.
 --no-uncertainty           # skip the gate uncertainty analysis
 --no-acquisition-qc        # skip the acquisition stability check
 --no-spreading             # skip the spillover spreading report
+--reference-spectra dir/   # library spectra for panel_spectral_complexity.csv
 --no-miflowcyt             # skip the ISAC-structured report
 --no-report                # skip report.html
 --no-session               # skip session_state.RData; often most of the runtime

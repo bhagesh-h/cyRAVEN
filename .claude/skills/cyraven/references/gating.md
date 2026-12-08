@@ -131,6 +131,16 @@ population without moving it, which fills in the valley a threshold would sit in
 A marker that both falls back in most samples and receives substantial spreading
 is reported as a panel design problem, and no gating strategy recovers it.
 
+`panel_spectral_complexity.csv` is the prediction before any cell is looked at:
+each fluorochrome's library spectrum for the files' `$CYT` (AutoSpectral's
+library, read from `--reference-spectra` or an installed AutoSpectral, never
+shipped), and per pair the cosine similarity and the hotspot, which is high when
+two fluorochromes cannot be told apart after unmixing. `complexity_index` is the
+condition number of the panel's spectra. It ranks pairs; it does not measure
+this experiment. On one 26-colour panel the library hotspot and the observed
+`median_spreading` agreed only weakly (Spearman 0.11 over 304 pairs), so read
+`spreading_pairs.csv` for what the cells did.
+
 `residual_spillover_pairs.csv` checks the compensation or unmixing itself. A
 wrong spillover value leaves the receiver's median moving with the source, and
 the receiver's cut moves with it. `median_ssi` is CompensAID's Secondary Stain

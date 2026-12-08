@@ -87,6 +87,21 @@
   inverse now loses only its own residual slopes (one scatter channel gated
   in `config_cohorts.yaml` had emptied every slope), and scatter
   channels are no longer screened.
+- **Expected spreading from the panel's reference spectra.**
+  `panel_spectral_complexity.csv` maps each marker's channel to a fluorochrome
+  and takes its spectrum from AutoSpectral's library for the files' `$CYT`. It
+  gives AutoSpectral's cosine similarity and hotspot per pair, and the panel's
+  complexity index (the spectra's condition number). The library is read at
+  run time from `--reference-spectra` or an installed AutoSpectral and is not
+  shipped, since it is AGPL. On a 26-colour ID7000 panel the values equal
+  AutoSpectral 1.9.0's own functions exactly, run in a container. 20 of 26
+  fluorochromes have an ID7000 spectrum and the complexity index is 4.34. The
+  six without one are listed in `panel_unmatched_fluorochromes.csv`; they are
+  vendor-specific dyes and tandems absent from the library.
+  `spreading_pairs.csv` gains `expected_hotspot`. On that panel's files it
+  agreed only weakly with the spreading the cells showed (Spearman 0.11 over
+  304 pairs, p 0.053), so it ranks panel designs and does not stand in for the
+  measurement.
 - **A mixed-effects abundance model for repeated measures (`--mixed-model`).**
   The paired tests drop donors with missing visits: on a longitudinal sheet the
   Friedman omnibus used about half the patients. `mixed_abundance_stats.csv` fits

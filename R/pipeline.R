@@ -2208,6 +2208,55 @@ run_cyraven_impl <- function(opt) {
                    "negative population; no spreading matrix written")
   }
 
+  # ---- expected spreading from the panel's reference spectra ----------------
+  # What the fluorochromes predict, before any cell is looked at; joined to the
+  # observed spreading below. Library spectra are read, never shipped. See
+  # panel-spectral.R.
+  .psc <- list()
+  if (!isTRUE(opt$no_spreading) && length(reads)) {
+    tryCatch({
+      .ref_cache <- list()
+      for (.pn in unique(unlist(fpr$assignment))) {
+        .s1 <- names(fpr$assignment)[vapply(fpr$assignment, identical, logical(1), .pn)]
+        .s1 <- .s1[.s1 %in% names(reads)][1]
+        if (is.na(.s1)) next
+        .rd <- reads[[.s1]]
+        .cyt <- .rd$keywords[["$CYT"]] %||% NA_character_
+        .key <- paste(opt$reference_spectra %||% "", .cyt)
+        .ref <- .ref_cache[[.key]] %||% read_reference_spectra(opt$reference_spectra, .cyt)
+        .ref_cache[[.key]] <- .ref
+        .mc <- .rd$marker_cols
+        .r <- panel_spectral_complexity(.rd$channel_names[unname(.mc)], names(.mc),
+                                        .rd$descs[unname(.mc)], .ref)
+        if (!is.null(.r$reason)) {
+          log_msg("  ", .pn, ": expected spreading not computed: ", .r$reason)
+          next
+        }
+        .r$pairs$panel <- .pn; .r$unmatched$panel <- rep(.pn, nrow(.r$unmatched))
+        .psc[[.pn]] <- .r
+        log_msg(.pn, ": expected spreading from the ", .r$instrument, " library spectra of ",
+                .r$n_matched, " fluorochrome(s); complexity index ", .r$condition_number,
+                if (nrow(.r$unmatched)) paste0("; no library spectrum for ",
+                  paste(.r$unmatched$candidate, collapse = ", ")) else "")
+      }
+      if (length(.psc)) {
+        .pp <- do.call(rbind, lapply(.psc, function(x) {
+          x$pairs$complexity_index <- x$condition_number
+          x$pairs$instrument <- x$instrument
+          x$pairs }))
+        .pp$basis <- "expected, from library spectra"
+        write.csv(.pp, file.path(opt$outdir, "panel_spectral_complexity.csv"), row.names = FALSE)
+        .um <- do.call(rbind, lapply(.psc, `[[`, "unmatched"))
+        if (!is.null(.um) && nrow(.um))
+          write.csv(.um, file.path(opt$outdir, "panel_unmatched_fluorochromes.csv"),
+                    row.names = FALSE)
+        log_msg("wrote panel_spectral_complexity.csv (", nrow(.pp), " fluorochrome pair(s))")
+      }
+    }, error = function(e)
+      log_msg("  WARNING expected spreading failed: ", conditionMessage(e),
+              ", every other output is unaffected"))
+  }
+
   # ---- spillover spreading ---------------------------------------------------
   # Diagnostic only, and the explanation for a class of quantile_fallback this
   # package could otherwise only report without a cause.
@@ -2223,6 +2272,25 @@ run_cyraven_impl <- function(opt) {
                               ", every other output is unaffected")
                       NULL
                     })
+    if (!is.null(.sp) && length(.psc)) {
+      # The library's prediction beside what the cells showed, per pair.
+      .hot <- do.call(rbind, lapply(.psc, function(x) rbind(
+        data.frame(panel = x$pairs$panel, a = x$pairs$marker_a, b = x$pairs$marker_b,
+                   h = x$pairs$hotspot),
+        data.frame(panel = x$pairs$panel, a = x$pairs$marker_b, b = x$pairs$marker_a,
+                   h = x$pairs$hotspot))))
+      .sp$pairs$expected_hotspot <- .hot$h[match(
+        paste(.sp$pairs$panel, .sp$pairs$source, .sp$pairs$receiver, sep = "\r"),
+        paste(.hot$panel, .hot$a, .hot$b, sep = "\r"))]
+      .ok <- is.finite(.sp$pairs$expected_hotspot) & is.finite(.sp$pairs$median_spreading)
+      if (sum(.ok) >= 10L) {
+        .rho <- suppressWarnings(stats::cor.test(.sp$pairs$expected_hotspot[.ok],
+                  .sp$pairs$median_spreading[.ok], method = "spearman", exact = FALSE))
+        log_msg("  expected (library hotspot) against observed spreading: Spearman rho ",
+                round(unname(.rho$estimate), 2), " over ", sum(.ok), " ordered pair(s), p ",
+                signif(.rho$p.value, 2))
+      }
+    }
     if (!is.null(.sp)) {
       write.csv(.sp$pairs, file.path(opt$outdir, "spreading_pairs.csv"),
                 row.names = FALSE)

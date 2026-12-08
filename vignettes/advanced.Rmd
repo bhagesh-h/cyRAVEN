@@ -189,7 +189,8 @@ Notes:
 | `peacoqc_summary.csv` | `--peacoqc`: events removed per file and per check |
 | `fmo_agreement.csv` | derived cut against its FMO, in units of its uncertainty (`distance_in_u` empty where the control set the cut) |
 | `controls_refused.csv` | controls not used, and why |
-| `spreading_pairs.csv`, `spreading_receivers.csv` | spillover spreading per channel pair and per receiver; `trend_rho` screens for compensation errors |
+| `spreading_pairs.csv`, `spreading_receivers.csv` | spillover spreading per channel pair and per receiver; `trend_rho` screens for compensation errors; `expected_hotspot` is the library spectra's prediction for the pair |
+| `panel_spectral_complexity.csv`, `panel_unmatched_fluorochromes.csv` | from the instrument's reference spectra (AutoSpectral's library, read at run time): per fluorochrome pair the cosine similarity and hotspot, the panel's `complexity_index`, and the channels with no library spectrum |
 | `residual_spillover_pairs.csv`, `residual_spillover_samples.csv` | per ordered pair: CompensAID's Secondary Stain Index on the run's own cuts (`median_ssi` in the brightest segment, `median_ssi_first_segment` in the dimmest, samples below -1 and above 1), AutoSpectral's residual slope on the linear scale and its `coverage`, the slope among the source-positives and its z (`median_trend_z`), and the verdict (`over-compensated`, `possible under-compensation or co-expression`, `not identifiable: co-expression`, `lower` or `higher background without a trend`, `no residual`) |
 | `spillover_spreading_matrix.csv` | `--single-stains` |
 | `calibration.csv` | `--calibration-beads`: bead fit per channel |
