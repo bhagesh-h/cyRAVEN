@@ -3920,6 +3920,46 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- shared-day sensitivity test -----------------------------------------
+  # Each group against the reference on the acquisition days holding both. A
+  # sensitivity analysis beside the main tests; not run on repeated measures,
+  # where samples within a day are not independent. See
+  # shared-day-sensitivity.R.
+  if (!is.null(.acq_dates) && grouped && !is.null(opt$reference_group) &&
+      !is.null(freq)) {
+    .ext_ok("shared-day sensitivity", {
+      .repeated <- !is.null(opt$paired_column) || identical(gcol, "timepoint")
+      .day <- parse_fcs_date(.acq_dates)
+      .day <- setNames(ifelse(is.na(.day), .acq_dates, format(.day, "%Y-%m-%d")),
+                       names(.acq_dates))
+      if (.repeated) {
+        log_msg("  shared-day sensitivity not run: repeated measures (--paired-column ",
+                "or a timepoint group), where samples within a day are not independent")
+      } else if (length(unique(stats::na.omit(.day[names(group_of)]))) > 1L) {
+        sds <- stats_shared_day_sensitivity(freq, .day, group_of, opt$reference_group,
+                                            seed = opt$seed %||% 42L)
+        if (!is.null(sds)) {
+          write.csv(sds, file.path(opt$outdir, "shared_day_sensitivity.csv"),
+                    row.names = FALSE)
+          .ns <- unique(sds$comparison[sds$n_days == 0L])
+          log_msg("wrote shared_day_sensitivity.csv (", length(unique(sds$comparison)),
+                  " comparison(s); a sensitivity analysis on same-day samples only)")
+          for (.c in .ns)
+            log_msg("  NOTE ", .c, ": not separable from acquisition date, no shared day")
+          for (.c in setdiff(unique(sds$comparison), .ns)) {
+            .r <- sds[sds$comparison == .c, , drop = FALSE]
+            log_msg("  ", .c, ": ", .r$n_days[1], " shared day(s), ",
+                    max(.r$n_group), " + ", max(.r$n_reference), " samples of ",
+                    max(.r$n_group_all), " + ", max(.r$n_reference_all),
+                    "; ", sum(.r$p_adj < 0.05, na.rm = TRUE), " of ", nrow(.r),
+                    " population(s) at BH p < 0.05 within days; smallest attainable p ",
+                    signif(min(.r$min_attainable_p, na.rm = TRUE), 3))
+          }
+        }
+      }
+    })
+  }
+
   # ---- batch-effect diagnostic ---------------------------------------------
   if (!is.null(.cells_all) && TRUE) {
     .ext_ok("batch diagnostic", {
@@ -4353,7 +4393,8 @@ run_cyraven_impl <- function(opt) {
                  batch = .wrote("^batch_mixing_stats\\.csv$"),
                  confounding = .wrote("^confounding_diagnostics\\.csv$"),
                  rank_ancova = .wrote("^covariate_adjusted_stats\\.csv$"),
-                 edger = .wrote("^edger_abundance_stats\\.csv$")))
+                 edger = .wrote("^edger_abundance_stats\\.csv$"),
+                 shared_day = .wrote("^shared_day_sensitivity\\.csv$")))
     write.csv(smt, file.path(opt$outdir, "statistical_methods.csv"),
               row.names = FALSE)
     log_msg("wrote statistical_methods.csv (", nrow(smt),

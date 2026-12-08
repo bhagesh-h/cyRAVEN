@@ -522,6 +522,17 @@ are the reference samples, open points everyone else.
 the reference dates: the trend cannot be
 carried over to them.
 
+**`shared_day_sensitivity.csv`**: each group against the reference on the
+acquisition days that hold both, by the van Elteren test (ranks within day,
+p by permuting labels within days). Compare `diff_shared_days` with
+`diff_all_samples`: a difference that shrinks within days was partly the day.
+`n_group` and `n_reference` are the samples left of `n_group_all` and
+`n_reference_all`. Read `min_attainable_p` before `p_shared_days`: with three
+days of one control each it is 0.125, and no result can reach 0.05. A row with
+`n_days` 0 says the comparison is not separable from acquisition date. Not run
+on repeated measures. A sensitivity analysis beside the main tests, never a
+replacement.
+
 **`batch_mixing_stats.csv`**, **`batch_group_confounding.csv`**: from
 `--batch-column`, or from the FCS `$DATE` when none is given. `batch_column`
 names which.
