@@ -68,6 +68,22 @@
   CD56, HLA-DR -> CD3, CD14 -> CD56); whether those are matrix errors or
   brightness differences between HLA-DR+ cell types is not decided by the data.
   Diagnostic only, under the same switch as the spreading report.
+- **A mixed-effects abundance model for repeated measures (`--mixed-model`).**
+  The paired tests drop donors with missing visits: on a longitudinal sheet the
+  Friedman omnibus used about half the patients. `mixed_abundance_stats.csv` fits
+  diffcyt's binomial GLMM form (Weber et al. 2019) per population with lme4:
+  exclusive-label counts out of CD45+, random intercepts per donor and per
+  sample, optionally acquisition day (`--mixed-random acquisition_date`), and
+  tests the visit, a between-donor group and their interaction. Every sample
+  enters. The chi-squared likelihood-ratio p was measured on a longitudinal layout
+  first (incomplete donors, few samples per day; 1000 null data sets per setting): it
+  rejected 7-11% at 0.05 for the visit and up to 18% for the interaction with
+  day. The p is therefore a parametric bootstrap (`--mixed-bootstrap`, default
+  199), which rejected 2-5% on 250 null data sets of the same layout. Where
+  day and the per-sample intercept cannot be told apart (about one sample per
+  day) and the fit sets the per-sample variance to zero, day is dropped and
+  the population refitted; on a real subset that variance collapse had
+  shrunk a standard error from 0.23 to 0.033. lme4 is a suggested package.
 - **The suggested `--ignore-channels` pattern now matches Sony's
   autofluorescence channels.** On the ID7000 the bracket is only in `$PnN`
   (`[AF color 2]-A`); the resolved name is `$PnS`, `AF color 2 - Area`. The

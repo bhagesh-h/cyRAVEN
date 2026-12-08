@@ -178,6 +178,7 @@ report_table_note <- function(file) {
     "functional_markers_stats.csv" = "Between-group tests on functional marker positivity.",
     "population_ratios_stats.csv" = "Between-group tests on the declared population ratios.",
     "paired_comparison_stats.csv" = "Paired test per population for a repeated-measures design, using only the units present in both conditions.",
+    "mixed_abundance_stats.csv" = "Binomial mixed model per population for repeated measures (--mixed-model): every sample, a random intercept per donor and per sample, the visit, a between-donor group and their interaction tested by likelihood ratio.",
     "covariate_adjusted_stats.csv" = "Rank ANCOVA: the group difference after adjusting for the named covariates.",
     "subcluster_marker_shifts.csv" = "Marker shifts between compartments on pooled events. Descriptive, with effect sizes and no p-values.",
     "design_feasibility.csv" = "Which group comparisons this design can support and why the rest cannot. Read before any p-value.",
@@ -1701,10 +1702,11 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
                  "population_ratios.csv", "population_ratios_stats.csv",
                  "absolute_counts.csv", "absolute_counts_stats.csv",
                  "absolute_counts_raw.csv",
-                 # These two were reaching the catch-all, whose whole purpose is
-                 # to be empty. A paired test and a covariate-adjusted test are
+                 # These were reaching the catch-all, whose whole purpose is
+                 # to be empty. Paired, mixed-model and covariate-adjusted tests are
                  # between-group results and belong beside the others.
-                 "paired_comparison_stats.csv", "covariate_adjusted_stats.csv",
+                 "paired_comparison_stats.csv", "mixed_abundance_stats.csv",
+                 "covariate_adjusted_stats.csv",
                  "subcluster_marker_shifts.csv",
                  "normality_tests.csv", "parametric_tests.csv",
                  "posthoc_tests.csv", "statistical_methods.csv")),

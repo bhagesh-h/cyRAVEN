@@ -3999,6 +3999,91 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- mixed-effects abundance model for repeated measures, opt-in ---------
+  # Every sample, incomplete donors included; beside the paired tests, never
+  # instead of them. See stats-mixed-abundance.R.
+  if (isTRUE(opt$mixed_model)) {
+    .ext_ok("mixed-effects abundance model", {
+      .mcol <- function(cn) {
+        if (is.null(cn)) return(NULL)
+        if (!is.null(smap) && cn %in% names(smap) && "sample_id" %in% names(smap))
+          return(setNames(as.character(smap[[cn]]), smap$sample_id))
+        if (!is.null(patients) && cn %in% names(patients) && !is.null(smap) &&
+            all(c("sample_id", "patient_id") %in% names(smap))) {
+          r <- match(norm_id(smap$patient_id), norm_id(patients$patient_id))
+          return(setNames(as.character(patients[[cn]][r]), smap$sample_id))
+        }
+        NULL
+      }
+      .donor <- .mcol(opt$paired_column)
+      .time <- .mcol(opt$condition_column)
+      if (is.null(pops) || is.null(.donor) || is.null(.time)) {
+        log_msg("  NOTE --mixed-model needs --paired-column (the donor) and ",
+                "--condition-column (the visit), both found in the sample map or ",
+                "patient table; not run")
+      } else if (!requireNamespace("lme4", quietly = TRUE)) {
+        log_msg("  NOTE --mixed-model needs the package lme4, which is not installed; not run")
+      } else {
+        # A between-donor group only when it is constant within every donor and
+        # is not the visit itself.
+        .grp <- NULL
+        if (!is.null(group_of) && !identical(gcol, opt$condition_column)) {
+          .g <- group_of[intersect(names(group_of), names(.donor))]
+          .per <- tapply(.g, .donor[names(.g)], function(v) length(unique(stats::na.omit(v))))
+          if (length(unique(stats::na.omit(.g))) >= 2L && all(.per <= 1L)) .grp <- .g
+          else if (length(unique(stats::na.omit(.g))) >= 2L)
+            log_msg("  NOTE --mixed-model: '", gcol, "' varies within a donor, so it is ",
+                    "not fitted as a between-donor group")
+        }
+        .day <- NULL
+        if (!is.null(opt$mixed_random)) {
+          if (identical(opt$mixed_random, "acquisition_date")) {
+            if (!is.null(.acq_dates)) {
+              .d <- parse_fcs_date(.acq_dates)
+              .day <- setNames(ifelse(is.na(.d), .acq_dates, format(.d, "%Y-%m-%d")),
+                               names(.acq_dates))
+            }
+          } else .day <- .mcol(opt$mixed_random)
+          if (is.null(.day))
+            log_msg("  NOTE --mixed-random '", opt$mixed_random, "' not found; ",
+                    "fitted with the donor intercept only")
+        }
+        .cnt <- exclusive_label_frequencies(pops, gates, verdicts, fpr$assignment)
+        .panels <- unique(stats::na.omit(.cnt$panel %||% NA_character_))
+        .res <- list()
+        for (.pn in if (length(.panels)) .panels else NA_character_) {
+          .c <- if (is.na(.pn)) .cnt else .cnt[.cnt$panel == .pn, , drop = FALSE]
+          .r <- stats_mixed_abundance(.c, .donor, .time, group_of = .grp, day_of = .day,
+                                      reference_time = opt$reference_group,
+                                      reference_group = opt$reference_group,
+                                      n_boot = opt$mixed_bootstrap %||% 199L,
+                                      seed = opt$seed %||% 42L)
+          if (!is.null(.r)) { .r$panel <- .pn; .res[[length(.res) + 1L]] <- .r }
+        }
+        if (length(.res)) {
+          .mm <- do.call(rbind, .res)
+          write.csv(.mm, file.path(opt$outdir, "mixed_abundance_stats.csv"), row.names = FALSE)
+          .tt <- .mm[.mm$row == "term", , drop = FALSE]
+          log_msg("wrote mixed_abundance_stats.csv (", length(unique(.mm$population)),
+                  " population(s), ", max(.mm$n_samples), " samples from ",
+                  max(.mm$n_donors), " donors; random: ", paste(names(table(.mm$random[!duplicated(.mm$population)])),
+                  table(.mm$random[!duplicated(.mm$population)]), sep = " x", collapse = ", "),
+                  "; p from ",
+                  if ((opt$mixed_bootstrap %||% 199L) > 0L)
+                    paste(opt$mixed_bootstrap %||% 199L, "parametric-bootstrap draws")
+                  else "the chi-squared reference, anti-conservative at this size",
+                  "; ",
+                  paste0(tapply(.tt$p_adj < 0.05, .tt$term, sum, na.rm = TRUE), " at BH p < 0.05 for ",
+                         names(tapply(.tt$p_adj, .tt$term, length)), collapse = ", "),
+                  "; ", sum(.mm$singular[!duplicated(.mm$population)]),
+                  " singular fit(s))")
+        } else {
+          log_msg("  NOTE --mixed-model: no population had enough samples with cells to fit")
+        }
+      }
+    })
+  }
+
   # ---- batch-effect diagnostic ---------------------------------------------
   if (!is.null(.cells_all) && TRUE) {
     .ext_ok("batch diagnostic", {
@@ -4433,7 +4518,8 @@ run_cyraven_impl <- function(opt) {
                  confounding = .wrote("^confounding_diagnostics\\.csv$"),
                  rank_ancova = .wrote("^covariate_adjusted_stats\\.csv$"),
                  edger = .wrote("^edger_abundance_stats\\.csv$"),
-                 shared_day = .wrote("^shared_day_sensitivity\\.csv$")))
+                 shared_day = .wrote("^shared_day_sensitivity\\.csv$"),
+                 mixed = .wrote("^mixed_abundance_stats\\.csv$")))
     write.csv(smt, file.path(opt$outdir, "statistical_methods.csv"),
               row.names = FALSE)
     log_msg("wrote statistical_methods.csv (", nrow(smt),

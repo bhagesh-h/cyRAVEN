@@ -235,6 +235,7 @@ tables give each cell one label.
 | `compositional_clr_stats.csv`, `compositional_concordance.csv` | centred log-ratio tests and their agreement with the percentage tests |
 | `edger_abundance_stats.csv` | `--edger` |
 | `paired_comparison_stats.csv`, `population_trajectories.png` | `--paired-column` with `--condition-column` |
+| `mixed_abundance_stats.csv` | `--mixed-model`: binomial GLMM per population, every sample, donor (and `--mixed-random`) as random intercepts; one row per coefficient (logit scale, 95% Wald interval) and per tested term (likelihood ratio, `p_bootstrap` with `--mixed-bootstrap`, BH per term), with `singular` and the fit's warnings |
 | `covariate_adjusted_stats.csv` | `--rank-ancova`, labelled `EXPLORATORY`, or `NOT FITTED` with the reason |
 | `parametric_tests.csv`, `posthoc_tests.csv` | Welch/Student t or Welch/one-way ANOVA on the logit, with assumption checks and `recommended`; Games-Howell, Tukey, Dunn |
 | `subcluster_marker_shifts.csv` | pooled-event marker shifts, effect sizes only |
@@ -386,10 +387,12 @@ Details:
   observations, and are not written below six.
 - **Underpowered.** Clinical tests on fewer than ten samples are marked
   `underpowered`; a null result there says little.
-- **Not implemented.** Mixed models (diffcyt's GLMM for abundance, CytoGLMM for
-  marker expression), repeated-measures correlation
-  (`rmcorr`) and beta regression. They need more donors per group; the paired
-  flags cover two timepoints.
+- **Mixed model, opt-in.** `--mixed-model` fits diffcyt's binomial GLMM form
+  for abundance over visits, with every sample and a parametric-bootstrap p;
+  see `mixed_abundance_stats.csv`. On a 13-donor null simulation the
+  chi-squared p rejected 7-18% at 0.05 and the bootstrap 2-5%.
+- **Not implemented.** CytoGLMM for marker expression, repeated-measures
+  correlation (`rmcorr`) and beta regression.
 
 Sources: Weber and others (2019, *Commun Biol* 2:183) for one value per sample;
 Warton and Hui (2011, *Ecology* 92:3) and Seiffert and others (2024, *Front Mol
