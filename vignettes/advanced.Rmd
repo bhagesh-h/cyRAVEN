@@ -120,7 +120,7 @@ Written on every run:
 | 8 | `cluster_gate_proposals.csv` (`--explain-clusters`) | held-out against resubstitution metrics | a large gap is overfitting |
 | 9 | `confounding_diagnostics.csv` | `confounder_risk` | a covariate that differs between groups and tracks the outcome within them |
 | 9a | `clinical_variables_correlation.png` | correlated clinical variables | they are one question, counted twice |
-| 10 | `batch_group_confounding.csv`, `batch_mixing_stats.csv`, `marker_batch_drift.csv` | Cramér's *V*; iLISI against its null; `emd_over_mad` and `worst_pair` | high *V*: batch and group cannot be separated |
+| 10 | `acquisition_design_checks.csv`, `batch_group_confounding.csv`, `batch_mixing_stats.csv`, `marker_batch_drift.csv` | `shared_dates` of 0; Cramér's *V*; iLISI against its null; `emd_over_mad` and `worst_pair` | no shared day, or high *V*: batch and group cannot be separated |
 | 11 | `specification_conformance.csv` (`--baseline`) | `fail` or `not comparable` | do not pool with the baseline run until checked |
 | 12 | `run_manifest.txt`, `miflowcyt.md` | the record of the run | complete the `TO BE COMPLETED` sections of `miflowcyt.md` |
 
@@ -269,7 +269,9 @@ tables give each cell one label.
 | `threshold_drift_stats.csv`, `.png` | cuts against group |
 | `threshold_batch_drift.csv` | cuts against batch |
 | `confounding_diagnostics.csv` | covariate imbalance, outcome association (partial Spearman, group fixed), `confounder_risk` |
-| `batch_mixing_stats.csv`, `batch_diagnostic.png` | iLISI against a permutation null |
+| `acquisition_design.csv` | one row per `$DATE`: samples, controls, per-group and per-timepoint counts, declared batch levels |
+| `acquisition_design_checks.csv` | groups sharing no date with the reference; a group acquired wholly outside the reference group's dates; a declared batch level spanning several dates; days from samples to the nearest control acquisition |
+| `batch_mixing_stats.csv`, `batch_diagnostic.png` | iLISI against a permutation null; a second row for `acquisition_date` when the declared batch spans several dates |
 | `batch_group_confounding.csv` | Cramér's *V* with group and timepoint, correction verdict |
 | `marker_batch_drift.csv` | Earth Mover's distance per marker between batches, `emd_max`, `emd_over_mad`, `worst_pair` |
 | `populations_by_batch.png` | each population's abundance per batch |

@@ -190,7 +190,9 @@ report_table_note <- function(file) {
     # ---- diagnostics ----
     "threshold_drift_stats.csv" = "Whether the thresholds themselves separate by group, which would make an abundance difference definitional rather than biological.",
     "confounding_diagnostics.csv" = "Per covariate and population: whether the covariate differs between groups, whether it tracks the population within groups, and the verdict from both.",
-    "batch_mixing_stats.csv" = "iLISI batch mixing in the embedding against a permutation null.",
+    "acquisition_design.csv" = "One row per acquisition date ($DATE): samples and controls acquired that day, per group and per timepoint, and the declared batch levels present.",
+    "acquisition_design_checks.csv" = "What the acquisition dates do to the design: groups sharing no date with the reference group, a group acquired wholly outside the reference group's dates, a declared batch level spanning several dates, and the distance from samples to the nearest control acquisition.",
+    "batch_mixing_stats.csv" = "iLISI batch mixing in the embedding against a permutation null; a second row for the acquisition date when the declared batch column spans several dates.",
     "batch_group_confounding.csv" = "Cramer's V between batch and each design variable (the study group, and the timepoint where the sheet has one), graded on Cohen's scale for the table's size; the substantial grade is where --correct-batch refuses.",
     "marker_batch_drift.csv" = "Earth Mover's distance between batches per marker, in analysis units and scaled by the marker's own MAD.",
     "threshold_batch_drift.csv" = "The threshold drift test grouped by acquisition batch instead of by study group.",
@@ -1786,6 +1788,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
       figures = c("threshold_drift.png", "batch_diagnostic.png",
                   "populations_by_batch.png", "sample_ordination.png"),
       tables = c("threshold_drift_stats.csv", "confounding_diagnostics.csv",
+                 "acquisition_design_checks.csv", "acquisition_design.csv",
                  "batch_group_confounding.csv", "batch_mixing_stats.csv",
                  "marker_batch_drift.csv")),
 

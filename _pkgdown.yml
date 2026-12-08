@@ -258,6 +258,7 @@ reference:
     refused when batch and study group overlap far enough that removing one
     removes the other.
   contents:
+  - acquisition_design
   - lisi_score
   - batch_mixing_report
   - marker_batch_drift

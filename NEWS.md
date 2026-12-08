@@ -15,6 +15,19 @@
 
 ## Batch, longitudinal and QC checks
 
+- **Which groups were acquired on which day.** Every run that reads `$DATE`
+  now writes `acquisition_design.csv` (one row per acquisition date: samples,
+  controls, per group and per timepoint) and `acquisition_design_checks.csv`,
+  report only. On a conventional cohort the checks name what a Cramér's *V* of 0.9 stands for:
+  one patient group shares no acquisition date with the controls, and every one of its samples
+  was acquired after the last control, so no correction or stratified test can
+  separate the two. A declared `--batch-column` with a level spanning several
+  dates is named. On a spectral cohort's sheet `batch` was a well prefix, and one well spanned
+  nearly every acquisition day. The dates are then examined as well, and get
+  their own rows in `batch_mixing_stats.csv` and `batch_group_confounding.csv`.
+  The distance from samples to the nearest control acquisition is reported:
+  FMO controls acquired once can lie weeks from the samples they set
+  cuts for.
 - **The suggested `--ignore-channels` pattern now matches Sony's
   autofluorescence channels.** On the ID7000 the bracket is only in `$PnN`
   (`[AF color 2]-A`); the resolved name is `$PnS`, `AF color 2 - Area`. The
