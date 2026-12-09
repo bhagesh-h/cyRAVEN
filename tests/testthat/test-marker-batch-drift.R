@@ -117,7 +117,7 @@ test_that("the threshold test accepts a batch map as readily as a group map", {
 })
 
 test_that("a sample attribute joined onto the cells is not tested as a marker", {
-  # Found on the sepsis cohort: age_years, joined from the sample sheet, was
+  # Found on a validation cohort: age_years, joined from the sample sheet, was
   # reported as 'differs between batches'. A column constant within every sample
   # describes the donor, not the measurement.
   d <- drift_cells(shift = 0)

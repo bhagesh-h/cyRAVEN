@@ -27,13 +27,13 @@
 - **A population's defining markers are no longer tested in it.**
   `marker_state_stats.csv` tested every marker in every population, CD3 in T
   cells included: 100% positive in every sample, p = 1, and one more test in the
-  BH family of every real one (70 of 697 percent-positive tests on the sepsis
+  BH family of every real one (70 of 697 percent-positive tests on a validation
   cohort). Those pairs are left out, and the log says how many.
 - **A missing CD45 uncertainty term is counted.** When the CD45 cut came from
   the debris reference, a control or the other samples' median, its
   uncertainty cannot be resampled and the parent term is absent from
   `u_pct_points`; `n_terms_missing` said 0. It now counts it (8 of 30 samples
-  on the sepsis cohort).
+  on a validation cohort).
 - **Spearman p-values are exact at small n.** The clinical associations used
   the t approximation down to n = 4 (perfect agreement at n = 5: exact p
   0.017, approximation 4e-24). They now use R's exact algorithm without ties,
@@ -165,10 +165,10 @@
 - **Gates for another tool's labels are fitted on the labelled cells.**
   `--external-labels` counted every cell without a label as a negative, but a
   tool that subsamples leaves most cells unlabelled, and their type is unknown.
-  On the sepsis comparison 5.3% of embedded cells carried a cyCONDOR label and
+  In one comparison 5.3% of embedded cells carried a cyCONDOR label and
   every held-out F1 was 0.02-0.11 for that reason. Unlabelled cells are now left
   out; give removed cells a label of their own to score them as negatives.
-- **A lineage stain with no positive cells is flagged.** Five sepsis samples
+- **A lineage stain with no positive cells is flagged.** Five samples of a validation cohort
   have almost no CD3-positive cells (0.007-0.26% of CD45+, against 7-59% in the
   rest), with a CD3 cut borrowed from the other samples. `lineage_staining.csv`
   gives, per sample and lineage marker, the share of CD45+ cells above a
@@ -180,10 +180,10 @@
   reports every cluster in every sample: a failed stain and a sample with almost
   none of those cells cannot be told apart from the data, so the user decides
   whether to leave the sample out. The share is not read above the sample's own
-  cut: on KMT2 whole blood the CD16 tail cut lay above the neutrophils in five
+  cut: on conventional whole blood the CD16 tail cut lay above the neutrophils in five
   samples whose manual gating found normal NK cells and granulocytes. A
   density-minimum cut is evidence of staining unless it lies more than 3.5
-  robust SDs below the panel's other ones (`cut_low_outlier`): on the sepsis
+  robust SDs below the panel's other ones (`cut_low_outlier`): on a validation
   cohort an Otsu split at 0.20, against a reference of 4.06, called 51.5% of one
   sample's cells CD16-positive in a file with no CD16-bright cells.
 - **Overlapping definitions are named.** When two definitions, neither nested
@@ -201,7 +201,7 @@
   is unlabelled with at least twice the side scatter, the log says these are
   most likely granulocytes that stay in every percentage's denominator.
 - **Clinical variables that cannot be tested are named.** A categorical
-  variable whose levels hold a single patient each (microbiology on the sepsis
+  variable whose levels hold a single patient each (a free-text clinical field on a validation
   cohort) was skipped silently; the log and `clinical_variables_not_tested.csv`
   now give the reason and the subjects per level.
 - **English values are not called untranslated.** A patient-table value that is
@@ -217,7 +217,7 @@
   the others got 7,052). The cap now fills to a common level: every sample
   takes the smaller of its cells and that level.
 - **`staining_qc.csv` carries the saturated-event share.** `pct_margin_removed`
-  and `margin_flag` (over 1%) per file; one sepsis file lost 9% at the SSC-A
+  and `margin_flag` (over 1%) per file; one file lost 9% at the SSC-A
   margin, which moved its scatter gate and was visible only in the log.
 
 ## New options and methods
@@ -260,7 +260,7 @@
   log10 FSC x SSC, by FAST-MCD concentration steps). A file more than ten
   times tighter than the samples' median is flagged bead-like, and a bead-like
   declared control is not used to set cuts unless `--allow-bead-controls`.
-  On the sepsis cohort the cells span -2.34 to -1.39 (log10 area), both
+  On a spectral cohort the cells span -2.34 to -1.39 (log10 area), both
   control tubes included.
 
 ## Faster runs, same numbers
@@ -275,7 +275,7 @@
   uwot's `batch = TRUE`: about 2.5x faster, reproducible with a seed, but a
   different layout from the default. Gate-based numbers are unaffected.
 
-## Five fixes found while documenting every feature on the sepsis cohort
+## Five fixes found while documenting every feature on a validation cohort
 
 - **Batch drift no longer tests sample attributes as markers.**
   `marker_batch_drift.csv` listed `age_years` as "differs between batches": the
@@ -439,7 +439,7 @@ on a panel of more than 40 markers (the cofactor's marker subset) or under
   cells.
 - **Two files with one sample id no longer overwrite each other.** Without a
   sheet, ids come from keywords or a well-like file prefix, and files sharing
-  one ("B01 p016 ...", "B01 p018 ...") replaced each other with no message;
+  one ("A01 x ...", "A01 y ...") replaced each other with no message;
   they now fall back to the file name, and a sheet giving two files one id
   stops the run.
 - **A `--peer-cuts` replacement is recorded on its own row.** Where a control

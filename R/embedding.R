@@ -138,7 +138,7 @@ run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
   # FAST: the SGD on every thread. uwot runs it on one thread by default
   # because several are not reproducible, unless batch = TRUE, which updates
   # the coordinates once per epoch and is reproducible with a seed. On 304,094
-  # sepsis cells: 114.9 s -> 46.8 s, identical coordinates over two runs, and
+  # cells: 114.9 s -> 46.8 s, identical coordinates over two runs, and
   # the same neighbourhood preservation. Opt-in: it moves every coordinate.
   res <- if (isTRUE(fast))
     uwot::umap(mat, n_neighbors = n_neighbors, min_dist = min_dist,

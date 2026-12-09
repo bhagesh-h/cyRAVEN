@@ -120,7 +120,7 @@ test_that("a lineage stain with no positive cells and a borrowed cut is flagged"
             d = mk(0.3, "valley_s8"), e = mk(0.4, "valley_s8"), bad = mk(0.002, "peer_median"),
             dim = mk(0.002, "valley_s8"),
             # A stain that worked, whose tail cut went above its positive cells
-            # (as CD16 above the neutrophils on KMT2 whole blood).
+            # (as CD16 above the neutrophils on conventional whole blood).
             tail = mk(0.3, "tailgate", thr = 4.5),
             # A failed stain whose own split fell inside the negatives (an
             # Otsu cut at 0.2 where the others sit at 1.5).
