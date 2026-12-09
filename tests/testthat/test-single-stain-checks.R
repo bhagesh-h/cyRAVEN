@@ -87,3 +87,47 @@ test_that("the file-name check reads flowCore's make.names() detector names", {
   expect_equal(ct$warnings[ct$control == "PE_Cy7 ok.fcs"], "")
   expect_match(ct$warnings[ct$control == "RB613 x.fcs"], "names RB613 but .* brightest on PE.Cy7.A")
 })
+
+test_that("with an unstained control, autofluorescence does not take the primary detector", {
+  # A dim stain on PE; a third of the cells carry strong autofluorescence in C.
+  mk <- function(stained, seed) {
+    s <- stain(seed = seed, pe_pos = if (stained) 1500 else 0, pos_share = 0.5)
+    set.seed(seed + 100)
+    s$exprs[, 3] <- rnorm(nrow(s$exprs), 0, 50) + ifelse(stats::runif(nrow(s$exprs)) < 0.3, 6000, 0)
+    s
+  }
+  st <- list(`dim PE.fcs` = mk(TRUE, 1), `Unstained.fcs` = mk(FALSE, 2))
+  r0 <- spillover_spreading_matrix(st["dim PE.fcs"], k = 0L)
+  expect_equal(attr(r0, "controls")$source_detector, "C-A")   # the old failure
+  r1 <- spillover_spreading_matrix(st, unstained = "Unstained.fcs", k = 0L)
+  expect_equal(attr(r1, "controls")$source_detector, "PE-A")
+})
+
+test_that("brighter-elsewhere is judged on the scatter-matched coefficient", {
+  # Positives are the larger cell type with much more background in B.
+  # B rises more than PE in the median (unmatched spill ~1.04) but PE keeps the
+  # higher 99th percentile, so PE stays the primary.
+  s <- stain(af_shift = 39500)
+  r0 <- spillover_spreading_matrix(list(x = s), k = 0L)
+  expect_match(attr(r0, "controls")$warnings, "brighter in B-A")
+  r5 <- spillover_spreading_matrix(list(x = s), k = 5L)
+  expect_false(grepl("brighter in", attr(r5, "controls")$warnings))
+})
+
+test_that("a name with a space between letters and digits is still found", {
+  s <- stain()
+  s$channel_names <- c("APC.Fire810.A", "APC.A", "C.A", "FSC.A", "SSC.A")
+  names(s$channel_range) <- s$channel_names
+  r <- spillover_spreading_matrix(list(`CD38 APC-Fire 810 (Cells).fcs` = s), k = 0L)
+  expect_equal(attr(r, "controls")$warnings, "")
+})
+
+test_that("an autofluorescence channel is never taken as the primary", {
+  s <- stain()
+  s$exprs[, 3] <- s$exprs[, 3] + 90000          # AF brighter than the stain
+  s$channel_names <- c("PE.A", "B.A", "AF.A", "FSC.A", "SSC.A")
+  s$marker_cols <- c(PE = 1L, B = 2L, AF = 3L)
+  names(s$channel_range) <- s$channel_names
+  r <- spillover_spreading_matrix(list(x = s), k = 0L)
+  expect_equal(attr(r, "controls")$source_detector, "PE.A")
+})
