@@ -102,6 +102,29 @@
   agreed only weakly with the spreading the cells showed (Spearman 0.11 over
   304 pairs, p 0.053), so it ranks panel designs and does not stand in for the
   measurement.
+- **Single-stain controls are checked before they make a row.**
+  `single_stain_controls.csv` refuses a control, with the reason, when it has
+  fewer than 200 positive or negative events, when its positives are not above
+  its negatives on its own detector, or when their median is at 99% of the
+  detector's range. It warns when more than 1% of positives sit there, when a
+  receiver rises more than the primary, and when the file name names another
+  detector than the one the control is brightest on. These checks follow
+  GateLab's `spilloverEstimate.ts`, where a control brighter elsewhere is a
+  warning, not a refusal. `spillover_spreading_matrix.csv` gains each
+  coefficient's standard error (1.2533 robust SD / sqrt(n) per median, as
+  GateLab). It also repeats the coefficient and Nguyen's SS with negatives
+  matched to the positives on log scatter (k = 5, as spectracle and
+  AutoSpectral do), and adds AutoSpectral's secondary spill and SSI against an
+  unstained control. Each control's particle type comes from the scatter-core
+  check. Run on the 8 bead controls shipped with NMF-RI (Cytek Aurora, raw
+  detectors), all 8 were used and none warned. Matched and unmatched
+  coefficients agreed (median relative difference 0.06%), as they should on
+  beads, and every coefficient had a standard error. Against blood cells, on
+  another instrument, the beads read as bead-like (scatter core 10^-4.1
+  against 10^-1.8). On raw detectors the secondary SSI of a neighbouring
+  detector is large (up to 1,725 for PE into B5); AutoSpectral defines it for
+  unmixed controls. Neither validation cohort has single stains, so these
+  checks have not been tried on a cell-based control set.
 - **A mixed-effects abundance model for repeated measures (`--mixed-model`).**
   The paired tests drop donors with missing visits: on a longitudinal sheet the
   Friedman omnibus used about half the patients. `mixed_abundance_stats.csv` fits

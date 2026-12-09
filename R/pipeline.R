@@ -533,6 +533,7 @@ run_cyraven_impl <- function(opt) {
   }
   # Beads or cells: a control that is a bead tube sets cuts at bead background.
   .bead_controls <- character(0)
+  .core <- NULL
   if (!.check_only) {
     .core <- tryCatch(scatter_core_table(reads, controls = declared_controls(smap)),
                       error = function(e) NULL)
@@ -2190,10 +2191,32 @@ run_cyraven_impl <- function(opt) {
         r
       })
       names(.st) <- basename(.sf)
-      spillover_spreading_matrix(.st)
+      # An unstained tube among the controls is the reference for
+      # AutoSpectral's secondary spill, and is not itself a row.
+      .un <- names(.st)[grepl("unstain|autofluor", names(.st), ignore.case = TRUE)]
+      if (length(.un) > 1L)
+        log_msg("  --single-stains: ", length(.un), " files look unstained; the first, ",
+                .un[1], ", is the unstained reference")
+      .core_ref <- if (!is.null(.core))
+        stats::median(.core$log10_core_area[!.core$is_control], na.rm = TRUE) else NA_real_
+      spillover_spreading_matrix(.st, unstained = if (length(.un)) .un[1] else NULL,
+                                 core_reference = .core_ref)
     }, error = function(e) {
       log_msg("WARNING --single-stains: ", conditionMessage(e)); NULL })
-    if (!is.null(.ssm)) {
+    .ctl <- if (!is.null(.ssm)) attr(.ssm, "controls") else NULL
+    if (!is.null(.ctl)) {
+      write.csv(.ctl, file.path(opt$outdir, "single_stain_controls.csv"), row.names = FALSE)
+      log_msg("wrote single_stain_controls.csv (", sum(.ctl$status == "used"), " used, ",
+              sum(.ctl$status == "refused"), " refused)")
+      for (.i in which(.ctl$status == "refused"))
+        log_msg("  NOTE control ", .ctl$control[.i], " refused: ", .ctl$reason[.i])
+      for (.i in which(nzchar(.ctl$warnings)))
+        log_msg("  NOTE control ", .ctl$control[.i], ": ", .ctl$warnings[.i])
+      if (any(.ctl$particle %in% "bead-like") && any(.ctl$particle %in% "cell-like"))
+        log_msg("  NOTE the controls mix beads and cells; bead and cell spectra differ, so ",
+                "their rows are not interchangeable (particle in single_stain_controls.csv)")
+    }
+    if (!is.null(.ssm) && nrow(.ssm)) {
       .r1 <- reads[[1]]
       .mk_of <- stats::setNames(names(.r1$marker_cols),
                                 .r1$channel_names[unname(.r1$marker_cols)])
