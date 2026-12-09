@@ -50,7 +50,9 @@ property of the fluorochrome-detector pair on this instrument, comparable
 with published values and between panels.
 
 The primary detector of each control is the one where it is brightest (the
-highest 99th percentile); the positive and negative populations are split at
+highest 99th percentile, less the unstained control's 99th percentile on that
+detector when one is given, so that autofluorescence cancels); the positive
+and negative populations are split at
 the density minimum on that detector, on an arcsinh scale with cofactor 150,
 or at the median where none is found.
 
@@ -59,8 +61,9 @@ control is refused, with the reason, when its positives are not above its
 negatives on its own detector ("no signal") or their median is at 99\% of the
 detector's range or above ("saturated"); more than 1\% of positives there is
 a warning. A receiver whose median rises more than the primary's
-(\code{spill} > 1) is a warning that the control is brighter elsewhere than on
-the detector taken as its own. \code{spill} is the median spillover coefficient
+(\code{spill_scatter_matched} > 1, or \code{spill} where no match was made) is a
+warning that the control is brighter elsewhere than on the detector taken as
+its own. \code{spill} is the median spillover coefficient
 and \code{spill_se} its standard error, from 1.2533 robust SD / sqrt(n) for each
 median (GateLab). \code{ss_scatter_matched} and \code{spill_scatter_matched} repeat
 both with negatives matched to the positives on scatter

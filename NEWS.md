@@ -123,8 +123,30 @@
   another instrument, the beads read as bead-like (scatter core 10^-4.1
   against 10^-1.8). On raw detectors the secondary SSI of a neighbouring
   detector is large (up to 1,725 for PE into B5); AutoSpectral defines it for
-  unmixed controls. Neither validation cohort has single stains, so these
-  checks have not been tried on a cell-based control set.
+  unmixed controls. Neither validation cohort has single stains. The checks
+  were therefore run on the 40 published PBMC single stains of OMIP-069
+  (figshare 10.6084/m9.figshare.25901635, Aurora, raw and unmixed). Spill
+  rows were compared with the Aurora library spectra and with spectracle's
+  spectra from the same files. In the 21 controls whose positives differ in
+  side scatter from their negatives (monocyte, DC and B-cell markers),
+  scatter-matched negatives brought the row closer in the autofluorescence
+  detectors: 19 of 21 against the library and 20 of 21 against spectracle.
+  The median error fell from 0.18 to 0.056. In the other 19 controls matching
+  changed little. Three faults were found and fixed. First, on raw detectors
+  four dim stains (CD25 PE-Fire 700, NKG2C PE, PD-1 BV785, CD314 BUV615) took
+  UV7, the autofluorescence peak, as their own detector. With an unstained
+  control the primary is now the rise above it, and 38 of 40 primaries match
+  spectracle's. Second, an unmixed autofluorescence channel can no longer be
+  a primary. Third, "brighter elsewhere" is judged on the matched
+  coefficient. Unmatched, it had flagged four DC, monocyte and B-cell
+  controls in the autofluorescence detectors; matched, all four were below 1.
+  The file-name check now matches `APC.Fire810` in `APC-Fire 810`, where
+  `APC` alone had matched. What remains flagged on the unmixed controls is
+  CD123 Super Bright 436 (brightest on BV510), TCRgd PerCP-eFluor 710
+  (brighter in the AF channel; about 70% of its events are bright on B14,
+  against 874 for the unstained 99th percentile) and IgM BV570 (brighter in
+  BV510 after matching). The large secondary SSIs come almost entirely from
+  the first two: median |SSI| is 0.10 over all pairs, and up to 27 for TCRgd.
 - **A mixed-effects abundance model for repeated measures (`--mixed-model`).**
   The paired tests drop donors with missing visits: on a longitudinal sheet the
   Friedman omnibus used about half the patients. `mixed_abundance_stats.csv` fits

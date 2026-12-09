@@ -286,7 +286,9 @@ scatter_matched_negatives <- function(fp, sp, fn, sn, k = 5L, max_pos = 2000L,
 #' with published values and between panels.
 #'
 #' The primary detector of each control is the one where it is brightest (the
-#' highest 99th percentile); the positive and negative populations are split at
+#' highest 99th percentile, less the unstained control's 99th percentile on that
+#' detector when one is given, so that autofluorescence cancels); the positive
+#' and negative populations are split at
 #' the density minimum on that detector, on an arcsinh scale with cofactor 150,
 #' or at the median where none is found.
 #'
@@ -295,8 +297,9 @@ scatter_matched_negatives <- function(fp, sp, fn, sn, k = 5L, max_pos = 2000L,
 #' negatives on its own detector ("no signal") or their median is at 99% of the
 #' detector's range or above ("saturated"); more than 1% of positives there is
 #' a warning. A receiver whose median rises more than the primary's
-#' (`spill` > 1) is a warning that the control is brighter elsewhere than on
-#' the detector taken as its own. `spill` is the median spillover coefficient
+#' (`spill_scatter_matched` > 1, or `spill` where no match was made) is a
+#' warning that the control is brighter elsewhere than on the detector taken as
+#' its own. `spill` is the median spillover coefficient
 #' and `spill_se` its standard error, from 1.2533 robust SD / sqrt(n) for each
 #' median (GateLab). `ss_scatter_matched` and `spill_scatter_matched` repeat
 #' both with negatives matched to the positives on scatter
@@ -334,9 +337,23 @@ spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NU
     if (is.null(ex) || length(mc) < 2L) next
     det <- rd$channel_names[unname(mc)] %||% names(mc)
     # The fluorochrome's own detector is where it is brightest: spillover into
-    # any other detector is a fraction of the primary signal.
-    score <- vapply(unname(mc), function(j)
-      stats::quantile(ex[, j], 0.99, na.rm = TRUE, names = FALSE), numeric(1))
+    # any other detector is a fraction of the primary signal. On raw spectral
+    # detectors the brightest autofluorescent cells outshine a dim stain (OMIP-069:
+    # CD25 PE-Fire 700, NKG2C PE, PD-1 BV785 and CD314 BUV615 on PBMC all peaked in
+    # UV7, the autofluorescence peak), so with an unstained control the score is
+    # the rise above it, in which autofluorescence cancels.
+    q99 <- function(v) stats::quantile(v, 0.99, na.rm = TRUE, names = FALSE)
+    score <- vapply(unname(mc), function(j) q99(ex[, j]), numeric(1))
+    if (!is.null(un)) {
+      base <- vapply(det, function(dn) {
+        uj <- match(dn, un$channel_names)
+        if (is.na(uj)) NA_real_ else q99(un$exprs[, uj]) }, numeric(1))
+      if (all(is.finite(base))) score <- score - base
+    }
+    # An extracted autofluorescence channel is never a stain's own detector.
+    af_ch <- is_autofluorescence_channel(sub("[-.]?[AH]$", "", det)) |
+      is_autofluorescence_channel(names(mc))
+    if (any(af_ch) && !all(af_ch)) score[af_ch] <- -Inf
     pj <- unname(mc)[which.max(score)]
     pdet <- det[match(pj, unname(mc))]
     x <- ex[, pj]
@@ -399,12 +416,16 @@ spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NU
       dj <- stats::median(ex[P, j]) - stats::median(ex[N, j])
       spill <- dj / dF
       spill_se <- sqrt((se_med(ex[P, j])^2 + se_med(ex[N, j])^2) + spill^2 * (sp_i^2 + sn_i^2)) / dF
-      if (is.finite(spill) && spill > 1) above_one <- c(above_one, det[kk])
+      # Judged on the matched coefficient where there is one: a positive cell
+      # type with more autofluorescence than the negatives (dendritic cells,
+      # monocytes) otherwise reads as brighter in the autofluorescence detectors.
       ssm <- spm <- NA_real_
       if (length(Nm) && is.finite(dFm) && dFm > 0) {
         ssm <- sqrt(max(0, sP^2 - rsd(ex[Nm, j])^2)) / sqrt(dFm)
         spm <- (stats::median(ex[P, j]) - stats::median(ex[Nm, j])) / dFm
       }
+      s_chk <- if (is.finite(spm)) spm else spill
+      if (is.finite(s_chk) && s_chk > 1) above_one <- c(above_one, det[kk])
       s_sp <- s_ssi <- NA_real_
       if (!is.null(sec) && det[kk] %in% un$channel_names) {
         uk <- match(det[kk], un$channel_names)
@@ -431,13 +452,14 @@ spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NU
     # shows as a file name that names another one (`PE-Cy7_control.fcs`
     # brightest on PE). The longest detector name found in the file name wins.
     # Names arrive in flowCore's make.names() form (`PE.Cy7.A`, `X..RB613...A`),
-    # so the brackets and the X are dropped and `-`, `.`, `_` and space are one
-    # separator: `PE.Cy7.A` is found in `PE-Cy7 ctrl.fcs`.
+    # so the brackets and the X are dropped and a name is matched as its runs
+    # of letters and digits with any separator or none between them:
+    # `PE.Cy7.A` is found in `PE-Cy7 ctrl.fcs`, `APC.Fire810.A` in
+    # `CD38 APC-Fire 810 (Cells).fcs` (OMIP-069, where `APC` alone had matched).
     tok <- gsub("^[-._ ]+|[-._ ]+$", "", sub("[-.]?[AH]$", "",
                 gsub("\\[|\\]", "", sub("^X(?=[.])", "", det, perl = TRUE))))
     in_name <- function(t) {
-      parts <- strsplit(t, "[-._ ]+")[[1]]
-      parts <- gsub("([+()])", "\\\\\\1", parts[nzchar(parts)])
+      parts <- regmatches(t, gregexpr("[A-Za-z]+|[0-9]+", t))[[1]]
       length(parts) > 0L &&
         grepl(paste0("(^|[^A-Za-z0-9])", paste(parts, collapse = "[-._ ]*"), "([^A-Za-z0-9]|$)"),
               nm, ignore.case = TRUE)
