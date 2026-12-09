@@ -494,8 +494,60 @@ carries no follow-up time.
 
 ### 6.2 Batch
 
-**`batch_mixing_stats.csv`**, **`batch_group_confounding.csv`**: requires
-`--batch-column`.
+**`acquisition_design.csv`**, **`acquisition_design_checks.csv`**: always
+written when the files carry `$DATE`; read from the headers, no cells involved.
+The table has one row per acquisition date. The checks say what the dates do to
+the design: `shared_dates` of 0 means a group shares no day with the reference
+group, and no correction or stratified test can then separate the two from
+acquisition date. `outside_reference_dates` means every sample of a group was
+acquired before or after the whole reference group, so drift seen in the
+reference group says nothing about it. `declared_batch_spans_dates` means the
+`--batch-column` is not an acquisition batch (a well or plate label, for
+example); the dates are then examined as well and get their own rows in the two
+tables below. `control_date_distance` is how far, in days, samples lie from the
+nearest control acquisition.
+
+**`drift_over_time.csv`**, **`drift_over_time.png`**: inside the reference
+group only (and only its first visit on a longitudinal sheet), each cut,
+abundance and population intensity against acquisition date. Inside one group
+a trend with date is the instrument, the reagents or the handling, which a
+comparison between batches cannot separate from biology when batch and group
+are confounded. Read `spearman_rho` for direction and `change_over_span_sd`
+for size: the change over the whole span in units of the group's SD (at most
+about 3.5 for a linear trend). `interval_excludes_zero` uses a bootstrap
+interval for the Theil-Sen slope; with ten samples it is wide, so this is read,
+not gated on. The figure is a Levey-Jennings chart of the cuts: filled points
+are the reference samples, open points everyone else.
+`drift_over_time_outside.csv` lists samples of other groups acquired outside
+the reference dates: the trend cannot be
+carried over to them.
+
+**`shared_day_sensitivity.csv`**: each group against the reference on the
+acquisition days that hold both, by the van Elteren test (ranks within day,
+p by permuting labels within days). Compare `diff_shared_days` with
+`diff_all_samples`: a difference that shrinks within days was partly the day.
+`n_group` and `n_reference` are the samples left of `n_group_all` and
+`n_reference_all`. Read `min_attainable_p` before `p_shared_days`: with three
+days of one control each it is 0.125, and no result can reach 0.05. A row with
+`n_days` 0 says the comparison is not separable from acquisition date. Not run
+on repeated measures. A sensitivity analysis beside the main tests, never a
+replacement.
+
+**`mixed_abundance_stats.csv`** (`--mixed-model`): a binomial GLMM per
+population over visits, every sample included, so donors with missing visits
+still count. `row` is `coefficient` (one per level against the reference: a
+logit, so exp(estimate) is the odds ratio, with a 95% Wald interval) or `term`
+(the test of the visit, a between-donor group, or their interaction). Read
+`p_bootstrap` and `p_adj`, not `p_lrt`: on 13 donors the chi-squared `p_lrt`
+rejected 7-18% of null data sets at 0.05. `p_bootstrap` cannot go below
+1/(n+1) for `--mixed-bootstrap` n. `singular` TRUE means a random-effect
+variance was estimated at zero, common with `--mixed-random acquisition_date`
+when days explain little; the fixed-effect test still holds. A group that varies
+within a donor is not fitted as a group.
+
+**`batch_mixing_stats.csv`**, **`batch_group_confounding.csv`**: from
+`--batch-column`, or from the FCS `$DATE` when none is given. `batch_column`
+names which.
 
 Two quantities, both required:
 

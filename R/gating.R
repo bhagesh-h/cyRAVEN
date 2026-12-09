@@ -637,7 +637,7 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 #' WHY. The staining verdict judges CD45 and viability only. A sample whose CD3
 #' stain failed has no CD3-positive cells; its CD3 cut then has no density
 #' minimum to sit in, is borrowed from the other samples or placed by rule,
-#' and its T-cell populations come out at almost 0%. Seen on the sepsis cohort:
+#' and its T-cell populations come out at almost 0%. Seen on a validation cohort:
 #' five samples with T cells at 0.007-0.26% of CD45+ cells where the others had
 #' 7-59%. Whether such a sample lost the stain or has almost no T cells cannot
 #' be told from the data, so the flag does not remove anything: the populations
@@ -656,13 +656,13 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 #' more than `z_low` robust SDs below the panel's other density-minimum cuts
 #' (the `scale_outlier` rule of `thresholds_used.csv`, MAD floored at 0.25): a
 #' split found inside the cohort's negative range is not the same boundary. On
-#' the sepsis cohort an Otsu split at 0.20 against a reference of 4.06 called
+#' a validation cohort an Otsu split at 0.20 against a reference of 4.06 called
 #' 51.5% of one sample's cells CD16-positive; the file's 99th percentile of raw
 #' CD16 was 3,933 against about 100,000 in the others.
 #'
 #' The share is not read above the sample's own cut: a tail rule can place that
 #' cut above the positive cells of a stain that worked. On whole blood the CD16
-#' tail cut went above the neutrophils in five KMT2 samples, leaving 0-0.2% of
+#' tail cut went above the neutrophils in five samples, leaving 0-0.2% of
 #' cells above it while the manual gating found 47-71% granulocytes and 2.5-6%
 #' NK cells in the same samples. That share is still reported
 #' (`pct_above_cut`), but it does not decide.

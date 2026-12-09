@@ -119,7 +119,7 @@ test_that("cuts are compared in instrument units when the cofactor changed", {
 })
 
 test_that("a cut placed by a control in the baseline and by the data now is not a pass", {
-  # Found on the sepsis cohort: one minus-multiple tube set every sample's cut
+  # Found on a validation cohort: one minus-multiple tube set every sample's cut
   # for twelve markers, so the baseline's spread was zero, the 0.25 floor set
   # the tolerance, and a batch acquired without the tube moved CCR9 from 0.72 to
   # 0.09 and passed. The two medians come from two methods.

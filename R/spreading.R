@@ -240,6 +240,37 @@ run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
   list(pairs = agg, receivers = rec)
 }
 
+#' Negatives matched to the positives on scatter
+#'
+#' For each positive event, its `k` nearest negative events in log10 FSC-A x
+#' log10 SSC-A, with repetition, as spectracle and AutoSpectral match
+#' negatives: the positive cells of a cell control are often another cell type
+#' than its negatives, with another autofluorescence, and part of what an
+#' unmatched negative contributes is then cell type, not optics.
+#'
+#' @param fp,sp FSC-A and SSC-A of the positives (linear)
+#' @param fn,sn FSC-A and SSC-A of the negatives (linear)
+#' @param k neighbours per positive
+#' @param max_pos,max_neg evenly spaced caps on the events compared
+#' @return integer indices into the negatives, or NULL when scatter is unusable
+#' @keywords internal
+scatter_matched_negatives <- function(fp, sp, fn, sn, k = 5L, max_pos = 2000L,
+                                      max_neg = 20000L) {
+  okp <- which(is.finite(fp) & is.finite(sp) & fp > 0 & sp > 0)
+  okn <- which(is.finite(fn) & is.finite(sn) & fn > 0 & sn > 0)
+  if (length(okp) < 10L || length(okn) < k) return(NULL)
+  even <- function(i, m) if (length(i) > m) i[unique(round(seq(1, length(i), length.out = m)))] else i
+  okp <- even(okp, max_pos); okn <- even(okn, max_neg)
+  P <- cbind(log10(fp[okp]), log10(sp[okp])); N <- cbind(log10(fn[okn]), log10(sn[okn]))
+  out <- integer(0)
+  for (ch in split(seq_len(nrow(P)), ceiling(seq_len(nrow(P)) / 200L))) {
+    d2 <- outer(P[ch, 1], N[, 1], "-")^2 + outer(P[ch, 2], N[, 2], "-")^2
+    nn <- apply(d2, 1L, function(r) order(r)[seq_len(min(k, length(r)))])
+    out <- c(out, okn[as.vector(nn)])
+  }
+  out
+}
+
 #' Spillover spreading matrix from single-stain controls
 #'
 #' The published measure (Nguyen et al. 2013): for a single-stain control of
@@ -255,51 +286,197 @@ run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
 #' with published values and between panels.
 #'
 #' The primary detector of each control is the one where it is brightest (the
-#' highest 99th percentile); the positive and negative populations are split at the density minimum on that
-#' detector, on an arcsinh scale with cofactor 150, or at the median where none
-#' is found.
+#' highest 99th percentile, less the unstained control's 99th percentile on that
+#' detector when one is given, so that autofluorescence cancels); the positive
+#' and negative populations are split at
+#' the density minimum on that detector, on an arcsinh scale with cofactor 150,
+#' or at the median where none is found.
+#'
+#' CHECKS OF THE CONTROL ITSELF, as GateLab's spilloverEstimate.ts makes them. A
+#' control is refused, with the reason, when its positives are not above its
+#' negatives on its own detector ("no signal") or their median is at 99% of the
+#' detector's range or above ("saturated"); more than 1% of positives there is
+#' a warning. A receiver whose median rises more than the primary's
+#' (`spill_scatter_matched` > 1, or `spill` where no match was made) is a
+#' warning that the control is brighter elsewhere than on the detector taken as
+#' its own. `spill` is the median spillover coefficient
+#' and `spill_se` its standard error, from 1.2533 robust SD / sqrt(n) for each
+#' median (GateLab). `ss_scatter_matched` and `spill_scatter_matched` repeat
+#' both with negatives matched to the positives on scatter
+#' ([scatter_matched_negatives()]). With an unstained control,
+#' `secondary_spill` and `secondary_ssi` are AutoSpectral's calculate.ssi():
+#' positives above the unstained 99th percentile on the primary detector (the
+#' 500 brightest), against 500 unstained events, SSI = delta median / (2 x MAD
+#' of the unstained).
 #'
 #' @param stains named list of reads from [read_fcs_resolved()], compensated.
 #' @param min_events fewest events each of P and N must hold. Default 200.
-#' @return data.frame, one row per control and receiving detector: `control`,
-#'   `source_detector`, `receiver_detector`, `n_positive`, `n_negative`,
-#'   `delta_median`, `spread_positive`, `spread_negative`, `ss`. NULL when no
-#'   control can be used.
+#' @param unstained name, in `stains`, of an unstained control, or NULL. It is
+#'   not itself a row.
+#' @param core_reference the samples' median log10 scatter-core area
+#'   ([scatter_core_table()]); a control ten times tighter is called bead-like.
+#' @param k scatter neighbours per positive; 0 skips the matching.
+#' @return data.frame, one row per used control and receiving detector:
+#'   `control`, `source_detector`, `receiver_detector`, `n_positive`,
+#'   `n_negative`, `delta_median`, `spread_positive`, `spread_negative`, `ss`,
+#'   `ss_scatter_matched`, `spill`, `spill_se`, `spill_scatter_matched`,
+#'   `secondary_spill`, `secondary_ssi`; attribute `controls` holds one row per
+#'   control with its status, reason, warnings and particle type. NULL when no
+#'   control was read.
 #' @export
-spillover_spreading_matrix <- function(stains, min_events = 200L) {
+spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NULL,
+                                       core_reference = NA_real_, k = 5L) {
   rsd <- function(x) as.numeric(stats::quantile(x, 0.8413, na.rm = TRUE) -
                                   stats::median(x, na.rm = TRUE))
-  rows <- list()
-  for (nm in names(stains)) {
+  se_med <- function(x) 1.2533 * stats::mad(x, na.rm = TRUE) / sqrt(sum(is.finite(x)))
+  un <- if (!is.null(unstained) && unstained %in% names(stains)) stains[[unstained]] else NULL
+  rows <- list(); ctl <- list()
+  for (nm in setdiff(names(stains), unstained)) {
     rd <- stains[[nm]]
     ex <- rd$exprs; mc <- rd$marker_cols
     if (is.null(ex) || length(mc) < 2L) next
     det <- rd$channel_names[unname(mc)] %||% names(mc)
     # The fluorochrome's own detector is where it is brightest: spillover into
-    # any other detector is a fraction of the primary signal.
-    score <- vapply(unname(mc), function(j)
-      stats::quantile(ex[, j], 0.99, na.rm = TRUE, names = FALSE), numeric(1))
+    # any other detector is a fraction of the primary signal. On raw spectral
+    # detectors the brightest autofluorescent cells outshine a dim stain (OMIP-069:
+    # CD25 PE-Fire 700, NKG2C PE, PD-1 BV785 and CD314 BUV615 on PBMC all peaked in
+    # UV7, the autofluorescence peak), so with an unstained control the score is
+    # the rise above it, in which autofluorescence cancels.
+    q99 <- function(v) stats::quantile(v, 0.99, na.rm = TRUE, names = FALSE)
+    score <- vapply(unname(mc), function(j) q99(ex[, j]), numeric(1))
+    if (!is.null(un)) {
+      base <- vapply(det, function(dn) {
+        uj <- match(dn, un$channel_names)
+        if (is.na(uj)) NA_real_ else q99(un$exprs[, uj]) }, numeric(1))
+      if (all(is.finite(base))) score <- score - base
+    }
+    # An extracted autofluorescence channel is never a stain's own detector.
+    af_ch <- is_autofluorescence_channel(sub("[-.]?[AH]$", "", det)) |
+      is_autofluorescence_channel(names(mc))
+    if (any(af_ch) && !all(af_ch)) score[af_ch] <- -Inf
     pj <- unname(mc)[which.max(score)]
+    pdet <- det[match(pj, unname(mc))]
     x <- ex[, pj]
     v <- density_valley(asinh(x / 150))
     cut <- if (is.finite(v)) 150 * sinh(v) else stats::median(x, na.rm = TRUE)
     P <- is.finite(x) & x > cut; N <- is.finite(x) & x <= cut
-    if (sum(P) < min_events || sum(N) < min_events) next
+    sc <- rd$scatter_cols
+    has_sc <- all(c("FSC-A", "SSC-A") %in% names(sc))
+    core <- if (has_sc) scatter_core_area(ex[, sc[["FSC-A"]]], ex[, sc[["SSC-A"]]]) else NA_real_
+    top <- rd$channel_range[[pdet]] %||% NA_real_
+    c_row <- data.frame(control = nm, source_detector = pdet, n_positive = sum(P),
+                        n_negative = sum(N), positive_median = NA_real_,
+                        detector_top = top, fraction_at_top = NA_real_,
+                        log10_core_area = round(core, 3),
+                        particle = if (!is.finite(core) || !is.finite(core_reference)) NA_character_
+                                   else if (core < core_reference - 1) "bead-like" else "cell-like",
+                        status = "used", reason = "", warnings = "", stringsAsFactors = FALSE)
+    refuse <- function(why) { c_row$status <- "refused"; c_row$reason <- why; c_row }
+    if (sum(P) < min_events || sum(N) < min_events) {
+      ctl[[nm]] <- refuse(sprintf("fewer than %d positive or negative events", min_events)); next
+    }
     dF <- stats::median(x[P]) - stats::median(x[N])
-    if (!is.finite(dF) || dF <= 0) next
-    for (k in seq_along(mc)) {
-      j <- unname(mc)[k]
+    c_row$positive_median <- signif(stats::median(x[P]), 6)
+    if (!is.finite(dF) || dF <= 0) {
+      ctl[[nm]] <- refuse("no signal: positives not above negatives on its own detector"); next
+    }
+    warn <- character(0)
+    if (is.finite(top) && top > 0) {
+      c_row$fraction_at_top <- round(mean(x[P] >= 0.99 * top), 4)
+      if (stats::median(x[P]) >= 0.99 * top) {
+        ctl[[nm]] <- refuse("saturated: the positive median is at the top of the detector's range"); next
+      }
+      if (c_row$fraction_at_top > 0.01)
+        warn <- c(warn, sprintf("%.1f%% of positives at the top of the range", 100 * c_row$fraction_at_top))
+    }
+    Nm <- if (k > 0L && has_sc)
+      which(N)[scatter_matched_negatives(ex[P, sc[["FSC-A"]]], ex[P, sc[["SSC-A"]]],
+                                         ex[N, sc[["FSC-A"]]], ex[N, sc[["SSC-A"]]], k = k) %||% integer(0)]
+      else integer(0)
+    dFm <- if (length(Nm)) stats::median(x[P]) - stats::median(x[Nm]) else NA_real_
+    # AutoSpectral's secondary spill and SSI against the unstained control
+    sec <- NULL
+    if (!is.null(un) && pdet %in% un$channel_names) {
+      uj <- match(pdet, un$channel_names)
+      thr_u <- stats::quantile(un$exprs[, uj], 0.99, na.rm = TRUE, names = FALSE)
+      pos <- which(is.finite(x) & x > thr_u)
+      if (length(pos) > 500L) pos <- pos[order(x[pos], decreasing = TRUE)[seq_len(500L)]]
+      ui <- seq_len(nrow(un$exprs))
+      if (length(ui) > 500L) ui <- without_spending_draws({ set.seed(42); sample(ui, 500L) })
+      if (length(pos) >= 10L)
+        sec <- list(pos = pos, ui = ui, own = stats::median(x[pos]) - stats::median(un$exprs[ui, uj]))
+      else warn <- c(warn, "fewer than 10 events above the unstained 99th percentile")
+    }
+    sp_i <- se_med(x[P]); sn_i <- se_med(x[N])
+    above_one <- character(0)
+    for (kk in seq_along(mc)) {
+      j <- unname(mc)[kk]
       if (j == pj) next
       sP <- rsd(ex[P, j]); sN <- rsd(ex[N, j])
+      dj <- stats::median(ex[P, j]) - stats::median(ex[N, j])
+      spill <- dj / dF
+      spill_se <- sqrt((se_med(ex[P, j])^2 + se_med(ex[N, j])^2) + spill^2 * (sp_i^2 + sn_i^2)) / dF
+      # Judged on the matched coefficient where there is one: a positive cell
+      # type with more autofluorescence than the negatives (dendritic cells,
+      # monocytes) otherwise reads as brighter in the autofluorescence detectors.
+      ssm <- spm <- NA_real_
+      if (length(Nm) && is.finite(dFm) && dFm > 0) {
+        ssm <- sqrt(max(0, sP^2 - rsd(ex[Nm, j])^2)) / sqrt(dFm)
+        spm <- (stats::median(ex[P, j]) - stats::median(ex[Nm, j])) / dFm
+      }
+      s_chk <- if (is.finite(spm)) spm else spill
+      if (is.finite(s_chk) && s_chk > 1) above_one <- c(above_one, det[kk])
+      s_sp <- s_ssi <- NA_real_
+      if (!is.null(sec) && det[kk] %in% un$channel_names) {
+        uk <- match(det[kk], un$channel_names)
+        dk <- stats::median(ex[sec$pos, j]) - stats::median(un$exprs[sec$ui, uk])
+        s_sp <- dk / sec$own
+        s_ssi <- dk / (2 * stats::mad(un$exprs[sec$ui, uk]))
+      }
       rows[[length(rows) + 1L]] <- data.frame(
-        control = nm, source_detector = det[match(pj, unname(mc))],
-        receiver_detector = det[k], n_positive = sum(P), n_negative = sum(N),
+        control = nm, source_detector = pdet,
+        receiver_detector = det[kk], n_positive = sum(P), n_negative = sum(N),
         delta_median = round(dF, 2), spread_positive = round(sP, 3),
         spread_negative = round(sN, 3),
         ss = round(sqrt(max(0, sP^2 - sN^2)) / sqrt(dF), 4),
+        ss_scatter_matched = round(ssm, 4),
+        spill = signif(spill, 4), spill_se = signif(spill_se, 3),
+        spill_scatter_matched = signif(spm, 4),
+        secondary_spill = signif(s_sp, 4), secondary_ssi = round(s_ssi, 3),
         stringsAsFactors = FALSE)
     }
+    if (length(above_one))
+      warn <- c(warn, paste0("brighter in ", paste(above_one, collapse = ", "),
+                             " than on ", pdet, ": check which detector it was meant for"))
+    # The primary is taken as the brightest detector, so a misassigned control
+    # shows as a file name that names another one (`PE-Cy7_control.fcs`
+    # brightest on PE). The longest detector name found in the file name wins.
+    # Names arrive in flowCore's make.names() form (`PE.Cy7.A`, `X..RB613...A`),
+    # so the brackets and the X are dropped and a name is matched as its runs
+    # of letters and digits with any separator or none between them:
+    # `PE.Cy7.A` is found in `PE-Cy7 ctrl.fcs`, `APC.Fire810.A` in
+    # `CD38 APC-Fire 810 (Cells).fcs` (OMIP-069, where `APC` alone had matched).
+    tok <- gsub("^[-._ ]+|[-._ ]+$", "", sub("[-.]?[AH]$", "",
+                gsub("\\[|\\]", "", sub("^X(?=[.])", "", det, perl = TRUE))))
+    in_name <- function(t) {
+      parts <- regmatches(t, gregexpr("[A-Za-z]+|[0-9]+", t))[[1]]
+      length(parts) > 0L &&
+        grepl(paste0("(^|[^A-Za-z0-9])", paste(parts, collapse = "[-._ ]*"), "([^A-Za-z0-9]|$)"),
+              nm, ignore.case = TRUE)
+    }
+    hit <- tok[vapply(tok, in_name, logical(1))]
+    if (length(hit)) {
+      named <- hit[which.max(nchar(hit))]
+      if (!identical(named, tok[match(pj, unname(mc))]))
+        warn <- c(warn, paste0("the file name names ", named, " but the control is brightest on ",
+                               pdet, ": check which detector it was meant for"))
+    }
+    c_row$warnings <- paste(warn, collapse = "; ")
+    ctl[[nm]] <- c_row
   }
-  if (!length(rows)) return(NULL)
-  do.call(rbind, rows)
+  if (!length(ctl)) return(NULL)
+  out <- if (length(rows)) do.call(rbind, rows) else data.frame()
+  ct <- do.call(rbind, ctl); rownames(ct) <- NULL
+  attr(out, "controls") <- ct
+  out
 }

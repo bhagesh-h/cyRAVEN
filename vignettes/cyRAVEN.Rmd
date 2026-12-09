@@ -79,7 +79,7 @@ docker run --rm -v "$PWD/data:/data:ro" \
 | Files in subfolders | `--recursive` |
 | Only some files | `--pattern 'd7.*[.]fcs$'` (regex on the file name), or `--files a.fcs,b.fcs` |
 | Drop files | `--exclude 'unstained'`. The default drops paths containing `compensation`, `single stain` or `comp control`; `--exclude ''` keeps everything |
-| Autofluorescence channels from unmixing split one cohort into panels | `--ignore-channels '[AF color*'` (whole names, case-insensitive, `*` is a glob) |
+| Autofluorescence channels from unmixing split one cohort into panels | `--ignore-channels '*AF color*'` (whole names, case-insensitive, `*` is a glob; the leading `*` also covers the bracketed `[AF color 2]` spelling) |
 | A marker stained in only some files | `--panel-optional-markers CD16,LAG-3`: one panel; populations needing it are UNAVAILABLE where it is absent |
 | Large files | `--max-events-per-file 300000`: events sampled evenly through the acquisition |
 
@@ -336,7 +336,8 @@ allowed. The inverse (a compensation matrix) is refused. Then add
 | Option | Effect |
 |---|---|
 | `--spillover file.csv` | apply this matrix to every file instead of `$SPILLOVER` |
-| `--single-stains dir/` | single-stain controls; writes `spillover_spreading_matrix.csv`. Not analysed as samples |
+| `--single-stains dir/` | single-stain controls; writes `spillover_spreading_matrix.csv` and the checks of each control, `single_stain_controls.csv`. A file named `unstain*` or `autofluor*` is the unstained reference. Not analysed as samples |
+| `--reference-spectra dir/` | AutoSpectral's `fluorophore_database.csv` and `<instrument>_spectral_reference_library.csv`; writes `panel_spectral_complexity.csv`. Without it an installed AutoSpectral is used; with neither, skipped |
 
 ### Absolute counts
 
@@ -496,6 +497,7 @@ a result.
 | `--total-counts` | none | total yield per draw |
 | `--spillover` | none | spillover CSV for every file |
 | `--single-stains` | none | single-stain folder for the spreading matrix |
+| `--reference-spectra` | installed AutoSpectral, if any | library spectra for the expected spreading |
 | `--calibration-beads`, `--calibration-values`, `--calibration-min-r2` | none, none, 0.98 | bead calibration |
 
 ### Gating

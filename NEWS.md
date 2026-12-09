@@ -13,6 +13,165 @@
   Advanced, Gallery, Limitations and the flow cytometry terms page keep the
   facts, commands and tables. About 52,000 words became 16,000.
 
+## Batch, longitudinal and QC checks
+
+- **Which groups were acquired on which day.** Every run that reads `$DATE`
+  now writes `acquisition_design.csv` (one row per acquisition date: samples,
+  controls, per group and per timepoint) and `acquisition_design_checks.csv`,
+  report only. On a conventional cohort the checks name what a Cramér's *V* of 0.9 stands for:
+  one patient group shares no acquisition date with the controls, and every one of its samples
+  was acquired after the last control, so no correction or stratified test can
+  separate the two. A declared `--batch-column` with a level spanning several
+  dates is named. On a spectral cohort's sheet `batch` was a well prefix, and one well spanned
+  nearly every acquisition day. The dates are then examined as well, and get
+  their own rows in `batch_mixing_stats.csv` and `batch_group_confounding.csv`.
+  The distance from samples to the nearest control acquisition is reported:
+  FMO controls acquired once can lie weeks from the samples they set
+  cuts for.
+- **Drift with calendar time, inside the reference group.** Where batch and
+  group are confounded, a difference between batches is instrument and
+  biology at once. Inside the reference group (its first visit on a
+  longitudinal sheet) a trend with acquisition date is the instrument, the
+  reagents or the handling. `drift_over_time.csv` gives, for each cut,
+  abundance and population intensity, Spearman's rho with date, a Theil-Sen
+  slope per 30 days with a bootstrap interval, and the change over the span in
+  SD. `drift_over_time.png` is a Levey-Jennings chart of the cuts.
+  `drift_over_time_outside.csv` lists samples of other groups acquired outside
+  the reference dates, to which the trend cannot be carried over. Descriptive;
+  nothing is gated on it.
+- **A shared-day sensitivity test.** `shared_day_sensitivity.csv` compares
+  each group with the reference only on acquisition days holding both, by the
+  van Elteren test (ranks within day, weighted 1/(n + 1)), with its p taken by
+  permuting labels within days: exactly when the arrangements are few, by a
+  seeded Monte Carlo otherwise. It gives the within-day and unstratified
+  median differences, the samples used of all, and the smallest p the days can
+  give at all. On a conventional cohort where one patient group shared three days with the controls,
+  no result could go below p = 0.125 for
+  most populations; a group that shares no day is reported as not separable from
+  acquisition date. A sensitivity analysis beside the main tests; not run on
+  repeated measures. Listed in `statistical_methods.csv`.
+- **A residual spillover screen.** `residual_spillover_pairs.csv` checks the
+  compensation or unmixing for every ordered marker pair on up to eight
+  samples: CompensAID's Secondary Stain Index (Olsman et al. 2026) on the
+  run's own cuts, and AutoSpectral's residual slope on the linear scale with
+  its coverage, both reimplemented. SSI alone confuses a cell type's lower
+  background with over-compensation: on conventional whole blood with the files' own
+  matrix, CD19 -> CD56 and CD19 -> CD3 sit at SSI -1.8 and -1.3 equally in the
+  dimmest and brightest B cells. A pair is therefore flagged only with a slope
+  among the receiver-negative source-positives (|z| > 1.96). Checked by
+  scaling one CD4 -> CD19 spillover value (BV570 into BV605, 0.561): the
+  residual slope moved from -0.007 at the files' value to -0.046, -0.085 and
+  -0.163 at +5, +10 and +20%, and to +0.032, +0.070 and +0.148 at -5, -10 and
+  -20%; the pair was flagged over-compensated from +10%. Under-compensation of
+  the same size is caught by the slope but stays inside SSI +1 until -20%.
+  With the files' own matrix three pairs remain flagged with a trend (HLA-DR ->
+  CD56, HLA-DR -> CD3, CD14 -> CD56); whether those are matrix errors or
+  brightness differences between HLA-DR+ cell types is not decided by the data.
+  Diagnostic only, under the same switch as the spreading report.
+- **The residual SSI now reproduces CompensAID's.** CompensAID 0.99.7 was run
+  in a container on 3 conventional and 3 spectral files, preprocessed as its vignette
+  does. Given CompensAID's own cuts and events, cyRAVEN's SSI first differed
+  by up to 3.5 on a pair: CompensAID's segments start at the smallest
+  positive, its width uses the positives' receiver values as well, and an
+  event on a segment boundary counts in both segments. With 50 events as the
+  merge minimum that one event decides merges (one sample's CD16 -> CD8: SSI
+  -2.59, not 0.96). These rules are now copied: over 2,449 pairs the largest
+  difference is 0.005, CompensAID's rounding. Within a full run the two
+  answers differ for a reason that is not the code. cyRAVEN screens CD45+
+  events after its own cleaning; CompensAID screens every event left after
+  PeacoQC. On the three spectral files CompensAID flagged 233 pairs below -1 and
+  cyRAVEN 31. The same calculation on every event, with cyRAVEN's arcsinh and
+  cuts, flagged 228. With CompensAID's logicle it flagged 223, and with
+  CompensAID's events and cyRAVEN's cuts 222. The event set, not the cuts or
+  the transform, makes the difference. Also: a marker without a linear
+  inverse now loses only its own residual slopes (one scatter channel gated
+  in `config_cohorts.yaml` had emptied every slope), and scatter
+  channels are no longer screened.
+- **Expected spreading from the panel's reference spectra.**
+  `panel_spectral_complexity.csv` maps each marker's channel to a fluorochrome
+  and takes its spectrum from AutoSpectral's library for the files' `$CYT`. It
+  gives AutoSpectral's cosine similarity and hotspot per pair, and the panel's
+  complexity index (the spectra's condition number). The library is read at
+  run time from `--reference-spectra` or an installed AutoSpectral and is not
+  shipped, since it is AGPL. On a 26-colour ID7000 panel the values equal
+  AutoSpectral 1.9.0's own functions exactly, run in a container. 20 of 26
+  fluorochromes have an ID7000 spectrum and the complexity index is 4.34. The
+  six without one are listed in `panel_unmatched_fluorochromes.csv`; they are
+  vendor-specific dyes and tandems absent from the library.
+  `spreading_pairs.csv` gains `expected_hotspot`. On that panel's files it
+  agreed only weakly with the spreading the cells showed (Spearman 0.11 over
+  304 pairs, p 0.053), so it ranks panel designs and does not stand in for the
+  measurement.
+- **Single-stain controls are checked before they make a row.**
+  `single_stain_controls.csv` refuses a control, with the reason, when it has
+  fewer than 200 positive or negative events, when its positives are not above
+  its negatives on its own detector, or when their median is at 99% of the
+  detector's range. It warns when more than 1% of positives sit there, when a
+  receiver rises more than the primary, and when the file name names another
+  detector than the one the control is brightest on. These checks follow
+  GateLab's `spilloverEstimate.ts`, where a control brighter elsewhere is a
+  warning, not a refusal. `spillover_spreading_matrix.csv` gains each
+  coefficient's standard error (1.2533 robust SD / sqrt(n) per median, as
+  GateLab). It also repeats the coefficient and Nguyen's SS with negatives
+  matched to the positives on log scatter (k = 5, as spectracle and
+  AutoSpectral do), and adds AutoSpectral's secondary spill and SSI against an
+  unstained control. Each control's particle type comes from the scatter-core
+  check. Run on the 8 bead controls shipped with NMF-RI (Cytek Aurora, raw
+  detectors), all 8 were used and none warned. Matched and unmatched
+  coefficients agreed (median relative difference 0.06%), as they should on
+  beads, and every coefficient had a standard error. Against blood cells, on
+  another instrument, the beads read as bead-like (scatter core 10^-4.1
+  against 10^-1.8). On raw detectors the secondary SSI of a neighbouring
+  detector is large (up to 1,725 for PE into B5); AutoSpectral defines it for
+  unmixed controls. Neither validation cohort has single stains. The checks
+  were therefore run on the 40 published PBMC single stains of OMIP-069
+  (figshare 10.6084/m9.figshare.25901635, Aurora, raw and unmixed). Spill
+  rows were compared with the Aurora library spectra and with spectracle's
+  spectra from the same files. In the 21 controls whose positives differ in
+  side scatter from their negatives (monocyte, DC and B-cell markers),
+  scatter-matched negatives brought the row closer in the autofluorescence
+  detectors: 19 of 21 against the library and 20 of 21 against spectracle.
+  The median error fell from 0.18 to 0.056. In the other 19 controls matching
+  changed little. Three faults were found and fixed. First, on raw detectors
+  four dim stains (CD25 PE-Fire 700, NKG2C PE, PD-1 BV785, CD314 BUV615) took
+  UV7, the autofluorescence peak, as their own detector. With an unstained
+  control the primary is now the rise above it, and 38 of 40 primaries match
+  spectracle's. Second, an unmixed autofluorescence channel can no longer be
+  a primary. Third, "brighter elsewhere" is judged on the matched
+  coefficient. Unmatched, it had flagged four DC, monocyte and B-cell
+  controls in the autofluorescence detectors; matched, all four were below 1.
+  The file-name check now matches `APC.Fire810` in `APC-Fire 810`, where
+  `APC` alone had matched. What remains flagged on the unmixed controls is
+  CD123 Super Bright 436 (brightest on BV510), TCRgd PerCP-eFluor 710
+  (brighter in the AF channel; about 70% of its events are bright on B14,
+  against 874 for the unstained 99th percentile) and IgM BV570 (brighter in
+  BV510 after matching). The large secondary SSIs come almost entirely from
+  the first two: median |SSI| is 0.10 over all pairs, and up to 27 for TCRgd.
+- **A mixed-effects abundance model for repeated measures (`--mixed-model`).**
+  The paired tests drop donors with missing visits: on a longitudinal sheet the
+  Friedman omnibus used about half the patients. `mixed_abundance_stats.csv` fits
+  diffcyt's binomial GLMM form (Weber et al. 2019) per population with lme4:
+  exclusive-label counts out of CD45+, random intercepts per donor and per
+  sample, optionally acquisition day (`--mixed-random acquisition_date`), and
+  tests the visit, a between-donor group and their interaction. Every sample
+  enters. The chi-squared likelihood-ratio p was measured on a longitudinal layout
+  first (incomplete donors, few samples per day; 1000 null data sets per setting): it
+  rejected 7-11% at 0.05 for the visit and up to 18% for the interaction with
+  day. The p is therefore a parametric bootstrap (`--mixed-bootstrap`, default
+  199), which rejected 2-5% on 250 null data sets of the same layout. Where
+  day and the per-sample intercept cannot be told apart (about one sample per
+  day) and the fit sets the per-sample variance to zero, day is dropped and
+  the population refitted; on a real subset that variance collapse had
+  shrunk a standard error from 0.23 to 0.033. lme4 is a suggested package.
+- **The suggested `--ignore-channels` pattern now matches Sony's
+  autofluorescence channels.** On the ID7000 the bracket is only in `$PnN`
+  (`[AF color 2]-A`); the resolved name is `$PnS`, `AF color 2 - Area`. The
+  log, README and vignette suggested `'[AF color*'`, which matched neither
+  ID7000 AF channel. They now suggest `'*AF color*'`, which matches both
+  spellings. The autofluorescence test is a named function with tests pinning
+  that `AF488-A` and `AF700-A` (Alexa Fluor stains) are never
+  taken for autofluorescence.
+
 ## Fixes from the scientific audit
 
 - **Gate uncertainty describes the gated parent, not 20,000 events.** Bootstrap
@@ -27,13 +186,13 @@
 - **A population's defining markers are no longer tested in it.**
   `marker_state_stats.csv` tested every marker in every population, CD3 in T
   cells included: 100% positive in every sample, p = 1, and one more test in the
-  BH family of every real one (70 of 697 percent-positive tests on the sepsis
+  BH family of every real one (70 of 697 percent-positive tests on a validation
   cohort). Those pairs are left out, and the log says how many.
 - **A missing CD45 uncertainty term is counted.** When the CD45 cut came from
   the debris reference, a control or the other samples' median, its
   uncertainty cannot be resampled and the parent term is absent from
   `u_pct_points`; `n_terms_missing` said 0. It now counts it (8 of 30 samples
-  on the sepsis cohort).
+  on a validation cohort).
 - **Spearman p-values are exact at small n.** The clinical associations used
   the t approximation down to n = 4 (perfect agreement at n = 5: exact p
   0.017, approximation 4e-24). They now use R's exact algorithm without ties,
@@ -165,10 +324,10 @@
 - **Gates for another tool's labels are fitted on the labelled cells.**
   `--external-labels` counted every cell without a label as a negative, but a
   tool that subsamples leaves most cells unlabelled, and their type is unknown.
-  On the sepsis comparison 5.3% of embedded cells carried a cyCONDOR label and
+  In one comparison 5.3% of embedded cells carried a cyCONDOR label and
   every held-out F1 was 0.02-0.11 for that reason. Unlabelled cells are now left
   out; give removed cells a label of their own to score them as negatives.
-- **A lineage stain with no positive cells is flagged.** Five sepsis samples
+- **A lineage stain with no positive cells is flagged.** Five samples of a validation cohort
   have almost no CD3-positive cells (0.007-0.26% of CD45+, against 7-59% in the
   rest), with a CD3 cut borrowed from the other samples. `lineage_staining.csv`
   gives, per sample and lineage marker, the share of CD45+ cells above a
@@ -180,10 +339,10 @@
   reports every cluster in every sample: a failed stain and a sample with almost
   none of those cells cannot be told apart from the data, so the user decides
   whether to leave the sample out. The share is not read above the sample's own
-  cut: on KMT2 whole blood the CD16 tail cut lay above the neutrophils in five
+  cut: on conventional whole blood the CD16 tail cut lay above the neutrophils in five
   samples whose manual gating found normal NK cells and granulocytes. A
   density-minimum cut is evidence of staining unless it lies more than 3.5
-  robust SDs below the panel's other ones (`cut_low_outlier`): on the sepsis
+  robust SDs below the panel's other ones (`cut_low_outlier`): on a validation
   cohort an Otsu split at 0.20, against a reference of 4.06, called 51.5% of one
   sample's cells CD16-positive in a file with no CD16-bright cells.
 - **Overlapping definitions are named.** When two definitions, neither nested
@@ -201,7 +360,7 @@
   is unlabelled with at least twice the side scatter, the log says these are
   most likely granulocytes that stay in every percentage's denominator.
 - **Clinical variables that cannot be tested are named.** A categorical
-  variable whose levels hold a single patient each (microbiology on the sepsis
+  variable whose levels hold a single patient each (a free-text clinical field on a validation
   cohort) was skipped silently; the log and `clinical_variables_not_tested.csv`
   now give the reason and the subjects per level.
 - **English values are not called untranslated.** A patient-table value that is
@@ -217,7 +376,7 @@
   the others got 7,052). The cap now fills to a common level: every sample
   takes the smaller of its cells and that level.
 - **`staining_qc.csv` carries the saturated-event share.** `pct_margin_removed`
-  and `margin_flag` (over 1%) per file; one sepsis file lost 9% at the SSC-A
+  and `margin_flag` (over 1%) per file; one file lost 9% at the SSC-A
   margin, which moved its scatter gate and was visible only in the log.
 
 ## New options and methods
@@ -260,7 +419,7 @@
   log10 FSC x SSC, by FAST-MCD concentration steps). A file more than ten
   times tighter than the samples' median is flagged bead-like, and a bead-like
   declared control is not used to set cuts unless `--allow-bead-controls`.
-  On the sepsis cohort the cells span -2.34 to -1.39 (log10 area), both
+  On a spectral cohort the cells span -2.34 to -1.39 (log10 area), both
   control tubes included.
 
 ## Faster runs, same numbers
@@ -275,7 +434,7 @@
   uwot's `batch = TRUE`: about 2.5x faster, reproducible with a seed, but a
   different layout from the default. Gate-based numbers are unaffected.
 
-## Five fixes found while documenting every feature on the sepsis cohort
+## Five fixes found while documenting every feature on a validation cohort
 
 - **Batch drift no longer tests sample attributes as markers.**
   `marker_batch_drift.csv` listed `age_years` as "differs between batches": the
@@ -439,7 +598,7 @@ on a panel of more than 40 markers (the cofactor's marker subset) or under
   cells.
 - **Two files with one sample id no longer overwrite each other.** Without a
   sheet, ids come from keywords or a well-like file prefix, and files sharing
-  one ("B01 p016 ...", "B01 p018 ...") replaced each other with no message;
+  one ("A01 x ...", "A01 y ...") replaced each other with no message;
   they now fall back to the file name, and a sheet giving two files one id
   stops the run.
 - **A `--peer-cuts` replacement is recorded on its own row.** Where a control

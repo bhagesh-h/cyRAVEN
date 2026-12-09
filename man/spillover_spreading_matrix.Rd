@@ -4,18 +4,35 @@
 \alias{spillover_spreading_matrix}
 \title{Spillover spreading matrix from single-stain controls}
 \usage{
-spillover_spreading_matrix(stains, min_events = 200L)
+spillover_spreading_matrix(
+  stains,
+  min_events = 200L,
+  unstained = NULL,
+  core_reference = NA_real_,
+  k = 5L
+)
 }
 \arguments{
 \item{stains}{named list of reads from \code{\link[=read_fcs_resolved]{read_fcs_resolved()}}, compensated.}
 
 \item{min_events}{fewest events each of P and N must hold. Default 200.}
+
+\item{unstained}{name, in \code{stains}, of an unstained control, or NULL. It is
+not itself a row.}
+
+\item{core_reference}{the samples' median log10 scatter-core area
+(\code{\link[=scatter_core_table]{scatter_core_table()}}); a control ten times tighter is called bead-like.}
+
+\item{k}{scatter neighbours per positive; 0 skips the matching.}
 }
 \value{
-data.frame, one row per control and receiving detector: \code{control},
-\code{source_detector}, \code{receiver_detector}, \code{n_positive}, \code{n_negative},
-\code{delta_median}, \code{spread_positive}, \code{spread_negative}, \code{ss}. NULL when no
-control can be used.
+data.frame, one row per used control and receiving detector:
+\code{control}, \code{source_detector}, \code{receiver_detector}, \code{n_positive},
+\code{n_negative}, \code{delta_median}, \code{spread_positive}, \code{spread_negative}, \code{ss},
+\code{ss_scatter_matched}, \code{spill}, \code{spill_se}, \code{spill_scatter_matched},
+\code{secondary_spill}, \code{secondary_ssi}; attribute \code{controls} holds one row per
+control with its status, reason, warnings and particle type. NULL when no
+control was read.
 }
 \description{
 The published measure (Nguyen et al. 2013): for a single-stain control of
@@ -33,7 +50,26 @@ property of the fluorochrome-detector pair on this instrument, comparable
 with published values and between panels.
 
 The primary detector of each control is the one where it is brightest (the
-highest 99th percentile); the positive and negative populations are split at the density minimum on that
-detector, on an arcsinh scale with cofactor 150, or at the median where none
-is found.
+highest 99th percentile, less the unstained control's 99th percentile on that
+detector when one is given, so that autofluorescence cancels); the positive
+and negative populations are split at
+the density minimum on that detector, on an arcsinh scale with cofactor 150,
+or at the median where none is found.
+
+CHECKS OF THE CONTROL ITSELF, as GateLab's spilloverEstimate.ts makes them. A
+control is refused, with the reason, when its positives are not above its
+negatives on its own detector ("no signal") or their median is at 99\% of the
+detector's range or above ("saturated"); more than 1\% of positives there is
+a warning. A receiver whose median rises more than the primary's
+(\code{spill_scatter_matched} > 1, or \code{spill} where no match was made) is a
+warning that the control is brighter elsewhere than on the detector taken as
+its own. \code{spill} is the median spillover coefficient
+and \code{spill_se} its standard error, from 1.2533 robust SD / sqrt(n) for each
+median (GateLab). \code{ss_scatter_matched} and \code{spill_scatter_matched} repeat
+both with negatives matched to the positives on scatter
+(\code{\link[=scatter_matched_negatives]{scatter_matched_negatives()}}). With an unstained control,
+\code{secondary_spill} and \code{secondary_ssi} are AutoSpectral's calculate.ssi():
+positives above the unstained 99th percentile on the primary detector (the
+500 brightest), against 500 unstained events, SSI = delta median / (2 x MAD
+of the unstained).
 }
