@@ -533,6 +533,7 @@ run_cyraven_impl <- function(opt) {
   }
   # Beads or cells: a control that is a bead tube sets cuts at bead background.
   .bead_controls <- character(0)
+  .core <- NULL
   if (!.check_only) {
     .core <- tryCatch(scatter_core_table(reads, controls = declared_controls(smap)),
                       error = function(e) NULL)
@@ -2190,10 +2191,32 @@ run_cyraven_impl <- function(opt) {
         r
       })
       names(.st) <- basename(.sf)
-      spillover_spreading_matrix(.st)
+      # An unstained tube among the controls is the reference for
+      # AutoSpectral's secondary spill, and is not itself a row.
+      .un <- names(.st)[grepl("unstain|autofluor", names(.st), ignore.case = TRUE)]
+      if (length(.un) > 1L)
+        log_msg("  --single-stains: ", length(.un), " files look unstained; the first, ",
+                .un[1], ", is the unstained reference")
+      .core_ref <- if (!is.null(.core))
+        stats::median(.core$log10_core_area[!.core$is_control], na.rm = TRUE) else NA_real_
+      spillover_spreading_matrix(.st, unstained = if (length(.un)) .un[1] else NULL,
+                                 core_reference = .core_ref)
     }, error = function(e) {
       log_msg("WARNING --single-stains: ", conditionMessage(e)); NULL })
-    if (!is.null(.ssm)) {
+    .ctl <- if (!is.null(.ssm)) attr(.ssm, "controls") else NULL
+    if (!is.null(.ctl)) {
+      write.csv(.ctl, file.path(opt$outdir, "single_stain_controls.csv"), row.names = FALSE)
+      log_msg("wrote single_stain_controls.csv (", sum(.ctl$status == "used"), " used, ",
+              sum(.ctl$status == "refused"), " refused)")
+      for (.i in which(.ctl$status == "refused"))
+        log_msg("  NOTE control ", .ctl$control[.i], " refused: ", .ctl$reason[.i])
+      for (.i in which(nzchar(.ctl$warnings)))
+        log_msg("  NOTE control ", .ctl$control[.i], ": ", .ctl$warnings[.i])
+      if (any(.ctl$particle %in% "bead-like") && any(.ctl$particle %in% "cell-like"))
+        log_msg("  NOTE the controls mix beads and cells; bead and cell spectra differ, so ",
+                "their rows are not interchangeable (particle in single_stain_controls.csv)")
+    }
+    if (!is.null(.ssm) && nrow(.ssm)) {
       .r1 <- reads[[1]]
       .mk_of <- stats::setNames(names(.r1$marker_cols),
                                 .r1$channel_names[unname(.r1$marker_cols)])
@@ -2206,6 +2229,55 @@ run_cyraven_impl <- function(opt) {
               nrow(.ssm), " coefficient(s))")
     } else log_msg("NOTE --single-stains: no control gave a usable positive and ",
                    "negative population; no spreading matrix written")
+  }
+
+  # ---- expected spreading from the panel's reference spectra ----------------
+  # What the fluorochromes predict, before any cell is looked at; joined to the
+  # observed spreading below. Library spectra are read, never shipped. See
+  # panel-spectral.R.
+  .psc <- list()
+  if (!isTRUE(opt$no_spreading) && length(reads)) {
+    tryCatch({
+      .ref_cache <- list()
+      for (.pn in unique(unlist(fpr$assignment))) {
+        .s1 <- names(fpr$assignment)[vapply(fpr$assignment, identical, logical(1), .pn)]
+        .s1 <- .s1[.s1 %in% names(reads)][1]
+        if (is.na(.s1)) next
+        .rd <- reads[[.s1]]
+        .cyt <- .rd$keywords[["$CYT"]] %||% NA_character_
+        .key <- paste(opt$reference_spectra %||% "", .cyt)
+        .ref <- .ref_cache[[.key]] %||% read_reference_spectra(opt$reference_spectra, .cyt)
+        .ref_cache[[.key]] <- .ref
+        .mc <- .rd$marker_cols
+        .r <- panel_spectral_complexity(.rd$channel_names[unname(.mc)], names(.mc),
+                                        .rd$descs[unname(.mc)], .ref)
+        if (!is.null(.r$reason)) {
+          log_msg("  ", .pn, ": expected spreading not computed: ", .r$reason)
+          next
+        }
+        .r$pairs$panel <- .pn; .r$unmatched$panel <- rep(.pn, nrow(.r$unmatched))
+        .psc[[.pn]] <- .r
+        log_msg(.pn, ": expected spreading from the ", .r$instrument, " library spectra of ",
+                .r$n_matched, " fluorochrome(s); complexity index ", .r$condition_number,
+                if (nrow(.r$unmatched)) paste0("; no library spectrum for ",
+                  paste(.r$unmatched$candidate, collapse = ", ")) else "")
+      }
+      if (length(.psc)) {
+        .pp <- do.call(rbind, lapply(.psc, function(x) {
+          x$pairs$complexity_index <- x$condition_number
+          x$pairs$instrument <- x$instrument
+          x$pairs }))
+        .pp$basis <- "expected, from library spectra"
+        write.csv(.pp, file.path(opt$outdir, "panel_spectral_complexity.csv"), row.names = FALSE)
+        .um <- do.call(rbind, lapply(.psc, `[[`, "unmatched"))
+        if (!is.null(.um) && nrow(.um))
+          write.csv(.um, file.path(opt$outdir, "panel_unmatched_fluorochromes.csv"),
+                    row.names = FALSE)
+        log_msg("wrote panel_spectral_complexity.csv (", nrow(.pp), " fluorochrome pair(s))")
+      }
+    }, error = function(e)
+      log_msg("  WARNING expected spreading failed: ", conditionMessage(e),
+              ", every other output is unaffected"))
   }
 
   # ---- spillover spreading ---------------------------------------------------
@@ -2223,6 +2295,25 @@ run_cyraven_impl <- function(opt) {
                               ", every other output is unaffected")
                       NULL
                     })
+    if (!is.null(.sp) && length(.psc)) {
+      # The library's prediction beside what the cells showed, per pair.
+      .hot <- do.call(rbind, lapply(.psc, function(x) rbind(
+        data.frame(panel = x$pairs$panel, a = x$pairs$marker_a, b = x$pairs$marker_b,
+                   h = x$pairs$hotspot),
+        data.frame(panel = x$pairs$panel, a = x$pairs$marker_b, b = x$pairs$marker_a,
+                   h = x$pairs$hotspot))))
+      .sp$pairs$expected_hotspot <- .hot$h[match(
+        paste(.sp$pairs$panel, .sp$pairs$source, .sp$pairs$receiver, sep = "\r"),
+        paste(.hot$panel, .hot$a, .hot$b, sep = "\r"))]
+      .ok <- is.finite(.sp$pairs$expected_hotspot) & is.finite(.sp$pairs$median_spreading)
+      if (sum(.ok) >= 10L) {
+        .rho <- suppressWarnings(stats::cor.test(.sp$pairs$expected_hotspot[.ok],
+                  .sp$pairs$median_spreading[.ok], method = "spearman", exact = FALSE))
+        log_msg("  expected (library hotspot) against observed spreading: Spearman rho ",
+                round(unname(.rho$estimate), 2), " over ", sum(.ok), " ordered pair(s), p ",
+                signif(.rho$p.value, 2))
+      }
+    }
     if (!is.null(.sp)) {
       write.csv(.sp$pairs, file.path(opt$outdir, "spreading_pairs.csv"),
                 row.names = FALSE)
@@ -2238,6 +2329,45 @@ run_cyraven_impl <- function(opt) {
                 "minimum in most samples AND receive substantial spreading. ",
                 "For those the cut is unresolved because of the panel, and no ",
                 "gating strategy recovers it. See spreading_receivers.csv")
+    }
+  }
+
+  # ---- residual spillover: compensation and unmixing errors -----------------
+  # CompensAID's Secondary Stain Index on this run's own cuts, and AutoSpectral's
+  # residual slope on the linear scale; see residual-spillover.R. Diagnostic
+  # only, under the same switch as the spreading report.
+  if (!isTRUE(opt$no_spreading)) {
+    .rs <- tryCatch(run_residual_spillover_report(pops, gates, transforms, fpr$assignment,
+                      max_samples = opt$spreading_max_samples %||% 8L,
+                      exclude = c(declared_controls(smap),
+                        names(verdicts)[vapply(verdicts, function(v)
+                          !identical(v$qc_status %||% "pass", "pass"), logical(1))])),
+                    error = function(e) {
+                      log_msg("  WARNING residual spillover screen failed: ",
+                              conditionMessage(e), ", every other output is unaffected")
+                      NULL
+                    })
+    if (!is.null(.rs)) {
+      write.csv(.rs$pairs, file.path(opt$outdir, "residual_spillover_pairs.csv"),
+                row.names = FALSE)
+      write.csv(.rs$per_sample, file.path(opt$outdir, "residual_spillover_samples.csv"),
+                row.names = FALSE)
+      .vt <- table(factor(.rs$pairs$verdict, levels = c("over-compensated",
+        "lower background without a trend: cell type, not compensation",
+        "possible under-compensation or co-expression", "not identifiable: co-expression",
+        "higher background without a trend: cell type, not compensation")))
+      log_msg("wrote residual_spillover_pairs.csv (", nrow(.rs$pairs), " pair(s): ",
+              .vt[[1]], " over-compensated (median SSI < -1 with a trend), ", .vt[[3]],
+              " possible under-compensation or co-expression, ", .vt[[4]],
+              " not identifiable, ", .vt[[2]] + .vt[[5]],
+              " background offsets without a trend)")
+      .oc <- .rs$pairs[.rs$pairs$verdict == "over-compensated", , drop = FALSE]
+      for (.i in seq_len(min(5L, nrow(.oc))))
+        log_msg("  NOTE ", .oc$source[.i], " -> ", .oc$receiver[.i], ": median SSI ",
+                .oc$median_ssi[.i], ", slope among source-positives ",
+                .oc$median_slope_within_positives[.i],
+                " (", .oc$n_samples_ssi_below_minus1[.i], " of ", .oc$n_samples[.i],
+                " samples below -1). Check this pair's spillover value or reference control")
     }
   }
 
@@ -3833,6 +3963,218 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- acquisition-day design: report only ---------------------------------
+  # Which groups, visits and controls were acquired on which day. Read from the
+  # headers, so it runs with or without an embedding and with or without a
+  # declared batch column; it changes no cut and no test. See
+  # acquisition-design.R for why the day, not Cramer's V alone, is reported.
+  .acq_dates <- NULL; .acq_design <- NULL
+  if (length(reads)) {
+    .ext_ok("acquisition design", {
+      .acq_dates <- acquisition_dates(reads)
+      .smap_col <- function(cn)
+        if (!is.null(cn) && !is.null(smap) && cn %in% names(smap) &&
+            "sample_id" %in% names(smap))
+          setNames(as.character(smap[[cn]]), smap$sample_id) else NULL
+      .acq_design <- acquisition_design(
+        .acq_dates,
+        is_control = vapply(names(reads), function(s)
+          isTRUE(verdicts[[s]]$is_control), logical(1)),
+        group_of = group_of, timepoint_of = .smap_col("timepoint"),
+        batch_of = .smap_col(opt$batch_column),
+        batch_name = opt$batch_column %||% "batch",
+        reference = opt$reference_group)
+      if (!is.null(.acq_design)) {
+        write.csv(.acq_design$table, file.path(opt$outdir, "acquisition_design.csv"),
+                  row.names = FALSE)
+        write.csv(.acq_design$checks,
+                  file.path(opt$outdir, "acquisition_design_checks.csv"),
+                  row.names = FALSE)
+        log_msg("wrote acquisition_design.csv (", nrow(.acq_design$table),
+                " acquisition date(s)) and acquisition_design_checks.csv")
+        .ck <- .acq_design$checks
+        for (.i in seq_len(nrow(.ck))) {
+          .warn <- (.ck$check[.i] == "shared_dates" && .ck$value[.i] == 0) ||
+            .ck$check[.i] %in% c("outside_reference_dates",
+                                 "declared_batch_spans_dates", "dates_unparsed")
+          log_msg("  ", if (.warn) "NOTE " else "", .ck$statement[.i])
+        }
+      }
+    })
+  }
+
+  # ---- drift over calendar time, inside the reference group ----------------
+  # Batches compare everyone; inside one group a trend with date is the
+  # instrument or the reagents. Descriptive: never gated on. See
+  # drift-over-time.R.
+  if (!is.null(.acq_dates)) {
+    .ext_ok("drift over time", {
+      .dts <- parse_fcs_date(.acq_dates)
+      names(.dts) <- names(.acq_dates)
+      .tp_of <- if (!is.null(smap) && all(c("sample_id", "timepoint") %in% names(smap)))
+        setNames(as.character(smap$timepoint), smap$sample_id) else NULL
+      dot <- drift_over_time(.dts, thr = thr_all, freq = freq,
+                             mfi = if (exists("mfi", inherits = FALSE)) mfi else NULL,
+                             group_of = group_of, reference = opt$reference_group,
+                             timepoint_of = .tp_of,
+                             group_is_timepoint = identical(gcol, "timepoint"),
+                             seed = opt$seed %||% 42L)
+      if (is.null(dot$table)) {
+        log_msg("  drift over time not described: ", dot$reason)
+      } else {
+        write.csv(dot$table, file.path(opt$outdir, "drift_over_time.csv"),
+                  row.names = FALSE)
+        if (nrow(dot$outside))
+          write.csv(dot$outside, file.path(opt$outdir, "drift_over_time_outside.csv"),
+                    row.names = FALSE)
+        .top <- dot$table[dot$table$interval_excludes_zero, , drop = FALSE]
+        log_msg("wrote drift_over_time.csv (", dot$rule, ", ", length(dot$samples),
+                " samples, ", dot$date_range[1], " to ", dot$date_range[2], "; ",
+                nrow(.top), " of ", nrow(dot$table),
+                " features with a slope interval excluding zero)")
+        for (.i in seq_len(min(3L, nrow(.top))))
+          log_msg("  ", .top$feature_type[.i], " ",
+                  paste(stats::na.omit(c(.top$population[.i], .top$marker[.i])), collapse = " / "),
+                  ": rho ", .top$spearman_rho[.i], ", ", .top$change_over_span_sd[.i],
+                  " SD over ", .top$span_days[.i], " days")
+        if (nrow(dot$outside))
+          log_msg("  NOTE ", nrow(dot$outside), " sample(s) of other groups were ",
+                  "acquired outside these dates (drift_over_time_outside.csv); the ",
+                  "trend cannot be carried over to them")
+        if (!is.null(thr_all))
+          fig_drift_over_time(thr_all, .dts, dot$samples,
+                              file.path(opt$outdir, "drift_over_time.png"),
+                              stats = dot$table, rule = dot$rule,
+                              y_label = paste0("cut (", .scale_lab, ")"))
+      }
+    })
+  }
+
+  # ---- shared-day sensitivity test -----------------------------------------
+  # Each group against the reference on the acquisition days holding both. A
+  # sensitivity analysis beside the main tests; not run on repeated measures,
+  # where samples within a day are not independent. See
+  # shared-day-sensitivity.R.
+  if (!is.null(.acq_dates) && grouped && !is.null(opt$reference_group) &&
+      !is.null(freq)) {
+    .ext_ok("shared-day sensitivity", {
+      .repeated <- !is.null(opt$paired_column) || identical(gcol, "timepoint")
+      .day <- parse_fcs_date(.acq_dates)
+      .day <- setNames(ifelse(is.na(.day), .acq_dates, format(.day, "%Y-%m-%d")),
+                       names(.acq_dates))
+      if (.repeated) {
+        log_msg("  shared-day sensitivity not run: repeated measures (--paired-column ",
+                "or a timepoint group), where samples within a day are not independent")
+      } else if (length(unique(stats::na.omit(.day[names(group_of)]))) > 1L) {
+        sds <- stats_shared_day_sensitivity(freq, .day, group_of, opt$reference_group,
+                                            seed = opt$seed %||% 42L)
+        if (!is.null(sds)) {
+          write.csv(sds, file.path(opt$outdir, "shared_day_sensitivity.csv"),
+                    row.names = FALSE)
+          .ns <- unique(sds$comparison[sds$n_days == 0L])
+          log_msg("wrote shared_day_sensitivity.csv (", length(unique(sds$comparison)),
+                  " comparison(s); a sensitivity analysis on same-day samples only)")
+          for (.c in .ns)
+            log_msg("  NOTE ", .c, ": not separable from acquisition date, no shared day")
+          for (.c in setdiff(unique(sds$comparison), .ns)) {
+            .r <- sds[sds$comparison == .c, , drop = FALSE]
+            log_msg("  ", .c, ": ", .r$n_days[1], " shared day(s), ",
+                    max(.r$n_group), " + ", max(.r$n_reference), " samples of ",
+                    max(.r$n_group_all), " + ", max(.r$n_reference_all),
+                    "; ", sum(.r$p_adj < 0.05, na.rm = TRUE), " of ", nrow(.r),
+                    " population(s) at BH p < 0.05 within days; smallest attainable p ",
+                    signif(min(.r$min_attainable_p, na.rm = TRUE), 3))
+          }
+        }
+      }
+    })
+  }
+
+  # ---- mixed-effects abundance model for repeated measures, opt-in ---------
+  # Every sample, incomplete donors included; beside the paired tests, never
+  # instead of them. See stats-mixed-abundance.R.
+  if (isTRUE(opt$mixed_model)) {
+    .ext_ok("mixed-effects abundance model", {
+      .mcol <- function(cn) {
+        if (is.null(cn)) return(NULL)
+        if (!is.null(smap) && cn %in% names(smap) && "sample_id" %in% names(smap))
+          return(setNames(as.character(smap[[cn]]), smap$sample_id))
+        if (!is.null(patients) && cn %in% names(patients) && !is.null(smap) &&
+            all(c("sample_id", "patient_id") %in% names(smap))) {
+          r <- match(norm_id(smap$patient_id), norm_id(patients$patient_id))
+          return(setNames(as.character(patients[[cn]][r]), smap$sample_id))
+        }
+        NULL
+      }
+      .donor <- .mcol(opt$paired_column)
+      .time <- .mcol(opt$condition_column)
+      if (is.null(pops) || is.null(.donor) || is.null(.time)) {
+        log_msg("  NOTE --mixed-model needs --paired-column (the donor) and ",
+                "--condition-column (the visit), both found in the sample map or ",
+                "patient table; not run")
+      } else if (!requireNamespace("lme4", quietly = TRUE)) {
+        log_msg("  NOTE --mixed-model needs the package lme4, which is not installed; not run")
+      } else {
+        # A between-donor group only when it is constant within every donor and
+        # is not the visit itself.
+        .grp <- NULL
+        if (!is.null(group_of) && !identical(gcol, opt$condition_column)) {
+          .g <- group_of[intersect(names(group_of), names(.donor))]
+          .per <- tapply(.g, .donor[names(.g)], function(v) length(unique(stats::na.omit(v))))
+          if (length(unique(stats::na.omit(.g))) >= 2L && all(.per <= 1L)) .grp <- .g
+          else if (length(unique(stats::na.omit(.g))) >= 2L)
+            log_msg("  NOTE --mixed-model: '", gcol, "' varies within a donor, so it is ",
+                    "not fitted as a between-donor group")
+        }
+        .day <- NULL
+        if (!is.null(opt$mixed_random)) {
+          if (identical(opt$mixed_random, "acquisition_date")) {
+            if (!is.null(.acq_dates)) {
+              .d <- parse_fcs_date(.acq_dates)
+              .day <- setNames(ifelse(is.na(.d), .acq_dates, format(.d, "%Y-%m-%d")),
+                               names(.acq_dates))
+            }
+          } else .day <- .mcol(opt$mixed_random)
+          if (is.null(.day))
+            log_msg("  NOTE --mixed-random '", opt$mixed_random, "' not found; ",
+                    "fitted with the donor intercept only")
+        }
+        .cnt <- exclusive_label_frequencies(pops, gates, verdicts, fpr$assignment)
+        .panels <- unique(stats::na.omit(.cnt$panel %||% NA_character_))
+        .res <- list()
+        for (.pn in if (length(.panels)) .panels else NA_character_) {
+          .c <- if (is.na(.pn)) .cnt else .cnt[.cnt$panel == .pn, , drop = FALSE]
+          .r <- stats_mixed_abundance(.c, .donor, .time, group_of = .grp, day_of = .day,
+                                      reference_time = opt$reference_group,
+                                      reference_group = opt$reference_group,
+                                      n_boot = opt$mixed_bootstrap %||% 199L,
+                                      seed = opt$seed %||% 42L)
+          if (!is.null(.r)) { .r$panel <- .pn; .res[[length(.res) + 1L]] <- .r }
+        }
+        if (length(.res)) {
+          .mm <- do.call(rbind, .res)
+          write.csv(.mm, file.path(opt$outdir, "mixed_abundance_stats.csv"), row.names = FALSE)
+          .tt <- .mm[.mm$row == "term", , drop = FALSE]
+          log_msg("wrote mixed_abundance_stats.csv (", length(unique(.mm$population)),
+                  " population(s), ", max(.mm$n_samples), " samples from ",
+                  max(.mm$n_donors), " donors; random: ", paste(names(table(.mm$random[!duplicated(.mm$population)])),
+                  table(.mm$random[!duplicated(.mm$population)]), sep = " x", collapse = ", "),
+                  "; p from ",
+                  if ((opt$mixed_bootstrap %||% 199L) > 0L)
+                    paste(opt$mixed_bootstrap %||% 199L, "parametric-bootstrap draws")
+                  else "the chi-squared reference, anti-conservative at this size",
+                  "; ",
+                  paste0(tapply(.tt$p_adj < 0.05, .tt$term, sum, na.rm = TRUE), " at BH p < 0.05 for ",
+                         names(tapply(.tt$p_adj, .tt$term, length)), collapse = ", "),
+                  "; ", sum(.mm$singular[!duplicated(.mm$population)]),
+                  " singular fit(s))")
+        } else {
+          log_msg("  NOTE --mixed-model: no population had enough samples with cells to fit")
+        }
+      }
+    })
+  }
+
   # ---- batch-effect diagnostic ---------------------------------------------
   if (!is.null(.cells_all) && TRUE) {
     .ext_ok("batch diagnostic", {
@@ -3885,24 +4227,52 @@ run_cyraven_impl <- function(opt) {
         br <- batch_mixing_report(bcells, bcol,
                                   group_col = c(gcol, "timepoint"),
                                   seed = opt$seed)
+        # A DECLARED COLUMN THAT IS NOT AN ACQUISITION BATCH. When one of its
+        # levels spans several acquisition dates, the dates are examined too
+        # and their rows added beside the declared column's (`batch_column`
+        # tells them apart). The figure and the drift tables stay on the
+        # declared column, which is what the user asked about.
+        .br_summary <- br$summary; .br_conf <- br$confounding
+        if (!is.null(br) && !identical(bcol, "acquisition_date") &&
+            !is.null(.acq_design) &&
+            "declared_batch_spans_dates" %in% .acq_design$checks$check &&
+            length(unique(stats::na.omit(.acq_dates[unique(bcells$sample_id)]))) > 1L) {
+          .bc2 <- bcells
+          .bc2$acquisition_date <- unname(.acq_dates[.bc2$sample_id])
+          br_d <- batch_mixing_report(.bc2, "acquisition_date",
+                                      group_col = c(gcol, "timepoint"),
+                                      seed = opt$seed)
+          if (!is.null(br_d)) {
+            .br_summary <- rbind(.br_summary, br_d$summary)
+            if (!is.null(br_d$confounding)) {
+              .br_conf <- rbind(.br_conf, br_d$confounding)
+              .br_conf <- .br_conf[order(-.br_conf$cramers_v), , drop = FALSE]
+            }
+            log_msg("  batch variable also examined: FCS $DATE (",
+                    length(unique(stats::na.omit(.bc2$acquisition_date))),
+                    " distinct dates), because '", bcol, "' spans several")
+          }
+        }
         if (!is.null(br)) {
-          write.csv(br$summary, file.path(opt$outdir, "batch_mixing_stats.csv"),
+          write.csv(.br_summary, file.path(opt$outdir, "batch_mixing_stats.csv"),
                     row.names = FALSE)
-          if (!is.null(br$confounding))
-            write.csv(br$confounding,
+          if (!is.null(.br_conf))
+            write.csv(.br_conf,
                       file.path(opt$outdir, "batch_group_confounding.csv"),
                       row.names = FALSE)
-          log_msg("wrote batch_mixing_stats.csv, ", br$summary$verdict)
+          log_msg("wrote batch_mixing_stats.csv, ",
+                  paste0(.br_summary$batch_column, ": ", .br_summary$verdict,
+                         collapse = "; "))
           # Every variable that is at least moderately entangled with batch, not
           # only the one that crosses the "no correction is safe" line. A
           # moderate association still means a difference along that variable is
           # partly an acquisition difference, and the reader has to be told
           # which variable it is.
-          if (!is.null(br$confounding)) {
-            .cf <- br$confounding[!grepl("^(low|not estimable)", br$confounding$verdict),
-                                  , drop = FALSE]
+          if (!is.null(.br_conf)) {
+            .cf <- .br_conf[!grepl("^(low|not estimable)", .br_conf$verdict),
+                            , drop = FALSE]
             for (.i in seq_len(nrow(.cf)))
-              log_msg("  NOTE batch overlaps ", .cf$group_column[.i],
+              log_msg("  NOTE ", .cf$batch_column[.i], " overlaps ", .cf$group_column[.i],
                       " (Cramer's V = ", .cf$cramers_v[.i], ", ",
                       .cf$verdict[.i], "). A difference along ",
                       .cf$group_column[.i], " is partly an acquisition ",
@@ -4238,7 +4608,9 @@ run_cyraven_impl <- function(opt) {
                  batch = .wrote("^batch_mixing_stats\\.csv$"),
                  confounding = .wrote("^confounding_diagnostics\\.csv$"),
                  rank_ancova = .wrote("^covariate_adjusted_stats\\.csv$"),
-                 edger = .wrote("^edger_abundance_stats\\.csv$")))
+                 edger = .wrote("^edger_abundance_stats\\.csv$"),
+                 shared_day = .wrote("^shared_day_sensitivity\\.csv$"),
+                 mixed = .wrote("^mixed_abundance_stats\\.csv$")))
     write.csv(smt, file.path(opt$outdir, "statistical_methods.csv"),
               row.names = FALSE)
     log_msg("wrote statistical_methods.csv (", nrow(smt),

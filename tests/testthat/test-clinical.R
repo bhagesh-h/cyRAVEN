@@ -285,10 +285,10 @@ test_that("collapsing to the patient narrows nothing that was not already narrow
 test_that("a category keeps its colour when a figure shows only some samples", {
   set.seed(1)
   ids <- sprintf("S%02d", 1:8)
-  org <- stats::setNames(c("Escherichia spp", "Klebsiella spp", "Pseudomonas spp",
-                           "Staphylococcus aureus", "Streptococcus spp",
-                           "Providencia stuartii", "Escherichia spp",
-                           "Klebsiella spp"), ids)
+  org <- stats::setNames(c("Organism A", "Organism B", "Organism C",
+                           "Organism D", "Organism E",
+                           "Organism F", "Organism A",
+                           "Organism B"), ids)
   freq <- data.frame(sample_id = ids, population = "T cells",
                      pct_of_cd45_pos = stats::runif(8, 1, 50),
                      is_control = FALSE, qc_status = "pass",
@@ -299,13 +299,13 @@ test_that("a category keeps its colour when a figure shows only some samples", {
     sc <- ggplot2::ggplot_build(f)$plot$scales$get_scales("colour")
     sc$map(category)
   }
-  pooled <- colour_of(org, "Klebsiella spp")
+  pooled <- colour_of(org, "Organism B")
 
-  # One visit's figure: the Escherichia samples are absent, which used to move
+  # One visit's figure: the Organism A samples are absent, which used to move
   # every later category one colour along.
-  visit <- org[!grepl("^Escherichia", org)]
+  visit <- org[!grepl("^Organism A", org)]
   attr(visit, "levels_all") <- clin_levels_all(org)
-  expect_identical(colour_of(visit, "Klebsiella spp"), pooled)
+  expect_identical(colour_of(visit, "Organism B"), pooled)
 
   expect_null(clin_levels_all(c(a = 1, b = 2)))
   expect_identical(clin_levels_all(c(a = "y", b = "", c = NA, d = "x")), c("x", "y"))
@@ -328,12 +328,12 @@ test_that("no interval is quoted when one arm has fewer than four patients", {
 test_that("a categorical variable with single-subject levels is reported, not dropped silently", {
   # X6.
   ids <- names(synth_groups())
-  bug <- stats::setNames(c("E. coli", "Klebsiella", "Pseudomonas", "Proteus", "Serratia",
-                           "Enterococcus", rep(NA, length(ids) - 6)), ids)
+  bug <- stats::setNames(c("Type 1", "Type 2", "Type 3", "Type 4", "Type 5",
+                           "Type 6", rep(NA, length(ids) - 6)), ids)
   cl <- c(clin_fixture(), list(pathogen = bug))
   expect_message(a <- clin_associate(planted_freq(), "population", "pct_of_cd45_pos", cl),
                  "clinical variable 'pathogen' not tested")
   sk <- attr(a, "skipped")
   expect_true("pathogen" %in% sk$variable)
-  expect_match(sk$levels[sk$variable == "pathogen"], "E. coli \\(1\\)")
+  expect_match(sk$levels[sk$variable == "pathogen"], "Type 1 \\(1\\)")
 })

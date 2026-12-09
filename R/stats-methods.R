@@ -162,7 +162,7 @@ normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos",
 #' @param n_tests Number of tests corrected together, or NA.
 #' @param ran Named list of logicals saying which analyses wrote output:
 #'   `group_tests`, `parametric`, `compositional`, `uncertainty`, `normality`,
-#'   `batch`, `confounding`, `rank_ancova`, `edger`. An absent entry takes the value a
+#'   `batch`, `confounding`, `rank_ancova`, `edger`, `shared_day`, `mixed`. An absent entry takes the value a
 #'   grouped run with the default options has.
 #' @return data.frame.
 #' @keywords internal
@@ -241,6 +241,15 @@ statistical_methods_table <- function(n_groups = NA_integer_, paired = FALSE,
          "batch mixing on the embedding",
          "Gives the score expected under no batch structure, by shuffling labels.")
     else not("Permutation null (iLISI)", "No batch diagnostic was written in this run."),
+    if (did("shared_day", FALSE)) used("Van Elteren (stratified Wilcoxon)",
+         "each group against the reference on acquisition days holding both, in shared_day_sensitivity.csv",
+         paste("Ranks within each day, weighted by 1/(n + 1), p by permuting",
+               "labels within days. A sensitivity analysis: it drops every sample",
+               "on a day without the other group, and min_attainable_p says how",
+               "small a p the remaining days allow."))
+    else not("Van Elteren (stratified Wilcoxon)",
+             paste("Not run: no reference group, one acquisition date, or a",
+                   "repeated-measures design.")),
     if (tests && did("compositional", TRUE)) used("Centred log-ratio",
          "compositional re-test of every abundance finding",
          paste("Frequencies of a whole sum to 100%, so one population rising",
@@ -298,6 +307,16 @@ statistical_methods_table <- function(n_groups = NA_integer_, paired = FALSE,
               "in confounding_diagnostics.csv and adjusted only on request",
               "(--rank-ancova); repeated measures are tested within donor",
               "with --paired-column.")),
+    if (did("mixed", FALSE)) used("Binomial GLMM (lme4), parametric-bootstrap LRT",
+         "exclusive-label counts per population over visits, in mixed_abundance_stats.csv (--mixed-model)",
+         paste("Random intercepts per donor and per sample (overdispersion),",
+               "optionally per acquisition day; every sample enters, incomplete",
+               "donors included. The chi-squared likelihood-ratio p rejected",
+               "7-18% of null data sets at 0.05 on a 13-donor layout, so the p",
+               "is a parametric bootstrap, which rejected 2-5%."))
+    else not("Binomial GLMM for repeated measures",
+        paste("Requested with --mixed-model alongside --paired-column and",
+              "--condition-column; uses every sample, incomplete donors included.")),
     if (did("edger", FALSE)) used("edgeR negative binomial GLM (diffcyt-DA-edgeR)",
          "exclusive-label cell counts per population, in edger_abundance_stats.csv (--edger)",
          paste("A count model with each sample's total as the offset, run as",

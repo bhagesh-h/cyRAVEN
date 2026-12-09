@@ -102,6 +102,10 @@ reference:
   - fig_acquisition_qc
   - spreading_pairs
   - run_spreading_report
+  - residual_spillover_pairs
+  - run_residual_spillover_report
+  - read_reference_spectra
+  - panel_spectral_complexity
   - spillover_spreading_matrix
 
 - title: Calibration
@@ -229,6 +233,7 @@ reference:
   - stats_confounding
   - stats_rank_ancova
   - stats_paired_comparison
+  - stats_mixed_abundance
 
 - title: Clinical variables
   desc: >
@@ -258,6 +263,9 @@ reference:
     refused when batch and study group overlap far enough that removing one
     removes the other.
   contents:
+  - acquisition_design
+  - drift_over_time
+  - stats_shared_day_sensitivity
   - lisi_score
   - batch_mixing_report
   - marker_batch_drift

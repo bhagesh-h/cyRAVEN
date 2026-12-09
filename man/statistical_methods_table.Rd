@@ -20,7 +20,7 @@ statistical_methods_table(
 
 \item{ran}{Named list of logicals saying which analyses wrote output:
 \code{group_tests}, \code{parametric}, \code{compositional}, \code{uncertainty}, \code{normality},
-\code{batch}, \code{confounding}, \code{rank_ancova}, \code{edger}. An absent entry takes the value a
+\code{batch}, \code{confounding}, \code{rank_ancova}, \code{edger}, \code{shared_day}, \code{mixed}. An absent entry takes the value a
 grouped run with the default options has.}
 }
 \value{
