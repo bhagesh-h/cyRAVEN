@@ -192,7 +192,8 @@ Notes:
 | `spreading_pairs.csv`, `spreading_receivers.csv` | spillover spreading per channel pair and per receiver; `trend_rho` screens for compensation errors; `expected_hotspot` is the library spectra's prediction for the pair |
 | `panel_spectral_complexity.csv`, `panel_unmatched_fluorochromes.csv` | from the instrument's reference spectra (AutoSpectral's library, read at run time): per fluorochrome pair the cosine similarity and hotspot, the panel's `complexity_index`, and the channels with no library spectrum |
 | `residual_spillover_pairs.csv`, `residual_spillover_samples.csv` | per ordered pair: CompensAID's Secondary Stain Index on the run's own cuts (`median_ssi` in the brightest segment, `median_ssi_first_segment` in the dimmest, samples below -1 and above 1), AutoSpectral's residual slope on the linear scale and its `coverage`, the slope among the source-positives and its z (`median_trend_z`), and the verdict (`over-compensated`, `possible under-compensation or co-expression`, `not identifiable: co-expression`, `lower` or `higher background without a trend`, `no residual`) |
-| `spillover_spreading_matrix.csv` | `--single-stains` |
+| `spillover_spreading_matrix.csv` | `--single-stains`: per control and receiver, Nguyen's `ss`, the coefficient `spill` and its `spill_se`, both with scatter-matched negatives (`ss_scatter_matched`, `spill_scatter_matched`), and against an unstained control (a file named `unstain*` or `autofluor*`) AutoSpectral's `secondary_spill` and `secondary_ssi` |
+| `single_stain_controls.csv` | `--single-stains`: per control, `status` `used` or `refused` with the `reason` (fewer than 200 positive or negative events, no signal, saturated), `warnings`, and `particle` (`bead-like` when its scatter core is ten times tighter than the samples') |
 | `calibration.csv` | `--calibration-beads`: bead fit per channel |
 
 `source` values: see [Inputs and options](cyRAVEN.html). Control-based
