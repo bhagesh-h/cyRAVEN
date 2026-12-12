@@ -72,8 +72,9 @@ test_that("a pile at the top is saturation, a continuous excess is a header faul
   expect_identical(m$n, 40L)
   expect_identical(names(m$by_channel), "CD3-A")
   expect_true(all(ex[m$event, "CD3-A"] == 262143))
-  # every SSC-A value above 16,383 is kept and counted
-  expect_identical(unname(m$above[["SSC-A"]]), sum(ssc >= 16383))
+  # every SSC-A value above 16,383 is kept and counted, except on events
+  # removed for CD3
+  expect_identical(unname(m$above[["SSC-A"]]), sum(ssc >= 16383 & cd3 < 262143))
   expect_gt(m$above[["SSC-A"]], 0.05 * n)
   expect_identical(m$n_above, sum(ssc >= 16383 & cd3 < 262143))
   # a few events tied above the top are not a pile
@@ -84,6 +85,29 @@ test_that("a pile at the top is saturation, a continuous excess is a header faul
   ex2[4, "SSC-A"] <- 1e9
   m3 <- margin_events(ex2, sc, used = 1L)
   expect_identical(which(m3$event), 4L)
+})
+
+test_that("values above the top that do not continue the data are saturated", {
+  withr::local_seed(8)
+  n <- 20000L
+  # cells stop at half the top; 60 clipped-pulse areas lie at 1.3 to 50 times
+  # it, no two alike, in two channels at once
+  a <- pmin(exp(rnorm(n, log(3000), 1)), 120000)
+  b <- pmin(exp(rnorm(n, log(800), 1)), 100000)
+  art <- 1:60
+  a[art] <- 262144 * exp(stats::runif(60, log(1.3), log(50)))
+  b[art] <- 262144 * exp(stats::runif(60, log(1.3), log(20)))
+  # and a third channel whose cells carry on past a declared top set too low
+  ssc <- exp(rnorm(n, log(6000), 0.9))
+  ex <- cbind(`FITC-A` = a, `PE-A` = b, `SSC-A` = ssc)
+  kw <- list(`$DATATYPE` = "F", `$P1R` = "262144", `$P2R` = "262144", `$P3R` = "16384")
+  sc <- linearise_channels(ex, kw)$scale
+  m <- margin_events(ex, sc, used = 1:3)
+  expect_identical(which(m$event), art)
+  expect_identical(names(m$above), "SSC-A")
+  # an event removed for FITC is not counted as kept in SSC-A
+  expect_identical(unname(m$above[["SSC-A"]]), sum(ssc[-art] >= 16383))
+  expect_identical(m$n_above, sum(ssc[-art] >= 16383))
 })
 
 test_that("read_fcs_resolved keeps values above a declared range that is too low", {

@@ -310,12 +310,19 @@
   cells, not saturated ones, and removing them moved its scatter gate. An event
   is now saturated when it sits at the top of an integer channel, in a pile of
   identical values at or above the top (at least 10 events, or 0.01% of the
-  file), or more than ten times above the next value below it (the 6.8e8
-  strays). Other values above the declared range are kept, counted in
+  file), more than ten times above the next value below it (the 6.8e8
+  strays), or above the top of a channel whose data stop short of it (fewer
+  events in the band from half the top to the top than a quarter of those
+  above). The last is what a digital instrument writing the area of a clipped
+  pulse produces: on a conventional cohort about 2,000 events per file lay
+  above the top in ten or more channels at once, no two alike, while the cells
+  stopped at half the top; they are still removed. Other values above the
+  declared range are kept, counted in
   `margin_events.csv` (`above_declared_range`, `pct_above_declared_range`,
   `above_range_channels`), and a channel with more than 1% of its events
-  there is named in a warning about the file's header. On that cohort no used
-  channel had a pile at its top, so almost nothing is removed any more.
+  there is named in a warning about the file's header. On the spectral cohort
+  0.001% to 0.01% of each file is now removed; on the conventional one 0.07% to
+  1.3%, as before, with at most 0.2% kept.
   `--keep-margin-events` still caps every value at the declared range.
 - **Two outputs no longer vanish silently.** `threshold_batch_drift.csv` was
   not written when any batch had fewer than three samples, because every marker

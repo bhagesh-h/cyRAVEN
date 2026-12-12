@@ -12,6 +12,7 @@ margin_events(
   pile_min = 10L,
   pile_frac = 1e-04,
   stray_gap = 10,
+  cont_frac = 0.25,
   label = ""
 )
 }
@@ -31,6 +32,10 @@ saturation: \code{max(pile_min, ceiling(pile_frac * nrow(ex)))} events. Defaults
 
 \item{stray_gap}{A value above the top this many times the next value below
 it is a stray. Default \code{10}.}
+
+\item{cont_frac}{The values above the top continue the data when the band
+from half the top to the top holds at least this fraction of their number.
+Default \code{0.25}.}
 
 \item{label}{File name for the log line.}
 }
@@ -56,12 +61,20 @@ That pile is what a clipping digitiser writes;
 \item it lies more than \code{stray_gap} times above the next value below it in the
 channel: an isolated value far beyond the rest of the data, such as the
 6.8e8 found under a declared 262,144 on one cohort, which is not a
-measurement at all.
+measurement at all;
+\item the channel's data do not reach the top: fewer than \code{cont_frac} times as
+many events lie in the band from half the top to the top as above the top
+(and fewer than \code{pile_min}). The values above the top are then not the
+continuation of the data below it. A digital instrument that writes the
+area of a clipped pulse does this: on one conventional cohort about 2,000
+events per file were above the top in ten or more channels at once, at
+1.3 to 50 times the top and no two alike, while the cells below the top
+stopped at half of it.
 }
 
 Any other value above the top of a floating-point channel is kept. Those
-values spread on continuously from the data below the top, and a saturated
-detector does not do that: the channel measured them, and the declared range
+values carry on from dense data just below the top, which a saturated
+detector does not produce: the channel measured them, and the declared range
 (\verb{$PnR}) is lower than what the instrument recorded. They are counted per
 channel in \code{above}, and a channel with more than \code{warn_frac} of its events
 there is named in a warning about the file's header.
@@ -81,6 +94,8 @@ spectral cohort, files from one instrument declared SSC-A ranges from 16,384 to
 469,932, with no more than three events sharing any value. Those were the
 file's largest cells, and removing them moved its scatter gate. Across the 30
 files no used channel had a pile at its top (at most eight events sharing
-a value), so every value above a declared top there was a measurement.
+a value); the rule removes 0.001\% to 0.01\% of each file and keeps the rest.
+On the conventional cohort it removes 0.07\% to 1.3\% of each file, as the
+rule by \verb{$PnR} alone did, and keeps at most 0.2\%.
 }
 \keyword{internal}
