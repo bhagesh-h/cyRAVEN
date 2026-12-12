@@ -302,6 +302,21 @@
 
 ## Found by the independent cyCONDOR comparison
 
+- **Saturation is judged from the data, not from `$PnR` alone.** An event
+  above a floating-point channel's declared range was removed as saturated.
+  On a 30-file spectral cohort, one file declared an SSC-A range of 16,384:
+  8.8% of its events lay above it, up to 469,932, spread on continuously with
+  no more than three events sharing a value. They were the file's largest
+  cells, not saturated ones, and removing them moved its scatter gate. An event
+  is now saturated when it sits at the top of an integer channel, in a pile of
+  identical values at or above the top (at least 10 events, or 0.01% of the
+  file), or more than ten times above the next value below it (the 6.8e8
+  strays). Other values above the declared range are kept, counted in
+  `margin_events.csv` (`above_declared_range`, `pct_above_declared_range`,
+  `above_range_channels`), and a channel with more than 1% of its events
+  there is named in a warning about the file's header. On that cohort no used
+  channel had a pile at its top, so almost nothing is removed any more.
+  `--keep-margin-events` still caps every value at the declared range.
 - **Two outputs no longer vanish silently.** `threshold_batch_drift.csv` was
   not written when any batch had fewer than three samples, because every marker
   was then skipped; small batches are now left out of the test and named
@@ -377,7 +392,9 @@
   takes the smaller of its cells and that level.
 - **`staining_qc.csv` carries the saturated-event share.** `pct_margin_removed`
   and `margin_flag` (over 1%) per file; one file lost 9% at the SSC-A
-  margin, which moved its scatter gate and was visible only in the log.
+  margin, which moved its scatter gate and was visible only in the log. Those
+  events turned out not to be saturated (see the first item of this section),
+  and are now kept.
 
 ## New options and methods
 

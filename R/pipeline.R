@@ -421,7 +421,8 @@ run_cyraven_impl <- function(opt) {
   }
   names(reads) <- .ids
   # ---- what reading did to each file ------------------------------------------
-  # Margin events removed (or capped under --keep-margin-events), log channels
+  # Saturated events removed (or capped under --keep-margin-events), values
+  # above a declared range that is too low counted and kept, log channels
   # linearised, and the compensation actually applied. Written for every run,
   # because each of these changes the events every later number is computed
   # from, and none of them is visible in the files themselves.
@@ -436,6 +437,13 @@ run_cyraven_impl <- function(opt) {
                                     max(1L, r$n_events + (mg$n %||% 0L)), 4),
                margin_channels = paste(sprintf("%s %d", names(mg$by_channel),
                                                mg$by_channel), collapse = "; "),
+               # Not saturated: values spread on above a declared range that is
+               # too low, kept as measured (capped under --keep-margin-events).
+               above_declared_range = mg$n_above_range %||% 0L,
+               pct_above_declared_range = round(100 * (mg$n_above_range %||% 0L) /
+                                                  max(1L, r$n_events + (mg$n %||% 0L)), 4),
+               above_range_channels = paste(sprintf("%s %d", names(mg$above_range),
+                                                    mg$above_range), collapse = "; "),
                # counted, not removed: see lower_limit_outliers()
                below_lower_limit = attr(r$lower_limit, "events") %||% 0L,
                lower_limit_channels = paste(sprintf("%s %d", names(r$lower_limit),
@@ -450,9 +458,11 @@ run_cyraven_impl <- function(opt) {
   }))
   if (!is.null(.rq) && nrow(.rq)) {
     write.csv(.rq, file.path(opt$outdir, "margin_events.csv"), row.names = FALSE)
-    log_msg("wrote margin_events.csv (", sum(.rq$margin_events), " margin event(s) ",
+    log_msg("wrote margin_events.csv (", sum(.rq$margin_events), " saturated event(s) ",
             if (isTRUE(opt$keep_margin_events)) "capped" else "removed",
-            " across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s))")
+            " across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s); ",
+            sum(.rq$above_declared_range), " event(s) above a declared range ",
+            if (isTRUE(opt$keep_margin_events)) "capped" else "kept", ")")
   }
   .opt_mk <- if (!is.null(opt$panel_optional_markers))
     trimws(strsplit(opt$panel_optional_markers, ",")[[1]]) else character(0)

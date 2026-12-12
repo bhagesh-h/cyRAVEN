@@ -23,9 +23,10 @@ read_fcs_resolved(
 panel fingerprint is taken, or NULL. Names match whole and
 case-insensitively; a name containing \code{*} is treated as a glob.}
 
-\item{margins}{\code{"remove"} (default) drops every event at the top of the range
-of a marker or scatter channel; \code{"cap"} keeps the event and sets the value
-to the top of the range instead, which is what earlier versions did.}
+\item{margins}{\code{"remove"} (default) drops every saturated event of a marker
+or scatter channel (\code{\link[=margin_events]{margin_events()}}); \code{"cap"} keeps every event and sets
+each value above the declared range to it instead, which is what earlier
+versions did.}
 }
 \value{
 list(exprs, marker_cols, scatter_cols, channel_names, descs,
@@ -51,8 +52,10 @@ transform this package applies assumes linear intensities, so those channels
 are converted first, exactly as flowCore's own default does: see
 \code{\link[=linearise_channels]{linearise_channels()}}.
 
-MARGIN EVENTS ARE REMOVED. An event at or beyond the top of a channel's
+SATURATED EVENTS ARE REMOVED. A saturated event at the top of a channel's
 range has no true value in that channel, so it is dropped, as flowAI and
-PeacoQC's \code{RemoveMargins()} do. See \code{\link[=margin_events]{margin_events()}} for which channels are
-judged, and \code{margins = "cap"} for the earlier behaviour.
+PeacoQC's \code{RemoveMargins()} do. Values that spread on continuously above a
+declared range that is too low are measurements and are kept. See
+\code{\link[=margin_events]{margin_events()}} for how the two are told apart, and \code{margins = "cap"} for
+the earlier behaviour.
 }
