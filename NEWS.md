@@ -61,6 +61,31 @@
     and B cells by CD16 in 17 of 22 samples. A marker that is not
     lineage-specific can split a population for biological reasons, which is
     why the table sets no flag.
+- **`pair:` cuts along the diagonal of two markers.** One cut per marker
+  cannot separate two populations that overlap on each marker alone and
+  separate only on the two together. `pair: {markers: [CD14, CD16], toward:
+  [high, low]}` declares such a boundary:
+  - Each sample's direction is chosen within 40° of the declared one, in the
+    plane of the two markers scaled by their median absolute deviation, at the
+    deepest density valley. The projection of every cell onto it is then cut
+    like a marker, so fallbacks, scoping under `parent:`, uncertainty and the
+    QC figures apply unchanged.
+  - Where no direction shows a valley, the line runs at the declared angle
+    through the corner where the two markers' own CD45+ cuts meet (source
+    `pair_corner`, flagged). The tail rule cannot be used: it needs a negative
+    population, and on monocytes alone it put a whole classical cluster on the
+    CD16+ side.
+  - `pair_cuts.csv` and `pair_gates_*.png` record each sample's line.
+    `angle_at_limit` marks a direction at the edge of the range tried, where
+    one marker separates the two populations better than the diagonal does.
+  - It is opt-in and changes nothing in a specification without `pair:`. On a
+    24-sample whole-blood cohort with manual gating it gave no gain over
+    single-marker cuts within the same parent. Classical monocytes agreed
+    with manual gating at Lin's CCC 0.75, against 0.82 for a CD16 cut, and the
+    CD16+ subsets were too small to judge in most samples. Ten of the 14 cuts
+    placed at a valley chose a direction at or next to the edge of the range:
+    in that panel the monocyte subsets separate along one marker, not on the
+    diagonal.
 
 ## Batch, longitudinal and QC checks
 

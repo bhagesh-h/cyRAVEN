@@ -144,8 +144,8 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
   # rank test returns p = 1, and every such row enlarges the BH family of the
   # real tests. Their medians are truncated at the cut. Neither is a state.
   if (!is.null(spec) && length(spec)) {
-    defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
-                                               any_of_markers(dd[["any_of"]]))))
+    defm <- lapply(spec, function(dd) expand_pair_markers(unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                               any_of_markers(dd[["any_of"]]))), spec))
     is_def <- mapply(function(pp, mk) mk %in% (defm[[pp]] %||% character(0)),
                      as.character(d0$population), as.character(d0$marker))
     if (any(is_def)) {
@@ -828,8 +828,8 @@ stats_marker_state_limma <- function(mfi, group_of, reference = NULL,
   if (is.null(d) || !nrow(d) || !measure %in% names(d)) return(NULL)
   d <- d[is.finite(d$n_cells) & d$n_cells >= min_cells & is.finite(d[[measure]]), , drop = FALSE]
   if (!is.null(spec) && length(spec)) {
-    defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
-                                               any_of_markers(dd[["any_of"]]))))
+    defm <- lapply(spec, function(dd) expand_pair_markers(unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                               any_of_markers(dd[["any_of"]]))), spec))
     is_def <- mapply(function(pp, mk) mk %in% (defm[[pp]] %||% character(0)),
                      as.character(d$population), as.character(d$marker))
     d <- d[!is_def, , drop = FALSE]

@@ -68,6 +68,16 @@
 #     parent: Monocytes
 #     HLA-DR: below
 #     label: false                              # counted, but never the single label
+#
+# Two populations that overlap on each marker alone and separate only on the
+# diagonal of the two take a pair cut, inside the parent holding both:
+#
+#   Classical monocytes:
+#     parent: Monocytes
+#     pair: {markers: [CD14, CD16], toward: [high, low]}
+#   CD16+ monocytes:
+#     parent: Monocytes
+#     pair: {markers: [CD14, CD16], toward: [low, high]}
 populations:
   Granulocytes:
     SSC-A: above

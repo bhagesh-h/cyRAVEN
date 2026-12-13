@@ -99,9 +99,11 @@ purity_markers <- function(spec) {
       a <- c(a, if (is.list(v)) names(v)[vapply(v, identical, logical(1), "above")]
                 else if (identical(v, "above")) nm)
     }
-    unique(a)
+    a <- unique(a)
+    a[!is_pair_key(a)]                     # a projection is not a stain
   }
-  own_of <- function(d) unique(c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]])))
+  own_of <- function(d) expand_pair_markers(
+    unique(c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))), spec)
   # one requires a marker above where the other requires it below: no cell can
   # match both, so the other cannot claim P's cells
   contradicts <- function(a, b) {

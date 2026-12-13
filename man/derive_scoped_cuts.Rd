@@ -32,7 +32,10 @@ result for values \code{x}. Default: \code{resolve_threshold()} with its default
 the least the tail rule accepts.}
 }
 \value{
-list keyed by parent population, each \code{list(thr, hi, details, n_parent)}, or NULL when the specification scopes nothing.
+list keyed by parent population, each \code{list(thr, hi, details, n_parent)}, or NULL when the specification scopes nothing. Attribute
+\code{pair_columns}: for each pair channel cut within a parent, its
+\code{\link[=pair_projection]{pair_projection()}} (the projection of every cell in \code{values}), which the
+caller writes into its marker matrix before scoring.
 }
 \description{
 For each parent named in the specification's \code{cut_scope} (see

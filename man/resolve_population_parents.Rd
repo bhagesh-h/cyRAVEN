@@ -52,5 +52,7 @@ declares that it shares cells with A and B legitimately (NKT-like cells
 across CD4 and CD8 T cells, where no T-cell population is declared to be
 their common ancestor): their shared cells take the label with more
 conditions. Both keys are removed here; the names are kept in attributes
-\code{no_label} and \code{cuts_across}.
+\code{no_label} and \code{cuts_across}. A \verb{pair:} condition (two markers and the side
+of a diagonal line, see \code{\link[=pair_projection]{pair_projection()}}) is turned into a condition on a
+derived channel; its markers are kept in attribute \code{pairs}.
 }

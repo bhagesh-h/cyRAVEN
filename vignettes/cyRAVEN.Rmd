@@ -213,6 +213,7 @@ populations:
 | `parent:` | the markers are cut on that population's cells, not on all CD45+ cells; its conditions are inherited. A parent under 200 events gives no cut and the population is UNAVAILABLE there |
 | `cuts_across: [A, B]` | this population shares cells with A and B legitimately (NKT-like cells across CD4 and CD8 T cells); their shared cells take the label with more conditions |
 | `label: false` | counted in every table, but not used for the single label per cell |
+| `pair: {markers: [CD14, CD16], toward: [high, low]}` | a cut along the diagonal of two markers, for populations that overlap on each marker alone and separate only on the two together; each sample's angle is chosen within 40° of the declared direction at the deepest density valley (`pair_cuts.csv`, `pair_gates_*.png`) |
 
 - Names must match `--list-channels` exactly. A population with a marker
   missing from the panel is UNAVAILABLE; an `any_of` member with a missing
@@ -231,6 +232,16 @@ populations:
   the old most-conditions rule). `cuts_across:` declares a legitimate overlap
   where no common population is declared; `--ambiguous-label` labels every
   overlap "Several definitions".
+- A `pair:` cut standardises both markers (median and MAD) on the parent's
+  cells, projects them onto lines within 40° of the declared direction, and
+  keeps the line with the deepest density valley. Without a valley, the
+  line runs at the declared angle through the corner where the two markers'
+  own CD45+ cuts meet (source `pair_corner`, flagged for review): the tail
+  rule needs a negative population, and a projection has none. Use it
+  inside a `parent:` that holds only the two populations it separates
+  (monocytes for CD14 against CD16). Its values are standardised per
+  sample, so it is not in `thresholds_used.csv` and never takes part in
+  peer cuts or drift checks.
 - Cells matching no definition are `Other CD45+`.
 
 ### Markers measured inside populations

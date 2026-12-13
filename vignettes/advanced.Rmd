@@ -163,6 +163,7 @@ Notes:
 | `definition_overlaps.csv` | per sample: cells meeting two definitions neither inside the other; `kind` `cross_cut` (a declared population is contained in both) or `competing` (none is) |
 | `overlap_resolution.csv` | per sample and set of competing definitions: how many shared cells got which label |
 | `population_purity.csv` | per sample, population and lineage marker of a definition that could claim its cells: share above the cut, `valley_inside` (a density minimum inside the population) |
+| `pair_cuts.csv`, `pair_gates_*.png` | per sample and `pair:` cut: the two markers, the parent, the chosen angle (`angle_at_limit` when it is the edge of the range tried: one marker separates the populations, and a single-marker cut may serve), the valley's relative depth, how many angles had a valley, the cut and its source (`pair_corner` where no valley placed it), and the line on the two markers' scale |
 | `acquisition_qc.csv`, `.png`, `acquisition_qc_bins.csv`, `acquisition_qc_impact.csv` | stability over time, per interval, and what removing the flagged intervals would change |
 | `peacoqc_summary.csv` | `--peacoqc`: events removed per file and per check |
 | `fmo_agreement.csv` | derived cut against its FMO, in units of its uncertainty (`distance_in_u` empty where the control set the cut) |
