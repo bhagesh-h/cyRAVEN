@@ -13,6 +13,38 @@
   Advanced, Gallery, Limitations and the flow cytometry terms page keep the
   facts, commands and tables. About 52,000 words became 16,000.
 
+## Limits of declared gating
+
+- **Cells claimed by two lineages are no longer given to the one with more
+  conditions.** For the single label per cell, an overlap of two definitions
+  that are not nested is now one of two kinds (`definition_overlaps.csv`,
+  columns `kind` and `common_ancestor`):
+  - `cross_cut`: a third declared population is contained in both, as
+    Monocytes is in classical and HLA-DR-low monocytes. The cell keeps the
+    label with more conditions, as before.
+  - `competing`: none is, as with NK cells (CD3- CD56+) and non-classical
+    monocytes (CD3- CD14- CD16+). The cell is labelled "Several
+    definitions". `overlap_resolution.csv` counts these per sample.
+
+  This changes the compositional tests and the embedding colours, not
+  `population_frequencies.csv`. On a 30-sample PBMC cohort, 2.7% of CD45+
+  cells were contested. The most-conditions rule agreed with the same run's
+  corrected definitions on 23% of them: 12,950 cells it called non-classical
+  monocytes are NK cells, and 2,910 are B cells. Labelling them by their
+  nearest unambiguous neighbours agreed on 35%. Contested cells sit where both
+  definitions' clear cases are excluded, so the vote follows the nearer cut,
+  not the cell. That rule is therefore not offered.
+  - `--overlap-label conditions` restores the old rule.
+  - `--ambiguous-label` still labels every overlap "Several definitions",
+    cross-cuts included.
+- **`cuts_across:` and `label: false` in a population definition.**
+  - `cuts_across: [A, B]` declares an overlap legitimate when no common
+    population is declared. The shipped `config_cohorts.yaml` uses it for
+    NKT-like cells across CD4 and CD8 T cells, which its comment already
+    described.
+  - `label: false` keeps a population in every table but out of the single
+    label.
+
 ## Batch, longitudinal and QC checks
 
 - **Which groups were acquired on which day.** Every run that reads `$DATE`

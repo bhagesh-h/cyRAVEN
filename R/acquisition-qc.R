@@ -249,7 +249,7 @@ frequency_delta_if_cleaned <- function(tmat, thr, parent, spec, keep, scoped = N
     if (!sum(p)) return(NULL)
     hi <- derive_intermediate_bounds(tmat, thr, p, spec)
     sp <- score_populations(tmat, thr, p, spec, hi_thr = hi, quiet = TRUE,
-                            scoped = scoped)
+                            scoped = scoped, labels = FALSE)
     vapply(sp$masks, function(m) 100 * sum(m) / sum(p), numeric(1))
   }
   a <- pct_at(parent)

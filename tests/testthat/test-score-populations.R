@@ -118,7 +118,10 @@ test_that("an any_of group counts as ONE requirement for specificity", {
   spec <- list(
     loose = list(CD3 = "above", any_of = list(CD16 = "above", CD56 = "above")),
     tight = list(CD3 = "above", CD4 = "above", CD16 = "above"))
-  s <- suppressMessages(score_populations(f$tmat, f$thr, f$parent, spec))
+  # The two are not nested and share no declared ancestor, so by default their
+  # shared cells are "Several definitions"; the depth rule is what is tested.
+  s <- suppressMessages(score_populations(f$tmat, f$thr, f$parent, spec,
+                                          overlap_rule = "conditions"))
   overlap <- s$masks$loose & s$masks$tight
   skip_if(!any(overlap), "fixture produced no overlapping cells")
   expect_true(all(s$labels[overlap] == "tight"))
