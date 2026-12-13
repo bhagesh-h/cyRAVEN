@@ -159,7 +159,6 @@ any_of_markers <- function(a) {
 #' @param thr named numeric vector of thresholds
 #' @param parent logical mask (the CD45+ parent)
 #' @param spec Population specification mapping population name to marker directions. See [default_population_spec()]. Default `default_population_spec()`.
-#' @return list(masks, labels, unavailable)
 #' @param hi_thr named numeric: upper bound for "intermediate" requirements.
 #'   Derived by derive_intermediate_bounds(); a marker requested as
 #'   "intermediate" without an upper bound makes its population UNAVAILABLE
@@ -177,13 +176,23 @@ any_of_markers <- function(a) {
 #'   the log saying one of two things, which buries the NOTEs that do differ
 #'   between samples. Callers that score once leave it FALSE and see it once per
 #'   sample; callers that score in a loop pass TRUE.
-#' @param ambiguous Give cells that match two definitions, neither nested in
-#'   the other, the label "Several definitions" instead of the one with more
-#'   conditions. Default `getOption("cyraven.ambiguous_label", FALSE)`, which
+#' @param ambiguous Give every cell that matches two definitions, neither nested
+#'   in the other, the label "Several definitions", cross-cutting subsets
+#'   included. Default `getOption("cyraven.ambiguous_label", FALSE)`, which
 #'   `--ambiguous-label` sets.
+#' @param overlap_rule How cells claimed by competing definitions are labelled:
+#'   `"ambiguous"` or `"conditions"`; see [assign_single_labels()].
+#'   Default `getOption("cyraven.overlap_label")`, which `--overlap-label` sets,
+#'   else [default_overlap_rule()].
+#' @param labels Compute the single label per cell. Callers that need only the
+#'   masks (the uncertainty bootstrap, scoped cuts) pass `FALSE`.
+#' @return list(masks, labels, unavailable, overlaps, overlap_resolution).
 score_populations <- function(tmat, thr, parent, spec = default_population_spec(),
                               hi_thr = NULL, quiet = FALSE, scoped = NULL,
-                              ambiguous = getOption("cyraven.ambiguous_label", FALSE)) {
+                              ambiguous = getOption("cyraven.ambiguous_label", FALSE),
+                              overlap_rule = getOption("cyraven.overlap_label",
+                                                       default_overlap_rule()),
+                              labels = TRUE) {
   avail <- colnames(tmat)
   masks <- list(); unavailable <- list()
   cut_scope <- attr(spec, "cut_scope")
@@ -296,39 +305,173 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
     }
     masks[[nm]] <- m
   }
-  # most-specific label per cell: more requirements = deeper definition.
-  # An any_of group counts as ONE requirement, not as its member count: a
-  # disjunction constrains a cell less than the same number of AND terms, so
-  # counting members would rank a loose gate as more specific than a tight one.
-  depth <- vapply(spec[names(masks)], function(d)
+  if (length(unavailable) && !isTRUE(quiet))
+    log_msg("  UNAVAILABLE populations: ", paste(names(unavailable), collapse = "; "))
+  if (!isTRUE(labels))
+    return(list(masks = masks, labels = NULL, unavailable = unavailable,
+                overlaps = NULL, overlap_resolution = NULL))
+  sl <- assign_single_labels(masks, spec, parent, rule = overlap_rule,
+                             ambiguous_all = ambiguous)
+  list(masks = masks, labels = sl$labels, unavailable = unavailable,
+       overlaps = sl$overlaps, overlap_resolution = sl$resolution)
+}
+
+#' The single label of each cell
+#'
+#' Every cell inside the parent gets one label: the most specific declared
+#' population it matches, or the catch-all remainder. Counted per sample, the
+#' labels partition the parent, which the compositional tests, the count models
+#' and the embedding colours need.
+#'
+#' NESTED DEFINITIONS. More conditions means a deeper definition, so a cell in
+#' CD4 T cells and in T cells is labelled CD4 T cells. An `any_of` group counts
+#' as ONE condition, not as its member count: a disjunction constrains a cell
+#' less than the same number of AND terms, so counting members would rank a
+#' loose gate as more specific than a tight one.
+#'
+#' DEFINITIONS THAT ARE NOT NESTED. Two definitions where neither contains the
+#' other can both match a cell. They are of two kinds, and the specification
+#' tells them apart:
+#'
+#'   - `cross_cut`: a third declared definition is contained in both (their
+#'     common ancestor). Classical and HLA-DR-low monocytes both contain
+#'     Monocytes; CD4 T cells and NKT cells both contain T cells. These are
+#'     subsets of one lineage cutting across each other, a cell can genuinely
+#'     be both, and it keeps the label with more conditions. A pair is also a
+#'     cross-cut when either declares the other in `cuts_across:`. A subset
+#'     can be taken out of the label altogether with `label: false`.
+#'   - `competing`: no declared definition is contained in both (NK cells,
+#'     CD3- CD56+, and non-classical monocytes, CD3- CD14- CD16+). Two lineages
+#'     claim the same cells, and the number of conditions says nothing about
+#'     which is right. `rule` decides:
+#'       - `"ambiguous"` (default): the label "Several definitions";
+#'       - `"conditions"`: the label with more conditions, as for nested ones.
+#'
+#' WHY NO DATA-DRIVEN WINNER. Labelling such cells by their nearest
+#' unambiguous neighbours was tried on a 30-sample PBMC cohort, against the same
+#' run with corrected definitions (non-classical monocytes requiring HLA-DR+
+#' CD56-). Of 12,950 cells the corrected definitions call NK cells, the vote
+#' gave 4,711 to NK cells and 7,389 to non-classical monocytes; of 2,910 B
+#' cells, 73 to B cells. It agreed with the corrected definitions on 35% of
+#' the contested cells, against 23% for the most-conditions rule. The reason
+#' is structural: the contested cells sit exactly where both definitions'
+#' unambiguous cells are excluded, so the nearest of them are decided by which
+#' cut is closer, not by what the cell is. "Several definitions" is never a
+#' wrong lineage; the fix is a definition with the missing condition.
+#'
+#' A spec that declares no common ancestor for two subsets of one lineage (no
+#' Monocytes row) makes their overlap `competing` unless `cuts_across:` says
+#' otherwise; the run's warning says so.
+#'
+#' @param masks named list of logical masks, one per scored population.
+#' @param spec the resolved specification (attribute `no_label` honoured).
+#' @param parent the parent mask.
+#' @param rule `"ambiguous"` or `"conditions"`; see above.
+#' @param ambiguous_all `TRUE` labels every cell matching two definitions that
+#'   are not nested "Several definitions", cross-cutting ones included (the
+#'   `--ambiguous-label` behaviour).
+#' @return list(labels, overlaps, resolution). `overlaps`: one row per pair of
+#'   definitions that are not nested and share cells, with `kind` and
+#'   `common_ancestor`. `resolution`: per set of competing definitions, how
+#'   many cells got which label by which rule.
+#' @keywords internal
+assign_single_labels <- function(masks, spec, parent,
+                                 rule = c("ambiguous", "conditions"),
+                                 ambiguous_all = FALSE) {
+  rule <- match.arg(rule)
+  n <- length(parent)
+  labels <- rep(NA_character_, n)
+  nms <- names(masks)
+  conds <- lapply(spec, definition_conditions)
+  subset_of <- function(a, b) all(conds[[a]] %in% conds[[b]])
+  nested <- function(a, b) subset_of(a, b) || subset_of(b, a)
+  across <- attr(spec, "cuts_across") %||% list()
+  ancestor <- function(a, b) {
+    if (b %in% across[[a]] || a %in% across[[b]]) return("(declared: cuts_across)")
+    for (c in setdiff(names(spec), c(a, b)))
+      if (length(conds[[c]]) && subset_of(c, a) && subset_of(c, b)) return(c)
+    NA_character_
+  }
+  no_label <- intersect(attr(spec, "no_label") %||% character(0), nms)
+  lab_nms <- setdiff(nms, no_label)
+  depth <- vapply(spec[lab_nms], function(d)
     length(setdiff(names(d), "any_of")) + (!is.null(d[["any_of"]])), integer(1))
-  ord <- names(masks)[order(depth, decreasing = TRUE)]
-  labels <- rep(NA_character_, nrow(tmat))
-  for (nm in ord) labels[is.na(labels) & masks[[nm]]] <- nm
-  # OVERLAPS OF DEFINITIONS THAT ARE NOT NESTED. The rule above is right for a
-  # subset inside its parent (CD4 T cells inside T cells). Two definitions where
-  # neither contains the other (NK cells: CD3- CD56+; non-classical monocytes:
-  # CD3- CD14- CD16+) can both match a cell, and the one with more conditions
-  # wins whether or not it is the right one. Those overlaps are counted, so the
-  # run can name them; with ambiguous = TRUE such cells get their own label.
-  conds <- lapply(spec[names(masks)], definition_conditions)
-  nested <- function(a, b) all(conds[[a]] %in% conds[[b]]) || all(conds[[b]] %in% conds[[a]])
-  nms <- names(masks); ov <- list()
+  ord <- lab_nms[order(depth, decreasing = TRUE)]
+  resolution <- NULL
+
+  if (length(ord)) {
+    # Cells are grouped by the set of definitions they match: every cell with
+    # the same set gets the same treatment, so the rules run per set, not per
+    # cell. The key is exact for up to 52 definitions (powers of two in a double).
+    M <- vapply(ord, function(nm) masks[[nm]] & parent, logical(n))
+    if (n == 1L) M <- matrix(M, nrow = 1L)
+    any_m <- rowSums(M) > 0
+    key <- if (length(ord) <= 52L) as.vector(M %*% 2^(seq_along(ord) - 1))
+           else apply(M, 1, function(r) paste(as.integer(r), collapse = ""))
+    keys <- unique(key[any_m])
+    first <- match(keys, key)
+    plan <- lapply(seq_along(keys), function(i) {
+      matched <- ord[M[first[i], ]]
+      default <- matched[1]
+      leaves <- matched[!vapply(matched, function(a) any(vapply(setdiff(matched, a), function(b)
+        subset_of(a, b) && !subset_of(b, a), logical(1))), logical(1))]
+      # lineages among the leaves: joined when nested or cross-cutting
+      grp <- seq_along(leaves)
+      if (length(leaves) > 1L) for (x in seq_along(leaves)) for (y in seq_along(leaves))
+        if (x < y && grp[x] != grp[y] &&
+            (nested(leaves[x], leaves[y]) || !is.na(ancestor(leaves[x], leaves[y]))))
+          grp[grp == grp[y]] <- grp[x]
+      competing <- length(unique(grp)) > 1L
+      non_nested <- length(leaves) > 1L &&
+        any(utils::combn(leaves, 2, function(p) !nested(p[1], p[2])))
+      cand <- vapply(unique(grp), function(g) ord[ord %in% leaves[grp == g]][1], "")
+      how <- if (isTRUE(ambiguous_all) && non_nested) "ambiguous"
+             else if (competing) rule else "conditions"
+      list(default = default, cand = cand, how = how, competing = competing)
+    })
+    how <- vapply(plan, `[[`, "", "how")
+    for (i in seq_along(keys)) {
+      cells <- which(key == keys[i] & any_m)
+      labels[cells] <- if (how[i] == "ambiguous") ambiguous_label() else plan[[i]]$default
+    }
+
+    comp <- which(vapply(plan, `[[`, TRUE, "competing"))
+    if (length(comp)) {
+      res_rows <- list()
+      cand_of <- vapply(plan[comp], function(p) paste(sort(p$cand), collapse = " | "), "")
+      for (cs in unique(cand_of)) {
+        ii <- comp[cand_of == cs]
+        cells <- which(key %in% keys[ii] & any_m)
+        h <- how[ii[1]]
+        tb <- table(labels[cells])
+        res_rows[[length(res_rows) + 1L]] <- data.frame(
+          competing_definitions = cs, rule = h, label = names(tb),
+          cells = as.integer(tb), pct_of_parent = 100 * as.integer(tb) / max(1L, sum(parent)),
+          stringsAsFactors = FALSE)
+      }
+      resolution <- do.call(rbind, res_rows)
+    }
+  }
+
+  # Every pair that is not nested and shares cells, whatever the label rule.
+  ov <- list()
   if (length(nms) > 1L) for (i in seq_len(length(nms) - 1L)) for (j in (i + 1L):length(nms)) {
     a <- nms[i]; b <- nms[j]
     if (nested(a, b)) next
-    n_ab <- sum(masks[[a]] & masks[[b]])
-    if (n_ab) ov[[length(ov) + 1L]] <- data.frame(definition_a = a, definition_b = b,
+    both <- masks[[a]] & masks[[b]] & parent
+    n_ab <- sum(both)
+    if (!n_ab) next
+    anc <- ancestor(a, b)
+    ov[[length(ov) + 1L]] <- data.frame(definition_a = a, definition_b = b,
+      kind = if (a %in% no_label || b %in% no_label) "outside_label"
+             else if (is.na(anc)) "competing" else "cross_cut",
+      common_ancestor = anc,
       cells_matching_both = n_ab, pct_of_parent = 100 * n_ab / max(1L, sum(parent)),
-      label_given = labels[which(masks[[a]] & masks[[b]])[1]], stringsAsFactors = FALSE)
-    if (isTRUE(ambiguous) && n_ab)
-      labels[masks[[a]] & masks[[b]]] <- ambiguous_label()
+      label_given = labels[which(both)[1]], stringsAsFactors = FALSE)
   }
   labels[is.na(labels) & parent] <- catch_all_label()
-  if (length(unavailable) && !isTRUE(quiet))
-    log_msg("  UNAVAILABLE populations: ", paste(names(unavailable), collapse = "; "))
-  list(masks = masks, labels = labels, unavailable = unavailable,
-       overlaps = if (length(ov)) do.call(rbind, ov) else NULL)
+  list(labels = labels, overlaps = if (length(ov)) do.call(rbind, ov) else NULL,
+       resolution = resolution)
 }
 
 #' The conditions of one definition, as strings
@@ -346,6 +489,13 @@ definition_conditions <- function(d) {
     out <- c(out, paste0("any_of(", paste(sort(names(d[["any_of"]])), collapse = "|"), ")"))
   out
 }
+
+#' How cells claimed by competing definitions are labelled by default
+#'
+#' See [assign_single_labels()].
+#' @return A single string.
+#' @keywords internal
+default_overlap_rule <- function() "ambiguous"
 
 #' The label for cells matching two definitions neither of which contains the other
 #' @return A single string.
@@ -386,13 +536,61 @@ ambiguous_label <- function() "Several definitions"
 #' direction, and parent and child cannot both carry an `any_of` group: both
 #' would leave the child's relation to its parent undefined.
 #'
+#' A population may also carry `label: false`. It is still scored and reported
+#' in every frequency table, but takes no part in the single label per cell
+#' ([assign_single_labels()]). And it may carry `cuts_across: [A, B]`, which
+#' declares that it shares cells with A and B legitimately (NKT-like cells
+#' across CD4 and CD8 T cells, where no T-cell population is declared to be
+#' their common ancestor): their shared cells take the label with more
+#' conditions. Both keys are removed here; the names are kept in attributes
+#' `no_label` and `cuts_across`.
+#'
 #' @param spec population specification as read from YAML.
 #' @return the specification with every `parent:` resolved, carrying
-#'   attributes `cut_scope` and `parents`; unchanged when no population names a
-#'   parent.
+#'   attributes `cut_scope` and `parents` (absent when no population names a
+#'   parent) and `no_label`.
 #' @export
 resolve_population_parents <- function(spec) {
   if (!length(spec)) return(spec)
+  # `label: false` and `cuts_across:` steer the single label per cell (see
+  # [assign_single_labels()]). Neither is a marker, so both are removed here,
+  # before anything reads the definition's names as markers, and kept as
+  # attributes.
+  no_label <- character(0); across <- list()
+  for (nm in names(spec)) {
+    d <- spec[[nm]]
+    if (!is.list(d)) next
+    v <- d[["label"]]
+    if (!is.null(v)) {
+      if (!is.logical(v) || length(v) != 1L || is.na(v))
+        stop("population '", nm, "': label must be true or false, got '",
+             paste(v, collapse = " "), "'", call. = FALSE)
+      if (!v) no_label <- c(no_label, nm)
+      d[["label"]] <- NULL
+    }
+    ca <- d[["cuts_across"]]
+    if (!is.null(ca)) {
+      ca <- as.character(unlist(ca))
+      bad <- setdiff(ca, names(spec))
+      if (length(bad))
+        stop("population '", nm, "': cuts_across names ", paste(bad, collapse = ", "),
+             ", which the specification does not declare", call. = FALSE)
+      across[[nm]] <- setdiff(ca, nm)
+      d[["cuts_across"]] <- NULL
+    }
+    spec[[nm]] <- d
+  }
+  out <- resolve_parent_chains(spec)
+  attr(out, "no_label") <- if (length(no_label)) no_label else NULL
+  attr(out, "cuts_across") <- if (length(across)) across else NULL
+  out
+}
+
+#' Merge `parent:` conditions into each child (see [resolve_population_parents()])
+#' @param spec population specification without `label:` or `cuts_across:` keys.
+#' @return the resolved specification with attributes `cut_scope` and `parents`.
+#' @keywords internal
+resolve_parent_chains <- function(spec) {
   has_par <- vapply(spec, function(d) is.list(d) && !is.null(d[["parent"]]), logical(1))
   if (!any(has_par)) return(spec)
   resolved <- list(); scope <- list(); visiting <- character(0)
@@ -490,7 +688,7 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
   out <- list()
   for (P in scopes) {
     sp <- score_populations(tmat, thr, parent, spec, hi_thr = hi_thr, quiet = TRUE,
-                            scoped = out)
+                            scoped = out, labels = FALSE)
     m <- sp$masks[[P]]
     n <- if (is.null(m)) 0L else sum(m)
     kids <- names(cs)[vapply(cs, function(x) any(x %in% P), logical(1))]

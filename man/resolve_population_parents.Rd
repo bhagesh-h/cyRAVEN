@@ -11,8 +11,8 @@ resolve_population_parents(spec)
 }
 \value{
 the specification with every \verb{parent:} resolved, carrying
-attributes \code{cut_scope} and \code{parents}; unchanged when no population names a
-parent.
+attributes \code{cut_scope} and \code{parents} (absent when no population names a
+parent) and \code{no_label}.
 }
 \description{
 WHY. A cut on the whole CD45+ parent sits wherever the lineages that
@@ -44,4 +44,13 @@ population.
 A child may not re-declare a marker its parent requires in a different
 direction, and parent and child cannot both carry an \code{any_of} group: both
 would leave the child's relation to its parent undefined.
+
+A population may also carry \code{label: false}. It is still scored and reported
+in every frequency table, but takes no part in the single label per cell
+(\code{\link[=assign_single_labels]{assign_single_labels()}}). And it may carry \verb{cuts_across: [A, B]}, which
+declares that it shares cells with A and B legitimately (NKT-like cells
+across CD4 and CD8 T cells, where no T-cell population is declared to be
+their common ancestor): their shared cells take the label with more
+conditions. Both keys are removed here; the names are kept in attributes
+\code{no_label} and \code{cuts_across}.
 }

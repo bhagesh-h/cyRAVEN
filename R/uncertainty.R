@@ -375,7 +375,7 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   pct_at <- function(thr2, parent2, scoped2 = scoped) {
     hi <- derive_intermediate_bounds(tmat, thr2, parent2, spec)
     sp <- score_populations(tmat, thr2, parent2, spec, hi_thr = hi, quiet = TRUE,
-                            scoped = scoped2)
+                            scoped = scoped2, labels = FALSE)
     den <- max(1L, sum(parent2))
     vapply(sp$masks, function(m) 100 * sum(m) / den, numeric(1))
   }
@@ -386,7 +386,7 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   n_parent <- sum(parent)
   hi0  <- derive_intermediate_bounds(tmat, thr, parent, spec)
   sp0  <- score_populations(tmat, thr, parent, spec, hi_thr = hi0, quiet = TRUE,
-                            scoped = scoped)
+                            scoped = scoped, labels = FALSE)
   k0   <- vapply(sp0$masks, sum, integer(1))
   base <- 100 * k0 / max(1L, n_parent)
   if (!length(base)) return(NULL)
@@ -601,7 +601,8 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
     scoped_u <- NULL
     if (length(P$scoped)) {
       sp_m <- score_populations(P$tmat, thr, parent, spec,
-                                hi_thr = P$hi_thresholds, quiet = TRUE, scoped = P$scoped)$masks
+                                hi_thr = P$hi_thresholds, quiet = TRUE, scoped = P$scoped,
+                                labels = FALSE)$masks
       scoped_u <- lapply(setNames(names(P$scoped), names(P$scoped)), function(PP) {
         mP <- sp_m[[PP]]
         ks <- names(P$scoped[[PP]]$thr)

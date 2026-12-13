@@ -211,6 +211,8 @@ populations:
 | `intermediate` | between the cut and a second density minimum above it; UNAVAILABLE where there is none |
 | `any_of:` | any one member; a member is one condition or a named group of conditions |
 | `parent:` | the markers are cut on that population's cells, not on all CD45+ cells; its conditions are inherited. A parent under 200 events gives no cut and the population is UNAVAILABLE there |
+| `cuts_across: [A, B]` | this population shares cells with A and B legitimately (NKT-like cells across CD4 and CD8 T cells); their shared cells take the label with more conditions |
+| `label: false` | counted in every table, but not used for the single label per cell |
 
 - Names must match `--list-channels` exactly. A population with a marker
   missing from the panel is UNAVAILABLE; an `any_of` member with a missing
@@ -219,9 +221,16 @@ populations:
   second CD45 cut removes the CD45-dim cells (granulocytes in whole blood).
 - Do not name a marker a parent gate has already applied.
 - `SSC-A` can be used like a marker (`SSC-A: above` for granulocytes).
-- A cell matching two definitions, neither inside the other, is labelled with
-  the one with more conditions; `definition_overlaps.csv` counts these, and
-  `--ambiguous-label` labels them "Several definitions" instead.
+- A cell matching two definitions, neither inside the other, is labelled
+  according to the kind of overlap (`definition_overlaps.csv`, column `kind`).
+  When a third declared population is contained in both (Monocytes for
+  classical and HLA-DR-low monocytes), they are subsets of one lineage cutting
+  across each other, and the cell takes the one with more conditions. When
+  none is, two lineages claim the cell (NK cells and non-classical monocytes),
+  and it is labelled "Several definitions" (`--overlap-label conditions` gives
+  the old most-conditions rule). `cuts_across:` declares a legitimate overlap
+  where no common population is declared; `--ambiguous-label` labels every
+  overlap "Several definitions".
 - Cells matching no definition are `Other CD45+`.
 
 ### Markers measured inside populations
@@ -619,7 +628,8 @@ See [Adjust the gating](#adjust-the-gating).
 | `--other` | off | draw `Other CD45+` on the UMAPs |
 | `--no-heatmaps`, `--no-marker-group-umaps` | off | skip those figures |
 | `--split-by-timepoint` | off | figures per visit |
-| `--ambiguous-label` | off | label overlapping definitions "Several definitions" |
+| `--overlap-label` | `ambiguous` | cells claimed by two competing definitions: `ambiguous` labels them "Several definitions", `conditions` gives the one with more conditions |
+| `--ambiguous-label` | off | label every overlap of definitions not nested "Several definitions", cross-cutting subsets included |
 | `--allow-bead-controls` | off | use a declared control whose scatter is as tight as beads (`scatter_core.csv`); refused by default |
 | `--no-session` | off | skip `session_state.RData` (large, slow, no results depend on it) |
 | `--keep-exprs` | off | keep expression matrices in the session |

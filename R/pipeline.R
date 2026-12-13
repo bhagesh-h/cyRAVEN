@@ -145,7 +145,8 @@ run_cyraven_impl <- function(opt) {
   # Figure pages are drawn serially. Forked workers deadlocked once the main
   # process had drawn with cairo (fontconfig holds locks across the fork); see
   # figure_lapply(), which forks only when cyraven.figure_cores is set above 1.
-  .amb_opt <- options(cyraven.ambiguous_label = isTRUE(opt$ambiguous_label))
+  .amb_opt <- options(cyraven.ambiguous_label = isTRUE(opt$ambiguous_label),
+                      cyraven.overlap_label = opt$overlap_label %||% default_overlap_rule())
   on.exit(options(.amb_opt), add = TRUE)
 
   cfg <- if (!is.null(opt$config)) yaml::read_yaml(opt$config) else list()
@@ -162,7 +163,8 @@ run_cyraven_impl <- function(opt) {
   # fallback: --subsample Rare silently ran the uniform draw.
   for (.ch in list(list("subsample", c("uniform", "rare")),
                    list("p_adjust_display", c("raw", "BH")),
-                   list("transform", c("arcsinh", "logicle", "none")))) {
+                   list("transform", c("arcsinh", "logicle", "none")),
+                   list("overlap_label", c("ambiguous", "conditions")))) {
     .v <- opt[[.ch[[1]], exact = TRUE]]
     if (!is.null(.v) && !.v %in% .ch[[2]])
       stop("--", gsub("_", "-", .ch[[1]]), " must be one of ",
@@ -1297,6 +1299,10 @@ run_cyraven_impl <- function(opt) {
   }
 
   # ---- definitions that overlap without being nested --------------------------
+  # See assign_single_labels(): a pair with a declared common ancestor is two
+  # subsets of one lineage cutting across each other (cross_cut); a pair
+  # without one is two lineages claiming the same cells (competing), labelled
+  # by --overlap-label.
   .ovl <- do.call(rbind, lapply(names(pops), function(s) {
     o <- pops[[s]]$scored$overlaps
     if (is.null(o) || !nrow(o)) return(NULL)
@@ -1305,19 +1311,42 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(.ovl) && nrow(.ovl)) {
     write.csv(.ovl, file.path(opt$outdir, "definition_overlaps.csv"), row.names = FALSE)
     .ovs <- .ovl[!.ovl$sample_id %in% declared_controls(smap), , drop = FALSE]
-    .agg <- stats::aggregate(pct_of_parent ~ definition_a + definition_b, data = .ovs,
-                             FUN = stats::median)
+    .agg <- if (nrow(.ovs)) stats::aggregate(pct_of_parent ~ definition_a + definition_b + kind,
+                                             data = .ovs, FUN = stats::median) else .ovs
     .agg <- .agg[.agg$pct_of_parent >= 1, , drop = FALSE]
-    if (nrow(.agg)) {
-      log_msg("WARNING ", nrow(.agg), " pair(s) of definitions, neither nested in the other, ",
-              "match the same cells (median share of CD45+ >= 1%; definition_overlaps.csv). ",
-              if (isTRUE(opt$ambiguous_label)) "Those cells are labelled 'Several definitions'."
-              else "Each such cell takes the label with more conditions; check the definitions, or use --ambiguous-label:")
-      for (r in seq_len(nrow(.agg)))
-        log_msg("    ", .agg$definition_a[r], " & ", .agg$definition_b[r], ": median ",
-                signif(.agg$pct_of_parent[r], 3), "% of CD45+")
+    .cmp <- .agg[.agg$kind == "competing", , drop = FALSE]
+    .cut <- .agg[.agg$kind == "cross_cut", , drop = FALSE]
+    if (nrow(.cmp)) {
+      log_msg("WARNING ", nrow(.cmp), " pair(s) of definitions with no declared population ",
+              "contained in both match the same cells (median share of CD45+ >= 1%; ",
+              "definition_overlaps.csv): two lineages claim those cells. ",
+              if (isTRUE(opt$ambiguous_label)) "They are labelled 'Several definitions' (--ambiguous-label)."
+              else if (identical(opt$overlap_label, "conditions"))
+                "Each takes the definition with more conditions (--overlap-label conditions)."
+              else "They are labelled 'Several definitions' (overlap_resolution.csv).",
+              " A definition probably lacks a condition; if the two are subsets of one ",
+              "lineage, declare that lineage, or name one in the other's cuts_across:, ",
+              "and they are treated as cross-cutting subsets:")
+      for (r in seq_len(nrow(.cmp)))
+        log_msg("    ", .cmp$definition_a[r], " & ", .cmp$definition_b[r], ": median ",
+                signif(.cmp$pct_of_parent[r], 3), "% of CD45+")
     }
+    if (nrow(.cut))
+      log_msg("NOTE ", nrow(.cut), " pair(s) of subsets of one lineage cut across each other ",
+              "(median share of CD45+ >= 1%; definition_overlaps.csv, kind cross_cut). ",
+              if (isTRUE(opt$ambiguous_label)) "Their shared cells are labelled 'Several definitions' (--ambiguous-label). "
+              else "Their shared cells take the definition with more conditions. ",
+              "Give a subset `label: false` to keep it out of the single label: ",
+              paste0(.cut$definition_a, " & ", .cut$definition_b, " (",
+                     signif(.cut$pct_of_parent, 3), "%)", collapse = "; "))
   }
+  .ovr <- do.call(rbind, lapply(names(pops), function(s) {
+    o <- pops[[s]]$scored$overlap_resolution
+    if (is.null(o) || !nrow(o)) return(NULL)
+    cbind(sample_id = s, o, stringsAsFactors = FALSE)
+  }))
+  if (!is.null(.ovr) && nrow(.ovr))
+    write.csv(.ovr, file.path(opt$outdir, "overlap_resolution.csv"), row.names = FALSE)
 
   if (isTRUE(opt$export_cell_labels))
     tryCatch({
