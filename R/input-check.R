@@ -68,7 +68,8 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
   # no file contains, on a command that then ran to completion. Mirror the
   # scorer's rule here instead of approximating it.
   scatter   <- c("FSC-A", "FSC-H", "SSC-A", "SSC-H")
-  direct_of <- function(req) setdiff(names(req), "any_of")
+  # a pair: condition reads two markers through one derived channel
+  direct_of <- function(req) expand_pair_markers(setdiff(names(req), "any_of"), spec)
   anyof_of  <- function(req) any_of_markers(req[["any_of"]])
   # each member's markers: one condition, or a named set that must all hold
   any_members <- function(req) {

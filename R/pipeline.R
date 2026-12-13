@@ -1020,6 +1020,9 @@ run_cyraven_impl <- function(opt) {
   # ---- populations ----------------------------------------------------------
   log_step("STEP 4 - scoring populations")
   pops <- list(); thr_rows <- list(); qc_recon <- list(); .scoped_rows <- list()
+  .pair_rows <- list()
+  .pairs <- attr(spec, "pairs") %||% list()
+  .pair_scopes <- lapply(stats::setNames(names(.pairs), names(.pairs)), pair_scope, spec = spec)
   for (s in names(gates)) {
     g <- gates[[s]]; rd <- reads[[s]]; cf <- g$cofactor
     pn <- fpr$assignment[[s]]
@@ -1035,8 +1038,8 @@ run_cyraven_impl <- function(opt) {
     # positive and spans decades, so the asinh cofactor derived for fluorescence
     # is meaningless for it; the threshold machinery only needs a scale on which
     # the modes separate.
-    needed <- unique(unlist(lapply(spec, function(d)
-      c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]])))))
+    needed <- expand_pair_markers(unique(unlist(lapply(spec, function(d)
+      c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))))), spec)
     # Functional-block markers must be transformed too, even when NO gate
     # references them.
     #
@@ -1062,6 +1065,20 @@ run_cyraven_impl <- function(opt) {
       avail <- c(avail, sc_need)
       log_msg("  scatter channel(s) used as gates: ", paste(sc_need, collapse = ", "),
               " (log10 scale)")
+    }
+    # Pair channels (R/pair-gates.R): the projection across a two-marker line.
+    # One cut on the CD45+ cells gets its direction here and is then cut like
+    # a marker; one cut within a parent is filled in by derive_scoped_cuts().
+    .pair_pp <- list()
+    for (.k in names(.pairs)) {
+      .ab <- .pairs[[.k]]$markers
+      if (!all(.ab %in% colnames(tmat))) next
+      if (is.na(.pair_scopes[[.k]])) {
+        .pp <- pair_projection(tmat[, .ab[1]], tmat[, .ab[2]], g$masks$cd45_pos,
+                               .pairs[[.k]]$sign)
+        tmat <- cbind(tmat, .pp$values); avail <- c(avail, .k); .pair_pp[[.k]] <- .pp
+      } else tmat <- cbind(tmat, NA_real_)
+      colnames(tmat)[ncol(tmat)] <- .k
     }
     thr <- setNames(rep(NA_real_, length(avail)), avail)
     tdet <- list(); qdens <- list()
@@ -1130,6 +1147,17 @@ run_cyraven_impl <- function(opt) {
                               # zero signal on this marker's scale; scatter is
                               # log10 and strictly positive, so it has no floor
                               floor = if (m %in% names(rd$marker_cols)) tr$fn(0, m) else -Inf)
+      # A pair channel: no valley gives the corner of its two markers' cuts,
+      # resolved earlier in this loop (pair channels come last in avail). Its
+      # values are standardised per sample, so it is not compared across
+      # samples (peer cuts, drift, scale outliers): pair_cuts.csv records it.
+      if (is_pair_key(m)) {
+        .ab <- .pairs[[m]]$markers
+        .tv <- function(z) if (z %in% names(thr)) thr[[z]] else NA_real_
+        rr <- pair_fallback(rr, .pair_pp[[m]], .tv(.ab[1]), .tv(.ab[2]))
+        thr[[m]] <- rr$threshold; tdet[[m]] <- rr
+        next
+      }
       thr[[m]] <- rr$threshold; tdet[[m]] <- rr
       qdens[[m]] <- tmat[g$masks$cd45_pos, m]
       thr_rows[[length(thr_rows) + 1L]] <- data.frame(
@@ -1161,6 +1189,31 @@ run_cyraven_impl <- function(opt) {
       resolve = function(k, x) resolve_threshold(
         k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
         floor = if (k %in% names(rd$marker_cols)) tr$fn(0, k) else -Inf))
+    for (.k in names(attr(.scoped, "pair_columns"))) {
+      .pair_pp[[.k]] <- attr(.scoped, "pair_columns")[[.k]]
+      tmat[, .k] <- .pair_pp[[.k]]$values
+    }
+    for (.k in names(.pair_pp)) {
+      .w <- .pair_scopes[[.k]]
+      .tv <- if (is.na(.w)) thr else .scoped[[.w]]$thr
+      .t <- if (.k %in% names(.tv)) .tv[[.k]] else NA_real_
+      .d <- if (is.na(.w)) tdet[[.k]] else .scoped[[.w]]$details[[.k]]
+      .ln <- if (is.finite(.t)) pair_line(.pair_pp[[.k]], .t) else
+        c(a = NA_real_, b = NA_real_, c = NA_real_, slope = NA_real_, intercept = NA_real_)
+      .pair_rows[[length(.pair_rows) + 1L]] <- data.frame(
+        sample_id = s, panel = pn, pair = .k,
+        marker_x = .pairs[[.k]]$markers[1], marker_y = .pairs[[.k]]$markers[2],
+        within = if (is.na(.w)) "CD45+" else .w,
+        angle_deg = .pair_pp[[.k]]$angle_deg,
+        angle_at_limit = isTRUE(.pair_pp[[.k]]$at_limit),
+        valley_rel_depth = .pair_pp[[.k]]$rel_depth,
+        angles_with_valley = .pair_pp[[.k]]$n_angles_with_valley,
+        threshold = .t, source = .d$source %||% NA_character_,
+        needs_review = isTRUE(.d$needs_review),
+        line_slope = unname(.ln["slope"]), line_intercept = unname(.ln["intercept"]),
+        stringsAsFactors = FALSE)
+      .pair_pp[[.k]]$values <- NULL
+    }
     for (.P in names(.scoped)) for (.k in names(.scoped[[.P]]$thr)) {
       .d <- .scoped[[.P]]$details[[.k]]
       .scoped_rows[[length(.scoped_rows) + 1L]] <- data.frame(
@@ -1170,13 +1223,13 @@ run_cyraven_impl <- function(opt) {
         upper_bound = .scoped[[.P]]$hi[[.k]] %||% NA_real_,
         source = .d$source %||% NA_character_,
         needs_review = isTRUE(.d$needs_review),
-        cd45_threshold = thr[[.k]] %||% NA_real_,
+        cd45_threshold = if (.k %in% names(thr)) thr[[.k]] else NA_real_,
         stringsAsFactors = FALSE)
     }
     sp <- score_populations(tmat, thr, g$masks$cd45_pos, spec, hi_thr = hi,
                             scoped = .scoped)
     pops[[s]] <- list(scored = sp, thresholds = thr, hi_thresholds = hi,
-                      details = tdet, tmat = tmat, scoped = .scoped)
+                      details = tdet, tmat = tmat, scoped = .scoped, pairs = .pair_pp)
     qc_recon[[s]] <- list(sample_id = s, thresholds = tdet, marker_densities = qdens)
 
     # ---- release the raw expression matrix -----------------------------------
@@ -1870,6 +1923,7 @@ run_cyraven_impl <- function(opt) {
       .s1 <- intersect(unique(.ac$sample_id), names(pops))
       .mk <- unique(unlist(lapply(.s1, function(s)
         setdiff(colnames(pops[[s]]$tmat), names(reads[[s]]$scatter_cols %||% list())))))
+      .mk <- .mk[!is_pair_key(.mk)]
       .pos <- if (length(.mk)) cell_marker_positivity(.ac, pops, .mk) else NULL
       .w <- if ("sampling_weight" %in% names(.ac)) .ac$sampling_weight else NULL
       .lab <- as.character(.ac$population_label)
@@ -2232,6 +2286,25 @@ run_cyraven_impl <- function(opt) {
     log_msg("wrote thresholds_within_parents.csv (", nrow(.sr), " cut(s) derived ",
             "within ", length(unique(.sr$within)), " parent population(s); ",
             sum(!is.finite(.sr$threshold)), " not derivable)")
+  }
+
+  # Two-marker (pair:) cuts: the direction and line chosen per sample.
+  if (length(.pair_rows)) {
+    .pr <- do.call(rbind, .pair_rows)
+    write.csv(.pr, file.path(opt$outdir, "pair_cuts.csv"), row.names = FALSE)
+    .src <- ifelse(is.na(.pr$source), "none", .pr$source)
+    log_msg("wrote pair_cuts.csv (", nrow(.pr), " two-marker cut(s): ",
+            sum(startsWith(.src, "valley")), " at a valley, ",
+            sum(.src == "pair_corner"), " without one, through the corner of the two ",
+            "markers' cuts and flagged, ", sum(startsWith(.src, "none")),
+            " not placed (parent too small or marker missing))")
+    if (any(.pr$angle_at_limit))
+      log_msg("NOTE ", sum(.pr$angle_at_limit), " pair cut(s) found their deepest ",
+              "valley at the edge of the directions tried (angle_at_limit): there the ",
+              "two populations separate along one marker more than along the ",
+              "diagonal, and a single-marker cut may serve as well")
+    tryCatch(fig_pair_gates(pops, gates, .pr, opt$outdir),
+             error = function(e) log_msg("NOTE pair_gates figure not drawn: ", conditionMessage(e)))
   }
 
   # ---- the published spillover spreading matrix, from single stains ---------
@@ -2765,8 +2838,8 @@ run_cyraven_impl <- function(opt) {
 
   # POSITIVITY WITHIN EACH POPULATION, derived once and shared by the MFI and
   # functional-marker tables. See within_population_cut().
-  .defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
-                                              any_of_markers(dd[["any_of"]]))))
+  .defm <- lapply(spec, function(dd) expand_pair_markers(unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                              any_of_markers(dd[["any_of"]]))), spec))
   .wcut <- list()
   within_cut <- function(s, nm, k) {
     key <- paste(s, nm, k, sep = "\r")

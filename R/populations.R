@@ -543,7 +543,9 @@ ambiguous_label <- function() "Several definitions"
 #' across CD4 and CD8 T cells, where no T-cell population is declared to be
 #' their common ancestor): their shared cells take the label with more
 #' conditions. Both keys are removed here; the names are kept in attributes
-#' `no_label` and `cuts_across`.
+#' `no_label` and `cuts_across`. A `pair:` condition (two markers and the side
+#' of a diagonal line, see [pair_projection()]) is turned into a condition on a
+#' derived channel; its markers are kept in attribute `pairs`.
 #'
 #' @param spec population specification as read from YAML.
 #' @return the specification with every `parent:` resolved, carrying
@@ -580,7 +582,12 @@ resolve_population_parents <- function(spec) {
     }
     spec[[nm]] <- d
   }
+  # `pair:` becomes a condition on a derived channel (see R/pair-gates.R), so
+  # from here on it is cut, scoped and scored like a marker.
+  spec <- translate_pair_conditions(spec)
+  pairs <- attr(spec, "pairs")
   out <- resolve_parent_chains(spec)
+  attr(out, "pairs") <- pairs
   attr(out, "no_label") <- if (length(no_label)) no_label else NULL
   attr(out, "cuts_across") <- if (length(across)) across else NULL
   out
@@ -668,7 +675,10 @@ resolve_parent_chains <- function(spec) {
 #' @param min_events fewest parent events a cut is derived from. Default 200,
 #'   the least the tail rule accepts.
 #' @return list keyed by parent population, each `list(thr, hi, details,
-#'   n_parent)`, or NULL when the specification scopes nothing.
+#'   n_parent)`, or NULL when the specification scopes nothing. Attribute
+#'   `pair_columns`: for each pair channel cut within a parent, its
+#'   [pair_projection()] (the projection of every cell in `values`), which the
+#'   caller writes into its marker matrix before scoring.
 #' @export
 derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
                                resolve = NULL, min_events = 200L) {
@@ -685,7 +695,7 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
     d
   }
   scopes <- scopes[order(vapply(scopes, depth, integer(1)))]
-  out <- list()
+  out <- list(); prs <- attr(spec, "pairs") %||% list(); pair_cols <- list()
   for (P in scopes) {
     sp <- score_populations(tmat, thr, parent, spec, hi_thr = hi_thr, quiet = TRUE,
                             scoped = out, labels = FALSE)
@@ -702,7 +712,26 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
                                           P, n, as.integer(min_events)))
         next
       }
+      # A pair channel's direction is chosen on this parent's cells; the
+      # projection of every cell is kept for scoring (attribute pair_columns).
+      if (is_pair_key(k) && !is.null(prs[[k]])) {
+        ab <- prs[[k]]$markers
+        if (!all(ab %in% colnames(tmat))) {
+          det[[k]] <- list(threshold = NA_real_, needs_review = TRUE,
+                           source = paste("none: marker(s) not in panel:",
+                                          paste(setdiff(ab, colnames(tmat)), collapse = ", ")))
+          next
+        }
+        pp <- pair_projection(tmat[, ab[1]], tmat[, ab[2]], m, prs[[k]]$sign)
+        tmat[, k] <- pp$values
+        pair_cols[[k]] <- pp
+      }
       rr <- resolve(k, tmat[m, k])
+      if (is_pair_key(k) && !is.null(pair_cols[[k]])) {
+        ab <- prs[[k]]$markers
+        tv <- function(z) if (z %in% names(thr)) thr[[z]] else NA_real_
+        rr <- pair_fallback(rr, pair_cols[[k]], tv(ab[1]), tv(ab[2]))
+      }
       thrP[[k]] <- rr$threshold; det[[k]] <- rr
     }
     # bright and intermediate bounds, within the parent, for the markers placed there
@@ -711,6 +740,7 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
     hiP <- if (n >= min_events) derive_intermediate_bounds(tmat, thrP, m, sub) else list()
     out[[P]] <- list(thr = thrP, hi = hiP, details = det, n_parent = n)
   }
+  attr(out, "pair_columns") <- if (length(pair_cols)) pair_cols else NULL
   out
 }
 
