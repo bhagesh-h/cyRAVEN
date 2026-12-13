@@ -1284,6 +1284,24 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- does a population hold cells another lineage claims? ------------------
+  # Descriptive: the lineage markers of competing definitions read inside each
+  # population, with a density-minimum test. See population_purity().
+  .pur <- tryCatch(population_purity(pops, spec, controls = declared_controls(smap)),
+                   error = function(e) { log_msg("NOTE population_purity.csv not written: ",
+                                                 conditionMessage(e)); NULL })
+  if (!is.null(.pur) && nrow(.pur)) {
+    write.csv(.pur, file.path(opt$outdir, "population_purity.csv"), row.names = FALSE)
+    .ps <- .pur[!.pur$is_control & !is.na(.pur$valley_inside), , drop = FALSE]
+    .pv <- if (nrow(.ps)) stats::aggregate(valley_inside ~ population + marker, .ps, mean) else .ps
+    .pv <- .pv[.pv$valley_inside >= 0.5, , drop = FALSE]
+    log_msg("wrote population_purity.csv (", length(unique(paste(.pur$population, .pur$marker))),
+            " population x marker pairs read; ", nrow(.pv), " with a density minimum inside ",
+            "the population in at least half the samples",
+            if (nrow(.pv)) paste0(": ", paste0(.pv$population, " / ", .pv$marker, collapse = "; "))
+            else "", ")")
+  }
+
   # ---- the cells no definition describes -------------------------------------
   .unl <- tryCatch(unlabelled_cells_table(pops, gates), error = function(e) NULL)
   if (!is.null(.unl) && nrow(.unl)) {

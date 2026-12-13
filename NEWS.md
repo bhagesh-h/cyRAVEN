@@ -44,6 +44,23 @@
     described.
   - `label: false` keeps a population in every table but out of the single
     label.
+- **`population_purity.csv`: does a population hold cells another lineage
+  claims?** The phenotype heatmap shows a wrong definition only to someone
+  reading it. The table reads it for the markers where the reading is
+  unambiguous: the lineage markers (required `above`) of definitions that
+  could match the same cells and are neither the population's own subsets nor
+  subsets of the same lineage. Per sample, it gives the share of the
+  population above each such marker's cut, and whether the marker has a
+  density minimum inside the population. It is descriptive: no flag, no count
+  changes.
+  - On a PBMC cohort's first specification it named non-classical monocytes
+    holding CD56+ cells (median 3.9%, a minimum in 11 of 22 samples) and NK
+    cells holding CD14+ cells (median 23%). The lab's corrected specification
+    removed both by adding CD56- and CD14- to those definitions.
+  - On the corrected specification it still names granulocytes split by CD16,
+    and B cells by CD16 in 17 of 22 samples. A marker that is not
+    lineage-specific can split a population for biological reasons, which is
+    why the table sets no flag.
 
 ## Batch, longitudinal and QC checks
 
