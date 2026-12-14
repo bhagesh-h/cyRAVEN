@@ -592,7 +592,7 @@ See [Adjust the gating](#adjust-the-gating).
 | `--external-labels` | none | CSV: sample, event number in the file (from 1), label |
 | `--external-max-labels` | 6 | labels gated |
 | `--transfer-max-donors`, `--transfer-max-cells` | 8, 20000 | leave-one-donor-out folds, cells per fold |
-| `--export-gates` | off | Gating-ML 2.0 and vertex tables |
+| `--export-gates` | off | Gating-ML 2.0 and vertex tables for learned gates; per sample, the declared populations' gates (`declared_gates/`) |
 | `--export-cell-labels` | off | every gated event's labels, `cell_labels.csv.gz` |
 | `--flowjo-export` | off | UMAP-annotated FCS |
 | `--flowjo-outdir`, `--flowjo-no-concat`, `--flowjo-no-groups` | `<outdir>/flowjo`, off, off | its folder and files |
