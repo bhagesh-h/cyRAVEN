@@ -1031,7 +1031,9 @@ build_option_list <- function() list(
                            "scale and named by the files' $PnN, and as a table",
                            "of vertices in the linear units the FCS file stores,",
                            "so they can be executed at the instrument or read by",
-                           "Cytobank, FlowRepository or FlowJo"))
+                           "Cytobank, FlowRepository or FlowJo; and, per sample,",
+                           "the gates its declared populations were counted",
+                           "through, with its own cuts (declared_gates/)"))
 )
 
 #' Directory this package is installed in

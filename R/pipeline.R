@@ -3074,6 +3074,30 @@ run_cyraven_impl <- function(opt) {
               ", every other output is unaffected"))
   }
 
+  # ---- --export-gates: each sample's declared populations ---------------------
+  # One Gating-ML document per sample, since every sample has its own cuts. See
+  # R/export-declared.R.
+  if (isTRUE(opt$export_gates) && length(pops)) {
+    .dg <- file.path(opt$outdir, "declared_gates")
+    dir.create(.dg, showWarnings = FALSE)
+    .n_dg <- 0L
+    for (s in names(pops)) .ext_ok(paste0("declared gate export (", s, ")"), {
+      .rs <- reads[[s]]; .pn <- fpr$assignment[[s]]
+      .tr <- transforms[[.pn]] %||% make_transform("arcsinh", cofactor = gates[[s]]$cofactor)
+      .sm <- stats::setNames(read_pnn(.rs)[unlist(.rs$scatter_cols)], names(.rs$scatter_cols))
+      .ok <- write_declared_gating_ml(s, gates[[s]], pops[[s]], spec,
+        file.path(.dg, paste0(gsub("[^A-Za-z0-9_.-]", "_", s), ".gatingml.xml")),
+        transform = .tr, scatter_map = .sm,
+        channel_map = gating_ml_markers(list(.rs)),
+        compensation_ref = gating_ml_compensation(list(.rs)),
+        spillover = gating_ml_spillover(list(.rs), .ext_spill))
+      if (!is.null(.ok)) .n_dg <- .n_dg + 1L
+    })
+    log_msg("wrote declared_gates/ (", .n_dg, " of ", length(pops), " sample(s), ",
+            "Gating-ML 2.0: scatter, singlet, live and CD45 gates, then each declared ",
+            "population with that sample's cuts)")
+  }
+
   p_src <- if (identical(opt$p_adjust_display, "BH")) "BH" else "raw"
   grouped <- !is.null(group_of) && length(unique(group_of)) > 1L
 

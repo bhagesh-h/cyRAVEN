@@ -1,0 +1,290 @@
+# =============================================================================
+# cyRAVEN -- the declared populations of one sample as a Gating-ML 2.0 document
+# =============================================================================
+#
+# WHAT IS WRITTEN. Every gate a sample's populations were counted through, with
+# that sample's own cuts: the scatter, singlet, live and CD45 gates of
+# apply_gate_hierarchy(), then each declared population parented on CD45+.
+# Each one is stated in the form Gating-ML 2.0 has for it (Spidlen et al.
+# 2015, Cytometry A 87:683):
+#
+#   scatter gate        RectangleGate on FSC-A and SSC-A, linear units: the
+#                       gate is log10(x) between two bounds, so x between their
+#                       powers of ten.
+#   singlet gate        RectangleGate on the ratio FSC-H / FSC-A, a new
+#                       dimension through Gating-ML's fratio (A = 1, B = C = 0).
+#   live, CD45          one-dimension RectangleGates on the analysis scale.
+#   a population        a RectangleGate holding every one-marker condition
+#                       (above: a minimum; below: a maximum; intermediate and
+#                       bright: the band and the bound above it), then one
+#                       PolygonGate per pair: condition, then the any_of group
+#                       as a BooleanGate `or` of one RectangleGate per member.
+#                       Each step is parented on the one before, the first on
+#                       CD45+, and the last carries the population's id.
+#
+# Populations are written FLAT under CD45+, not nested under their declared
+# parent: resolve_parent_chains() has already merged a parent's conditions into
+# its children, and a child's own markers carry the cut derived within the
+# parent (population_cuts()), so each population's chain is exactly the test
+# score_populations() applies.
+#
+# A PAIR LINE IS EXACT. A pair: cut is a straight line on the analysis scale
+# (pair_line()), and the analysis scale is the Gating-ML transformed scale
+# times a constant per marker (gating_ml_scale()), so it is a straight line in
+# Gating-ML coordinates too. Gating-ML has no half-plane; the side of the line
+# is written as that half-plane clipped to a square far beyond any data.
+#
+# WHAT IS NOT. The steps that remove events before any gate: margin events,
+# PeacoQC, --drop-unstable-events and the --max-events-per-file subsample.
+# None is a region in the measurement space, so none can be a gate. Applied to
+# the whole file, the document's counts therefore differ from the run's by
+# those events; on the events the run kept, they are the run's. Nor is the
+# capping --keep-margin-events applies: a value above its channel's declared
+# range is set to that range before compensation, which changes the
+# compensated values of that event in every channel. A reader applying the
+# document to the file as stored sees the uncapped values, so with
+# --keep-margin-events events above the range can fall on the other side of a
+# cut. Checked with flowCore's Gating-ML classes on every sample of two
+# cohorts: every event the run kept is assigned as the run assigned it, on one
+# cohort with the default margin handling and on the other with
+# --keep-margin-events, where the capping changed no assignment. With
+# --keep-margin-events on the first cohort, up to 122 of a sample's CD45+
+# events changed side.
+# Boundaries: Gating-ML includes a minimum and excludes a maximum, cyRAVEN
+# excludes both, which matters only for an event exactly on a cut.
+# =============================================================================
+
+#' Write one sample's declared populations as Gating-ML 2.0
+#'
+#' See the header of `R/export-declared.R` for what is written and how.
+#'
+#' @param sample_id the sample, recorded in the document.
+#' @param gate the sample's [apply_gate_hierarchy()] result.
+#' @param pop the sample's population record: `thresholds`, `hi_thresholds`,
+#'   `scoped`, `pairs` and `scored` (its `masks` name the populations scored).
+#' @param spec the resolved specification ([resolve_population_parents()]).
+#' @param path destination `.xml`.
+#' @param transform the transform the run used.
+#' @param scatter_map named character vector, scatter channel (`FSC-A`,
+#'   `FSC-H`, `SSC-A`) to the file's `$PnN`.
+#' @param cd45_name the CD45 marker the run gated on.
+#' @inheritParams write_gating_ml
+#' @return `path` invisibly, or NULL when the transform has no Gating-ML form.
+#' @export
+write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform,
+                                     scatter_map = NULL, channel_map = NULL,
+                                     cd45_name = "CD45",
+                                     compensation_ref = c("FCS", "uncompensated", "supplied"),
+                                     spillover = NULL, M = 4.5) {
+  compensation_ref <- match.arg(compensation_ref)
+  ctx <- gating_ml_context(transform, channel_map, compensation_ref, spillover, M)
+  identity_scale <- identical(transform$method, "none")
+  if (is.null(ctx$gml) && !identity_scale) {
+    log_msg("  WARNING declared gates not written for ", sample_id, ": the ",
+            transform$label %||% transform$method, " scale has no Gating-ML form")
+    return(invisible(NULL))
+  }
+  num <- function(x) ctx$num(x, 15)
+  # A marker's analysis value is its Gating-ML value times `unit`.
+  unit <- function(m) if (identity_scale) 1 else ctx$gml(m)$unit
+  scat <- function(k) xml_escape(unname(scatter_map[k]) %||% k)
+  is_scatter <- function(m) m %in% c("FSC-A", "FSC-H", "SSC-A", "SSC-H", "FSC-W", "SSC-W",
+                                     names(scatter_map))
+  fcs_dim <- function(name) paste0('      <data-type:fcs-dimension data-type:name="',
+                                   name, '"/>')
+  # One dimension of a RectangleGate: a marker on the analysis scale, or a
+  # scatter channel in linear units (its analysis scale is log10).
+  rect_dim <- function(m, lo = NA_real_, hi = NA_real_) {
+    if (is_scatter(m)) {
+      open <- '    <gating:dimension gating:compensation-ref="uncompensated"'
+      name <- scat(m); f <- function(v) 10^v
+    } else {
+      open <- sub(">$", "", ctx$dim_open(m, transformed = !identity_scale))
+      name <- ctx$chan(m); u <- unit(m); f <- function(v) v / u
+    }
+    c(paste0(open,
+             if (is.finite(lo)) paste0(' gating:min="', num(f(lo)), '"') else "",
+             if (is.finite(hi)) paste0(' gating:max="', num(f(hi)), '"') else "", '>'),
+      fcs_dim(name), '    </gating:dimension>')
+  }
+  gate_open <- function(type, id, parent)
+    paste0('  <gating:', type, ' gating:id="', xml_escape(id), '"',
+           if (!is.null(parent)) paste0(' gating:parent_id="', xml_escape(parent), '"') else "",
+           '>')
+  rect_gate <- function(id, parent, dims)
+    c(gate_open("RectangleGate", id, parent), unlist(dims), '  </gating:RectangleGate>')
+  bounds <- function(dir, t, h) switch(dir,
+    above = c(t, NA), below = c(NA, t), intermediate = c(t, h), bright = c(h, NA),
+    stop("unknown direction '", dir, "'"))
+
+  markers_used <- character(0)
+  body <- character(0)
+
+  # ---- the gates every population sits under ---------------------------------
+  sg <- gate$scatter_gate; parent <- NULL
+  if (!is.null(sg) && all(is.finite(c(sg$fsc_lo, sg$fsc_hi, sg$ssc_lo, sg$ssc_hi)))) {
+    body <- c(body, rect_gate("leukocytes", NULL, list(
+      rect_dim("FSC-A", sg$fsc_lo, sg$fsc_hi), rect_dim("SSC-A", sg$ssc_lo, sg$ssc_hi))))
+    parent <- "leukocytes"
+  }
+  sb <- gate$singlet
+  ratio <- character(0)
+  if (!is.null(sb) && !isTRUE(sb$skipped) && is.finite(sb$lo %||% NA_real_)) {
+    ratio <- c('  <transforms:transformation transforms:id="R_FSC_H_over_A">',
+               '    <transforms:fratio transforms:A="1" transforms:B="0" transforms:C="0">',
+               fcs_dim(scat("FSC-H")), fcs_dim(scat("FSC-A")),
+               '    </transforms:fratio>', '  </transforms:transformation>')
+    body <- c(body, gate_open("RectangleGate", "single_cells", parent),
+              paste0('    <gating:dimension gating:compensation-ref="uncompensated" gating:min="',
+                     num(sb$lo), '">'),
+              '      <data-type:new-dimension data-type:transformation-ref="R_FSC_H_over_A"/>',
+              '    </gating:dimension>', '  </gating:RectangleGate>')
+    parent <- "single_cells"
+  }
+  vmk <- gate$viability_marker
+  if (!is.null(vmk) && !is.na(vmk) && is.finite(gate$viability_threshold %||% NA_real_)) {
+    # dead cells are the bright side unless the dye marks the living
+    lohi <- if ((gate$viability_sign %||% 1) < 0) c(gate$viability_threshold, NA)
+            else c(NA, gate$viability_threshold)
+    body <- c(body, rect_gate("live_cells", parent, list(rect_dim(vmk, lohi[1], lohi[2]))))
+    markers_used <- c(markers_used, vmk); parent <- "live_cells"
+  }
+  if (is.finite(gate$cd45_threshold %||% NA_real_)) {
+    cd45 <- cd45_name
+    body <- c(body, rect_gate("cd45_pos", parent, list(rect_dim(cd45, gate$cd45_threshold))))
+    markers_used <- c(markers_used, cd45); parent <- "cd45_pos"
+  }
+  root <- parent
+
+  # ---- the populations ----------------------------------------------------------
+  pops <- names(pop$scored$masks %||% list())
+  pairs <- attr(spec, "pairs") %||% list()
+  avail <- colnames(pop$tmat) %||% unique(c(names(pop$thresholds), names(scatter_map)))
+  written <- character(0); skipped <- character(0)
+  for (i in seq_along(pops)) {
+    nm <- pops[i]; req <- spec[[nm]]
+    pc <- population_cuts(nm, spec, pop$thresholds, pop$hi_thresholds, pop$scoped)
+    tv <- function(k) suppressWarnings(as.numeric(pc$thr[[k]] %||% NA_real_))
+    hv <- function(k) suppressWarnings(as.numeric(pc$hi[[k]] %||% NA_real_))
+    base <- sprintf("pop%02d_%s", i, ctx$safe_id(nm))
+    steps <- list()
+    simple <- setdiff(names(req), "any_of")
+    one <- simple[!is_pair_key(simple)]
+    if (length(one))
+      steps[[length(steps) + 1L]] <- list(type = "rect", dims = lapply(one, function(k) {
+        b <- bounds(as.character(req[[k]]), tv(k), hv(k)); rect_dim(k, b[1], b[2])
+      }))
+    for (k in simple[is_pair_key(simple)]) {
+      pp <- pop$pairs[[k]]; mk <- pairs[[k]]$markers; t <- tv(k)
+      if (is.null(pp) || is.null(mk) || !is.finite(t) || any(is_scatter(mk))) {
+        steps <- NULL; break
+      }
+      steps[[length(steps) + 1L]] <- list(type = "pair", markers = mk,
+        poly = pair_half_plane(pair_line(pp, t), as.character(req[[k]]),
+                               unit(mk[1]), unit(mk[2])))
+    }
+    if (is.null(steps)) { skipped <- c(skipped, nm); next }
+    if (!is.null(req[["any_of"]])) {
+      # at the cuts of the population that declared it, as score_populations() does
+      ao <- attr(spec, "any_of_owner")[[nm]] %||% nm
+      ta <- if (identical(ao, nm)) pc$thr
+            else population_cuts(ao, spec, pop$thresholds, pop$hi_thresholds, pop$scoped)$thr
+      tv_any <- function(k) suppressWarnings(as.numeric(ta[[k]] %||% NA_real_))
+      members <- usable_any_of(req[["any_of"]], avail, ta)$members
+      steps[[length(steps) + 1L]] <- list(type = "any", members = lapply(names(members), function(k) {
+        v <- members[[k]]
+        conds <- if (is.list(v)) v else stats::setNames(list(v), k)
+        lapply(names(conds), function(m) {
+          b <- bounds(as.character(conds[[m]]), tv_any(m), NA_real_); rect_dim(m, b[1], b[2])
+        })
+      }))
+    }
+    markers_used <- c(markers_used, expand_pair_markers(simple, spec),
+                      any_of_markers(req[["any_of"]]))
+    body <- c(body, paste0('  <!-- ', xml_comment_text(nm), ' -->'))
+    prev <- root
+    for (j in seq_along(steps)) {
+      st <- steps[[j]]
+      id <- if (j == length(steps)) base else paste0(base, "_", j)
+      if (identical(st$type, "rect")) {
+        body <- c(body, rect_gate(id, prev, st$dims))
+      } else if (identical(st$type, "pair")) {
+        body <- c(body, gate_open("PolygonGate", id, prev),
+                  ctx$dim_open(st$markers[1], transformed = !identity_scale),
+                  fcs_dim(ctx$chan(st$markers[1])), '    </gating:dimension>',
+                  ctx$dim_open(st$markers[2], transformed = !identity_scale),
+                  fcs_dim(ctx$chan(st$markers[2])), '    </gating:dimension>')
+        for (r in seq_len(nrow(st$poly)))
+          body <- c(body, '    <gating:vertex>',
+                    paste0('      <gating:coordinate data-type:value="', num(st$poly[r, 1]), '"/>'),
+                    paste0('      <gating:coordinate data-type:value="', num(st$poly[r, 2]), '"/>'),
+                    '    </gating:vertex>')
+        body <- c(body, '  </gating:PolygonGate>')
+      } else if (length(st$members) == 1L) {
+        body <- c(body, rect_gate(id, prev, st$members[[1]]))
+      } else {
+        refs <- paste0(id, "_or", seq_along(st$members))
+        for (r in seq_along(refs)) body <- c(body, rect_gate(refs[r], NULL, st$members[[r]]))
+        body <- c(body, gate_open("BooleanGate", id, prev), '    <gating:or>',
+                  paste0('      <gating:gateReference gating:ref="', xml_escape(refs), '"/>'),
+                  '    </gating:or>', '  </gating:BooleanGate>')
+      }
+      prev <- id
+    }
+    written <- c(written, nm)
+  }
+
+  L <- ctx$open(paste0('  <!-- written by cyRAVEN ',
+                       as.character(utils::packageVersion("cyRAVEN")), ' for sample ',
+                       xml_comment_text(sample_id), ': the gates its declared populations',
+                       ' were counted through, with its own cuts. Events removed before',
+                       ' gating (margin events, PeacoQC, subsampling) are not gates and',
+                       ' are not stated here. -->'))
+  if (!identity_scale)
+    L <- c(L, ctx$transforms(setdiff(unique(markers_used[!is.na(markers_used)]),
+                                     names(scatter_map))))
+  L <- c(L, ratio, ctx$spectrum(), body, '</gating:Gating-ML>')
+  writeLines(L, path)
+  if (length(skipped))
+    log_msg("  NOTE ", basename(path), ": not written, a pair: line without a finite cut ",
+            "or on a scatter channel: ", paste(skipped, collapse = ", "))
+  invisible(path)
+}
+
+#' The side of a pair line as a polygon in Gating-ML coordinates
+#'
+#' The line a x + b y = c on the analysis scale ([pair_line()]) is, in
+#' Gating-ML coordinates X = x / ux and Y = y / uy, the line a ux X + b uy Y = c.
+#' The side kept (`above`: a x + b y > c) is clipped to a square of half-width
+#' `big` around the origin, far beyond any transformed value, by one
+#' Sutherland-Hodgman pass.
+#' @param ln the [pair_line()] result.
+#' @param direction "above" or "below".
+#' @param ux,uy the two markers' units ([gating_ml_scale()]).
+#' @param big half-width of the square.
+#' @return two-column matrix of vertices, in order.
+#' @keywords internal
+pair_half_plane <- function(ln, direction, ux, uy, big = 1e4) {
+  a <- ln[["a"]] * ux; b <- ln[["b"]] * uy; cc <- ln[["c"]]
+  s <- if (identical(direction, "above")) 1 else -1
+  f <- function(p) s * (a * p[1] + b * p[2] - cc)
+  box <- rbind(c(-big, -big), c(big, -big), c(big, big), c(-big, big))
+  out <- NULL
+  for (i in seq_len(4L)) {
+    p <- box[i, ]; q <- box[if (i == 4L) 1L else i + 1L, ]
+    fp <- f(p); fq <- f(q)
+    if (fp >= 0) out <- rbind(out, p)
+    if ((fp >= 0) != (fq >= 0)) out <- rbind(out, p + (q - p) * fp / (fp - fq))
+  }
+  unname(out)
+}
+
+#' Text safe inside an XML comment
+#' @param x character.
+#' @return `x` with "--" broken up, which a comment may not contain.
+#' @keywords internal
+xml_comment_text <- function(x) {
+  x <- as.character(x)
+  while (any(grepl("--", x, fixed = TRUE))) x <- gsub("--", "- -", x, fixed = TRUE)
+  x
+}

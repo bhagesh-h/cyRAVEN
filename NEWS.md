@@ -13,8 +13,32 @@
   Advanced, Gallery, Limitations and the flow cytometry terms page keep the
   facts, commands and tables. About 52,000 words became 16,000.
 
-## An inherited `any_of` fix
+## Declared gates in Gating-ML, and an inherited `any_of` fix
 
+- **`--export-gates` also writes, per sample, the gates its declared
+  populations were counted through** (`declared_gates/<sample>.gatingml.xml`,
+  ISAC Gating-ML 2.0; Spidlen and others, 2015, *Cytometry A* 87:683).
+  - The scatter, singlet, live and CD45+ gates come first. Each population
+    follows under CD45+, with that sample's own cuts:
+    - its one-marker conditions as a rectangle;
+    - a `pair:` cut as a polygon;
+    - an `any_of` as a Boolean `or`.
+  - A pair line stays exact. The analysis scale is the Gating-ML transformed
+    scale times a constant per marker, so the line is straight on both. The
+    side of the line is written as the half-plane clipped to a square far
+    beyond the data.
+  - Some steps are not regions of the measurement space, so they cannot be
+    gates and are left out:
+    - margin events, PeacoQC, `--drop-unstable-events` and the per-file
+      subsample, which remove events before any gate;
+    - the capping `--keep-margin-events` applies before compensation.
+  - Checked with flowCore's Gating-ML classes on every sample of two cohorts:
+    every event the run kept is assigned as the run assigned it.
+    - One cohort ran with the default margin handling.
+    - The other ran with `--keep-margin-events`, where the capping changed no
+      assignment.
+    - With `--keep-margin-events` on the first cohort, up to 122 of a
+      sample's CD45+ events changed side.
 - **A child that re-cut a marker of its parent's `any_of` could be larger
   than its parent.**
   - `parent:` copies the parent's conditions into the child and places the
