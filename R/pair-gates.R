@@ -219,6 +219,96 @@ pair_fallback <- function(rr, pp, tx, ty) {
   rr
 }
 
+#' Bootstrap spread of the direction a pair cut chose
+#'
+#' The direction is chosen from the data, so a bootstrap that resamples only
+#' the projection at that direction leaves out a step of the estimator; the
+#' bootstrap has to repeat every data-dependent step (Efron & Tibshirani 1993,
+#' An Introduction to the Bootstrap, ch. 6). Each replicate resamples the
+#' parent's cells and runs [pair_projection()] again, centring and scaling
+#' included. With more than `max_events` parent cells the replicates hold
+#' `max_events` cells and the spread is not rescaled: how fast the chosen
+#' direction settles with the number of cells is not known, so the reported
+#' spread is the one at `max_events` cells, which overstates it for larger
+#' parents.
+#' @param x,y the two markers' values for every cell.
+#' @param scope logical mask of the parent's cells.
+#' @param sign the declared direction's signs, as in [pair_projection()].
+#' @param B replicates. Default 100.
+#' @param seed seed of the local stream.
+#' @param max_events cells per replicate at most. Default 20000.
+#' @return list(u_angle (degrees), valley_rate (share of replicates in which
+#'   some direction had a valley), n_events, basis).
+#' @keywords internal
+pair_angle_uncertainty <- function(x, y, scope, sign, B = 100L, seed = 42L,
+                                   max_events = 20000L) {
+  idx <- which(scope & is.finite(x) & is.finite(y)); n <- length(idx)
+  out <- list(u_angle = NA_real_, valley_rate = NA_real_, n_events = n,
+              basis = NA_character_)
+  if (n < 500L) { out$basis <- "fewer than 500 parent events"; return(out) }
+  m <- min(n, as.integer(max_events))
+  r <- withr::with_seed(seed, vapply(seq_len(B), function(b) {
+    i <- idx[sample.int(n, m, replace = TRUE)]
+    pp <- pair_projection(x[i], y[i], sign = sign)
+    c(pp$angle_deg, pp$n_angles_with_valley > 0)
+  }, numeric(2)))
+  out$u_angle <- stats::sd(r[1, ])
+  out$valley_rate <- mean(r[2, ])
+  out$basis <- if (m < n) sprintf("direction, degrees; bootstrap of %d of %d cells, not rescaled", m, n)
+               else "direction, degrees; bootstrap"
+  out
+}
+
+#' The point a pair line turns about when its direction is varied
+#'
+#' A `pair_corner` line passes through the corner of the two markers' cuts by
+#' construction, and keeps doing so at any direction. Any other line turns
+#' about its point nearest the parent's median, the origin of the scaled plane.
+#' @param pp the [pair_projection()] result (without values is fine).
+#' @param t the cut on the projection.
+#' @param source the cut's source.
+#' @param tx,ty the two markers' CD45+ cuts (used for `pair_corner`).
+#' @return the anchor in the scaled plane, numeric(2).
+#' @keywords internal
+pair_anchor <- function(pp, t, source, tx = NA_real_, ty = NA_real_) {
+  if (identical(source, "pair_corner") && is.finite(tx) && is.finite(ty))
+    return(c((tx - pp$centre[1]) / pp$scale[1], (ty - pp$centre[2]) / pp$scale[2]))
+  th <- pp$angle_deg * pi / 180
+  t * c(cos(th), sin(th))
+}
+
+#' A pair line turned by `delta` degrees about its anchor
+#' @param pp the [pair_projection()] result.
+#' @param x,y the two markers' values for every cell.
+#' @param anchor from [pair_anchor()].
+#' @param delta degrees to add to the chosen direction.
+#' @return list(values (projection of every cell at the new direction),
+#'   threshold (the cut through the anchor)).
+#' @keywords internal
+pair_rotated <- function(pp, x, y, anchor, delta) {
+  th <- (pp$angle_deg + delta) * pi / 180
+  zx <- (x - pp$centre[1]) / pp$scale[1]; zy <- (y - pp$centre[2]) / pp$scale[2]
+  list(values = cos(th) * zx + sin(th) * zy,
+       threshold = cos(th) * anchor[1] + sin(th) * anchor[2])
+}
+
+#' Standard uncertainty of a `pair_corner` cut, from the two markers' cuts
+#'
+#' The corner cut is t = cos(a) (tx - cx) / sx + sin(a) (ty - cy) / sy, a
+#' linear function of the two cuts, so its standard uncertainty follows from
+#' theirs by the law of propagation for independent inputs (JCGM 100:2008, the
+#' GUM, eq. 10). Resampling the projection would treat it as a valley cut,
+#' which it is not.
+#' @param pp the [pair_projection()] result.
+#' @param ux,uy standard uncertainties of the two markers' cuts.
+#' @return numeric(1), NA when either is not finite.
+#' @keywords internal
+pair_corner_u <- function(pp, ux, uy) {
+  if (!is.finite(ux) || !is.finite(uy)) return(NA_real_)
+  th <- pp$angle_deg * pi / 180
+  sqrt((cos(th) / pp$scale[1])^2 * ux^2 + (sin(th) / pp$scale[2])^2 * uy^2)
+}
+
 #' Where a pair channel is cut: on the CD45+ cells, or within one parent
 #'
 #' A channel has one direction per sample, so every population using it must
