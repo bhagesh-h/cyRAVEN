@@ -229,7 +229,7 @@ report_table_note <- function(file) {
     "explore_cluster_subsets.csv" = "The immune subset each cluster's own marker profile matches, with the markers that decided it and the margin over the runner-up.",
     "explore_cluster_stats_absolute.csv" = "The same donor-level tests on cells per cluster (share times the external total), kept apart from the share tests.",
     "explore_cluster_count_concordance.csv" = "Per cluster, whether the share and the absolute-count tests agree: both, absolute only (the compartment changed size), share only (a redistribution), or neither.",
-    "explore_cells.csv" = "One row per cell: sample, event index, cluster and UMAP coordinates.",
+    "explore_cells.csv" = "One row per cell: sample, event_index (the row among the events explore read), file_event (the event's number in the FCS file, as in cells_umap.csv and --external-labels), cluster and UMAP coordinates.",
     "explore_vs_populations.csv" = "Cross-tabulation of unsupervised clusters against the declared population labels.",
     "explore_cluster_identity.csv" = "One row per cluster: the declared population it best corresponds to, the precision and recall behind that match and their harmonic mean (F1), the runner-up, and the share of the cluster that is the catch-all. A cluster at or above 70% catch-all is reported as undescribed -- a gap in the specification, not a property of the cluster.",
     "explore_findings.csv" = "Clusters that no declared population covers -- what the specification is missing.",

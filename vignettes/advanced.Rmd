@@ -351,7 +351,7 @@ embedding and cuts, with no tests drawn. The paired views
 | `explore_cluster_mfi.csv`, `explore_cluster_composition.csv` | MFI and share per cluster |
 | `explore_qc_clusters.csv` | QC call and basis per node |
 | `explore_cluster_abundance.csv`, `explore_cluster_stats.csv` | per donor per cluster; group tests with the batch-group verdict |
-| `explore_cells.csv` | per cell: sample, event, cluster, coordinates |
+| `explore_cells.csv` | per cell: sample, `event_index` (row among the events explore read), `file_event` (the event's number in the FCS file, the key `--external-labels` joins on), cluster, coordinates |
 | `explore_vs_populations.csv`, `explore_findings.csv`, `explore_population_split.csv` | against the declared labels (with `--maybe-learn`) |
 | `explore_suggested_spec.yaml` | a draft specification, never used automatically |
 | `explore_provenance.csv` | every choice made, and on what basis |

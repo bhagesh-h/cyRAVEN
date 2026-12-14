@@ -96,6 +96,10 @@
   population's `u_pct_points` and budget for that sample were left out
   without a message. Any specification with a `parent:` population beside
   others was affected; neither validation cohort's specification was.
+- **`explore_cells.csv` gains `file_event`**, the event's number in the FCS
+  file, beside `event_index`, the row among the events explore read. Explore's
+  clusters can now be passed back through `--external-labels`, which joins on
+  `file_event`, without re-reading each file.
 
 ## Batch, longitudinal and QC checks
 
