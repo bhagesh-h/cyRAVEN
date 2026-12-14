@@ -87,6 +87,16 @@
     in that panel the monocyte subsets separate along one marker, not on the
     diagonal.
 
+## Uncertainty, explore and channel-listing fixes
+
+- **Frequency uncertainty was dropped for a whole sample when the
+  specification used `parent:`.** Assigning a within-parent cut's term looked
+  up the marker in every population's cut scope, and failed on a population
+  that does not scope that marker. The error was caught, and every
+  population's `u_pct_points` and budget for that sample were left out
+  without a message. Any specification with a `parent:` population beside
+  others was affected; neither validation cohort's specification was.
+
 ## Batch, longitudinal and QC checks
 
 - **Which groups were acquired on which day.** Every run that reads `$DATE`
