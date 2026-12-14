@@ -25,7 +25,8 @@ write_declared_gating_ml(
 \item{gate}{the sample's \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}} result.}
 
 \item{pop}{the sample's population record: \code{thresholds}, \code{hi_thresholds},
-\code{scoped}, \code{pairs} and \code{scored} (its \code{masks} name the populations scored).}
+\code{scoped}, \code{pairs}, \code{contours} and \code{scored} (its \code{masks} name the
+populations scored).}
 
 \item{spec}{the resolved specification (\code{\link[=resolve_population_parents]{resolve_population_parents()}}).}
 

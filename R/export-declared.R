@@ -17,7 +17,8 @@
 #   a population        a RectangleGate holding every one-marker condition
 #                       (above: a minimum; below: a maximum; intermediate and
 #                       bright: the band and the bound above it), then one
-#                       PolygonGate per pair: condition, then the any_of group
+#                       PolygonGate per pair: condition, one EllipsoidGate
+#                       per contour: condition, then the any_of group
 #                       as a BooleanGate `or` of one RectangleGate per member.
 #                       Each step is parented on the one before, the first on
 #                       CD45+, and the last carries the population's id.
@@ -33,6 +34,13 @@
 # times a constant per marker (gating_ml_scale()), so it is a straight line in
 # Gating-ML coordinates too. Gating-ML has no half-plane; the side of the line
 # is written as that half-plane clipped to a square far beyond any data.
+#
+# SO IS A CONTOUR. A contour: gate is the set (x - mu)' Sigma^-1 (x - mu) <=
+# d2_cut on the analysis scale, which is exactly Gating-ML's EllipsoidGate
+# (mean, covarianceMatrix, distanceSquare). With X = x / u per marker, the
+# mean is mu / u and the matrix Sigma_ij / (u_i u_j); the distance is
+# unchanged. The matrix written is the t cluster's scale matrix, not its
+# covariance: the contour is defined by it (openCyto writes the same).
 #
 # WHAT IS NOT. The steps that remove events before any gate: margin events,
 # PeacoQC, --drop-unstable-events and the --max-events-per-file subsample.
@@ -61,7 +69,8 @@
 #' @param sample_id the sample, recorded in the document.
 #' @param gate the sample's [apply_gate_hierarchy()] result.
 #' @param pop the sample's population record: `thresholds`, `hi_thresholds`,
-#'   `scoped`, `pairs` and `scored` (its `masks` name the populations scored).
+#'   `scoped`, `pairs`, `contours` and `scored` (its `masks` name the
+#'   populations scored).
 #' @param spec the resolved specification ([resolve_population_parents()]).
 #' @param path destination `.xml`.
 #' @param transform the transform the run used.
@@ -169,7 +178,7 @@ write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform
     base <- sprintf("pop%02d_%s", i, ctx$safe_id(nm))
     steps <- list()
     simple <- setdiff(names(req), "any_of")
-    one <- simple[!is_pair_key(simple)]
+    one <- simple[!is_derived_key(simple)]
     if (length(one))
       steps[[length(steps) + 1L]] <- list(type = "rect", dims = lapply(one, function(k) {
         b <- bounds(as.character(req[[k]]), tv(k), hv(k)); rect_dim(k, b[1], b[2])
@@ -182,6 +191,13 @@ write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform
       steps[[length(steps) + 1L]] <- list(type = "pair", markers = mk,
         poly = pair_half_plane(pair_line(pp, t), as.character(req[[k]]),
                                unit(mk[1]), unit(mk[2])))
+    }
+    for (k in if (is.null(steps)) character(0) else simple[is_contour_key(simple)]) {
+      cf <- pop$contours[[k]]; mk <- (attr(spec, "contours") %||% list())[[k]]$markers
+      if (!isTRUE(cf$ok) || is.null(mk) || any(is_scatter(mk))) { steps <- NULL; break }
+      uu <- c(unit(mk[1]), unit(mk[2]))
+      steps[[length(steps) + 1L]] <- list(type = "ellipse", markers = mk,
+        mean = cf$mu / uu, cov = cf$sigma / outer(uu, uu), d2 = cf$d2_cut)
     }
     if (is.null(steps)) { skipped <- c(skipped, nm); next }
     if (!is.null(req[["any_of"]])) {
@@ -220,6 +236,22 @@ write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform
                     paste0('      <gating:coordinate data-type:value="', num(st$poly[r, 2]), '"/>'),
                     '    </gating:vertex>')
         body <- c(body, '  </gating:PolygonGate>')
+      } else if (identical(st$type, "ellipse")) {
+        body <- c(body, gate_open("EllipsoidGate", id, prev),
+                  ctx$dim_open(st$markers[1], transformed = !identity_scale),
+                  fcs_dim(ctx$chan(st$markers[1])), '    </gating:dimension>',
+                  ctx$dim_open(st$markers[2], transformed = !identity_scale),
+                  fcs_dim(ctx$chan(st$markers[2])), '    </gating:dimension>',
+                  '    <gating:mean>',
+                  paste0('      <gating:coordinate data-type:value="', num(st$mean), '"/>'),
+                  '    </gating:mean>', '    <gating:covarianceMatrix>')
+        for (r in 1:2)
+          body <- c(body, '      <gating:row>',
+                    paste0('        <gating:entry data-type:value="', num(st$cov[r, ]), '"/>'),
+                    '      </gating:row>')
+        body <- c(body, '    </gating:covarianceMatrix>',
+                  paste0('    <gating:distanceSquare data-type:value="', num(st$d2), '"/>'),
+                  '  </gating:EllipsoidGate>')
       } else if (length(st$members) == 1L) {
         body <- c(body, rect_gate(id, prev, st$members[[1]]))
       } else {
@@ -246,8 +278,9 @@ write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform
   L <- c(L, ratio, ctx$spectrum(), body, '</gating:Gating-ML>')
   writeLines(L, path)
   if (length(skipped))
-    log_msg("  NOTE ", basename(path), ": not written, a pair: line without a finite cut ",
-            "or on a scatter channel: ", paste(skipped, collapse = ", "))
+    log_msg("  NOTE ", basename(path), ": not written, a pair: line without a finite cut, ",
+            "a contour: without a fit, or either on a scatter channel: ",
+            paste(skipped, collapse = ", "))
   invisible(path)
 }
 

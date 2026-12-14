@@ -214,6 +214,7 @@ populations:
 | `cuts_across: [A, B]` | this population shares cells with A and B legitimately (NKT-like cells across CD4 and CD8 T cells); their shared cells take the label with more conditions |
 | `label: false` | counted in every table, but not used for the single label per cell |
 | `pair: {markers: [CD14, CD16], toward: [high, low]}` | a cut along the diagonal of two markers, for populations that overlap on each marker alone and separate only on the two together; each sample's angle is chosen within 40° of the declared direction at the deepest density valley (`pair_cuts.csv`, `pair_gates_*.png`) |
+| `contour: {markers: [CD14, CD16], toward: [high, low]}` | the cells inside one cluster of a two-marker t-mixture fitted per sample (flowClust), the cluster nearest the declared side, gated at its 0.9 contour as openCyto's `gate_flowclust_2d` does; for subsets that overlap without a density valley between them. Optional `level:` (default 0.9), `k:` (a number of clusters, or a range; default 1 to 4, chosen by BIC) and `nu:` (default estimated) (`contour_cuts.csv`, `contour_gates_*.png`) |
 
 - Names must match `--list-channels` exactly. A population with a marker
   missing from the panel is UNAVAILABLE; an `any_of` member with a missing
@@ -242,6 +243,18 @@ populations:
   (monocytes for CD14 against CD16). Its values are standardised per
   sample, so it is not in `thresholds_used.csv` and never takes part in
   peer cuts or drift checks.
+- A `contour:` fits a mixture of bivariate t distributions to the parent's
+  cells in each sample (flowClust; Lo, Brinkman and Gottardo 2008), with the
+  number of clusters chosen by BIC and one tail weight estimated for all of
+  them, and keeps the cluster nearest the declared side: the 90th
+  percentile of the parent on a `high` marker, the 10th on a `low` one. Its
+  cells are those inside the contour holding 90% of that cluster. Use it
+  where subsets overlap with no valley between them, inside a `parent:`
+  that holds only the cells to be split. `contour_cuts.csv` records each
+  sample's number of clusters (`k_at_max` when BIC took the largest tried:
+  more were not tried, and the cluster kept can change with the range), the
+  cluster's centre and shape, and the share of the parent inside. The
+  uncertainty analysis refits the mixture on resampled cells.
 - Cells matching no definition are `Other CD45+`.
 
 ### Markers measured inside populations

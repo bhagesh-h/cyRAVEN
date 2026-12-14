@@ -54,5 +54,7 @@ their common ancestor): their shared cells take the label with more
 conditions. Both keys are removed here; the names are kept in attributes
 \code{no_label} and \code{cuts_across}. A \verb{pair:} condition (two markers and the side
 of a diagonal line, see \code{\link[=pair_projection]{pair_projection()}}) is turned into a condition on a
-derived channel; its markers are kept in attribute \code{pairs}.
+derived channel; its markers are kept in attribute \code{pairs}. A \verb{contour:}
+condition (two markers and the side of the mixture cluster wanted, see
+\code{\link[=contour_fit]{contour_fit()}}) likewise; its settings are kept in attribute \code{contours}.
 }

@@ -1,5 +1,59 @@
 # cyRAVEN (development)
 
+## Two-marker mixture contours (`contour:`)
+
+- **A population can be gated by a contour of a two-marker t mixture fitted
+  in each sample**, within its parent or on the CD45+ cells:
+  `contour: {markers: [CD14, CD16], toward: [high, low]}`.
+  - The method is openCyto's `gate_flowclust_2d` (Finak and others, 2014,
+    *PLoS Comput Biol* 10:e1003806): a bivariate t mixture fitted by EM with
+    flowClust (Lo, Brinkman and Gottardo, 2008, *Cytometry A* 73:321), the
+    cluster nearest a target, and the cells inside its 0.9 contour. For a
+    bivariate t the contour is d² ≤ 2·F⁻¹(0.9; 2, ν), since d²/2 follows
+    F(2, ν).
+  - `toward` sets the target: the parent's 90th percentile on a `high` marker
+    and its 10th on a `low` one. The nearest cluster is found with each marker
+    scaled by its standard deviation. This translation is cyRAVEN's own.
+  - The number of clusters is chosen by BIC from 1 to 4, with ν estimated.
+    `k:` and `nu:` fix either; `level:` sets the contour.
+    - openCyto fixes ν at 4. On simulated Gaussian clusters BIC then split
+      them: 4 clusters found for 2, and 5 for 3. With ν estimated it found 2
+      and 3.
+    - ICL merged overlapping clusters, so it is not used.
+  - Each fit is recorded in `contour_cuts.csv`: K, whether K reached the top
+    of the range, the centre, scale and ν, and the number of events.
+    `contour_gates_*.png` draws each sample's ellipse. The log notes fits
+    whose K reached the top of the range.
+  - The uncertainty bootstrap refits the mixture on m-out-of-n resamples of
+    the parent, choosing K again each time. The spread of each population's
+    percentage is one term of its budget (`fit of …` rows in
+    `threshold_uncertainty.csv`).
+  - `--export-gates` writes the contour as a Gating-ML 2.0 `EllipsoidGate`.
+    - All 56 documents from the two cohorts below validate against the
+      Gating-ML 2.0 schema.
+    - Evaluated with flowCore's `ellipsoidGate`, every kept event was
+      assigned as the run assigned it: 36,285 and 51,733 contour cells, no
+      mismatch.
+  - flowClust (MIT licence) is a new import.
+- **On a 24-sample whole-blood cohort with manual gating**, classical monocytes
+  were defined within one monocyte parent (22 samples fitted, 21 scored):
+  - With a contour, Lin's CCC was 0.83 and the median error 0.28 points. A
+    `pair:` line gave 0.56 and 0.92; one-marker cuts gave 0.25 and 0.96.
+  - Without one sample, the contour gave CCC 0.96 and 0.25 points. In that
+    sample manual gating counted 0.79% classical monocytes. Its monocytes form
+    one cluster that the manual gate does not call classical, and a
+    nearest-cluster rule takes it: 5.2% by the contour, 7.6% by the pair line.
+  - K reached 4 in 20 of 22 fits. The range was set on simulations, not on
+    this cohort. Fixing K at 2, openCyto's default, gave CCC 0.76; allowing 1
+    to 6 gave 0.79.
+- **On a 30-sample PBMC cohort without manual gating**, contours were fitted
+  in 21 samples. Eight lack CD16 in their panel, and in one the monocyte
+  parent held 88 events.
+  - Of the events cyCONDOR also clustered, 97.3% of the classical contour's
+    were in clusters it named monocytes, and 95.0% of the CD16+ contour's.
+  - K reached 4 in 14 of 21 fits. With K from 1 to 6, the classical contour
+    held 14% fewer events.
+
 ## Documentation rewritten
 
 - The home page is the quick start: the demo, the input files and the command

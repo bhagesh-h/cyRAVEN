@@ -579,7 +579,9 @@ ambiguous_label <- function() "Several definitions"
 #' conditions. Both keys are removed here; the names are kept in attributes
 #' `no_label` and `cuts_across`. A `pair:` condition (two markers and the side
 #' of a diagonal line, see [pair_projection()]) is turned into a condition on a
-#' derived channel; its markers are kept in attribute `pairs`.
+#' derived channel; its markers are kept in attribute `pairs`. A `contour:`
+#' condition (two markers and the side of the mixture cluster wanted, see
+#' [contour_fit()]) likewise; its settings are kept in attribute `contours`.
 #'
 #' @param spec population specification as read from YAML.
 #' @return the specification with every `parent:` resolved, carrying
@@ -620,8 +622,13 @@ resolve_population_parents <- function(spec) {
   # from here on it is cut, scoped and scored like a marker.
   spec <- translate_pair_conditions(spec)
   pairs <- attr(spec, "pairs")
+  # `contour:` likewise (see R/contour-gates.R): a channel holding each cell's
+  # contour level under a fitted mixture cluster.
+  spec <- translate_contour_conditions(spec)
+  contours <- attr(spec, "contours")
   out <- resolve_parent_chains(spec)
   attr(out, "pairs") <- pairs
+  attr(out, "contours") <- contours
   attr(out, "no_label") <- if (length(no_label)) no_label else NULL
   attr(out, "cuts_across") <- if (length(across)) across else NULL
   out
@@ -723,7 +730,9 @@ resolve_parent_chains <- function(spec) {
 #'   n_parent)`, or NULL when the specification scopes nothing. Attribute
 #'   `pair_columns`: for each pair channel cut within a parent, its
 #'   [pair_projection()] (the projection of every cell in `values`), which the
-#'   caller writes into its marker matrix before scoring.
+#'   caller writes into its marker matrix before scoring. Attribute
+#'   `contour_columns`: for each contour channel fitted within a parent, its
+#'   [contour_fit()] with the contour level of every cell in `values`.
 #' @export
 derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
                                resolve = NULL, min_events = 200L) {
@@ -741,6 +750,7 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
   }
   scopes <- scopes[order(vapply(scopes, depth, integer(1)))]
   out <- list(); prs <- attr(spec, "pairs") %||% list(); pair_cols <- list()
+  cts <- attr(spec, "contours") %||% list(); contour_cols <- list()
   for (P in scopes) {
     sp <- score_populations(tmat, thr, parent, spec, hi_thr = hi_thr, quiet = TRUE,
                             scoped = out, labels = FALSE)
@@ -771,6 +781,26 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
         tmat[, k] <- pp$values
         pair_cols[[k]] <- pp
       }
+      # A contour channel: the mixture is fitted on this parent's cells and
+      # the cut is the declared contour level, not a density valley.
+      if (is_contour_key(k) && !is.null(cts[[k]])) {
+        ab <- cts[[k]]$markers
+        if (!all(ab %in% colnames(tmat))) {
+          det[[k]] <- list(threshold = NA_real_, needs_review = TRUE,
+                           source = paste("none: marker(s) not in panel:",
+                                          paste(setdiff(ab, colnames(tmat)), collapse = ", ")))
+          next
+        }
+        cf <- contour_fit(tmat[, ab[1]], tmat[, ab[2]], m, cts[[k]], min_events = min_events)
+        cf$values <- contour_levels(cf, tmat[, ab[1]], tmat[, ab[2]])
+        tmat[, k] <- cf$values
+        contour_cols[[k]] <- cf
+        thrP[[k]] <- if (isTRUE(cf$ok)) cf$level else NA_real_
+        det[[k]] <- if (isTRUE(cf$ok))
+          list(threshold = cf$level, needs_review = FALSE, source = "mixture_contour")
+        else list(threshold = NA_real_, needs_review = TRUE, source = paste("none:", cf$reason))
+        next
+      }
       rr <- resolve(k, tmat[m, k])
       if (is_pair_key(k) && !is.null(pair_cols[[k]])) {
         ab <- prs[[k]]$markers
@@ -786,6 +816,7 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
     out[[P]] <- list(thr = thrP, hi = hiP, details = det, n_parent = n)
   }
   attr(out, "pair_columns") <- if (length(pair_cols)) pair_cols else NULL
+  attr(out, "contour_columns") <- if (length(contour_cols)) contour_cols else NULL
   out
 }
 

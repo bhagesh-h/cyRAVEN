@@ -3,7 +3,7 @@
 # the document with flowCore's own Gating-ML transforms and gates.
 
 # A minimal Gating-ML evaluator: fasinh transforms, RectangleGate, PolygonGate,
-# BooleanGate `or`, parent_id. `raw` holds the values the file stores.
+# EllipsoidGate, BooleanGate `or`, parent_id. `raw` holds the values the file stores.
 gml_membership <- function(path, raw) {
   doc <- XML::xmlParse(path)
   ns <- c(g = "http://www.isac-net.org/std/Gating-ML/v2.0/gating",
@@ -24,7 +24,8 @@ gml_membership <- function(path, raw) {
     if (is.na(t)) v else tr[[t]](v)
   }
   mem <- list()
-  for (g in XML::getNodeSet(doc, "/g:Gating-ML/g:RectangleGate | /g:Gating-ML/g:PolygonGate | /g:Gating-ML/g:BooleanGate", ns)) {
+  for (g in XML::getNodeSet(doc, paste("/g:Gating-ML/g:RectangleGate | /g:Gating-ML/g:PolygonGate |",
+                                        "/g:Gating-ML/g:EllipsoidGate | /g:Gating-ML/g:BooleanGate"), ns)) {
     type <- XML::xmlName(g)
     m <- if (type == "BooleanGate") {
       Reduce(`|`, mem[vapply(XML::getNodeSet(g, ".//g:gateReference", ns), at, "", "ref")])
@@ -37,6 +38,14 @@ gml_membership <- function(path, raw) {
         lo[is.na(lo)] <- -Inf; hi[is.na(hi)] <- Inf
         flowCore::rectangleGate(filterId = "g", .gate = stats::setNames(
           lapply(seq_along(lo), function(i) c(lo[i], hi[i])), colnames(V)))
+      } else if (type == "EllipsoidGate") {
+        mu <- as.numeric(vapply(XML::getNodeSet(g, "g:mean/g:coordinate", ns), at, "", "value"))
+        cv <- matrix(as.numeric(vapply(XML::getNodeSet(g, "g:covarianceMatrix/g:row/g:entry", ns),
+                                       at, "", "value")), 2, byrow = TRUE,
+                     dimnames = list(colnames(V), colnames(V)))
+        d2 <- as.numeric(at(XML::getNodeSet(g, "g:distanceSquare", ns)[[1]], "value"))
+        flowCore::ellipsoidGate(filterId = "g", .gate = cv,
+                                mean = stats::setNames(mu, colnames(V)), distance = sqrt(d2))
       } else {
         co <- as.numeric(vapply(XML::getNodeSet(g, ".//g:coordinate", ns), at, "", "value"))
         flowCore::polygonGate(filterId = "g", .gate = matrix(co, ncol = 2, byrow = TRUE,
@@ -107,6 +116,48 @@ test_that("the declared gates select the cells each population was counted from"
   x <- paste(readLines(path), collapse = "\n")
   expect_match(x, "<gating:BooleanGate")
   expect_match(x, "<gating:PolygonGate")
+})
+
+test_that("a contour is written as the ellipse it gated with", {
+  skip_if_not_installed("flowCore"); skip_if_not_installed("XML")
+  skip_if_not_installed("flowClust")
+  withr::local_seed(8)
+  n <- 3000
+  mono <- rbind(cbind(CD14 = stats::rnorm(n, 4, 0.35), CD16 = stats::rnorm(n, 0.8, 0.35)),
+                cbind(CD14 = stats::rnorm(n / 3, 3.3, 0.35), CD16 = stats::rnorm(n / 3, 2, 0.35)))
+  tm <- cbind(CD45 = 3, CD3 = stats::rnorm(nrow(mono), 0, 0.2), mono)
+  tm <- rbind(tm, cbind(CD45 = 3, CD3 = stats::rnorm(1500, 3, 0.3),
+                        CD14 = stats::rnorm(1500, 0, 0.3), CD16 = stats::rnorm(1500, 0, 0.3)))
+  spec <- resolve_population_parents(list(
+    Monocytes = list(CD3 = "below", CD14 = "above"),
+    `Classical monocytes` = list(parent = "Monocytes",
+                                 contour = list(markers = c("CD14", "CD16"),
+                                                toward = c("high", "low")))))
+  k <- "contour(CD14 high, CD16 low) in Monocytes"
+  tm <- cbind(tm, NA_real_); colnames(tm)[ncol(tm)] <- k
+  cd45 <- rep(TRUE, nrow(tm))
+  thr <- c(CD45 = 1.5, CD3 = 1.5, CD14 = 2)
+  sc <- derive_scoped_cuts(tm, thr, cd45, spec)
+  cf <- attr(sc, "contour_columns")[[k]]
+  tm[, k] <- cf$values; cf$values <- NULL
+  s <- score_populations(tm, thr, cd45, spec, scoped = sc, quiet = TRUE)
+  tr <- make_transform("arcsinh", cofactor = 150)
+  mk <- c("CD45", "CD3", "CD14", "CD16")
+  raw <- vapply(mk, function(m) tr$inv(tm[, m], m), numeric(nrow(tm)))
+  colnames(raw) <- paste0(mk, "-A")
+  path <- withr::local_tempfile(fileext = ".xml")
+  write_declared_gating_ml("s1", list(cd45_threshold = thr[["CD45"]], viability_marker = NA),
+                           list(thresholds = thr, hi_thresholds = NULL, scoped = sc,
+                                contours = stats::setNames(list(cf), k), scored = s, tmat = tm),
+                           spec, path, transform = tr,
+                           channel_map = stats::setNames(colnames(raw), mk))
+  expect_match(paste(readLines(path), collapse = "\n"), "<gating:EllipsoidGate")
+  mem <- gml_membership(path, raw)
+  id <- grep("Classical_monocytes$", names(mem), value = TRUE)
+  expect_length(id, 1L)
+  expect_gt(sum(s$masks[["Classical monocytes"]]), 1500)
+  # events exactly on the contour are measure zero; allow none to differ
+  expect_identical(mem[[id]], s$masks[["Classical monocytes"]])
 })
 
 test_that("the side of a pair line is a polygon on that side", {
