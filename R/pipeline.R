@@ -92,7 +92,10 @@ run_cyraven_impl <- function(opt) {
     write_samplesheet_template(fcs, opt$write_samples); return(invisible(NULL))
   }
   if (isTRUE(opt$list_channels)) {
-    list_channels(fcs); return(invisible(NULL))
+    .sp <- function(v) if (!is.null(v) && nzchar(v)) trimws(strsplit(v, ",")[[1]]) else NULL
+    list_channels(fcs, ignore = .sp(opt[["ignore_channels", exact = TRUE]]),
+                  optional = .sp(opt[["panel_optional_markers", exact = TRUE]]))
+    return(invisible(NULL))
   }
 
   # --check reads headers and stops: it writes nothing, so it needs no output

@@ -100,6 +100,11 @@
   file, beside `event_index`, the row among the events explore read. Explore's
   clusters can now be passed back through `--external-labels`, which joins on
   `file_event`, without re-reading each file.
+- **`--list-channels` applies `--ignore-channels` and
+  `--panel-optional-markers`.** It compared the files as recorded, so it could
+  suggest a fix but not confirm that it merges the cohort into one panel. It
+  now reports the number of panels with and without the options, labels
+  ignored channels, and names only the differences that remain.
 
 ## Batch, longitudinal and QC checks
 
