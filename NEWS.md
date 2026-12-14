@@ -54,6 +54,20 @@
   - K reached 4 in 14 of 21 fits. With K from 1 to 6, the classical contour
     held 14% fewer events.
 
+## Cuts within a parent after `--peer-cuts`
+
+- **The cuts, pairs and contours within a parent are found again when
+  `--peer-cuts` replaces a cut that gates the parent.**
+  - Before, they were found on the old parent and the sample was then scored
+    with them.
+  - The sample's rows in `thresholds_within_parents.csv`, `pair_cuts.csv` and
+    `contour_cuts.csv` are replaced.
+  - On the whole-blood cohort, one sample's monocyte parent held 2 events
+    when its cuts were looked for and 2,961 when it was counted, so no cut
+    was found within it.
+  - On the PBMC cohort, 19 of 30 samples had a replaced cut on a marker
+    that defines the monocyte parent.
+
 ## Documentation rewritten
 
 - The home page is the quick start: the demo, the input files and the command
