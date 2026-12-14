@@ -198,18 +198,9 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
   cut_scope <- attr(spec, "cut_scope")
   for (nm in names(spec)) {
     req <- spec[[nm]]
-    # Cuts for this population: the CD45+ ones, with any marker its
-    # specification places within a parent population replaced by the cut
-    # derived on that parent's events. See resolve_population_parents().
     sc <- cut_scope[[nm]]
-    thr_pop <- thr; hi_pop <- hi_thr %||% list()
-    if (length(sc) && !is.null(scoped)) {
-      for (mk in names(sc)[!is.na(sc)]) {
-        ws <- scoped[[sc[[mk]]]]
-        thr_pop[[mk]] <- if (mk %in% names(ws$thr)) ws$thr[[mk]] else NA_real_
-        hi_pop[[mk]] <- ws$hi[[mk]] %||% NA_real_
-      }
-    }
+    pc <- population_cuts(nm, spec, thr, hi_thr, scoped)
+    thr_pop <- pc$thr; hi_pop <- pc$hi
     # Check only the DIRECT marker requirements here. "any_of" is a reserved key
     # holding a nested disjunction, not a marker name, and its members are checked
     # separately below with different semantics: a direct requirement that is
@@ -239,18 +230,17 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
     # most-specific label, would split one population across two legend entries.
     any_req <- req[["any_of"]]
     req_simple <- req[setdiff(names(req), "any_of")]
+    # An any_of inherited from a parent is evaluated at the parent's cuts.
+    any_owner <- attr(spec, "any_of_owner")[[nm]] %||% nm
+    thr_any <- if (identical(any_owner, nm)) thr_pop
+               else population_cuts(any_owner, spec, thr, hi_thr, scoped)$thr
     if (!is.null(any_req)) {
-      # A member is one condition or a named set of conditions; it is usable
-      # only if every marker it reads is in the panel with a cut.
-      member_mk <- lapply(names(any_req), function(k)
-        if (is.list(any_req[[k]])) names(any_req[[k]]) else k)
-      lost <- lapply(member_mk, function(mk)
-        mk[!mk %in% avail | !is.finite(suppressWarnings(as.numeric(thr_pop[mk])))])
-      amiss <- unique(unlist(lost))
+      ua <- usable_any_of(any_req, avail, thr_any)
+      amiss <- ua$missing
       # A disjunction survives partial absence: CD16+ OR CD56+ is still a usable
       # gate when only CD56 is in the panel. Report the loss, do not drop the
       # population -- but if EVERY member is missing there is nothing left.
-      any_req <- any_req[lengths(lost) == 0L]
+      any_req <- ua$members
       if (!length(any_req)) {
         unavailable[[nm]] <- paste("no any_of marker available:",
                                    paste(unique(amiss), collapse = ", "))
@@ -291,8 +281,8 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
     }
     if (!is.null(any_req)) {
       cond <- function(mk, dir) switch(dir,
-        above = tmat[, mk] > thr_pop[[mk]],
-        below = tmat[, mk] < thr_pop[[mk]],
+        above = tmat[, mk] > thr_any[[mk]],
+        below = tmat[, mk] < thr_any[[mk]],
         stop("any_of supports only above/below (marker ", mk, ")"))
       any_m <- rep(FALSE, nrow(tmat))
       for (k in names(any_req)) {
@@ -314,6 +304,50 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
                              ambiguous_all = ambiguous)
   list(masks = masks, labels = sl$labels, unavailable = unavailable,
        overlaps = sl$overlaps, overlap_resolution = sl$resolution)
+}
+
+#' The cuts one population is scored with in one sample
+#'
+#' The CD45+ cuts, with every marker the population's specification places
+#' within a parent replaced by the cut derived on that parent's events (see
+#' [resolve_population_parents()] and [derive_scoped_cuts()]). Shared by
+#' [score_populations()] and the gate export, so a written gate uses the cut
+#' the population was counted with.
+#' @param nm population name.
+#' @param spec resolved specification, carrying attribute `cut_scope`.
+#' @param thr named CD45+ cuts.
+#' @param hi_thr named CD45+ upper bounds, or NULL.
+#' @param scoped the [derive_scoped_cuts()] result, or NULL.
+#' @return list(thr, hi).
+#' @keywords internal
+population_cuts <- function(nm, spec, thr, hi_thr = NULL, scoped = NULL) {
+  sc <- attr(spec, "cut_scope")[[nm]]
+  thr_pop <- thr; hi_pop <- hi_thr %||% list()
+  if (length(sc) && !is.null(scoped)) {
+    for (mk in names(sc)[!is.na(sc)]) {
+      ws <- scoped[[sc[[mk]]]]
+      thr_pop[[mk]] <- if (mk %in% names(ws$thr)) ws$thr[[mk]] else NA_real_
+      hi_pop[[mk]] <- ws$hi[[mk]] %||% NA_real_
+    }
+  }
+  list(thr = thr_pop, hi = hi_pop)
+}
+
+#' The members of an any_of group a sample can score
+#'
+#' A member is one condition or a named set of conditions; it is usable only
+#' if every marker it reads is in the panel with a finite cut.
+#' @param any_req the population's `any_of` list.
+#' @param avail markers in the panel.
+#' @param thr_pop the population's cuts ([population_cuts()]).
+#' @return list(members (the usable ones), missing (markers that removed one)).
+#' @keywords internal
+usable_any_of <- function(any_req, avail, thr_pop) {
+  member_mk <- lapply(names(any_req), function(k)
+    if (is.list(any_req[[k]])) names(any_req[[k]]) else k)
+  lost <- lapply(member_mk, function(mk)
+    mk[!mk %in% avail | !is.finite(suppressWarnings(as.numeric(thr_pop[mk])))])
+  list(members = any_req[lengths(lost) == 0L], missing = unique(unlist(lost)))
 }
 
 #' The single label of each cell
@@ -595,12 +629,14 @@ resolve_population_parents <- function(spec) {
 
 #' Merge `parent:` conditions into each child (see [resolve_population_parents()])
 #' @param spec population specification without `label:` or `cuts_across:` keys.
-#' @return the resolved specification with attributes `cut_scope` and `parents`.
+#' @return the resolved specification with attributes `cut_scope`, `parents`
+#'   and `any_of_owner` (for each population carrying an any_of group, the
+#'   population that declared it, whose cuts it is evaluated with).
 #' @keywords internal
 resolve_parent_chains <- function(spec) {
   has_par <- vapply(spec, function(d) is.list(d) && !is.null(d[["parent"]]), logical(1))
   if (!any(has_par)) return(spec)
-  resolved <- list(); scope <- list(); visiting <- character(0)
+  resolved <- list(); scope <- list(); owner <- list(); visiting <- character(0)
   marker_keys <- function(d) unique(c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]])))
   res <- function(nm) {
     if (!is.null(resolved[[nm]])) return(resolved[[nm]])
@@ -640,7 +676,15 @@ resolve_parent_chains <- function(spec) {
     if (!is.null(d[["any_of"]])) {
       merged[["any_of"]] <- d[["any_of"]]
       for (k in any_of_markers(d[["any_of"]])) sc[[k]] <- p
-    } else if (!is.null(pd[["any_of"]])) merged[["any_of"]] <- pd[["any_of"]]
+      owner[[nm]] <<- nm
+    } else if (!is.null(pd[["any_of"]])) {
+      # The parent's disjunction, which stays the parent's condition at the
+      # parent's cuts: evaluated at this population's cuts, a marker it re-cuts
+      # within the parent would loosen or tighten the parent's own condition,
+      # and the child would no longer lie inside its parent.
+      merged[["any_of"]] <- pd[["any_of"]]
+      owner[[nm]] <<- owner[[p]] %||% p
+    }
     resolved[[nm]] <<- merged; scope[[nm]] <<- sc
     merged
   }
@@ -649,6 +693,7 @@ resolve_parent_chains <- function(spec) {
   attr(out, "cut_scope") <- scope[names(spec)]
   attr(out, "parents") <- vapply(spec, function(d)
     as.character(d[["parent"]] %||% NA_character_)[1], "")
+  attr(out, "any_of_owner") <- if (length(owner)) owner else NULL
   out
 }
 
