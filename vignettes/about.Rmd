@@ -151,10 +151,13 @@ sample). The ladder brought fallbacks under 1%.
 
 **Peer cuts** (`--peer-cuts`). Where a marker has a minimum in most samples of
 a panel but not in this one, the sample takes their median. Each change is a
-row of `gate_adjustments.csv`. Every cut is also compared with its panel's
-median (`peer_median`, `robust_z`, `scale_outlier` in `thresholds_used.csv`);
-that check cannot see a cohort that moved as a whole, which
-`--write-baseline` and `--baseline` compare across runs.
+row of `gate_adjustments.csv`. A replaced cut changes the cells of every
+population it gates, so the cuts, pairs and contours within those populations
+are found again on the new parent before the sample is scored. Every cut is
+also compared with its panel's median (`peer_median`, `robust_z`,
+`scale_outlier` in `thresholds_used.csv`); that check cannot see a cohort that
+moved as a whole, which `--write-baseline` and `--baseline` compare across
+runs.
 
 **Controls must be declared.** A control sets the cut for markers with no
 minimum. A stained sample used that way puts the cut at the top of a real

@@ -1370,12 +1370,43 @@ run_cyraven_impl <- function(opt) {
         pops[[s]]$details[[m]]$source <- "peer_median"
         qc_recon[[s]]$thresholds[[m]] <- pops[[s]]$details[[m]]
       }
+      # The parents these cuts gate have changed, so the cuts, pairs and
+      # contours found within them are derived again on the new parents, and
+      # the sample's rows in thresholds_within_parents.csv, pair_cuts.csv and
+      # contour_cuts.csv are replaced.
       for (s in unique(.rep$sample_id)) {
         P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
+        pn <- fpr$assignment[[s]]
+        # what was found within the old parents goes, so a parent now too small
+        # leaves no fit behind
+        .within <- c(names(.pair_scopes)[!is.na(unlist(.pair_scopes))],
+                     names(.contour_scopes)[!is.na(unlist(.contour_scopes))])
+        .within <- intersect(.within, colnames(P$tmat))
+        P$tmat[, .within] <- NA_real_
+        P$pairs <- P$pairs[setdiff(names(P$pairs), .within)]
+        P$contours <- P$contours[setdiff(names(P$contours), .within)]
         hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
-        pops[[s]]$scored <- score_populations(P$tmat, P$thresholds, cd45, spec,
-                                              hi_thr = hi, scoped = P$scoped)
+        .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
+                             P$pairs, P$contours)
+        sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec,
+                                hi_thr = hi, scoped = .sc$scoped)
+        # the sample's rows are replaced where they stood
+        .swap <- function(rows, new) {
+          is_s <- vapply(rows, function(r) identical(r$sample_id, s), logical(1))
+          if (!any(is_s)) return(c(rows, new))
+          i <- seq_along(rows); first <- which(is_s)[1]
+          c(rows[i < first], new, rows[i > first & !is_s])
+        }
+        .pair_rows <- .swap(.pair_rows, .sc$pair_rows)
+        .contour_rows <- .swap(.contour_rows,
+                               .contour_inside(.sc$contour_rows, sp$masks, .sc$tmat))
+        .scoped_rows <- .swap(.scoped_rows, .sc$scoped_rows)
+        pops[[s]]$scored <- sp
         pops[[s]]$hi_thresholds <- hi
+        pops[[s]]$tmat <- .sc$tmat
+        pops[[s]]$scoped <- .sc$scoped
+        pops[[s]]$pairs <- .sc$pair_pp
+        pops[[s]]$contours <- .sc$contour_fit
       }
       .padj <- do.call(rbind, lapply(seq_len(nrow(.rep)), function(r)
         gate_adjustment_row(.rep$sample_id[r], "population cut", .rep$marker[r],
