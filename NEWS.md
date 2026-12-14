@@ -68,6 +68,16 @@
   - On the PBMC cohort, 19 of 30 samples had a replaced cut on a marker
     that defines the monocyte parent.
 
+## The Docker image needs nothing from the host
+
+- **pandoc is in the image**, so the vignettes and R Markdown reports render
+  with the image's own R.
+- **AutoSpectral's reference spectra are in the image** at
+  `/opt/cyraven/reference-spectra`, for `--reference-spectra`.
+  - They are fetched from one pinned commit at build time and shipped with
+    their licence (AGPL-3.0-or-later).
+  - They are not part of the cyRAVEN source.
+
 ## Documentation rewritten
 
 - The home page is the quick start: the demo, the input files and the command
