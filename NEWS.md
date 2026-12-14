@@ -13,6 +13,20 @@
   Advanced, Gallery, Limitations and the flow cytometry terms page keep the
   facts, commands and tables. About 52,000 words became 16,000.
 
+## An inherited `any_of` fix
+
+- **A child that re-cut a marker of its parent's `any_of` could be larger
+  than its parent.**
+  - `parent:` copies the parent's conditions into the child and places the
+    child's cuts inside the parent. An inherited `any_of` was then evaluated
+    at the child's cuts, so cells that failed the parent's `any_of` passed
+    it in the child.
+  - It is now evaluated at the cuts of the population that declared it.
+  - On a 24-sample whole-blood cohort, a classical monocyte population (CD14
+    above and CD16 below, inside monocytes declared with an `any_of`) held
+    more cells than its parent in 7 samples.
+  - Neither validation cohort's specification has an inherited `any_of`.
+
 ## Limits of declared gating
 
 - **Cells claimed by two lineages are no longer given to the one with more
@@ -78,14 +92,19 @@
   - `pair_cuts.csv` and `pair_gates_*.png` record each sample's line.
     `angle_at_limit` marks a direction at the edge of the range tried, where
     one marker separates the two populations better than the diagonal does.
-  - It is opt-in and changes nothing in a specification without `pair:`. On a
-    24-sample whole-blood cohort with manual gating it gave no gain over
-    single-marker cuts within the same parent. Classical monocytes agreed
-    with manual gating at Lin's CCC 0.75, against 0.82 for a CD16 cut, and the
-    CD16+ subsets were too small to judge in most samples. Ten of the 14 cuts
-    placed at a valley chose a direction at or next to the edge of the range:
-    in that panel the monocyte subsets separate along one marker, not on the
-    diagonal.
+  - It is opt-in and changes nothing in a specification without `pair:`.
+  - Tested on a 24-sample whole-blood cohort with manual gating, within one
+    monocyte parent (20 samples):
+    - Classical monocytes defined by `pair:` agreed with manual gating at
+      Lin's CCC 0.74, median error 0.92 points.
+    - One-marker cuts in the same parent agreed at 0.14. A CD14 cut found
+      again inside cells that nearly all carry CD14 has no valley, and its
+      tail gate sat above them in 5 of 20 samples.
+    - An earlier comparison that favoured a CD16 cut (CCC 0.82) was measured
+      with the inherited `any_of` error fixed above.
+  - Ten of the 14 cuts placed at a valley chose a direction at or next to the
+    edge of the range: in that panel the monocyte subsets separate mostly
+    along one marker, not on the diagonal.
 - **A `pair:` cut's uncertainty includes its direction.** The bootstrap
   resampled only the projection at the chosen direction, which leaves out a
   step the data decide; a bootstrap has to repeat every data-dependent step
