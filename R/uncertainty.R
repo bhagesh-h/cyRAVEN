@@ -440,7 +440,7 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   for (P in names(scoped_u %||% list())) for (k in names(scoped_u[[P]])) {
     uk <- scoped_u[[P]][[k]]
     nm <- paste0("within ", P, ": ", k)
-    users <- names(cs)[vapply(cs, function(x) isTRUE(x[[k]] %in% P), logical(1))]
+    users <- names(cs)[vapply(cs, function(x) isTRUE(k %in% names(x) && x[[k]] %in% P), logical(1))]
     for (p in intersect(users, pops)) scoped_names[[p]] <- c(scoped_names[[p]], nm)
     if (is.finite(uk) && uk <= 0) scoped_zero <- c(scoped_zero, nm)
     if (!is.finite(uk) || uk <= 0 || is.null(scoped[[P]])) next
