@@ -78,14 +78,14 @@ pair_key <- function(markers, toward) {
 #' @keywords internal
 is_pair_key <- function(x) grepl("^pair\\(", as.character(x))
 
-#' Replace pair channels by the markers they are built from
+#' Replace pair and contour channels by the markers they are built from
 #' @param x character vector of condition names.
-#' @param spec the resolved specification (attribute `pairs`).
+#' @param spec the resolved specification (attributes `pairs`, `contours`).
 #' @return character vector, unique.
 #' @keywords internal
 expand_pair_markers <- function(x, spec) {
-  pr <- attr(spec, "pairs") %||% list()
-  unique(unlist(lapply(x, function(k) if (is_pair_key(k) && !is.null(pr[[k]]))
+  pr <- c(attr(spec, "pairs") %||% list(), attr(spec, "contours") %||% list())
+  unique(unlist(lapply(x, function(k) if (is_derived_key(k) && !is.null(pr[[k]]))
     pr[[k]]$markers else k)))
 }
 

@@ -26,6 +26,7 @@ Depends:
     R (>= 4.1)
 Imports:
     data.table,
+    flowClust,
     flowCore,
     ggplot2 (>= 3.4.0),
     grDevices,

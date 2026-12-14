@@ -35,7 +35,9 @@ the least the tail rule accepts.}
 list keyed by parent population, each \code{list(thr, hi, details, n_parent)}, or NULL when the specification scopes nothing. Attribute
 \code{pair_columns}: for each pair channel cut within a parent, its
 \code{\link[=pair_projection]{pair_projection()}} (the projection of every cell in \code{values}), which the
-caller writes into its marker matrix before scoring.
+caller writes into its marker matrix before scoring. Attribute
+\code{contour_columns}: for each contour channel fitted within a parent, its
+\code{\link[=contour_fit]{contour_fit()}} with the contour level of every cell in \code{values}.
 }
 \description{
 For each parent named in the specification's \code{cut_scope} (see

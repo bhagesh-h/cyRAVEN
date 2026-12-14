@@ -10,7 +10,9 @@ resolve_parent_chains(spec)
 \item{spec}{population specification without \verb{label:} or \verb{cuts_across:} keys.}
 }
 \value{
-the resolved specification with attributes \code{cut_scope} and \code{parents}.
+the resolved specification with attributes \code{cut_scope}, \code{parents}
+and \code{any_of_owner} (for each population carrying an any_of group, the
+population that declared it, whose cuts it is evaluated with).
 }
 \description{
 Merge \verb{parent:} conditions into each child (see \code{\link[=resolve_population_parents]{resolve_population_parents()}})

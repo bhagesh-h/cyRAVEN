@@ -100,7 +100,7 @@ purity_markers <- function(spec) {
                 else if (identical(v, "above")) nm)
     }
     a <- unique(a)
-    a[!is_pair_key(a)]                     # a projection is not a stain
+    a[!is_derived_key(a)]                     # a projection is not a stain
   }
   own_of <- function(d) expand_pair_markers(
     unique(c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))), spec)

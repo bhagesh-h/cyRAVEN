@@ -693,7 +693,7 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
     dd <- d[setdiff(names(d), c("any_of", "parent"))]
     names(dd)[vapply(dd, function(v) identical(v, "above"), logical(1))]
   })))
-  above <- above[!is_pair_key(above)]       # a projection, not a stain
+  above <- above[!is_derived_key(above)]       # a projection, not a stain
   no_min_sources <- c("peer_median", "quantile_fallback", "tailgate",
                       "tailgate_upper", "tailgate_lower")
   rows <- list()
