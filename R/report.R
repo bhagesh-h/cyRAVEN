@@ -156,7 +156,7 @@ report_table_note <- function(file) {
     "gate_adjustments.csv" = "One row per hierarchy gate --auto-fix-gates skipped and per population cut it or --peer-cuts replaced, with the cut not applied, the share of the parent kept and the reason.",
     "populations_unavailable.csv" = "One row per sample and population the panel cannot score, with the reason it cannot.",
     # ---- uncertainty ----
-    "threshold_uncertainty.csv" = "Per sample and marker: the sampling and method components of the threshold's uncertainty, their quadrature sum, and how well the valley resolved.",
+    "threshold_uncertainty.csv" = "Per sample and marker: the sampling and method components of the threshold's uncertainty, their quadrature sum, and how well the valley resolved. A pair: cut adds a row for its direction, in degrees.",
     "uncertainty_budget.csv" = "How much each threshold contributes to each population's frequency uncertainty, per sample.",
     # ---- conformance ----
     "specification_conformance.csv" = "This run's thresholds against an accepted baseline's, compared in instrument units on the baseline's scale and scaled by its spread, with a verdict per marker.",

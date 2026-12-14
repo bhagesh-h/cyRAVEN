@@ -154,3 +154,83 @@ test_that("a separation along one marker is reported as at the limit", {
   rr <- list(threshold = 0, source = "tailgate_lower", needs_review = TRUE)
   expect_identical(pair_fallback(rr, dd, 1, 1)$source, "pair_corner")
 })
+
+test_that("turning a pair line keeps it on its anchor", {
+  withr::local_seed(10)
+  x <- stats::rnorm(2000, 3, 0.5); y <- stats::rnorm(2000, 1, 0.5)
+  pp <- pair_projection(x, y, sign = c(1, -1))
+  t <- 0.7
+  # no turn: the same projection and cut
+  an <- pair_anchor(pp, t, "valley")
+  r0 <- pair_rotated(pp, x, y, an, 0)
+  expect_equal(r0$values, pp$values)
+  expect_equal(r0$threshold, t)
+  # a corner line still passes through the corner after any turn
+  ac <- pair_anchor(pp, t, "pair_corner", tx = 2.5, ty = 1.2)
+  for (d in c(-12, 7)) {
+    r <- pair_rotated(pp, x, y, ac, d)
+    pr <- list(angle_deg = pp$angle_deg + d, centre = pp$centre, scale = pp$scale)
+    ln <- pair_line(pr, r$threshold)
+    expect_equal(unname(ln["a"] * 2.5 + ln["b"] * 1.2), unname(ln["c"]))
+  }
+})
+
+test_that("a corner cut's uncertainty is propagated from the two cuts", {
+  pp <- list(angle_deg = -30, centre = c(1, 2), scale = c(0.5, 2))
+  tcorner <- function(tx, ty) {
+    th <- pp$angle_deg * pi / 180
+    cos(th) * (tx - 1) / 0.5 + sin(th) * (ty - 2) / 2
+  }
+  ux <- 0.1; uy <- 0.3
+  # sensitivity coefficients by finite differences
+  cx <- (tcorner(1.001, 0) - tcorner(0.999, 0)) / 0.002
+  cy <- (tcorner(0, 1.001) - tcorner(0, 0.999)) / 0.002
+  expect_equal(pair_corner_u(pp, ux, uy), sqrt((cx * ux)^2 + (cy * uy)^2), tolerance = 1e-8)
+  expect_true(is.na(pair_corner_u(pp, NA_real_, uy)))
+})
+
+test_that("the direction's bootstrap is reproducible and narrow on a clear diagonal", {
+  withr::local_seed(11)
+  t <- c(stats::rnorm(1500, -1.5, 0.3), stats::rnorm(1500, 1.5, 0.3))
+  u <- stats::rnorm(3000, 0, 1.5)
+  x <- (t + u) / sqrt(2); y <- (u - t) / sqrt(2)
+  a <- pair_angle_uncertainty(x, y, rep(TRUE, 3000), c(1, -1), B = 20L, seed = 3L)
+  b <- pair_angle_uncertainty(x, y, rep(TRUE, 3000), c(1, -1), B = 20L, seed = 3L)
+  expect_identical(a, b)
+  expect_lte(a$u_angle, 5)
+  expect_equal(a$valley_rate, 1)
+  expect_true(is.na(pair_angle_uncertainty(x[1:100], y[1:100], rep(TRUE, 100), c(1, -1))$u_angle))
+})
+
+test_that("the uncertainty driver adds a direction term to a pair-cut population", {
+  withr::local_seed(12)
+  n <- 2500
+  t <- c(stats::rnorm(n, -1.2, 0.5), stats::rnorm(n, 1.2, 0.5))
+  u <- stats::rnorm(2 * n, 0, 1.5)
+  mono <- cbind(CD3 = 0, CD14 = 4 + (t + u) / sqrt(2) * 0.4, CD16 = 2 + (u - t) / sqrt(2) * 0.4)
+  lym <- cbind(CD3 = 3, CD14 = stats::rnorm(3000, 0, 0.3), CD16 = stats::rnorm(3000, 0, 0.3))
+  tm <- rbind(mono, lym)
+  spec <- resolve_population_parents(list(
+    Monocytes = list(CD3 = "below", CD14 = "above"),
+    `Classical monocytes` = list(parent = "Monocytes",
+                                 pair = list(markers = c("CD14", "CD16"), toward = c("high", "low")))))
+  k <- "pair(CD14,-CD16) in Monocytes"
+  tm <- cbind(tm, NA_real_); colnames(tm)[ncol(tm)] <- k
+  thr <- c(CD3 = 1.5, CD14 = 2, CD16 = 1)
+  sc <- derive_scoped_cuts(tm, thr, rep(TRUE, nrow(tm)), spec)
+  pp <- attr(sc, "pair_columns")[[k]]
+  tm[, k] <- pp$values; pp$values <- NULL
+  P <- list(tmat = tm, thresholds = thr, scoped = sc, pairs = setNames(list(pp), k),
+            details = lapply(thr, function(v) list(source = "valley")))
+  g <- list(masks = list(cd45_pos = rep(TRUE, nrow(tm))))
+  r <- run_gate_uncertainty(list(s1 = P), list(s1 = g), list(), c(s1 = "p"), spec, B = 20L)
+  dir_row <- r$thresholds[r$thresholds$marker == paste0("direction of ", k), ]
+  expect_identical(nrow(dir_row), 1L)
+  expect_true(is.finite(dir_row$u_combined))
+  if (dir_row$u_combined > 0)
+    expect_true(paste0("direction of ", k) %in%
+                  r$budget$term[r$budget$population == "Classical monocytes"])
+  # the direction term never reaches a population that does not read the line
+  expect_false(paste0("direction of ", k) %in%
+                 r$budget$term[r$budget$population == "Monocytes"])
+})

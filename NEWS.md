@@ -86,6 +86,20 @@
     placed at a valley chose a direction at or next to the edge of the range:
     in that panel the monocyte subsets separate along one marker, not on the
     diagonal.
+- **A `pair:` cut's uncertainty includes its direction.** The bootstrap
+  resampled only the projection at the chosen direction, which leaves out a
+  step the data decide; a bootstrap has to repeat every data-dependent step
+  of the estimator (Efron and Tibshirani 1993, *An Introduction to the
+  Bootstrap*, ch. 6).
+  - Each replicate now chooses the direction again, centring and scaling
+    included. `threshold_uncertainty.csv` gains a row `direction of
+    <channel>` with the spread in degrees.
+  - In the frequency budget, the line is turned by plus and minus that spread
+    about its anchor: the corner for a `pair_corner` line, otherwise its point
+    nearest the parent's median.
+  - A `pair_corner` cut is a linear function of its two markers' cuts, so its
+    uncertainty is propagated from theirs (JCGM 100:2008, eq. 10). Before, it
+    was resampled as though a valley had placed it.
 
 ## Uncertainty, explore and channel-listing fixes
 

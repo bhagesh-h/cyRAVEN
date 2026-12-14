@@ -185,8 +185,8 @@ an FMO put it lower.
 
 | File or column | Content |
 |---|---|
-| `threshold_uncertainty.csv` | per cut: sampling and method components, `u_combined`, valley depth, `bootstrap_valley_rate`. `NA` where it cannot be computed (a control-supplied cut) |
-| `uncertainty_budget.csv`, `.png` | each cut's contribution to each population's uncertainty |
+| `threshold_uncertainty.csv` | per cut: sampling and method components, `u_combined`, valley depth, `bootstrap_valley_rate`. `NA` where it cannot be computed (a control-supplied cut). A `pair:` cut adds a row `direction of <channel>`: the bootstrap spread of its chosen direction in degrees, each replicate choosing the direction again; a `pair_corner` cut's offset is propagated from its two markers' cuts |
+| `uncertainty_budget.csv`, `.png` | each cut's contribution to each population's uncertainty; for a `pair:` cut, its offset and, as `direction of <channel>`, its direction (the line turned by plus and minus that spread) |
 | `frequency_uncertainty.png` | per-sample frequencies with their uncertainty |
 | `detection_limits.png` | samples per population clearing each limit |
 | `u_pct_points` | placement uncertainty of a frequency |
