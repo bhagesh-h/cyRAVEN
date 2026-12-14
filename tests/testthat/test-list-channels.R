@@ -112,3 +112,32 @@ test_that("an unreadable file does not stop the listing", {
   expect_true(any(grepl("CD45", msg)))
   expect_true(any(grepl("unreadable header", msg)))
 })
+
+test_that("the listing applies --ignore-channels and --panel-optional-markers", {
+  dir <- withr::local_tempdir()
+  base_nm <- c("FSC-A", "SparkUV-387-A", "BUV496-A")
+  base_ds <- c("FSC - Area", "CD45 : SparkUV-387 - Area", "CD19 : BUV496 - Area")
+  # a: an extra autofluorescence channel; b: an extra minority marker
+  f1 <- fcs_with(file.path(dir, "a.fcs"), c(base_nm, "AF-A"), c(base_ds, "AF"))
+  f2 <- fcs_with(file.path(dir, "b.fcs"), c(base_nm, "BV711-A"),
+                 c(base_ds, "CD3 : BV711 - Area"))
+  f3 <- fcs_with(file.path(dir, "c.fcs"), base_nm, base_ds)
+  fs <- c(f1, f2, f3)
+  raw <- capture.output(invisible(cyRAVEN:::list_channels(fs)), type = "message")
+  expect_true(any(grepl("PANEL DIFFERS", raw)))
+  # the suggested fix, applied, merges the files into one panel
+  msg <- capture.output(invisible(cyRAVEN:::list_channels(
+    fs, ignore = "AF", optional = "CD3")), type = "message")
+  expect_true(any(grepl("panels: 3 from the files as they are; 1 with", msg)))
+  expect_true(any(grepl("once the options are applied: one panel", msg)))
+  expect_false(any(grepl("PANEL DIFFERS", msg)))
+  # the reference file's ignored channel is labelled so
+  out <- NULL
+  invisible(capture.output(out <- cyRAVEN:::list_channels(fs, ignore = "AF"),
+                           type = "message"))
+  expect_identical(out$role[out$symbol == "AF"], "ignored, --ignore-channels")
+  # ignoring alone leaves the minority marker as the difference
+  one <- capture.output(invisible(cyRAVEN:::list_channels(fs, ignore = "AF")),
+                        type = "message")
+  expect_true(any(grepl("extra: CD3", one)))
+})

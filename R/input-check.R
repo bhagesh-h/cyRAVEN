@@ -347,10 +347,20 @@ af_ignore_patterns <- function(af) {
 #' Reads headers only, so it costs nothing on large files, and reads every file
 #' rather than the first so a panel that differs between files is reported.
 #'
+#' With `ignore` and `optional`, the files are compared as the run will compare
+#' them: channels matched by `--ignore-channels` are dropped before the panel
+#' fingerprint, and markers named by `--panel-optional-markers` do not enter it.
+#' The split without them is reported beside, so a suggested fix can be
+#' confirmed before a run.
+#'
 #' @param fcs Paths to the FCS files.
+#' @param ignore Patterns as given to `--ignore-channels` (see
+#'   [ignore_channel_match()]), or NULL.
+#' @param optional Marker names as given to `--panel-optional-markers`, or NULL.
 #' @return invisible data.frame of the reference file's parameters.
 #' @keywords internal
-list_channels <- function(fcs) {
+list_channels <- function(fcs, ignore = NULL, optional = NULL) {
+  optional <- optional[nzchar(optional %||% character(0))]
   read_params <- function(f) {
     kw <- tryCatch(flowCore::read.FCSheader(f)[[1]], error = function(e) NULL)
     if (is.null(kw)) return(NULL)
@@ -394,6 +404,14 @@ list_channels <- function(fcs) {
     return(invisible(NULL))
   }
   ref$role <- role_of(ref$name, ref$desc, ref$feature)
+  if (length(ignore)) {
+    .ig <- startsWith(ref$role, "marker") & ignore_channel_match(ref$symbol, ignore)
+    ref$role[.ig] <- "ignored, --ignore-channels"
+  }
+  if (length(optional)) {
+    .op <- startsWith(ref$role, "marker") & ref$symbol %in% optional
+    ref$role[.op] <- paste0(ref$role[.op], ", optional (not in the panel fingerprint)")
+  }
 
   log_msg(length(fcs), " file(s); parameters listed from ", basename(ref_file))
   log_msg("")
@@ -432,24 +450,38 @@ list_channels <- function(fcs) {
 
   # ---- does every file carry the same panel ---------------------------------
   if (length(fcs) > 1L) {
-    others <- lapply(fcs, function(f) {
+    raw <- lapply(fcs, function(f) {
       p <- read_params(f)
       if (is.null(p)) return(NULL)
       sort(p$symbol[startsWith(role_of(p$name, p$desc, p$feature), "marker")])
     })
-    names(others) <- basename(fcs)
-    bad <- names(others)[vapply(others, is.null, logical(1))]
-    others <- Filter(Negate(is.null), others)
-    same <- vapply(others, function(x) identical(x, usable), logical(1))
+    names(raw) <- basename(fcs)
+    bad <- names(raw)[vapply(raw, is.null, logical(1))]
+    raw <- Filter(Negate(is.null), raw)
+    # What the run fingerprints: ignored channels dropped at reading, optional
+    # markers left out of the fingerprint (fingerprint_panels()).
+    .fp <- function(x) setdiff(x[!ignore_channel_match(x, ignore)], optional)
+    others <- lapply(raw, .fp)
+    usable_fp <- .fp(usable)
+    same <- vapply(others, function(x) identical(x, usable_fp), logical(1))
     log_msg("")
+    if (length(ignore) || length(optional)) {
+      .n_raw <- length(unique(vapply(raw, paste, "", collapse = "|")))
+      .n_fp <- length(unique(vapply(others, paste, "", collapse = "|")))
+      log_msg("panels: ", .n_raw, " from the files as they are; ", .n_fp, " with ",
+              paste(c(if (length(ignore)) "--ignore-channels",
+                      if (length(optional)) "--panel-optional-markers"),
+                    collapse = " and "), " applied")
+    }
     if (all(same)) {
-      log_msg("every file carries the same ", length(usable), " marker(s)")
+      log_msg("every file carries the same ", length(usable_fp), " marker(s)",
+              if (length(ignore) || length(optional)) " once the options are applied: one panel" else "")
     } else {
       log_msg("PANEL DIFFERS between files. ", sum(!same), " of ", length(others),
               " do not match ", basename(ref_file), ":")
       for (nm in names(others)[!same]) {
-        miss <- setdiff(usable, others[[nm]])
-        extra <- setdiff(others[[nm]], usable)
+        miss <- setdiff(usable_fp, others[[nm]])
+        extra <- setdiff(others[[nm]], usable_fp)
         log_msg("  ", nm,
                 if (length(miss)) paste0("  missing: ", paste(miss, collapse = ", ")) else "",
                 if (length(extra)) paste0("  extra: ", paste(extra, collapse = ", ")) else "")
