@@ -350,7 +350,9 @@ mass_event_gates <- function(rd, k = 3) {
 #' @keywords internal
 cell_and_singlet_gates <- function(rd, k = 3, autofix = FALSE) {
   if (identical(rd$platform, "mass")) return(mass_event_gates(rd, k = k))
-  sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols, autofix = autofix)
+  .c45 <- rd$marker_cols[match("CD45", toupper(names(rd$marker_cols)))]
+  sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols, autofix = autofix,
+                            cd45 = if (!is.na(.c45)) rd$exprs[, .c45])
   list(scatter = sg, singlet = derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask, k = k))
 }
 
