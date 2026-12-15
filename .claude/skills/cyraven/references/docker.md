@@ -32,7 +32,7 @@ yaml 2.3.12 · optparse 1.8.2 · hexbin 1.28.5
 
 The released image is published at
 [`bhagesh/cyraven`](https://hub.docker.com/r/bhagesh/cyraven), `linux/amd64`,
-about 650 MB compressed.
+about 500 MB unpacked.
 
 ```bash
 docker pull bhagesh/cyraven:1.0.0
@@ -42,9 +42,11 @@ docker pull bhagesh/cyraven:1.0.0
 docker tag bhagesh/cyraven:1.0.0 cyraven:1.0.0
 ```
 
-`1.0.0` and `latest` are currently the same digest. Pin the version for anything
-that will be published; `latest` moving under a study is the reproducibility
-failure the pinned image exists to prevent.
+`1.0.0` moves with each release build; `1.0.0-<commit>` does not. Name the commit
+tag for anything that will be published. `latest` can be older than `1.0.0`.
+
+No Docker on the cluster: `apptainer build cyraven.sif inst/scripts/cyraven.def`,
+then `apptainer run cyraven.sif` with the paths of the host.
 
 Prefer this over building unless the source has been modified, a pulled image
 cannot contain local changes to `R/`, the Dockerfile or the config templates.

@@ -79,3 +79,11 @@ test_that("extracted autofluorescence channels are not listed as unmatched", {
   expect_equal(r$n_matched, 2L)
   expect_equal(nrow(r$unmatched), 0L)
 })
+
+test_that("the folder named by the environment is used when none is given", {
+  skip_if(nzchar(system.file(package = "AutoSpectral")))
+  withr::local_envvar(CYRAVEN_REFERENCE_SPECTRA = "")
+  expect_match(read_reference_spectra(cytometer = "Aurora")$reason, "not given")
+  d <- withr::local_tempdir(); withr::local_envvar(CYRAVEN_REFERENCE_SPECTRA = d)
+  expect_match(read_reference_spectra(cytometer = "Aurora")$reason, d, fixed = TRUE)
+})

@@ -25,14 +25,15 @@
 #   SingleCellExperiment 1.28.1 (the object --export-catalyst writes)
 #
 # WHAT ELSE IS IN THE IMAGE, SO A RUN NEEDS NOTHING FROM THE HOST
-#   pandoc       from Ubuntu 24.04, for rendering the vignettes and any R
-#                Markdown report with the R inside this image.
 #   reference spectra
-#                AutoSpectral's dye and instrument spectrum libraries, for
-#                --reference-spectra /opt/cyraven/reference-spectra. They are
+#                AutoSpectral's dye and instrument spectrum libraries, in
+#                /opt/cyraven/reference-spectra. A run uses them without being
+#                told to (CYRAVEN_REFERENCE_SPECTRA below). They are
 #                AutoSpectral's (Dr Cytometer, AGPL-3.0-or-later), downloaded
 #                at build time from the commit pinned below and shipped with
 #                their licence; they are not part of the cyRAVEN source.
+#   pandoc is NOT in the image: no run uses it, and it is 199 MB. To render R
+#   Markdown with the R in the image, build with --build-arg WITH_PANDOC=1.
 #
 # BUILD (from the package root -- the directory holding DESCRIPTION):
 #   docker build -f inst/scripts/Dockerfile -t cyraven:1.0.0 .
@@ -144,11 +145,13 @@ RUN R CMD INSTALL --no-multiarch --with-keep.source /opt/cyraven/src \
  && cp /opt/cyraven/src/inst/scripts/entrypoint.sh /opt/cyraven/entrypoint.sh \
  && chmod +x /opt/cyraven/entrypoint.sh
 
-# Trim what only a compiler needs: headers, documentation, static archives.
+# Trim what only a compiler needs: headers, documentation, static archives. R's
+# message translations go too; the image runs in English.
 # Shared objects are stripped of symbols. RProtoBufLib's lib/libprotobuf*.so
 # stays: flowCore will not load without it.
 RUN find /usr/local/lib/R -type d \( -name include -o -name doc -o -name html \) -prune -exec rm -rf {} + \
  && find /usr/local/lib/R -name '*.a' -type f -delete \
+ && rm -rf /usr/local/lib/R/library/translations \
  && find /usr/local/lib/R -name '*.so*' -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
 
 # The runtime needs exactly the system packages owning the shared libraries the
@@ -176,13 +179,16 @@ LABEL org.opencontainers.image.title="cyRAVEN" \
 ENV BIOC_VERSION=3.20 \
     OMP_NUM_THREADS=4 \
     LANG=C.UTF-8 \
-    TZ=UTC
+    TZ=UTC \
+    CYRAVEN_REFERENCE_SPECTRA=/opt/cyraven/reference-spectra
+
+ARG WITH_PANDOC=0
 
 COPY --from=builder /opt/cyraven/runtime-packages.txt /opt/cyraven/runtime-packages.txt
 RUN apt-get update \
  && xargs -a /opt/cyraven/runtime-packages.txt apt-get install -y --no-install-recommends \
  && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig tzdata ca-certificates \
-        libreadline8t64 pandoc \
+        libreadline8t64 $([ "$WITH_PANDOC" = "1" ] && echo pandoc) \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /usr/local/lib/R /usr/local/lib/R
@@ -200,7 +206,6 @@ RUN Rscript "$(Rscript -e "cat(system.file('scripts','cyraven.R',package='cyRAVE
                   cat(sprintf('%-12s %s\n', p, as.character(packageVersion(p))))" \
  && Rscript -e "if (requireNamespace('PeacoQC', quietly = TRUE)) cat('PeacoQC     ', as.character(packageVersion('PeacoQC')), '\n') else cat('PeacoQC      not installed\n')" \
  && Rscript -e "cat('flowCore patch:', packageDescription('flowCore')\$cyRAVENPatch, '\n')" \
- && pandoc --version | head -1 \
  && test -s /opt/cyraven/reference-spectra/fluorophore_database.csv \
  && ls /opt/cyraven/reference-spectra \
  && Rscript -e "x <- flowCore::flowFrame(matrix(rnorm(2000), ncol = 2, dimnames = list(NULL, c('A','B')))); \

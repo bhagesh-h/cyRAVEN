@@ -1,14 +1,17 @@
-# R CMD check on one platform, within 15 minutes.
+# R CMD check inside cyRAVEN's own image. About 5 minutes; stopped at 15.
 #
-# ONE PLATFORM. The three-OS matrix built the Bioconductor flow stack from source
-# on runners without binaries and failed on all five jobs. The package has no
-# compiled code, and r-universe (see release.yaml) checks it on Windows, macOS and
-# Linux on every push.
+# The image holds R, cyRAVEN and every package it uses, so nothing is installed
+# or compiled here, and no package mirror can slow the check down or break it.
 #
-# A CONTAINER. On a plain runner, R and the system libraries come from Ubuntu's
-# package mirror. On one run it sent 141 MB at 70 kB/s, which took 34 of the 45
-# minutes then allowed. Bioconductor's image holds R, the libraries and pandoc, so
-# nothing is fetched from that mirror.
+# A NEW DEPENDENCY in DESCRIPTION needs an image that has it: push the image
+# first, then the commit.
+#
+# Vignettes are built by pkgdown.yaml. r-universe (see release.yaml) checks the
+# package on Windows, macOS and Linux.
+#
+# The same check on your own computer, from the package root:
+#   docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash \
+#     bhagesh/cyraven:1.0.0 /src/.github/check.sh
 on:
   push:
     branches: [main]
@@ -27,37 +30,10 @@ concurrency:
 jobs:
   R-CMD-check:
     runs-on: ubuntu-latest
-    container: bioconductor/bioconductor_docker:RELEASE_3_24
     timeout-minutes: 15
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
-      # FlowSOM is a Suggests. Without it R CMD check ERRORs on a missing
-      # suggested package rather than NOTEing, which would fail the build for a
-      # dependency the package is explicitly designed to run without.
-      _R_CHECK_FORCE_SUGGESTS_: false
-      # Test files run in parallel (DESCRIPTION), on every core of the runner.
-      TESTTHAT_CPUS: 4
     steps:
       - uses: actions/checkout@v6
-
-      # flowCore is a Bioconductor dependency, so the Bioconductor repositories
-      # have to be on the search path before anything is resolved.
-      - name: Add Bioconductor repositories
-        run: |
-          cat('options(repos = BiocManager::repositories())\n',
-              file = "~/.Rprofile", append = TRUE)
-        shell: Rscript {0}
-
-      # cache: always keeps the installed packages when the check itself fails.
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::rcmdcheck
-          needs: check
-          cache: always
-
-      - uses: r-lib/actions/check-r-package@v2
-        with:
-          upload-snapshots: true
-          args: 'c("--no-manual", "--as-cran")'
-          build_args: 'c("--no-manual")'
+      - name: Check the package
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash
+          bhagesh/cyraven:1.0.0 /src/.github/check.sh

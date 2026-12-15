@@ -43,7 +43,7 @@ count_scale_option <- function(cofactor)
 
 #' The scale of ion counts in force
 #' @return NULL for fluorescence; else list(spike, background), the transformed
-#'   values of one count and of [MASS_BACKGROUND] counts.
+#'   values of one count and of `MASS_BACKGROUND` counts.
 #' @keywords internal
 count_scale <- function() getOption("cyraven.count_scale")
 
