@@ -157,3 +157,18 @@ test_that("an unlabelled remainder with high side scatter is described", {
   expect_equal(u$pct_unlabelled, 40)
   expect_equal(u$ssc_ratio, round(10^0.6, 3))
 })
+
+test_that("a scatter gate without a debris minimum is skipped under auto-fix only", {
+  withr::local_seed(4)
+  ex <- cbind(F = 10^stats::rnorm(5000, 5, 0.08), S = 10^stats::rnorm(5000, 4.5, 0.15))
+  sc <- list(`FSC-A` = 1L, `SSC-A` = 2L)
+  expect_warning(g <- derive_scatter_gate(ex, sc), "60th percentile")
+  expect_lt(mean(g$mask), 0.41); expect_equal(g$fsc_source, "quantile_fallback")
+  expect_silent(h <- derive_scatter_gate(ex, sc, autofix = TRUE))
+  expect_gt(mean(h$mask), 0.98); expect_equal(h$fsc_source, "skipped_autofix")
+  expect_equal(h$fsc_not_applied, g$fsc_lo)
+  # with debris the minimum is used, flag or not
+  d <- rbind(ex, cbind(10^stats::rnorm(3000, 3.5, 0.2), 10^stats::rnorm(3000, 3, 0.2)))
+  expect_equal(derive_scatter_gate(d, sc, autofix = TRUE), derive_scatter_gate(d, sc))
+  expect_equal(derive_scatter_gate(d, sc)$fsc_source, "valley")
+})

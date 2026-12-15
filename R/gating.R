@@ -27,9 +27,13 @@
 #' @param sc The sc.
 #' @param fsc_hi_q The fsc hi q. Default `0.999`.
 #' @param ssc_q The ssc q. Default `c(0.005, 0.995)`.
+#' @param autofix where FSC-A shows no minimum, keep the events instead of
+#'   cutting at the 60th percentile. A file whose debris was removed before has
+#'   no debris mode to cut off, and the percentile then discards three cells in
+#'   five whatever they are. `--auto-fix-gates` sets it.
 #' @keywords internal
 derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
-                               ssc_q = c(0.005, 0.995)) {
+                               ssc_q = c(0.005, 0.995), autofix = FALSE) {
   if (!all(c("FSC-A", "SSC-A") %in% names(sc)))
     stop("FSC-A and SSC-A are required for the scatter gate but were not found")
   lf <- log10(pmax(ex[, sc[["FSC-A"]]], 1))
@@ -39,9 +43,14 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   # between two groups of cells above the debris. Taking it rejected the cells
   # below the gap, granulocytes included; see density_valley(prefer =).
   v <- density_valley(lf, bins = 240L, smooth = 5, min_gap_frac = 0.10, prefer = "lowest")
+  src <- "valley"; not_applied <- NA_real_
   if (!is.finite(v)) {
     v <- as.numeric(quantile(lf, 0.60, na.rm = TRUE))
-    warning("no FSC-A density valley found; using the 60th percentile (",
+    src <- "quantile_fallback"
+    if (isTRUE(autofix)) {
+      src <- "skipped_autofix"; not_applied <- v
+      v <- as.numeric(quantile(lf, 1 - fsc_hi_q, na.rm = TRUE))
+    } else warning("no FSC-A density valley found; using the 60th percentile (",
             round(v, 2), "), CHECK THE QC FIGURE")
   }
   fsc_hi <- as.numeric(quantile(lf, fsc_hi_q, na.rm = TRUE))
@@ -49,7 +58,7 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   sb <- as.numeric(quantile(ls[inw], ssc_q, na.rm = TRUE))
   list(fsc_lo = v, fsc_hi = fsc_hi, ssc_lo = sb[1], ssc_hi = sb[2],
        mask = inw & ls > sb[1] & ls < sb[2],
-       fsc_log10 = lf, ssc_log10 = ls)
+       fsc_log10 = lf, ssc_log10 = ls, fsc_source = src, fsc_not_applied = not_applied)
 }
 
 #' A CD45-negative reference from the events the scatter gate rejected
@@ -218,7 +227,7 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   mass <- identical(rd$platform, "mass")
   if (mass) withr::local_options(count_scale_option(cofactor))
   ex <- rd$exprs; mc <- rd$marker_cols
-  .cs <- cell_and_singlet_gates(rd, k = singlet_k)
+  .cs <- cell_and_singlet_gates(rd, k = singlet_k, autofix = autofix)
   sg <- .cs$scatter; sb <- .cs$singlet
 
   # Default to arcsinh with the supplied cofactor so every existing caller keeps
@@ -238,6 +247,14 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   vmk <- detect_viability_marker(names(mc), viability_name)
   live <- sb$mask; v_thr <- NA_real_; v_src <- "skipped"; v_alt_live <- NA_real_
   adjustments <- list()
+  if (identical(sg$fsc_source, "skipped_autofix")) {
+    adjustments[["scatter"]] <- gate_adjustment_row(
+      rd$sample_id, "leukocytes", "FSC-A", "quantile_fallback", sg$fsc_not_applied, "skipped",
+      paste("no FSC-A minimum between debris and cells, so the cut would be the 60th",
+            "percentile. No cut is applied; only the outer 0.1% is trimmed"),
+      nrow(ex), sum(sg$fsc_log10 > sg$fsc_not_applied & sg$fsc_log10 < sg$fsc_hi, na.rm = TRUE))
+    log_msg("  ", rd$sample_id, ": no debris minimum in FSC-A, scatter cut skipped (--auto-fix-gates)")
+  }
   if (!is.na(vmk)) {
     vx_raw <- tf(vmk)
     # DEAD-CELL SIDE. Amine-reactive and DNA dyes stain dead cells brightly, and

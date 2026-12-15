@@ -4,12 +4,14 @@
 \alias{cell_and_singlet_gates}
 \title{The cell and singlet gates of a file, for its platform}
 \usage{
-cell_and_singlet_gates(rd, k = 3)
+cell_and_singlet_gates(rd, k = 3, autofix = FALSE)
 }
 \arguments{
 \item{rd}{a list from \code{\link[=read_fcs_resolved]{read_fcs_resolved()}}.}
 
 \item{k}{see \code{\link[=derive_singlet_band]{derive_singlet_band()}} and \code{\link[=mass_event_gates]{mass_event_gates()}}.}
+
+\item{autofix}{see \code{\link[=derive_scatter_gate]{derive_scatter_gate()}}.}
 }
 \value{
 list(scatter, singlet).

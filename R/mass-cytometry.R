@@ -345,11 +345,12 @@ mass_event_gates <- function(rd, k = 3) {
 #' The one place that chooses between light scatter and the DNA intercalator.
 #' @param rd a list from [read_fcs_resolved()].
 #' @param k see [derive_singlet_band()] and [mass_event_gates()].
+#' @param autofix see [derive_scatter_gate()].
 #' @return list(scatter, singlet).
 #' @keywords internal
-cell_and_singlet_gates <- function(rd, k = 3) {
+cell_and_singlet_gates <- function(rd, k = 3, autofix = FALSE) {
   if (identical(rd$platform, "mass")) return(mass_event_gates(rd, k = k))
-  sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols)
+  sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols, autofix = autofix)
   list(scatter = sg, singlet = derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask, k = k))
 }
 

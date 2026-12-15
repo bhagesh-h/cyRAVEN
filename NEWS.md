@@ -38,6 +38,36 @@
     named CD16 as the source of up to 53% of the CD14+ cells.
   - The correction equals CATALYST's within 1e-06 counts.
 
+## Manual gates compared cell by cell
+
+- **`--manual-membership`** compares each cell's manual gate with cyRAVEN's and
+  writes precision, recall and F1 per sample and population to
+  `manual_agreement_events.csv`. `first_divergent_gate` names the gate at which
+  the two part, so a singlet gate is not mistaken for a wrong CD4 cut.
+- `manual_from_flowjo.sh` reads the gates from a FlowJo workspace with GateLab
+  (MIT licence) in a container. A gate whose count differs from FlowJo's by more
+  than 0.5% of the parent is not compared.
+- Tested on three public PBMC files with a FlowJo workspace (FlowKit,
+  BSD licence):
+  - GateLab's counts were within 0.1% of the parent of FlowJo's in all 42 gates.
+  - Within the same parent, F1 was above 0.99 for T cells, 0.99 for CD4 and 0.96
+    to 0.97 for CD8 T cells.
+  - Over all events it was 0.56 to 0.65 for the same cells. The table named the
+    reason, a scatter gate that had removed 60% of the events.
+  - CD107a agreed badly (F1 at most 0.57 within the parent): the derived cut lies
+    below the manual one.
+
+## Scatter gate on files without debris
+
+- **`--auto-fix-gates`** now also skips a scatter gate that found no minimum in
+  FSC-A. The fallback, the 60th percentile, removes 60% of the events whatever
+  they are, which is wrong for files cleaned of debris before. On the three files
+  above F1 over all events rose from 0.61 to 0.96-0.98 for T cells. Without the option
+  nothing changes, and the log warns as before.
+- `--list-channels` and `--check` name a channel without a marker name as the run
+  does (`CD3.APC.H7.A`). They used to print the spelling of the file, which the
+  run did not find.
+
 ## Unmixing checked against the raw files
 
 - **`--raw-files <directory>`** pairs each unmixed spectral file with its raw

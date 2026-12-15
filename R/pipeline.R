@@ -4475,6 +4475,29 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- agreement with manual gating, cell by cell ---------------------------
+  if (!is.null(opt[["manual_membership", exact = TRUE]])) {
+    .ext_ok("cell by cell agreement with manual gating", {
+      .mm <- read_manual_membership(opt$manual_membership)
+      .me <- manual_membership_tables(.mm, reads, gates, pops, opt[["manual_map", exact = TRUE]])
+      if (length(.me$missing))
+        log_msg("  NOTE ", length(.me$missing), " manual membership file(s) match no FCS file: ",
+                paste(utils::head(.me$missing, 5), collapse = ", "))
+      if (is.null(.me$events)) {
+        log_msg("  WARNING no manual population could be compared; check the names in --manual-map")
+      } else {
+        write.csv(.me$events, file.path(opt$outdir, "manual_agreement_events.csv"), row.names = FALSE)
+        .nr <- sum(.me$events$status != "compared")
+        if (.nr) log_msg("  NOTE ", .nr, " gate(s) not compared: their counts differ from the ",
+                         "workspace's own by more than 0.5% of the parent")
+        .f <- sort(tapply(.me$events$f1, .me$events$cyraven_population, stats::median, na.rm = TRUE))
+        log_msg("wrote manual_agreement_events.csv (", nrow(.me$events), " comparisons). Median F1, ",
+                "lowest first: ", paste(sprintf("%s %.2f", names(.f), .f)[seq_len(min(6L, length(.f)))],
+                                        collapse = ", "))
+      }
+    })
+  }
+
   # ---- agreement with manual gating -----------------------------------------
   if (!is.null(opt$manual_frequencies) && !is.null(freq)) {
     .ext_ok("agreement with manual gating", {

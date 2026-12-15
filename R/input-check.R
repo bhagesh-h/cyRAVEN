@@ -48,7 +48,8 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
     if (is_mass_run(opt))
       return(names(resolve_mass_channels(n, s, keep = opt$viability_marker %||% character(0),
                                           ignore = .split_opt(opt[["ignore_channels", exact = TRUE]]))$markers))
-    s <- marker_symbol(s, n)
+    # A channel without a $PnS goes by its $PnN, in the spelling R gives it.
+    s <- marker_symbol(s, make.names(n, unique = TRUE))
     s[nzchar(s)]
   })
   names(per_file) <- basename(fcs)
@@ -365,7 +366,7 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluor
     n <- get_kw("N")
     s <- get_kw("S")
     f <- get_kw("FEATURE")
-    sym <- marker_symbol(s, n)
+    sym <- marker_symbol(s, make.names(n, unique = TRUE))
     if (mass) {
       mk <- resolve_mass_channels(n, s, keep, ignore)$markers
       sym[unname(mk)] <- names(mk)
