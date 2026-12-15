@@ -425,7 +425,7 @@ The common fixes, with the config entries, are in the Quick start under
 |---|---|---|
 | `--adaptive-gates` | off | try several smoothing widths, the tail rule and Otsu; keep the cut in the deepest gap |
 | `--peer-cuts` | off | a sample that cannot place a cut the others can takes their median; each change in `gate_adjustments.csv` |
-| `--auto-fix-gates` | off | skip a live or CD45 gate that found no minimum (it would keep a fixed share); implies `--peer-cuts` |
+| `--auto-fix-gates` | off | skip a scatter, live or CD45 gate that found no minimum (it would keep a fixed share); implies `--peer-cuts` |
 | `--transform` | `arcsinh` | `arcsinh`, `logicle` or `none` |
 | `--cofactor` | derived per panel | fixed arcsinh cofactor |
 | `--per-marker-cofactor` | off | one cofactor per marker |
@@ -636,6 +636,7 @@ See [Adjust the gating](#adjust-the-gating).
 | `--edger-test`, `--edger-norm`, `--edger-nested` | `lrt`, `none`, off | `ql` test, `TMM` normalisation, patient block |
 | `--no-differential-state`, `--no-compositional`, `--no-parametric`, `--no-confounding`, `--no-threshold-drift` | off | skip that analysis |
 | `--manual-frequencies`, `--manual-map` | none | compare with manual gating (CSV: `sample_id`, `population`, `percent`, `parent`); writes `manual_agreement.csv` |
+| `--manual-membership` | none | compare with manual gates cell by cell, see [FlowJo workspace](advanced.html#comparing-with-a-flowjo-workspace-cell-by-cell) |
 
 ### Batch
 

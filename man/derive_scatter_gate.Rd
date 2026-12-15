@@ -4,7 +4,13 @@
 \alias{derive_scatter_gate}
 \title{Derive the leukocyte scatter gate from the FSC-A density}
 \usage{
-derive_scatter_gate(ex, sc, fsc_hi_q = 0.999, ssc_q = c(0.005, 0.995))
+derive_scatter_gate(
+  ex,
+  sc,
+  fsc_hi_q = 0.999,
+  ssc_q = c(0.005, 0.995),
+  autofix = FALSE
+)
 }
 \arguments{
 \item{ex}{Numeric expression matrix, events x channels.}
@@ -14,6 +20,11 @@ derive_scatter_gate(ex, sc, fsc_hi_q = 0.999, ssc_q = c(0.005, 0.995))
 \item{fsc_hi_q}{The fsc hi q. Default \code{0.999}.}
 
 \item{ssc_q}{The ssc q. Default \code{c(0.005, 0.995)}.}
+
+\item{autofix}{where FSC-A shows no minimum, keep the events instead of
+cutting at the 60th percentile. A file whose debris was removed before has
+no debris mode to cut off, and the percentile then discards three cells in
+five whatever they are. \code{--auto-fix-gates} sets it.}
 }
 \description{
 WHAT: lower FSC bound = the lowest qualifying valley in log10 FSC-A; upper

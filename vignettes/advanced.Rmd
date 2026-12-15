@@ -290,6 +290,7 @@ tables give each cell one label.
 | `parametric_tests.csv`, `posthoc_tests.csv` | Welch/Student t or Welch/one-way ANOVA on the logit, with assumption checks and `recommended`; Games-Howell, Tukey, Dunn |
 | `subcluster_marker_shifts.csv` | pooled-event marker shifts, effect sizes only |
 | `manual_agreement.csv`, `manual_agreement_samples.csv` | `--manual-frequencies`: bias, median absolute error, Bland-Altman limits, Lin's CCC |
+| `manual_agreement_events.csv` | `--manual-membership`: per sample and population the events in the manual gate, in cyRAVEN's and in both, precision, recall, F1, the F1 inside the nearest shared parent, and the first gate at which the two part |
 
 ### Diagnostics
 
@@ -529,6 +530,48 @@ leaves no residual. `residual_spillover_pairs.csv` looks for it. Weighted
 unmixing and autofluorescence chosen per cell (AutoSpectral) use no single
 matrix, and their files are refused. Export every unmixed channel, extracted
 autofluorescence included: one left out reads as a misfit.
+
+## Comparing with a FlowJo workspace, cell by cell
+
+`--manual-frequencies` compares percentages. Two gatings can give one percentage
+from different cells, and a percentage does not show where they part. With the
+workspace both can be read:
+
+```bash
+# once, needs Docker; the script is in the package under scripts/
+manual_from_flowjo.sh lab.wsp manual/ fcs/*.fcs
+```
+
+This runs [GateLab](https://github.com/david-priest/GateLab) (MIT licence) at a
+fixed version in a container and writes one 0/1 column per population and event.
+Then name which manual gate is which:
+
+```
+manual_population,cyraven_population
+Singlets,singlets
+Live,live
+CD3+,T cells
+Singlets > Live > CD3+ > CD4+,CD4 T cells
+```
+
+A manual population is named by its path, or by its last part where only one has
+it. The gates before the populations are `leukocytes`, `singlets`, `live` and
+`CD45+`.
+
+```bash
+--manual-membership manual/ --manual-map map.csv
+```
+
+In `manual_agreement_events.csv`:
+
+- **`f1`** is the overlap of the two gates: 1 for the same cells, 0 for none.
+- **`first_divergent_gate`** is the first gate from the top with an F1 below
+  0.95. If it is not the population itself, look there first.
+- **`f1_in_shared_parent`** counts only events that both gatings put into the
+  parent: how well the population's own cuts agree.
+
+GateLab's counts are checked against FlowJo's. A gate that differs by more than
+0.5% of its parent was not reproduced and is not compared (`status`).
 
 ## Mass cytometry (CyTOF)
 

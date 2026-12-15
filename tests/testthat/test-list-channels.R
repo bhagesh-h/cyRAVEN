@@ -142,3 +142,12 @@ test_that("the listing applies --ignore-channels and --panel-optional-markers", 
                         type = "message")
   expect_true(any(grepl("extra: CD3", one)))
 })
+
+test_that("a channel without a marker name is listed by the name the run uses", {
+  ff <- flowCore::flowFrame(matrix(stats::runif(400, 1, 1e4), 100, dimnames = list(NULL,
+    c("FSC-A", "SSC-A", "CD3 APC-H7 FLR-A", "CD4 PE-A"))))
+  f <- tempfile(fileext = ".fcs"); suppressWarnings(flowCore::write.FCS(ff, f))
+  utils::capture.output(r <- suppressMessages(list_channels(f)))
+  expect_setequal(r$symbol[startsWith(r$role, "marker")],
+                  names(suppressMessages(read_fcs_resolved(f))$marker_cols))
+})
