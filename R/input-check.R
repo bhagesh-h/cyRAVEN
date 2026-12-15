@@ -312,14 +312,17 @@ kw_value <- function(kw, i, suffix) {
 #' named `[AF color 2]` on the Sony ID7000 or `AF` elsewhere. Alexa Fluor
 #' stains share the prefix: `AF488-A` and `AF700-A` are Alexa Fluor 488 and 700,
 #' real stains. So `AF` counts only as a whole word (followed by a space,
-#' `_`, `-` or the end), never when a wavelength follows it. A looser `^AF`
-#' would offer to drop two real markers without an error.
+#' `.`, `_`, `-` or the end), never when a wavelength of three digits follows it,
+#' as in `AF 700-A`. A looser `^AF` would drop real markers without an error.
+#' Names are also recognised as `alter.names` writes them: `AF.A`, and
+#' `X.AF.color.2..A` for `[AF color 2]-A`.
 #'
 #' @param x Character vector of channel or marker names.
 #' @return Logical vector the length of `x`.
 #' @keywords internal
 is_autofluorescence_channel <- function(x) {
-  grepl("^\\[?AF([ _-]|\\]|$)|autofluor|unmix", x, ignore.case = TRUE)
+  grepl("^(\\[|X\\.)?AF(?![ ._-]*[0-9]{3})([ ._-]|\\]|$)|autofluor|unmix", x,
+        ignore.case = TRUE, perl = TRUE)
 }
 
 #' List the acquisition parameters and the names the run resolves them to
