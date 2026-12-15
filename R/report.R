@@ -330,6 +330,13 @@ report_figure_note <- function(file) {
   if (grepl("(^|/)gating_qc/[^/]+[.]png$", file))
     return(paste("gating_qc.png for this sample alone: each applied cut on its",
                  "distribution, with its source and value."))
+  if (grepl("(^|/)unmixing_qc/[^/]+[.]png$", file))
+    return(paste("Top: how far each marker shifts in cells bright for another one, this",
+                 "sample (large dot) against the others (grey); 0 is right. Below: the",
+                 "marker's signal in cells negative, dim, middle and bright for the other.",
+                 "With right compensation the four stand above each other; stepping left",
+                 "means too much was subtracted, stepping right too little, or cells that",
+                 "carry both markers."))
   f <- basename(file)
   if (f %in% names(d)) return(unname(d[f]))
   pat <- c(
@@ -1605,8 +1612,11 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
             "gating strategy recovers and which a different fluorochrome",
             "assignment would fix, from one that failed for want of positive",
             "events or a titration problem. unmixing_qc.csv names samples with",
-            "compensation or unmixing residuals the others do not share."),
+            "compensation or unmixing residuals the others do not share, and",
+            "each of them has its own figure: which markers shift, how far, and the",
+            "same cells in a typical sample."),
       figures = c("unmixing_qc.png",
+                  file.path("unmixing_qc", list.files(file.path(outdir, "unmixing_qc"), "[.]png$")),
                   sort(list.files(outdir, "^(pair|contour)_gates_.*[.]png$"))),
       tables = c("thresholds_used.csv", "thresholds_within_parents.csv",
                  "pair_cuts.csv", "contour_cuts.csv", "threshold_scale_qc.csv",

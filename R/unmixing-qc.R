@@ -153,3 +153,163 @@ fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
   log_msg("[fig] wrote ", outfile)
   invisible(p)
 }
+
+#' One figure per flagged sample: how far which markers shift
+#'
+#' Top: one row per marker pair. The large dot is this sample, the small grey
+#' dots are the panel's other samples. The position is the median of the
+#' receiver in the cells brightest for the source, minus its median in cells
+#' negative for the source, in standard deviations of the negatives. With right
+#' compensation it is 0. The white band is within 2 standard deviations,
+#' CompensAID's limit (an index of 1).
+#'
+#' Below, the three pairs that deviate most: the distribution of the receiver in
+#' cells negative for the source and in the dim, middle and bright third of the
+#' positives, in this sample and in the one closest to the panel's median. With
+#' right compensation the four stand above each other. A row of them stepping to
+#' the left means too much was subtracted. Stepping to the right means too
+#' little was. A second, separate hump is usually a cell type that carries both
+#' markers, not an error.
+#'
+#' The layout follows what others found readable: one mismatch number in units
+#' of the negatives' spread (Bhowmick and others, 2023, ImmunoHorizons 7:819),
+#' steps of source brightness (CompensAID; Olsman and others, 2026, Cytometry A
+#' 109:124) and a reference line for perfect compensation (AutoSpill; Roca and
+#' others, 2021, Nature Communications 12:2890).
+#'
+#' The pairs are the sample-specific ones of [sample_unmixing_verdict()],
+#' furthest first. A sample without any, drawn because its matrix was flagged,
+#' shows the pairs that deviate most.
+#'
+#' @param v result of [sample_unmixing_verdict()]
+#' @param sample sample id
+#' @param pops,gates per-sample scoring results and gate objects
+#' @param outfile PNG to write
+#' @param max_pairs most pairs listed
+#' @param max_detail most pairs shown with their distributions
+#' @param reason text for the subtitle, such as the sample's verdict
+#' @param dpi resolution
+#' @param colors palette from [fcs_colors()]
+#' @return the plot, invisibly, or NULL when no pair can be compared
+#' @export
+fig_unmixing_sample <- function(v, sample, pops, gates, outfile, max_pairs = 8L,
+                                max_detail = 3L, reason = NULL, dpi = 200,
+                                colors = fcs_colors()) {
+  d <- v$per_sample
+  own <- d[d$sample_id == sample & is.finite(d$slope_deviation) &
+             is.finite(d$ssi_last_segment), , drop = FALSE]
+  own <- own[order(!nzchar(own$sample_specific), -abs(own$slope_deviation)), , drop = FALSE]
+  if (any(nzchar(own$sample_specific))) own <- own[nzchar(own$sample_specific), , drop = FALSE]
+  if (!nrow(own)) return(invisible(NULL))
+  n_all <- sum(nzchar(own$sample_specific))
+  own <- utils::head(own, max_pairs)
+  named <- v$samples$sample_id[grepl("^check", v$samples$verdict)]
+  hue <- c(down = "#2166AC", up = "#B2182B", none = "grey25")
+  side_of <- function(ssi) ifelse(ssi < -1, "down", ifelse(ssi > 1, "up", "none"))
+
+  # ---- how far, against everyone ------------------------------------------
+  key <- function(x) paste(x$panel, x$source, x$receiver, sep = "\r")
+  a <- d[key(d) %in% key(own) & is.finite(d$ssi_last_segment), , drop = FALSE]
+  a$row <- factor(match(key(a), key(own)), levels = rev(seq_len(nrow(own))),
+                  labels = rev(paste0(own$receiver, " in ", own$source, "+ cells")))
+  a$shift <- 2 * a$ssi_last_segment
+  top <- max(4, abs(a$shift[a$sample_id == sample])) * 1.15
+  a$shift <- pmax(-top, pmin(top, a$shift))
+  mine <- a[a$sample_id == sample, , drop = FALSE]
+  mine$side <- side_of(mine$ssi_last_segment)
+  p1 <- ggplot(a, aes(shift, row)) +
+    annotate("rect", xmin = -Inf, xmax = -2, ymin = -Inf, ymax = Inf, fill = hue[["down"]], alpha = 0.07) +
+    annotate("rect", xmin = 2, xmax = Inf, ymin = -Inf, ymax = Inf, fill = hue[["up"]], alpha = 0.07) +
+    geom_vline(xintercept = 0, colour = "grey30", linewidth = 0.6) +
+    geom_point(data = a[a$sample_id != sample, , drop = FALSE], colour = "grey60", size = 1.4,
+               alpha = 0.7) +
+    geom_point(data = mine, aes(colour = side), size = 4) +
+    scale_colour_manual(values = hue, guide = "none") +
+    scale_x_continuous(limits = c(-top, top), expand = c(0.01, 0),
+                       breaks = scales::breaks_pretty(7)) +
+    labs(title = "How far each marker shifts in cells bright for the other",
+         subtitle = paste0("Large dot: ", sample, ". Grey: the other samples. White band: below the limit."),
+         x = "<-  too much subtracted      0 = right      too little, or cells carry both  ->\n(standard deviations of the negative cells)",
+         y = NULL) +
+    theme_cyto(10, colors = colors) +
+    theme(panel.grid.major.y = element_line(colour = "grey90"), axis.text.y = element_text(size = 9.5),
+          panel.grid.major.x = element_blank())
+
+  # ---- what it looks like -------------------------------------------------
+  steps <- function(s, src, rec, who) {
+    P <- pops[[s]]; i <- which(gates[[s]]$masks$cd45_pos)
+    x <- P$tmat[i, src]; y <- P$tmat[i, rec]; ok <- is.finite(x) & is.finite(y)
+    x <- x[ok]; y <- y[ok]; cx <- P$thresholds[[src]]; cy <- P$thresholds[[rec]]
+    pos <- x > cx
+    if (sum(pos) < 60L || sum(!pos) < 20L) return(NULL)
+    g <- rep(1L, length(x))
+    g[pos] <- 1L + pmin(3L, ceiling(3 * rank(x[pos], ties.method = "first") / sum(pos)))
+    rng <- stats::quantile(y, c(0.002, 0.998), names = FALSE)
+    out <- lapply(1:4, function(k) {
+      z <- y[g == k]; e <- stats::density(z, from = rng[1], to = rng[2], n = 256)
+      below <- z[z <= cy]
+      list(h = data.frame(who = who, step = k, x = e$x, h = 0.85 * e$y / max(e$y)),
+           m = data.frame(who = who, step = k, cut = cy,
+                          med = if (length(below) >= 10L) stats::median(below) else NA_real_))
+    })
+    list(h = do.call(rbind, lapply(out, `[[`, "h")), m = do.call(rbind, lapply(out, `[[`, "m")))
+  }
+  one_pair <- function(k) {
+    src <- own$source[k]; rec <- own$receiver[k]
+    peers <- d[key(d) == key(own)[k] & is.finite(d$slope_deviation) & d$sample_id != sample, ,
+               drop = FALSE]
+    if (any(!peers$sample_id %in% named)) peers <- peers[!peers$sample_id %in% named, , drop = FALSE]
+    ref <- peers$sample_id[order(abs(peers$slope_deviation))]
+    who <- c("this sample", "a typical sample")
+    b <- list(steps(sample, src, rec, who[1]))
+    for (r in ref) if (!is.null(b[[2]] <- steps(r, src, rec, who[2])) && length(b) > 1L) break
+    b <- b[!vapply(b, is.null, logical(1))]
+    if (!length(b)) return(NULL)
+    h <- do.call(rbind, lapply(b, `[[`, "h")); m <- do.call(rbind, lapply(b, `[[`, "m"))
+    h$who <- factor(h$who, who); m$who <- factor(m$who, who)
+    zero <- m[m$step == 1L, , drop = FALSE]
+    side <- side_of(own$ssi_last_segment[k])
+    # Colour marks this sample's shift only.
+    h$fill <- ifelse(h$step == 1L | h$who != who[1], "none", side)
+    ggplot(h) +
+      geom_vline(data = zero, aes(xintercept = med), colour = "grey30", linewidth = 0.5) +
+      geom_vline(data = zero, aes(xintercept = cut), colour = "grey55", linetype = 3, linewidth = 0.4) +
+      geom_ribbon(aes(x, ymin = step, ymax = step + h, group = step, fill = fill,
+                      alpha = factor(step)), colour = "grey25", linewidth = 0.25) +
+      geom_segment(data = m[is.finite(m$med), , drop = FALSE],
+                   aes(x = med, xend = med, y = step, yend = step + 0.85), colour = "black",
+                   linewidth = 0.9) +
+      scale_fill_manual(values = c(hue[c("down", "up")], none = "grey60"), guide = "none") +
+      scale_alpha_manual(values = c(0.35, 0.4, 0.6, 0.85), guide = "none") +
+      scale_y_continuous(breaks = 1:4 + 0.25, labels = paste0(src, c(" negative", " dim", " middle", " bright")),
+                         limits = c(1, 5), expand = c(0.01, 0)) +
+      facet_wrap(~who) +
+      labs(x = paste0(rec, " signal"), y = NULL,
+           title = switch(side,
+             down = paste0(rec, " falls as ", src, " gets brighter: too much subtracted"),
+             up = paste0(rec, " rises as ", src, " gets brighter: too little subtracted, or cells carry both"),
+             none = paste0(rec, " in ", src, "+ cells: shift below the limit"))) +
+      theme_cyto(10, colors = colors) +
+      theme(panel.grid.major = element_blank(), plot.title = element_text(size = 10.5),
+            plot.title.position = "plot")
+  }
+  ps <- lapply(seq_len(min(max_detail, nrow(own))), one_pair)
+  ps <- ps[!vapply(ps, is.null, logical(1))]
+  h1 <- 1.5 + 0.28 * nrow(own)
+  fig <- patchwork::wrap_plots(c(list(p1), ps), ncol = 1,
+                               heights = c(h1 - 0.9, rep(1.75, length(ps)))) +
+    patchwork::plot_annotation(
+      title = paste0(sample, ": compensation and unmixing"),
+      subtitle = wrap_to(paste0(
+        if (!is.null(reason) && nzchar(reason))
+          paste0(toupper(substr(reason, 1, 1)), substring(reason, 2), ". "),
+        if (n_all > nrow(own)) paste0("The ", nrow(own), " furthest of ", n_all, " pairs. "),
+        "Below: black ticks are medians of the cells under the cut (dotted). When compensation is ",
+        "right, all four ticks stand on the vertical line. A separate second hump is usually a ",
+        "cell type that carries both markers, not an error."), 8),
+      theme = theme(plot.title = element_text(size = 13, face = "bold"),
+                    plot.subtitle = element_text(size = 9.5)))
+  safe_ggsave(outfile, plot = fig, width = 8, height = h1 + 2.6 * length(ps) + 1, dpi = dpi)
+  log_msg("[fig] wrote ", outfile)
+  invisible(fig)
+}

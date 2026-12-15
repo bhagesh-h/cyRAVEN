@@ -35,6 +35,14 @@
     like under-compensation.
   - The sample is kept. This is a warning to look at its matrix or reference
     controls.
+- **Each flagged sample has its own figure in the report**,
+  `unmixing_qc/<sample>.png`. The top shows how far each marker shifts in cells
+  bright for another one, against all other samples. Below, the three worst
+  pairs: the marker's signal in cells negative, dim, middle and bright for the
+  other marker, beside a typical sample. When compensation is right the four
+  stand above each other. A sample whose spillover matrix was flagged in
+  `compensation_status.csv` gets a figure as well. `fig_unmixing_sample()` draws
+  it.
 - **Tested by changing the spillover matrix of one sample at a time** on a
   conventional whole-blood cohort, for each of 22 samples, with gates and cuts
   held. The limits above were set beforehand. The number of samples named:

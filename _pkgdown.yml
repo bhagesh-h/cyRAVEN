@@ -107,6 +107,7 @@ reference:
   - run_residual_spillover_report
   - sample_unmixing_verdict
   - fig_unmixing_qc
+  - fig_unmixing_sample
   - read_reference_spectra
   - panel_spectral_complexity
   - spillover_spreading_matrix

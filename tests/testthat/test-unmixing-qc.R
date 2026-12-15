@@ -9,6 +9,11 @@ true_spill <- function() {
   m
 }
 cohort_per_sample <- function(used, n = 12000, seed = 1, cores = 1L) {
+  x <- cohort_state(used, n, seed)
+  run_residual_spillover_report(x$pops, x$gates, list(p = list(inv = function(y, m) sinh(y) * 150)),
+                                stats::setNames(rep("p", length(used)), names(x$pops)), cores = cores)
+}
+cohort_state <- function(used, n = 12000, seed = 1) {
   s0 <- true_spill()
   pops <- gates <- list()
   for (i in seq_along(used)) {
@@ -22,8 +27,7 @@ cohort_per_sample <- function(used, n = 12000, seed = 1, cores = 1L) {
                        thresholds = stats::setNames(rep(asinh(2000 / 150), 5), MK))
     gates[[id]] <- list(masks = list(cd45_pos = rep(TRUE, n)))
   }
-  run_residual_spillover_report(pops, gates, list(p = list(inv = function(y, m) sinh(y) * 150)),
-                                stats::setNames(rep("p", length(used)), names(pops)), cores = cores)
+  list(pops = pops, gates = gates)
 }
 
 test_that("every sample is screened unless a cap is given", {
@@ -94,4 +98,34 @@ test_that("the figure is written when a pair is sample-specific, and skipped oth
   g <- withr::local_tempfile(fileext = ".png")
   expect_null(suppressMessages(fig_unmixing_qc(v, g)))
   expect_false(file.exists(g))
+})
+
+test_that("a named sample gets a figure of how far which markers shift", {
+  wrong <- true_spill()
+  wrong[cbind(c(1, 2, 3), c(2, 3, 4))] <- c(0.25, 0.22, 0.20)
+  used <- rep(list(true_spill()), 6); used[[5]] <- wrong
+  st <- cohort_state(used, n = 6000)
+  v <- sample_unmixing_verdict(cohort_per_sample(used, n = 6000)$per_sample)
+  f <- withr::local_tempfile(fileext = ".png")
+  p <- suppressMessages(fig_unmixing_sample(v, "S05", st$pops, st$gates, f,
+                                            reason = v$samples$verdict[1]))
+  expect_figure_contract(f, "unmixing_qc/S05")
+  # Top: the sample stands outside the band on the side of its error, the others inside.
+  top <- p[[1]]
+  mine <- top$data$sample_id == "S05" & grepl("M2 in M1", top$data$row, fixed = TRUE)
+  expect_lt(top$data$shift[mine], -2)
+  expect_true(all(abs(top$data$shift[top$data$sample_id != "S05"]) < 2))
+  # Below: this sample's medians step down with the source, the typical one's stand still.
+  m <- Filter(function(l) inherits(l$geom, "GeomSegment"), p[[2]]$layers)[[1]]$data
+  move <- tapply(seq_len(nrow(m)), m$who, function(i) m$med[i][m$step[i] == 4] - m$med[i][m$step[i] == 1])
+  expect_lt(move[["this sample"]], -0.5)
+  expect_lt(abs(move[["a typical sample"]]), 0.25)
+  expect_match(p[[2]]$labels$title, "falls as M[1-3] gets brighter: too much subtracted")
+
+  # A sample named for its matrix alone still gets its most deviating pairs.
+  g <- withr::local_tempfile(fileext = ".png")
+  expect_false(is.null(suppressMessages(
+    fig_unmixing_sample(v, "S01", st$pops, st$gates, g, reason = "Spillover matrix to check"))))
+  expect_true(file.exists(g))
+  expect_null(suppressMessages(fig_unmixing_sample(v, "absent", st$pops, st$gates, g)))
 })

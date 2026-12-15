@@ -2666,6 +2666,25 @@ run_cyraven_impl <- function(opt) {
         tryCatch(fig_unmixing_qc(.uq, file.path(opt$outdir, "unmixing_qc.png")),
                  error = function(e)
                    log_msg("  WARNING unmixing_qc.png not drawn: ", conditionMessage(e)))
+        # One figure per sample named here, or whose matrix was flagged on
+        # reading. A folder from an earlier run may hold samples no longer named.
+        .uq_dir <- file.path(opt$outdir, "unmixing_qc")
+        unlink(list.files(.uq_dir, "[.]png$", full.names = TRUE))
+        .uq_why <- stats::setNames(.uq_bad$verdict, .uq_bad$sample_id)
+        .cst_bad <- .cst[nzchar(.cst$flags), , drop = FALSE]
+        for (s in setdiff(intersect(.cst_bad$sample_id, .uq$samples$sample_id), names(.uq_why)))
+          .uq_why[[s]] <- paste("Spillover matrix to check:", .cst_bad$flags[.cst_bad$sample_id == s][1])
+        if (length(.uq_why) > 30L) {
+          log_msg("  NOTE ", length(.uq_why), " samples flagged; unmixing_qc/ holds a figure for ",
+                  "the first 30")
+          .uq_why <- utils::head(.uq_why, 30L)
+        }
+        if (length(.uq_why)) dir.create(.uq_dir, showWarnings = FALSE)
+        for (s in names(.uq_why)) tryCatch(
+          fig_unmixing_sample(.uq, s, pops, gates, file.path(.uq_dir,
+            paste0(gsub("[^A-Za-z0-9._-]+", "_", s), ".png")), reason = .uq_why[[s]]),
+          error = function(e)
+            log_msg("  WARNING unmixing_qc/ figure for ", s, " not drawn: ", conditionMessage(e)))
       }
       .vt <- table(factor(.rs$pairs$verdict, levels = c("over-compensated",
         "lower background without a trend: cell type, not compensation",
