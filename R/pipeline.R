@@ -1381,6 +1381,16 @@ run_cyraven_impl <- function(opt) {
       rd <- NULL
     }
   }
+  # Most often the files name their dyes and not their markers. Nothing after
+  # this step has anything to work on.
+  if (length(spec) && length(pops) &&
+      !any(vapply(pops, function(p) length(p$scored$masks) > 0L, logical(1))))
+    stop("no population could be scored: each one needs a marker these files do not ",
+         "have. They call their channels: ",
+         paste(unique(unlist(lapply(fpr$panels, `[[`, "markers"))), collapse = ", "),
+         ". Use these names in the configuration, or export the files with marker ",
+         "names. --explore-only clusters the cells without a configuration",
+         call. = FALSE)
   # ---- --peer-cuts: population cuts the sample could not measure -------------
   # A cut the sample's own density could not support is replaced by what the
   # other samples' cuts say, and the sample is scored again. See
