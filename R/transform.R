@@ -296,7 +296,7 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
 maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
   done <- function(x, status, matrix = NULL)
     structure(x, compensation = status, spillover = matrix)
-  key <- intersect(c("$SPILLOVER", "SPILL", "$SPILL", "spillover"), names(keywords))
+  key <- intersect(SPILL_KEYWORDS, names(keywords))
   if (!is.null(external)) {
     sp <- external
     src <- "supplied matrix (--spillover)"

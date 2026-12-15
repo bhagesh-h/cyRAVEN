@@ -99,11 +99,15 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   # tool -- a label table, a manual gate export -- refers to this numbering,
   # not to the row of the matrix after subsampling and cleaning.
   file_event <- seq_len(n_read_full)
+  # The same positions before margin removal, NULL when the whole file was read.
+  # Kept so --export-filtered-fcs can say at which step an event was removed.
+  file_event_read <- NULL
   subsampled <- FALSE
   if (max_events > 0L && n_read_full > max_events) {
     keep_rows <- unique(round(seq(1L, n_read_full, length.out = max_events)))
     ff <- ff[keep_rows, ]
     file_event <- keep_rows
+    file_event_read <- as.integer(keep_rows)
     subsampled <- TRUE
   }
   pd <- flowCore::pData(flowCore::parameters(ff))
@@ -171,6 +175,9 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
                      handling = margins),
        n_events = nrow(ex),
        file_event = as.integer(file_event),
+       file_event_margins = as.integer(file_event),
+       file_event_read = file_event_read,
+       n_events_read = if (is.null(file_event_read)) n_read_full else length(file_event_read),
        n_events_file = if (is.finite(n_file)) n_file else n_read_full,
        subsampled = subsampled, file = basename(path),
        sample_id = sample_id %||% derive_sample_id(basename(path), kw))

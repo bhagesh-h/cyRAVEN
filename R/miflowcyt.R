@@ -202,7 +202,7 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
     st <- reads[[s]]$compensation
     if (!is.null(st) && !is.na(st)) return(as.character(st))
     kw <- reads[[s]]$keywords
-    k <- intersect(c("$SPILLOVER", "SPILL", "$SPILL", "spillover"), names(kw))
+    k <- intersect(SPILL_KEYWORDS, names(kw))
     if (!length(k)) "unknown: no $SPILLOVER, used as stored" else "compensated, file $SPILLOVER"
   }, character(1))
   tab <- table(comp)

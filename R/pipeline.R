@@ -167,12 +167,14 @@ run_cyraven_impl <- function(opt) {
   for (.ch in list(list("subsample", c("uniform", "rare")),
                    list("p_adjust_display", c("raw", "BH")),
                    list("transform", c("arcsinh", "logicle", "none")),
-                   list("overlap_label", c("ambiguous", "conditions")))) {
+                   list("overlap_label", c("ambiguous", "conditions")),
+                   list("filtered_values", c("stored", "compensated")))) {
     .v <- opt[[.ch[[1]], exact = TRUE]]
     if (!is.null(.v) && !.v %in% .ch[[2]])
       stop("--", gsub("_", "-", .ch[[1]]), " must be one of ",
            paste(.ch[[2]], collapse = ", "), "; got '", .v, "'", call. = FALSE)
   }
+  parse_filter_steps(opt[["export_filtered_fcs", exact = TRUE]])
   if (isTRUE(opt$drop_unstable_events) && isTRUE(opt$no_acquisition_qc) &&
       !isTRUE(opt$peacoqc))
     stop("--drop-unstable-events removes the intervals acquisition QC flags and ",
@@ -3277,6 +3279,30 @@ run_cyraven_impl <- function(opt) {
             "Gating-ML 2.0: scatter, singlet, live and CD45 gates, then each declared ",
             "population with that sample's cuts)")
   }
+
+  # ---- --export-filtered-fcs: the events left after each step ----------------
+  .fst <- parse_filter_steps(opt[["export_filtered_fcs", exact = TRUE]])
+  if (!is.null(.fst) && length(pops)) .ext_ok("filtered FCS export", {
+    .fdir <- file.path(opt$outdir, "filtered_fcs")
+    .mb <- filtered_fcs_size(reads, gates, pops, .fst, !is.null(.removal))
+    log_msg("--export-filtered-fcs: writing about ", format(round(.mb), big.mark = ","),
+            " MB to filtered_fcs/")
+    if (any(vapply(reads[names(pops)], function(r) isTRUE(r$subsampled), logical(1))))
+      log_msg("  NOTE --max-events-per-file was given: the files hold the events this ",
+              "run read, not every event of the originals")
+    .fix <- export_filtered_fcs(
+      reads, gates, pops,
+      paths = vapply(reads[names(pops)], function(r) as.character(r$path %||% NA_character_), ""),
+      outdir = .fdir, steps = .fst, values = opt$filtered_values %||% "stored",
+      external = .ext_spill, acquisition = !is.null(.removal),
+      cap = isTRUE(opt$keep_margin_events))
+    log_msg("wrote filtered_fcs/ (", sum(!is.na(.fix$file)), " file(s) of ",
+            length(unique(.fix$sample_id)), " sample(s), ", opt$filtered_values %||% "stored",
+            " values; filtered_fcs_index.csv, event_filter.csv.gz)")
+    if (any(grepl("^no events", .fix$note)))
+      log_msg("  NOTE ", sum(grepl("^no events", .fix$note)), " step(s) left no events and ",
+              "were not written; see the note column of the index")
+  })
 
   p_src <- if (identical(opt$p_adjust_display, "BH")) "BH" else "raw"
   grouped <- !is.null(group_of) && length(unique(group_of)) > 1L
