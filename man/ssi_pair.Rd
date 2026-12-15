@@ -18,7 +18,9 @@ ssi_pair(xs, ys, cut_s, cut_r, d, n_seg = 4L, min_events = 50L)
 \item{min_events}{events each merged segment and each population must hold}
 }
 \value{
-list(ssi, n_pos_last, n_neg), NA when a population is too small
+list(ssi, ssi_first, n_pos_last, n_neg, bright_from), NA when a
+population is too small. \code{bright_from} is the source value at which the
+brightest segment starts
 }
 \description{
 Secondary Stain Index of one ordered pair, on a sample's own cuts

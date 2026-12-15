@@ -117,7 +117,9 @@ ssi_band <- function(tmat) {
 #' @param d band half-width from [ssi_band()]
 #' @param n_seg segments of the positive population
 #' @param min_events events each merged segment and each population must hold
-#' @return list(ssi, n_pos_last, n_neg), NA when a population is too small
+#' @return list(ssi, ssi_first, n_pos_last, n_neg, bright_from), NA when a
+#'   population is too small. `bright_from` is the source value at which the
+#'   brightest segment starts
 #' @keywords internal
 ssi_pair <- function(xs, ys, cut_s, cut_r, d, n_seg = 4L, min_events = 50L) {
   rneg <- is.finite(ys) & is.finite(xs) & ys <= cut_r
@@ -164,7 +166,7 @@ ssi_pair <- function(xs, ys, cut_s, cut_r, d, n_seg = 4L, min_events = 50L) {
   m0 <- stats::median(ys[neg])
   list(ssi = (stats::median(yp[top]) - m0) / (2 * sd_neg),
        ssi_first = (stats::median(yp[low]) - m0) / (2 * sd_neg),
-       n_pos_last = sum(top), n_neg = sum(neg))
+       n_pos_last = sum(top), n_neg = sum(neg), bright_from = min(lo_k[groups[[1]]]))
 }
 
 #' Residual spillover slope of one ordered pair, on the linear scale

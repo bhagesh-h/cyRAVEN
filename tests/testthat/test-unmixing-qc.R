@@ -120,6 +120,16 @@ test_that("a named sample gets a figure of how far which markers shift", {
   move <- tapply(seq_len(nrow(m)), m$who, function(i) m$med[i][m$step[i] == 4] - m$med[i][m$step[i] == 1])
   expect_lt(move[["this sample"]], -0.5)
   expect_lt(abs(move[["a typical sample"]]), 0.25)
+  # Both panels measure the same cells: the step from negative to bright, in SD
+  # of the negatives, is the dot above.
+  src <- sub("_.*| .*", "", sub(".* as ", "", p[[2]]$labels$title))
+  rec <- sub(" .*", "", p[[2]]$labels$title)
+  P <- st$pops[["S05"]]; i <- which(st$gates[["S05"]]$masks$cd45_pos)
+  own <- v$per_sample[v$per_sample$sample_id == "S05" & v$per_sample$source == src &
+                        v$per_sample$receiver == rec, ]
+  neg <- P$tmat[i, src] <= P$thresholds[[src]] - own$band & P$tmat[i, rec] <= P$thresholds[[rec]]
+  expect_equal(move[["this sample"]] / stats::sd(P$tmat[i, rec][neg]),
+               2 * own$ssi_last_segment, tolerance = 0.1)
   expect_match(p[[2]]$labels$title, "falls as M[1-3] gets brighter: too much subtracted")
 
   # A sample named for its matrix alone still gets its most deviating pairs.

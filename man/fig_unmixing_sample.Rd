@@ -49,8 +49,10 @@ CompensAID's limit (an index of 1).
 }
 \details{
 Below, the three pairs that deviate most: the distribution of the receiver in
-cells negative for the source and in the dim, middle and bright third of the
-positives, in this sample and in the one closest to the panel's median. With
+cells negative for the source and in dim, middle and bright positives, in this
+sample and in the one closest to the panel's median. The bright ones are the
+brightest segment of \code{\link[=ssi_pair]{ssi_pair()}}, the cells the upper panel is measured on;
+the other positives are halved into dim and middle. With
 right compensation the four stand above each other. A row of them stepping to
 the left means too much was subtracted. Stepping to the right means too
 little was. A second, separate hump is usually a cell type that carries both
