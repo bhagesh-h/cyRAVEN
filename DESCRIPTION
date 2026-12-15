@@ -54,7 +54,8 @@ Suggests:
     readxl,
     rmarkdown,
     testthat (>= 3.0.0),
-    withr
+    withr,
+    XML
 biocViews: FlowCytometry, SingleCell, DimensionReduction, Clustering,
     DifferentialExpression, QualityControl, Visualization
 VignetteBuilder: knitr
