@@ -8,7 +8,7 @@ count_scale()
 }
 \value{
 NULL for fluorescence; else list(spike, background), the transformed
-values of one count and of \link{MASS_BACKGROUND} counts.
+values of one count and of \code{MASS_BACKGROUND} counts.
 }
 \description{
 The scale of ion counts in force

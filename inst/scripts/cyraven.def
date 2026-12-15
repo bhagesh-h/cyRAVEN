@@ -1,0 +1,166 @@
+Bootstrap: docker
+From: rocker/r-ver:4.4.3
+Stage: builder
+
+# =============================================================================
+# cyRAVEN as a Singularity / Apptainer container, built from scratch
+# =============================================================================
+#
+# For clusters without Docker. It starts from the same two public base images as
+# the Dockerfile (R 4.4.3 with CRAN frozen at one date, then plain Ubuntu 24.04)
+# and installs the same package versions. The cyRAVEN Docker image is not used.
+# Keep the two files in step.
+#
+# BUILD, from the package root (the folder holding DESCRIPTION):
+#   apptainer build cyraven.sif inst/scripts/cyraven.def
+#   singularity build --fakeroot cyraven.sif inst/scripts/cyraven.def
+#   Needs internet access and about 10 GB in $APPTAINER_TMPDIR (default /tmp).
+#
+# RUN
+#   apptainer run cyraven.sif --help
+#   apptainer run --bind /path/to/data:/data:ro cyraven.sif \
+#     --dir /data/fcs --samples /data/samples.csv --config /data/panel.yaml \
+#     --outdir "$PWD/results"
+#
+# WHAT DIFFERS FROM DOCKER
+#   * You run as yourself, and the current folder and your home are visible
+#     without --bind. Results go to any folder you can write to.
+#   * The container is read-only. --outdir /results works only with a --bind.
+#   * Your home holds your own R set-up. A package in ~/R would otherwise be
+#     loaded in place of the pinned one, so %environment turns off the personal
+#     library, ~/.Rprofile and ~/.Renviron.
+# -----------------------------------------------------------------------------
+
+%files
+    DESCRIPTION /opt/cyraven/src/DESCRIPTION
+    NAMESPACE   /opt/cyraven/src/NAMESPACE
+    R           /opt/cyraven/src/R
+    man         /opt/cyraven/src/man
+    inst        /opt/cyraven/src/inst
+    NEWS.md     /opt/cyraven/src/NEWS.md
+
+%post
+    set -e
+    export BIOC_VERSION=3.20 LANG=C.UTF-8 DEBIAN_FRONTEND=noninteractive
+    export MAKEFLAGS="-j$(nproc)"
+    # The build host's own R settings must not reach this R.
+    unset R_LIBS R_LIBS_USER
+    export R_PROFILE_USER=/dev/null R_ENVIRON_USER=/dev/null
+
+    # Headers the R packages compile against; the Dockerfile says which package
+    # needs which. apt's own sandbox user does not exist under --fakeroot.
+    APT="apt-get -o APT::Sandbox::User=root"
+    $APT update
+    $APT install -y --no-install-recommends \
+        libxml2-dev libpng-dev libfreetype6-dev zlib1g-dev libbz2-dev \
+        liblzma-dev libglpk-dev libfontconfig1-dev fonts-dejavu-core
+
+    cd /opt/cyraven/src
+    Rscript -e "install.packages('BiocManager', repos='https://cloud.r-project.org'); BiocManager::install(version=Sys.getenv('BIOC_VERSION'), ask=FALSE, update=FALSE)"
+    # Reads the package list from DESCRIPTION.
+    Rscript inst/scripts/install_deps.R DESCRIPTION
+    # flowCore with one upstream fix, see patch_flowcore.R.
+    Rscript inst/scripts/patch_flowcore.R
+
+    # AutoSpectral's reference spectra, the commit the Dockerfile pins. They are
+    # AutoSpectral's (AGPL-3.0-or-later) and ship with their licence.
+    COMMIT=7dd19e4b176327638610d6f2bb20c897b8c2e8a7
+    OUT=/opt/cyraven/reference-spectra
+    mkdir -p "$OUT" /opt/cyraven/as
+    Rscript -e "options(timeout=600); download.file('https://codeload.github.com/DrCytometer/AutoSpectral/tar.gz/$COMMIT', '/opt/cyraven/as.tar.gz', mode='wb')"
+    tar -xzf /opt/cyraven/as.tar.gz -C /opt/cyraven/as --strip-components=1 --no-same-owner
+    cp /opt/cyraven/as/inst/extdata/*.csv "$OUT/"
+    cp /opt/cyraven/as/LICENSE.md "$OUT/LICENSE-AutoSpectral.md"
+    printf '%s\n' "AutoSpectral reference spectrum libraries (inst/extdata)" \
+        "source: https://github.com/DrCytometer/AutoSpectral" \
+        "commit: $COMMIT" \
+        "licence: AGPL-3.0-or-later, see LICENSE-AutoSpectral.md" > "$OUT/SOURCE.txt"
+
+    R CMD INSTALL --no-multiarch --with-keep.source /opt/cyraven/src
+    cp inst/scripts/entrypoint.sh /opt/cyraven/entrypoint.sh
+    chmod 755 /opt/cyraven/entrypoint.sh
+
+    # Drop what only a compiler needs.
+    find /usr/local/lib/R -type d \( -name include -o -name doc -o -name html \) -prune -exec rm -rf {} +
+    find /usr/local/lib/R -name '*.a' -type f -delete
+    rm -rf /usr/local/lib/R/library/translations
+    find /usr/local/lib/R -name '*.so*' -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
+
+    # The system packages that own the shared libraries the compiled code links.
+    { find /usr/local/lib/R -name '*.so*' -type f; echo /usr/local/lib/R/bin/exec/R; } \
+        | xargs ldd 2>/dev/null | awk '/=> \//{print $3}' | sort -u > /opt/cyraven/libs.txt
+    while read -r f; do
+        dpkg -S "$f" 2>/dev/null || dpkg -S "$(readlink -f "$f")" 2>/dev/null \
+            || dpkg -S "/usr$f" 2>/dev/null || dpkg -S "${f#/usr}" 2>/dev/null \
+            || echo "UNOWNED: $f" >&2
+    done < /opt/cyraven/libs.txt | grep -v '^diversion by' | sed 's/: \/.*//' | tr ',' '\n' \
+        | sed 's/^ *//; s/:.*//' | sort -u > /opt/cyraven/runtime-packages.txt
+    cat /opt/cyraven/runtime-packages.txt
+
+
+Bootstrap: docker
+From: ubuntu:24.04
+Stage: final
+
+%files from builder
+    /opt/cyraven/runtime-packages.txt /opt/cyraven/runtime-packages.txt
+    /opt/cyraven/entrypoint.sh        /opt/cyraven/entrypoint.sh
+    /opt/cyraven/reference-spectra    /opt/cyraven/reference-spectra
+    /usr/local/lib/R                  /usr/local/lib/R
+    /usr/local/bin/R                  /usr/local/bin/R
+    /usr/local/bin/Rscript            /usr/local/bin/Rscript
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+    APT="apt-get -o APT::Sandbox::User=root"
+    $APT update
+    xargs -a /opt/cyraven/runtime-packages.txt $APT install -y --no-install-recommends
+    $APT install -y --no-install-recommends fonts-dejavu-core fontconfig tzdata \
+        ca-certificates libreadline8t64
+    rm -rf /var/lib/apt/lists/*
+    # Folders to --bind to; an overlay for missing ones is not allowed everywhere.
+    mkdir -p /data /results /work
+
+%environment
+    export LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=UTC BIOC_VERSION=3.20
+    # uwot and data.table would take every core of a shared node.
+    export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
+    export PATH=/usr/local/bin:/usr/bin:/bin
+    export CYRAVEN_REFERENCE_SPECTRA=/opt/cyraven/reference-spectra
+    # Keep the user's own R set-up out; see the note at the top. Set, not unset:
+    # a variable unset here keeps the host's value.
+    export R_HOME=/usr/local/lib/R
+    export R_LIBS=/usr/local/lib/R/site-library R_LIBS_SITE=/usr/local/lib/R/site-library
+    export R_LIBS_USER=/nonexistent R_PROFILE_USER=/dev/null R_ENVIRON_USER=/dev/null
+
+%runscript
+    if [ "$#" -eq 0 ]; then set -- --help; fi
+    exec /opt/cyraven/entrypoint.sh "$@"
+
+%test
+    set -e
+    /opt/cyraven/entrypoint.sh --help > /dev/null
+    Rscript -e 'for (p in c("cyRAVEN","flowCore","uwot","data.table","ggplot2","patchwork","viridisLite","scales","yaml","optparse","hexbin","FlowSOM","edgeR","flowClust","SingleCellExperiment","PeacoQC")) cat(sprintf("%-22s %s\n", p, as.character(packageVersion(p))))'
+    Rscript -e 'cat("flowCore patch:", packageDescription("flowCore")$cyRAVENPatch, "\n")'
+    test -s /opt/cyraven/reference-spectra/fluorophore_database.csv
+    Rscript -e 'x <- flowCore::flowFrame(matrix(rnorm(2000), ncol = 2, dimnames = list(NULL, c("A","B")))); f <- tempfile(fileext = ".fcs"); flowCore::write.FCS(x, f); stopifnot(nrow(flowCore::read.FCS(f)) == 1000L); png(tempfile(fileext = ".png"), type = "cairo"); plot(1); invisible(dev.off()); u <- uwot::umap(matrix(rnorm(3000), ncol = 3), n_neighbors = 10); cat("runtime self-check ok\n")'
+
+%labels
+    org.opencontainers.image.title cyRAVEN
+    org.opencontainers.image.description Gated flow-cytometry UMAP pipeline (FCS to gates, shared UMAP, figures and tables)
+    org.opencontainers.image.source https://github.com/bhagesh-h/cyRAVEN
+    org.opencontainers.image.licenses GPL-3.0-or-later
+
+%help
+    cyRAVEN: from FCS files to gates, population frequencies, a shared UMAP and
+    statistics.
+
+      apptainer run cyraven.sif --help                 every option
+      apptainer run cyraven.sif --demo "$PWD/demo"     write the demo data
+      apptainer run cyraven.sif --dir "$PWD/demo/fcs" \
+        --samples "$PWD/demo/samples.csv" --config "$PWD/demo/panel.yaml" \
+        --group-column cohort --outdir "$PWD/results"
+
+    Folders outside your home need --bind. Everything else a run reads is in
+    the container, so it needs no network.

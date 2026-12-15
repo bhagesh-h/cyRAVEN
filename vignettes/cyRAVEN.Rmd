@@ -53,7 +53,43 @@ cd cyRAVEN
 docker build -t cyraven:1.0.0 -f inst/scripts/Dockerfile .
 ```
 
-The image fixes R 4.4.3, a dated CRAN snapshot and Bioconductor 3.20.
+The image fixes R 4.4.3, a dated CRAN snapshot and Bioconductor 3.20. A run
+reads only the files you give it: everything else is in the image, and it needs
+no network.
+
+### Singularity or Apptainer
+
+For clusters without Docker. Both programs take the same commands. Build the
+container from its definition file:
+
+```bash
+git clone https://github.com/bhagesh-h/cyRAVEN
+cd cyRAVEN
+apptainer build cyraven.sif inst/scripts/cyraven.def
+```
+
+Or convert the Docker image, which is faster:
+
+```bash
+apptainer build cyraven.sif docker://bhagesh/cyraven:1.0.0
+```
+
+Run it with the paths of your own system:
+
+```bash
+apptainer run cyraven.sif \
+  --dir "$PWD/data/fcs" --recursive \
+  --samples "$PWD/data/samples.csv" \
+  --config "$PWD/data/analysis.yaml" \
+  --outdir "$PWD/results"
+```
+
+- Your home and the current folder are visible to the container. Add
+  `--bind /path` for any other folder.
+- A container built from the definition file ignores the R packages, `.Rprofile`
+  and `.Renviron` in your home. For one converted from the Docker image, add
+  `--cleanenv --no-home` and bind the data folder.
+- It uses 4 threads unless you set `OMP_NUM_THREADS` or `--threads`.
 
 ## FCS files
 
@@ -372,7 +408,7 @@ allowed. The inverse (a compensation matrix) is refused. Then add
 |---|---|
 | `--spillover file.csv` | apply this matrix to every file instead of `$SPILLOVER` |
 | `--single-stains dir/` | single-stain controls; writes `spillover_spreading_matrix.csv` and the checks of each control, `single_stain_controls.csv`. A file named `unstain*` or `autofluor*` is the unstained reference. Not analysed as samples |
-| `--reference-spectra dir/` | AutoSpectral's `fluorophore_database.csv` and `<instrument>_spectral_reference_library.csv`; writes `panel_spectral_complexity.csv`. Without it an installed AutoSpectral is used; with neither, skipped. The Docker image carries AutoSpectral's libraries at `/opt/cyraven/reference-spectra` |
+| `--reference-spectra dir/` | AutoSpectral's `fluorophore_database.csv` and `<instrument>_spectral_reference_library.csv`; writes `panel_spectral_complexity.csv`. Without it an installed AutoSpectral is used, then the libraries in the container images; with neither, skipped |
 
 ### Absolute counts
 
@@ -537,7 +573,7 @@ a result.
 | `--total-counts` | none | total yield per draw |
 | `--spillover` | none | spillover CSV for every file; with `--platform mass`, one measured on single-stained beads |
 | `--single-stains` | none | single-stain folder for the spreading matrix |
-| `--reference-spectra` | installed AutoSpectral, if any | library spectra for the expected spreading |
+| `--reference-spectra` | installed AutoSpectral, or the container's copy | library spectra for the expected spreading |
 | `--calibration-beads`, `--calibration-values`, `--calibration-min-r2` | none, none, 0.98 | bead calibration |
 
 ### Gating

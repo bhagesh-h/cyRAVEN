@@ -67,7 +67,8 @@ channel_fluorochromes <- function(channels, descs = NULL, db) {
 #'
 #' @param dir directory holding `fluorophore_database.csv` and
 #'   `<instrument>_spectral_reference_library.csv`; NULL looks in AutoSpectral's
-#'   installed extdata
+#'   installed extdata, then in the folder named by the environment variable
+#'   `CYRAVEN_REFERENCE_SPECTRA`, which the container images set to their copy
 #' @param cytometer the files' `$CYT`, e.g. `LE-ID7000E`
 #' @return list(db, spectra = matrix fluorophore x detector, instrument), or a
 #'   list with `reason` when nothing usable was found
@@ -75,6 +76,7 @@ channel_fluorochromes <- function(channels, descs = NULL, db) {
 read_reference_spectra <- function(dir = NULL, cytometer = NA_character_) {
   if (is.null(dir) || !nzchar(dir)) {
     dir <- system.file("extdata", package = "AutoSpectral")
+    if (!nzchar(dir)) dir <- Sys.getenv("CYRAVEN_REFERENCE_SPECTRA")
     if (!nzchar(dir)) return(list(reason = paste(
       "no reference spectra: AutoSpectral is not installed and",
       "--reference-spectra was not given")))

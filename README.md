@@ -251,7 +251,16 @@ positive cells. Check that population before you report it.
 All of it as one PDF:
 [cyRAVEN-manual.pdf](https://bhagesh-h.github.io/cyRAVEN/cyRAVEN-manual.pdf).
 
-## Without Docker
+## Singularity or Apptainer
+
+```bash
+apptainer build cyraven.sif inst/scripts/cyraven.def
+apptainer run cyraven.sif --demo "$PWD/demo"
+```
+
+See [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html#singularity-or-apptainer).
+
+## Without a container
 
 Outside the image, other package versions can move gates and UMAP coordinates
 slightly.

@@ -142,6 +142,16 @@
   - For Zombie Aqua the prediction did not hold: that channel also fell as other
     dyes rose, which is a misfit and not spreading.
 
+## Containers
+
+- **Singularity and Apptainer**: `inst/scripts/cyraven.def` builds the container
+  from scratch, with the package versions of the Docker image. R packages in your
+  home are not loaded.
+- **The Docker image is smaller**: 513 MB unpacked, 715 MB before. pandoc is no
+  longer in it, because no run uses it. `--build-arg WITH_PANDOC=1` adds it.
+- The reference spectra in the images are used without `--reference-spectra`.
+  Runs on spectral files then also write `panel_spectral_complexity.csv`.
+
 ## Documentation site
 
 - The pages use the full width, with links, licence, citation and authors on
