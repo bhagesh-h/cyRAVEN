@@ -9,7 +9,8 @@ residual_spillover_pairs(
   thr,
   parent = NULL,
   inv = NULL,
-  min_events = 50L
+  min_events = 50L,
+  sources = NULL
 )
 }
 \arguments{
@@ -23,6 +24,9 @@ residual_spillover_pairs(
 skips the residual slope}
 
 \item{min_events}{see \code{\link[=ssi_pair]{ssi_pair()}}}
+
+\item{sources}{columns of \code{tmat} to read as sources instead of every marker.
+They are then not receivers, and do not enter the separation band}
 }
 \value{
 data.frame, one row per ordered (source, receiver) pair, or NULL

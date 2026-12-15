@@ -89,6 +89,15 @@ expand_pair_markers <- function(x, spec) {
     pr[[k]]$markers else k)))
 }
 
+#' Every marker a population specification reads
+#'
+#' @param spec resolved population specification
+#' @return character vector of marker names
+#' @keywords internal
+spec_marker_names <- function(spec)
+  expand_pair_markers(unique(unlist(lapply(spec, function(d)
+    c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))))), spec)
+
 #' Turn `pair:` keys of a specification into conditions on derived channels
 #'
 #' Called by [resolve_population_parents()]. Each `pair:` becomes the key

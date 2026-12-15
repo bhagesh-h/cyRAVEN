@@ -108,6 +108,9 @@ reference:
   - sample_unmixing_verdict
   - fig_unmixing_qc
   - fig_unmixing_sample
+  - autofluorescence_spill
+  - autofluorescence_levels
+  - autofluorescence_index
   - read_reference_spectra
   - panel_spectral_complexity
   - spillover_spreading_matrix

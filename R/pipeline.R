@@ -341,16 +341,22 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(.ext_spill))
     log_msg("compensating every file with the supplied spillover matrix (",
             ncol(.ext_spill), " detectors) in place of its own $SPILLOVER")
+  .named_markers <- unique(c(spec_marker_names(spec),
+                             unlist(lapply(blocks, `[[`, "markers"), use.names = FALSE)))
   .read_one <- function(f) {
     rd <- read_fcs_resolved(f, sample_id = .sid_for(f),
                             max_events = opt$max_events_per_file %||% 0L,
-                            ignore_channels = ignore_ch,
+                            ignore_channels = ignore_ch, keep_af = .named_markers,
                             margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove")
     rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = .ext_spill)
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
     rd$spillover <- attr(rd$exprs, "spillover")
     attr(rd$exprs, "compensation") <- attr(rd$exprs, "spillover") <- NULL
     rd$path <- f
+    if (length(rd$af_cols)) {
+      rd$af <- rd$exprs[, unlist(rd$af_cols), drop = FALSE]
+      colnames(rd$af) <- names(rd$af_cols)
+    }
     rd$lower_limit <- lower_limit_outliers(rd$exprs, unname(rd$marker_cols))
     rd
   }
@@ -407,6 +413,13 @@ run_cyraven_impl <- function(opt) {
       reads[[length(reads) + 1L]] <- rd
     }
   }
+  .af_set <- unique(unlist(lapply(reads, function(r)
+    setdiff(names(r$af_cols), names(r$marker_cols))), use.names = FALSE))
+  if (length(.af_set))
+    log_msg("autofluorescence channel(s) set aside, not markers: ",
+            paste(sort(.af_set), collapse = ", "), " (in ",
+            sum(vapply(reads, function(r) length(r$af_cols) > 0L, logical(1))), " of ",
+            length(reads), " file(s); see autofluorescence_qc.csv)")
   # ONE FILE, ONE SAMPLE ID. The reads are keyed by sample_id, and a second file
   # with the same id replaced the first, which then left the analysis with no
   # message. Ids from the sheet are the user's: two files given one id stop the
@@ -640,6 +653,7 @@ run_cyraven_impl <- function(opt) {
           fl <- .aqc$flagged[[s]]
           if (is.null(fl) || !any(fl) || length(fl) != nrow(reads[[s]]$exprs)) next
           reads[[s]]$exprs <- reads[[s]]$exprs[!fl, , drop = FALSE]
+          if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][!fl, , drop = FALSE]
           if (!is.null(reads[[s]]$file_event))
             reads[[s]]$file_event <- reads[[s]]$file_event[!fl]
           reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
@@ -679,6 +693,7 @@ run_cyraven_impl <- function(opt) {
       ok <- !is.null(r$good) && length(r$good) == n0
       if (ok) {
         reads[[s]]$exprs <- reads[[s]]$exprs[r$good, , drop = FALSE]
+        if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][r$good, , drop = FALSE]
         if (!is.null(reads[[s]]$file_event))
           reads[[s]]$file_event <- reads[[s]]$file_event[r$good]
         reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
@@ -1155,8 +1170,7 @@ run_cyraven_impl <- function(opt) {
     # positive and spans decades, so the asinh cofactor derived for fluorescence
     # is meaningless for it; the threshold machinery only needs a scale on which
     # the modes separate.
-    needed <- expand_pair_markers(unique(unlist(lapply(spec, function(d)
-      c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))))), spec)
+    needed <- spec_marker_names(spec)
     # Functional-block markers must be transformed too, even when NO gate
     # references them.
     #
@@ -2704,6 +2718,49 @@ run_cyraven_impl <- function(opt) {
                 " samples below -1). Check this pair's spillover value or reference control")
     }
   }
+
+  # ---- extracted autofluorescence --------------------------------------------
+  # Files unmixed with autofluorescence extraction carry it as channels no gate
+  # reads. See R/autofluorescence-qc.R for what they can and cannot show.
+  if (any(vapply(reads, function(r) !is.null(r[["af"]]), logical(1)))) tryCatch({
+    .afl <- autofluorescence_levels(reads, gates, pops,
+      dates = stats::setNames(parse_fcs_date(acquisition_dates(reads)), names(reads)))
+    if (!is.null(.afl)) {
+      write.csv(.afl, file.path(opt$outdir, "autofluorescence_qc.csv"), row.names = FALSE)
+      log_msg("wrote autofluorescence_qc.csv (", length(unique(.afl$sample_id)), " sample(s), ",
+              length(unique(.afl$channel)), " channel(s))")
+    }
+    .afi <- autofluorescence_index(reads, gates, pops)
+    if (!is.null(.afi)) {
+      write.csv(.afi, file.path(opt$outdir, "autofluorescence_index.csv"), row.names = FALSE)
+      log_msg("wrote autofluorescence_index.csv (cells per autofluorescence spectrum)")
+    }
+    .afs <- if (!isTRUE(opt$no_spreading)) autofluorescence_spill(
+      reads, gates, pops, transforms, fpr$assignment, cofactors,
+      exclude = c(declared_controls(smap), names(verdicts)[vapply(verdicts, function(v)
+        !identical(v$qc_status %||% "pass", "pass"), logical(1))]),
+      cores = {
+        .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+        if (is.na(.t) || .t < 1L) max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+      })
+    if (!is.null(.afs)) {
+      write.csv(.afs$pairs, file.path(opt$outdir, "autofluorescence_spill.csv"), row.names = FALSE)
+      write.csv(.afs$per_sample, file.path(opt$outdir, "autofluorescence_spill_samples.csv"),
+                row.names = FALSE)
+      .fall <- .afs$pairs[grepl("^falls", .afs$pairs$verdict), , drop = FALSE]
+      .rise <- .afs$pairs[grepl("^rises", .afs$pairs$verdict), , drop = FALSE]
+      log_msg("wrote autofluorescence_spill.csv (", nrow(.afs$pairs), " channel and marker ",
+              "pair(s): ", nrow(.fall), " falling and ", nrow(.rise), " rising with ",
+              "autofluorescence)")
+      for (.i in seq_len(min(5L, nrow(.fall))))
+        log_msg("  NOTE ", .fall$marker[.i], " falls below its negatives as ",
+                .fall$af_channel[.i], " rises (median SSI ", .fall$median_ssi[.i], ", ",
+                .fall$n_samples_falling[.i], " of ", .fall$n_samples[.i], " samples): ",
+                "autofluorescence was probably subtracted in excess. Check the unstained ",
+                "reference used for unmixing")
+    }
+  }, error = function(e)
+    log_msg("  WARNING autofluorescence checks failed: ", conditionMessage(e)))
 
   # ---- controls that could not serve as controls -----------------------------
   # A refused control is a finding about the experiment, not an internal detail.

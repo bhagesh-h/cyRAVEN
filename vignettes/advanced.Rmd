@@ -177,6 +177,9 @@ Notes:
 | `residual_spillover_pairs.csv`, `residual_spillover_samples.csv` | per ordered pair: CompensAID's Secondary Stain Index on the run's own cuts (`median_ssi` in the brightest segment, `median_ssi_first_segment` in the dimmest, samples below -1 and above 1), AutoSpectral's residual slope on the linear scale and its `coverage`, the slope among the source-positives and its z (`median_trend_z`), and the verdict (`over-compensated`, `possible under-compensation or co-expression`, `not identifiable: co-expression`, `lower` or `higher background without a trend`, `no residual`) |
 | `unmixing_qc.csv`, `.png` | per sample: pairs measured, pairs over-compensated, pairs whose residual the other samples do not share (over and under), the worst of them, acquisition date, `verdict`. `check unmixing` needs at least three sample-specific pairs and more of them than 3.5 scaled MAD above the panel's median; five samples are needed to compare. No sample is removed |
 | `unmixing_qc/<sample>.png` | one figure per sample named in `unmixing_qc.csv` or with a flagged matrix in `compensation_status.csv`. Top: how far each marker shifts in cells bright for another one, in standard deviations of the negative cells; large dot this sample, grey dots the others, 0 is right. Below: the marker's signal in cells negative, dim, middle and bright for the other marker, beside a typical sample. Standing above each other: right. Stepping left: too much subtracted. Stepping right: too little, or cells that carry both markers; a separate second hump is usually such a cell type |
+| `autofluorescence_qc.csv` | files with extracted autofluorescence channels (`AF color 1`, `AF`): median and 95th percentile per sample, in all CD45+ cells and per population. Levels compare between samples only when the same autofluorescence reference was used to unmix them |
+| `autofluorescence_spill.csv`, `autofluorescence_spill_samples.csv` | the residual spillover screen with the autofluorescence channel as source and each marker as receiver. `falls`: the marker drops below its negatives in proportion to autofluorescence, which expression cannot do, so it was probably subtracted in excess. `rises`: it was left in the marker, or these cells express the marker. The source's cut is the 95th percentile of the CD45+ cells, a convention |
+| `autofluorescence_index.csv` | files unmixed by AutoSpectral: cells per autofluorescence spectrum (`AF Index`), per sample and population |
 | `spillover_spreading_matrix.csv` | `--single-stains`: per control and receiver, Nguyen's `ss`, the coefficient `spill` and its `spill_se`, both with scatter-matched negatives (`ss_scatter_matched`, `spill_scatter_matched`), and against an unstained control (a file named `unstain*` or `autofluor*`) AutoSpectral's `secondary_spill` and `secondary_ssi` |
 | `single_stain_controls.csv` | `--single-stains`: per control, `status` `used` or `refused` with the `reason` (fewer than 200 positive or negative events, no signal, saturated), `warnings`, and `particle` (`bead-like` when its scatter core is ten times tighter than the samples') |
 | `calibration.csv` | `--calibration-beads`: bead fit per channel |
@@ -439,6 +442,41 @@ Biosci* 11:1335174) for the logit; Rothman, Greenland and Lash (2008) for
 confounding; Tomczak and Tomczak for epsilon-squared, as in
 `rstatix::kruskal_effsize()`; REMARK (*BMC Medicine* 2012) for effects with
 intervals.
+
+## Unmixing with AutoSpectral before cyRAVEN
+
+cyRAVEN reads unmixed files and does not unmix. AutoSpectral (Burton and others,
+2025, *bioRxiv* 2025.10.27.684855, a preprint) fits an autofluorescence spectrum
+for each cell, which needs the raw detector values. It therefore runs first, on
+the raw files, the single-stained controls and an unstained sample prepared like
+the stained ones:
+
+```r
+library(AutoSpectral)                       # 1.9.0
+asp     <- get.autospectral.param(cytometer = "aurora")
+# control.csv: made by create.control.file(), completed by hand,
+# checked by check.control.file()
+spectra <- get.spectra.automated("controls/", "control.csv", asp)
+flow    <- reload.flow.control("controls/", "control.csv", asp)
+af      <- get.af.spectra("unstained.fcs", asp, spectra)
+unmix.folder("raw/", spectra, asp, flow, method = "AutoSpectral",
+             af.spectra = af, output.dir = "unmixed/")
+```
+
+Then run cyRAVEN with `--dir unmixed/`.
+
+- The files carry two further channels, `AF-A` (the amount of autofluorescence)
+  and `AF Index` (the number of the spectrum chosen for the cell). cyRAVEN takes
+  neither for a marker. They go to `autofluorescence_qc.csv`,
+  `autofluorescence_spill.csv` and `autofluorescence_index.csv`.
+- Keep `include.raw = FALSE`, the default. Raw detector channels in the same
+  file would be read as markers.
+- Use one unstained sample per kind of tissue, and repeat `get.af.spectra()` for
+  each.
+- AutoSpectral's README states that it does not correct for controls recorded at
+  other detector voltages than the samples, which is common on the Sony ID7000.
+- This route has not been tested on real data here. cyRAVEN's handling of the two
+  channels is tested on files with AutoSpectral's channel names.
 
 ## Using cyRAVEN with cyCONDOR
 
