@@ -73,7 +73,8 @@ data/
 
 **FCS files.** Export FCS 3.0 or 3.1 with uncompensated channel values. The
 spillover matrix stays in the file (`$SPILLOVER`) and cyRAVEN applies it.
-Spectral data: export the unmixed values. Name each marker in the stain
+Spectral data: export the unmixed values. Mass cytometry: use bead-normalised
+files and add `--platform mass`. Name each marker in the stain
 description (`$PnS`), for example `CD3`. Files whose path contains
 `compensation`, `single stain` or `comp control` are skipped
 (`--exclude ''` keeps them).
@@ -189,7 +190,7 @@ change the config or the command and run again.
 | Wrong viability channel | `--viability-marker "Zombie NIR"` |
 | Live-cell dye (calcein), bright on living cells | `--viability-dead-side lower` |
 | Few CD45+ cells by design, so samples fail staining QC | `--min-cd45-pct 2` (default 5) |
-| Extra channels split one cohort into panels | `--ignore-channels '*AF color*'` |
+| Extra channels split one cohort into panels | `--ignore-channels 'Dump*'` (autofluorescence channels are set aside without it) |
 | A marker stained in only some files | `--panel-optional-markers CD16` |
 
 ```yaml
@@ -250,7 +251,16 @@ positive cells. Check that population before you report it.
 All of it as one PDF:
 [cyRAVEN-manual.pdf](https://bhagesh-h.github.io/cyRAVEN/cyRAVEN-manual.pdf).
 
-## Without Docker
+## Singularity or Apptainer
+
+```bash
+apptainer build cyraven.sif inst/scripts/cyraven.def
+apptainer run cyraven.sif --demo "$PWD/demo"
+```
+
+See [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html#singularity-or-apptainer).
+
+## Without a container
 
 Outside the image, other package versions can move gates and UMAP coordinates
 slightly.

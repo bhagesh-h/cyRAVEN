@@ -10,7 +10,8 @@ run_residual_spillover_report(
   transforms = NULL,
   panel_of = NULL,
   exclude = character(0),
-  max_samples = 8L
+  max_samples = Inf,
+  cores = 1L
 )
 }
 \arguments{
@@ -24,14 +25,17 @@ run_residual_spillover_report(
 
 \item{exclude}{sample ids kept out (controls, QC failures)}
 
-\item{max_samples}{cap on samples screened}
+\item{max_samples}{cap on samples screened. \code{\link[=sample_unmixing_verdict]{sample_unmixing_verdict()}} can
+only name a sample that was screened}
+
+\item{cores}{samples screened at once, by forking}
 }
 \value{
 list(pairs, per_sample), or NULL
 }
 \description{
-Runs \code{\link[=residual_spillover_pairs]{residual_spillover_pairs()}} on up to \code{max_samples} evenly spaced
-cohort samples and aggregates per panel and pair: median SSI of the brightest
+Runs \code{\link[=residual_spillover_pairs]{residual_spillover_pairs()}} on every sample, or on up to \code{max_samples}
+evenly spaced ones, and aggregates per panel and pair: median SSI of the brightest
 and the dimmest segment, how many samples cross -1 and +1, median residual
 slope, slope among the source-positives and its z, coverage, and the verdict
 from \code{\link[=residual_spillover_verdict]{residual_spillover_verdict()}}.

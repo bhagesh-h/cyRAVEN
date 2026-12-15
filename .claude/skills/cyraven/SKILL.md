@@ -355,13 +355,19 @@ number are opt-in. That rule is deliberate and worth preserving in any change.
 ```bash
 --check                    # validate inputs from FCS headers, exit; run this first
 --list-channels            # what each channel resolves to; names the panel fix
---ignore-channels 'AF*'    # drop channels BEFORE the panel fingerprint
+--ignore-channels 'QDot*'  # drop channels BEFORE the panel fingerprint; extracted
+                           # autofluorescence (AF, AF color 1) is set aside anyway
 --write-samples s.csv      # template covering every input file, then exit
 --transform logicle        # instead of arcsinh; changes every threshold
 --cluster                  # SOM clustering, then cross-check against the spec
 --explain-clusters         # learn gate geometry for undescribed clusters
---external-labels x.csv    # gate a labelling from another tool, e.g. cyCONDOR
+--external-labels x.csv    # gate a labelling from another tool, e.g. cyCONDOR, and
+                           # count cells the other donors' labels disagree with
 --export-gates             # write Gating-ML 2.0 for the instrument
+--export-filtered-fcs all  # FCS files of the events left after each step
+--export-catalyst          # gated cells for CATALYST: FCS, panel.csv, md.csv, SCE
+--export-spectre           # gated cells for Spectre: one CSV per sample
+--export-cycondor          # gated cells as a cyCONDOR object
 --write-baseline b.rds     # record where this run placed its thresholds
 --baseline b.rds           # test this run against that record
 --fail-on-drift            # make the verdict an exit code

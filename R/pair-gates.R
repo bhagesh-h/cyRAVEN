@@ -89,6 +89,15 @@ expand_pair_markers <- function(x, spec) {
     pr[[k]]$markers else k)))
 }
 
+#' Every marker a population specification reads
+#'
+#' @param spec resolved population specification
+#' @return character vector of marker names
+#' @keywords internal
+spec_marker_names <- function(spec)
+  expand_pair_markers(unique(unlist(lapply(spec, function(d)
+    c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))))), spec)
+
 #' Turn `pair:` keys of a specification into conditions on derived channels
 #'
 #' Called by [resolve_population_parents()]. Each `pair:` becomes the key
@@ -161,6 +170,7 @@ pair_projection <- function(x, y, scope = rep(TRUE, length(x)), sign = c(1, 1),
   depth <- vapply(angles, function(a) {
     th <- a * pi / 180
     v <- suppressWarnings(density_valley(cos(th) * zx[scope] + sin(th) * zy[scope],
+                                         spike = -Inf,
                                          details = TRUE, ...))
     if (is.finite(v$cut)) v$rel_depth else NA_real_
   }, numeric(1))

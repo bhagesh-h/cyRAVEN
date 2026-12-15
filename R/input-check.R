@@ -45,7 +45,11 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
     # See kw_value() for why a missing $PnS aborted the command instead.
     s <- vapply(seq_len(np), function(i) kw_value(kw, i, "S"), character(1))
     n <- vapply(seq_len(np), function(i) kw_value(kw, i, "N"), character(1))
-    s <- marker_symbol(s, n)
+    if (is_mass_run(opt))
+      return(names(resolve_mass_channels(n, s, keep = opt$viability_marker %||% character(0),
+                                          ignore = .split_opt(opt[["ignore_channels", exact = TRUE]]))$markers))
+    # A channel without a $PnS goes by its $PnN, in the spelling R gives it.
+    s <- marker_symbol(s, make.names(n, unique = TRUE))
     s[nzchar(s)]
   })
   names(per_file) <- basename(fcs)
@@ -312,30 +316,17 @@ kw_value <- function(kw, i, suffix) {
 #' named `[AF color 2]` on the Sony ID7000 or `AF` elsewhere. Alexa Fluor
 #' stains share the prefix: `AF488-A` and `AF700-A` are Alexa Fluor 488 and 700,
 #' real stains. So `AF` counts only as a whole word (followed by a space,
-#' `_`, `-` or the end), never when a wavelength follows it. A looser `^AF`
-#' would offer to drop two real markers without an error.
+#' `.`, `_`, `-` or the end), never when a wavelength of three digits follows it,
+#' as in `AF 700-A`. A looser `^AF` would drop real markers without an error.
+#' Names are also recognised as `alter.names` writes them: `AF.A`, and
+#' `X.AF.color.2..A` for `[AF color 2]-A`.
 #'
 #' @param x Character vector of channel or marker names.
 #' @return Logical vector the length of `x`.
 #' @keywords internal
 is_autofluorescence_channel <- function(x) {
-  grepl("^\\[?AF([ _-]|\\]|$)|autofluor|unmix", x, ignore.case = TRUE)
-}
-
-#' The --ignore-channels patterns that drop these autofluorescence channels
-#'
-#' Sony writes `$PnN` `[AF color 2]-A` with `$PnS` `AF color 2 - Area`, and the
-#' resolved name is the `$PnS` one, without the bracket. A suggested
-#' `[AF color*` therefore matched nothing on ID7000 files. `*AF color*`
-#' matches both spellings; any other autofluorescence channel is named exactly.
-#'
-#' @param af Character vector of channel names, already judged autofluorescence.
-#' @return Character vector of patterns, empty when `af` is.
-#' @keywords internal
-af_ignore_patterns <- function(af) {
-  if (!length(af)) return(character(0))
-  sony <- grepl("AF color", af, ignore.case = TRUE)
-  unique(c(if (any(sony)) "*AF color*", af[!sony]))
+  grepl("^(\\[|X\\.)?AF(?![ ._-]*[0-9]{3})([ ._-]|\\]|$)|autofluor|unmix", x,
+        ignore.case = TRUE, perl = TRUE)
 }
 
 #' List the acquisition parameters and the names the run resolves them to
@@ -357,9 +348,13 @@ af_ignore_patterns <- function(af) {
 #' @param ignore Patterns as given to `--ignore-channels` (see
 #'   [ignore_channel_match()]), or NULL.
 #' @param optional Marker names as given to `--panel-optional-markers`, or NULL.
+#' @param platform `"fluorescence"` or `"mass"`.
+#' @param keep Channels to keep without a target, see [resolve_mass_channels()].
 #' @return invisible data.frame of the reference file's parameters.
 #' @keywords internal
-list_channels <- function(fcs, ignore = NULL, optional = NULL) {
+list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluorescence",
+                          keep = character(0)) {
+  mass <- identical(platform, "mass")
   optional <- optional[nzchar(optional %||% character(0))]
   read_params <- function(f) {
     kw <- tryCatch(flowCore::read.FCSheader(f)[[1]], error = function(e) NULL)
@@ -371,8 +366,12 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL) {
     n <- get_kw("N")
     s <- get_kw("S")
     f <- get_kw("FEATURE")
-    data.frame(idx = seq_len(np), name = n, desc = s, feature = f,
-               symbol = marker_symbol(s, n),
+    sym <- marker_symbol(s, make.names(n, unique = TRUE))
+    if (mass) {
+      mk <- resolve_mass_channels(n, s, keep, ignore)$markers
+      sym[unname(mk)] <- names(mk)
+    }
+    data.frame(idx = seq_len(np), name = n, desc = s, feature = f, symbol = sym,
                stringsAsFactors = FALSE, check.names = FALSE)
   }
 
@@ -381,6 +380,18 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL) {
   # height where it records only height, and scatter matched by its own patterns
   # because it is used for gating rather than as a marker.
   role_of <- function(nm, ds, feat = NULL) {
+    if (mass) {
+      rc <- resolve_mass_channels(nm, ds, keep, ignore)
+      out <- rep("ignored, no target named", length(nm))
+      out[resolve_mass_channels(nm, ds, keep)$markers] <- "ignored, --ignore-channels"
+      out[mass_isotope(nm) %in% c("Ir191", "Ir193")] <- "ignored, DNA, the other isotope is used"
+      out[rc$markers] <- "marker"
+      t <- rc$technical
+      out[unname(t)] <- c(dna = "DNA, finds cells and doublets", bead = "bead metal, finds beads",
+                          time = "ignored, acquisition time")[names(t)]
+      out[unname(t)][is.na(out[unname(t)])] <- "finds doublets"
+      return(out)
+    }
     rc <- resolve_channels(nm, ds, features = feat)
     pf <- pulse_feature(nm, ds, feat)
     scatter <- c("FSC.*A(rea)?$", "FSC.*H(eight)?$", "SSC.*A(rea)?$", "SSC.*H(eight)?$")
@@ -392,6 +403,8 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL) {
     out[pf %in% "H"] <- "ignored, the detector's area channel is used"
     out[pf %in% "A"] <- "ignored, a duplicate name"
     out[rc$markers] <- ifelse(pf[rc$markers] %in% "H", "marker, pulse height", "marker")
+    out[intersect(unlist(rc$markers), which(is_autofluorescence_channel(nm) |
+      is_autofluorescence_channel(marker_symbol(ds, nm))))] <- "ignored, autofluorescence, not a stain"
     out[is_sc]   <- "scatter, used for gating"
     out[is_time] <- "ignored, acquisition time"
     out
@@ -496,32 +509,26 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL) {
       # thresholds and embedding, and a cohort quietly stops being one cohort.
       # Twelve comparable files have become seven panels this way.
       #
-      # Two causes are mechanical enough to detect without judgement, so they
-      # are named here with the exact flag that merges the cohort. Anything else
-      # is reported as a genuine panel difference and left alone, because that
-      # is a decision about the experiment rather than about the file format.
+      # A marker stained in only a minority of files is mechanical enough to
+      # detect without judgement, so it is named here with the exact flag that
+      # merges the cohort. It is legitimate, so the choice has to be made
+      # deliberately. Anything else is reported as a genuine panel difference
+      # and left alone, because that is a decision about the experiment rather
+      # than about the file format. Autofluorescence channels, whose number
+      # varies per acquisition, are set aside at reading and never get here.
       .all <- unique(unlist(others))
       .n_with <- vapply(.all, function(s)
         sum(vapply(others, function(x) s %in% x, logical(1))), integer(1))
       .varies <- names(.n_with)[.n_with < length(others)]
-      # 1. Spectral unmixing writes extracted autofluorescence back as extra
-      #    channels, and how many appear varies per acquisition. Not stains.
-      .af <- .varies[is_autofluorescence_channel(.varies)]
-      # 2. A real marker stained in only a minority of files. Legitimate, but it
-      #    still splits the cohort, so the choice has to be made deliberately.
-      .minority <- setdiff(.varies[.n_with[.varies] < length(others) / 2], .af)
-      if (length(.af) || length(.minority)) {
+      .minority <- .varies[.n_with[.varies] < length(others) / 2]
+      if (length(.minority)) {
         log_msg("")
         log_msg("SUGGESTED FIX. These channels are why the files split:")
-        if (length(.af))
-          log_msg("  autofluorescence/unmixing artefacts, not stains: ",
-                  paste(.af, collapse = ", "))
         for (s in .minority)
           log_msg("  '", s, "' is present in only ", .n_with[[s]], " of ",
                   length(others), " file(s)")
-        .pat <- c(af_ignore_patterns(.af), .minority)
         log_msg("  Dropping them merges the cohort into one panel:")
-        log_msg("    --ignore-channels '", paste(.pat, collapse = ","), "'")
+        log_msg("    --ignore-channels '", paste(.minority, collapse = ","), "'")
         log_msg("  Quote it, or the shell expands [ and * itself. Dropped ",
                 "before the fingerprint is computed, which is the only place ",
                 "it works.")

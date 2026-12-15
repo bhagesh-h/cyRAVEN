@@ -114,7 +114,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       re <- try(read_fcs_resolved(f, sample_id = s,
                                   max_events = opt$max_events_per_file %||% 0L,
                                   ignore_channels = .split_opt(opt[["ignore_channels", exact = TRUE]]),
-                                  margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove"),
+                                  keep_af = if (is_mass_run(opt)) opt$viability_marker %||% character(0)
+                                            else character(0),
+                                  margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove",
+                                  platform = opt$platform %||% "fluorescence"),
                 silent = TRUE)
       if (inherits(re, "try-error")) {
         log_msg("  explore: re-reading ", basename(f), " failed: ",
@@ -122,8 +125,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
         return(NULL)
       }
       re$exprs <- maybe_compensate(re$exprs, re$keywords,
-                                   external = read_spillover_file(opt[["spillover", exact = TRUE]]))
-      attr(re$exprs, "compensation") <- NULL
+                                   external = read_spillover_file(opt[["spillover", exact = TRUE]],
+                                                                  opt$platform %||% "fluorescence"),
+                                   platform = opt$platform %||% "fluorescence")
+      attr(re$exprs, "compensation") <- attr(re$exprs, "spillover") <- NULL
       re
     }
     # SINGLE CELLS ONLY. The scatter and singlet gates need neither the
@@ -173,7 +178,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       # debris core, measured in this file (cd45_negative_reference()). Read
       # from the file's own events, so blind explore stays blind.
       if ("CD45" %in% names(rd$marker_cols) && !is.null(tr)) {
-        .sg <- tryCatch(suppressWarnings(derive_scatter_gate(rd$exprs, rd$scatter_cols)),
+        .sg <- tryCatch(suppressWarnings(cell_and_singlet_gates(rd)$scatter),
                         error = function(e) NULL)
         if (!is.null(.sg))
           neg_ref[[s]] <- cd45_negative_reference(

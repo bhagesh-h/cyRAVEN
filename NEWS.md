@@ -1,5 +1,367 @@
 # cyRAVEN (development)
 
+## Mass cytometry
+
+- **`--platform mass`** runs bead-normalised CyTOF files. Beads are removed by
+  140Ce, debris by the DNA intercalator, and doublets by DNA, event length and
+  the Gaussian parameters. The arcsinh cofactor is 5.
+  - `mass_events.csv` and `mass_cuts.csv` hold the counts and every cut.
+  - Gating-ML, filtered FCS, the single-cell exports, `--check` and
+    `--list-channels` work as for fluorescence.
+  - **`mass_spillover_positive.csv`** counts the positive cells that spillover
+    between metals could explain at most, and names the source. Only pairs one
+    mass apart, 16 apart or of one element are considered.
+  - `--spillover` takes a matrix measured on single-stained beads and corrects
+    the counts by non-negative least squares.
+  - Options that describe fluorescence stop the run. So does a mass cytometry
+    file without `--platform mass`.
+- Gating was tested on three public datasets:
+  - Bone marrow of two donors with published manual labels (Levine and others,
+    2015, 32 markers). F1 was 0.997 and 0.998 for CD4 and for CD8 T cells, 0.98
+    and 0.99 for B cells, 0.99 and 1.00 for NK cells, 0.94 and 0.99 for
+    progenitors, 0.90 and 0.99 for plasmacytoid dendritic cells, 0.92 and 0.95
+    for basophils, and 0.79 and 0.85 for monocytes, whose CD14 is dim. The
+    definitions use the markers that separated in this dataset.
+  - Whole blood (Capelle and others, 2023), one million events. The DNA cut
+    and the pulse parameters lowered the share of CD14+ cells that also carry
+    CD3 from 13.4% to 4.2%.
+  - Whole blood, four files (Figshare 25351981): beads were 1.6 to 4.4% of the
+    events, with a drift of at most 1.05.
+- Spillover was tested on single-stained beads and PBMC of one experiment
+  (Chevrier and others, 2018):
+  - The limit held 341 of 342 shares measured on the beads, and the last within
+    0.0002. For all 66 marker and sample pairs it was at least the effect of the
+    measured matrix. The two ranked the markers alike (Spearman 0.92).
+  - In one sample CD16 on 167Er leaked into CD14 on 168Er. CD14+CD3- cells were
+    34.9% without and 9.5% with the matrix. The cells that lost CD14 were bright
+    for CD16 and had no CD36, CD64 or HLA-DR. Without the matrix the screen had
+    named CD16 as the source of up to 53% of the CD14+ cells.
+  - The correction equals CATALYST's within 1e-06 counts.
+
+## Manual gates compared cell by cell
+
+- **`--manual-membership`** compares each cell's manual gate with cyRAVEN's and
+  writes precision, recall and F1 per sample and population to
+  `manual_agreement_events.csv`. `first_divergent_gate` names the gate at which
+  the two part, so a singlet gate is not mistaken for a wrong CD4 cut.
+- `manual_from_flowjo.sh` reads the gates from a FlowJo workspace with GateLab
+  (MIT licence) in a container. A gate whose count differs from FlowJo's by more
+  than 0.5% of the parent is not compared.
+- Tested on three public PBMC files with a FlowJo workspace (FlowKit,
+  BSD licence):
+  - GateLab's counts were within 0.1% of the parent of FlowJo's in all 42 gates.
+  - Within the same parent, F1 was above 0.99 for T cells, 0.99 for CD4 and 0.96
+    to 0.97 for CD8 T cells.
+  - Over all events it was 0.56 to 0.65 for the same cells. The table named the
+    reason, a scatter gate that had removed 60% of the events.
+  - CD107a agreed badly (F1 at most 0.57 within the parent): the derived cut lies
+    below the manual one.
+
+## Batch correction learned from anchor samples
+
+- **`anchor` and `anchor_set`** columns in the sample sheet mark one donor's
+  cells stained and measured again in every batch. Anchors are gated and embedded
+  and stay out of every statistic.
+- **`--batch-method anchor`** learns one map per batch and marker from the
+  anchors. No study sample enters the fit, so it also runs when batch and group
+  coincide. As before, only the embedding and the clustering use corrected values.
+  - `anchor_qc.csv` gives the distance between batches before and after. A
+    second donor set, kept out of the fit, tests the maps.
+  - `anchor_frequencies.csv` gives the technical error of each population.
+  - A batch without an anchor stops the correction for every batch.
+- Tested on public spectral data with four controls in each of 18 batches
+  (Zenodo 15388817, 25 markers). The distance is the mean Earth Mover's distance
+  between batches.
+  - In 12 batches the two controls of a kind look like tubes of the same cells
+    (distance below 0.2 within the batch). Maps learned on one tube brought the
+    other 71 to 77% closer, for every marker.
+  - In the other 6 batches the two controls differ. The maps still brought the
+    second control 34 to 42% closer, for 14 to 20 of the 25 markers.
+  - Maps from resting cells brought stimulated cells 10 to 25% closer and moved
+    5 to 13 markers further apart. Maps from stimulated cells did nothing useful
+    for resting cells. Anchors have to be treated like the samples.
+  - With batch and group fully overlapping, the mean error of a group difference
+    fell from 0.178 to 0.102 (arcsinh units, 6 batches, all 20 splits better)
+    with an anchor that differed from both groups.
+
+## Fixed: batch correction did not see the study group
+
+- With `--samples` or `--patient-table` the group column is part of the patient
+  data, and `--correct-batch` looked only at the sample map. Cramér's *V* was
+  reported as "not assessed" and a design with batch and group overlapping was
+  corrected instead of refused. The same happened when `--group-column` was left
+  at its default.
+- Only runs with `--correct-batch` are affected, and only their embedding and
+  clustering. If `batch_correction.csv` says "V = not assessed", run again.
+
+## Scatter gate on files without debris
+
+- **`--auto-fix-gates`** now also skips a scatter gate that found no minimum in
+  FSC-A. The fallback, the 60th percentile, removes 60% of the events whatever
+  they are, which is wrong for files cleaned of debris before. On the three files
+  above F1 over all events rose from 0.61 to 0.96-0.98 for T cells. Without the option
+  nothing changes, and the log warns as before.
+- Where CD45 was measured, the cut stays if the events below it carry none, since
+  those are debris. Fewer than one in eight of them then reach the median CD45 of
+  the events above. It was one in twenty in a file with debris, and at least one
+  in five in 15 public files gated to CD45+ cells before.
+- `--list-channels` and `--check` name a channel without a marker name as the run
+  does (`CD3.APC.H7.A`). They used to print the spelling of the file, which the
+  run did not find.
+
+## Unmixing checked against the raw files
+
+- **`--raw-files <directory>`** pairs each unmixed spectral file with its raw
+  file, recovers the matrix that was used, and reports the signal it left
+  unexplained: per sample in `unmixing_residual.csv`, per dye in
+  `unmixing_residual_dyes.csv` and `unmixing_residual.png`.
+  - Files are paired by their events, not by name.
+  - Weighted unmixing and autofluorescence chosen per cell are refused, because
+    no single matrix exists.
+  - A dye with too little signal is marked as not readable.
+- Tested on 23 public Cytek Aurora pairs from two studies (Zenodo 22783306,
+  Mendeley ch5dnspd79):
+  - Every raw file was found, also among three samples with the same number of
+    events. One matrix returned the unmixed values within 6e-06.
+  - In three samples of one study the same misfit appeared in each: 9.6% of the
+    reference spectrum for Alexa Fluor 700 and 6.7% for FITC. Their references
+    were beads.
+  - The same samples unmixed with AutoSpectral were refused, as intended.
+
+## Positive cells that spreading could explain
+
+- **`spread_positive_check.csv`**, written with `--single-stains`, counts the
+  positive cells that lie above the cut by less than twice the spreading they
+  receive from the other dyes. No cell is removed.
+- Tested on a public FMO (Zenodo 22783306, CD34 PE left out), where every
+  positive cell is false:
+  - The width predicted from the single stains followed the width measured in the
+    FMO over nine of ten spreading levels.
+  - At three cuts the check named 78 to 81% of the FMO's positive cells, and 23
+    to 53% of those in the stained samples.
+  - For Zombie Aqua the prediction did not hold: that channel also fell as other
+    dyes rose, which is a misfit and not spreading.
+
+## Containers
+
+- **Singularity and Apptainer**: `inst/scripts/cyraven.def` builds the container
+  from scratch, with the package versions of the Docker image. R packages in your
+  home are not loaded.
+- **The Docker image is smaller**: 513 MB unpacked, 715 MB before. pandoc is no
+  longer in it, because no run uses it. `--build-arg WITH_PANDOC=1` adds it.
+- The reference spectra in the images are used without `--reference-spectra`.
+  Runs on spectral files then also write `panel_spectral_complexity.csv`.
+
+## Documentation site
+
+- The pages use the full width, with links, licence, citation and authors on
+  the right. The logo has one size on every page, and no web fonts are loaded.
+
+## Extracted autofluorescence as quality control
+
+- **Autofluorescence channels are set aside without `--ignore-channels`.**
+  Spectral unmixing can write the autofluorescence it extracted as channels
+  (`AF color 1`, `AF`). They were taken for markers, and files with different
+  numbers of them became separate panels. A run on such files that did not name
+  them in `--ignore-channels` can therefore change: fewer panels, and cofactors
+  and cuts shared by more files. A configuration that names one of these
+  channels still gets it as a marker.
+  - On a spectral PBMC cohort, the previous version without
+    `--ignore-channels` split the files into five panels. Against the correctly
+    configured run, 72 of 456 population frequencies differed by more than 1
+    percentage point, and the largest difference was 15.9. This version gives
+    the configured run's cuts and frequencies without the option.
+  - `AF-A` is recognised in files that carry no marker names. `AF 700-A` and
+    `AF-647-A`, with a wavelength, are Alexa Fluor stains and stay markers.
+- `autofluorescence_qc.csv` gives each channel's median and 95th percentile per
+  sample, in all CD45+ cells and in each population.
+- `autofluorescence_spill.csv` names the markers that rise or fall with
+  autofluorescence, with the rule used between two markers in
+  `residual_spillover_pairs.csv`. A marker that falls points to autofluorescence
+  subtracted in excess. One that rises may also be expressed by the cells that
+  have most autofluorescence, such as monocytes.
+- AutoSpectral's `AF Index`, the number of the spectrum chosen for a cell, is
+  counted per sample and population in `autofluorescence_index.csv`.
+- No value is corrected and no sample is left out.
+- On a spectral PBMC cohort, 26 samples carried such channels. No marker
+  shifted with a channel that more than one sample has. One sample carried a
+  further channel, and 14 of its markers shifted with that one.
+- The manual describes unmixing with AutoSpectral before cyRAVEN. The code was
+  run on three public Cytek Aurora samples with their controls.
+- `compensation_status.csv` calls files with AutoSpectral's keyword
+  `UNMIXINGMETHOD` `declared unmixed`. SpectroFlo's placeholder matrix, whose
+  only coefficient is 1e-06, no longer counts as an applied one.
+- **A run in which no population can be scored stops with the reason** and the
+  files' channel names. It used to stop with `invalid 'y' type in 'x && y'`.
+  Files that name their dyes and not their markers cause it.
+
+## Output for cyCONDOR
+
+- **`--export-cycondor`** writes the CD45+ cells of each panel as the object
+  cyCONDOR works on, `cycondor/<panel>/cyraven_fcd.rds`, with the run's
+  transformed values, sample variables, gated labels and UMAP. `as_fcd()` builds
+  it. No new package is needed.
+  - The labels are in the clustering slot `cyRAVEN`, column `metaclusters`.
+  - The UMAP has its own slot when every cell was embedded. Otherwise its
+    coordinates are columns of `cell_anno`, because cyCONDOR needs one row per
+    cell in every table.
+- Tested with cyCONDOR 0.3.0 on a conventional whole-blood cohort (86,119 cells)
+  and a spectral PBMC cohort (1,240,898 cells):
+  - `check_IDs()` found the same cells in every table. Every label equalled the
+    run's own per-cell files, for all cells of the first cohort and the 199,980
+    embedded cells of the second.
+  - Heatmap, bar, box, dot and confusion plots, `subset_fcd()`,
+    `filter_fcd()`, `runPCA()`, `harmonize_PCA()`, `runUMAP()`, `runFlowSOM()`,
+    `runPhenograph()`, `runDM()`, `train_transfer_model()` and
+    `prepInputDiffcyt()` ran on both. Some ran on a sample of 5,000 cells.
+  - `frequency_kruskal_test()` and a diffcyt abundance test ran on the first,
+    which has groups.
+
+## A second opinion on supplied labels
+
+- **`--external-labels` also writes `label_disagreement.csv`**: per label, the
+  share of cells that a model trained on the other donors' cells calls something
+  else with a probability above 0.8. The model is a k-nearest-neighbour
+  classifier on all markers. It labels nothing in the results.
+  - Read it per label and per donor: which label it was mistaken for, in which
+    donor, with sensitivity and positive predictive value. Overall accuracy is
+    not given, because it says nothing about a rare population.
+  - `label_disagreement_donors.csv` has one row per donor and label. A donor
+    whose positive predictive value for a label falls below the other donors'
+    has cells that look like that label but are called something else.
+  - Donors are whole persons where the sample map has a `patient_id`. The gate
+    test in `gate_transferability.csv` now leaves out whole persons too.
+- **cyRAVEN's own labels can be checked this way.** Write them with
+  `--export-cell-labels` and pass `cell_labels.csv.gz` to `--external-labels`.
+- On a conventional whole-blood cohort checked against its own labels, the main
+  lineages disagreed in under 0.3% of cells. NK cells disagreed in 17% and
+  dendritic cells in 11%.
+- Tested there by moving the cut of B cells, CD4 T cells or CD8 T cells in one
+  sample at a time (21 or 22 samples), so that 10, 25 or 50% of the population
+  lost its label. Between 91% and 99.5% of the cells that lost it were counted
+  as disagreeing. At 50% the changed sample always had the lowest positive
+  predictive value of all. At 10 and 25% that held for CD4 T cells, but in only
+  5 to 29% of the samples for B and CD8 T cells.
+- FNN is now imported. uwot already installs it.
+
+## Fixed: drift over time without study groups
+
+- **`drift_over_time.csv` and its figure were missing from runs without
+  groups** when no sample lay outside the reference dates. The log said
+  "drift over time failed". Both are now written.
+
+## Output for CATALYST, diffcyt and Spectre
+
+- **`--export-catalyst`** writes the CD45+ cells of each panel under
+  `catalyst/`: compensated FCS files with `panel.csv` and `md.csv` for
+  `CATALYST::prepData()`, and `cyraven_sce.rds`, a `SingleCellExperiment` with
+  the run's transformed values, labels and UMAP. `as_sce()` builds the object.
+  - The gated labels are the clustering `"population"`.
+  - A marker has class `type` when a declared population is defined by it and
+    `state` when only a functional block names it.
+- **`--export-spectre`** writes one CSV per sample and a sample table under
+  `spectre/`, in the column naming Spectre uses.
+- Tested with CATALYST 1.30.2, diffcyt and Spectre's `read.files()` on a
+  conventional whole-blood cohort (86,119 cells) and a spectral PBMC cohort
+  (1,240,898 cells):
+  - `prepData()` read the files to the values of `cyraven_sce.rds`, within the
+    precision of FCS files.
+  - `plotExprHeatmap()`, `plotAbundances()`, `plotCounts()`, `pbMDS()`,
+    `plotDR()`, `plotPbExprs()`, `cluster()` and `sce2fcs()` ran on both. A
+    diffcyt abundance test ran on the first, which has groups.
+  - The 0/1 population columns of the Spectre files gave the counts in
+    `population_frequencies.csv` for every declared population.
+- SingleCellExperiment is a new suggested package and is in the Docker image.
+  The FCS files and tables need no new package.
+- `colData` holds the gated labels by name, in `population`, because converters
+  do not carry CATALYST's `cluster_codes` along with `cluster_id`.
+- The manual shows how to convert the object to `.h5ad` for Scanpy. The
+  whole-blood object was converted with anndataR and with zellkonverter: both
+  files have its 86,119 cells, 14 markers and values, and Scanpy clustered and
+  plotted the one from anndataR.
+
+## The events left after each step, as FCS files (`--export-filtered-fcs`)
+
+- **`--export-filtered-fcs` writes one folder per step under `filtered_fcs/`**,
+  each with one file per sample: after saturated events are removed, after
+  unstable intervals or PeacoQC, after the leukocyte, singlet, live and CD45
+  gates, and per declared population. Name the steps wanted, or `all`.
+  - The rows are copied from the original file. Nothing is transformed.
+  - `--filtered-values stored` (default) keeps the stored values and the
+    spillover matrix. `compensated` writes linear compensated values without
+    the matrix, for programs that do not compensate when they read a file.
+  - `event_filter.csv.gz` gives each event's position in the original file and
+    the first step that removed it. `filtered_fcs_index.csv` gives the events
+    before and after each step.
+  - A step that leaves no events is recorded in the index and not written,
+    because flowCore cannot read an FCS file without events.
+- On a conventional whole-blood cohort, the rows of all 379 files equalled the
+  original files', and the events per gate and population equalled
+  `gate_counts.csv` and `population_frequencies.csv`. The run's other tables
+  did not change.
+
+## Samples with their own compensation or unmixing error
+
+- **`unmixing_qc.csv` and `unmixing_qc.png`** name the samples whose residual
+  spillover the other samples do not share, such as a file compensated with
+  another day's matrix. `residual_spillover_pairs.csv` judges each pair by its
+  median over samples and cannot show one.
+  - A marker pair is sample-specific when it carries a residual in this sample
+    and its slope lies more than 3.5 scaled MAD from the panel's median slope
+    for that pair (the modified z-score limit of Iglewicz and Hoaglin, 1993).
+  - A sample is named with at least three such pairs and more of them than 3.5
+    scaled MAD above the panel's median count. Five samples are needed.
+  - Over- and under-compensation are counted apart, because co-expression looks
+    like under-compensation.
+  - The sample is kept. This is a warning to look at its matrix or reference
+    controls.
+- **Each flagged sample has its own figure in the report**,
+  `unmixing_qc/<sample>.png`. The top shows how far each marker shifts in cells
+  bright for another one, against all other samples. Below, the three worst
+  pairs: the marker's signal in cells negative, dim, middle and bright for the
+  other marker, beside a typical sample. The bright cells are the ones the top
+  measures. When compensation is right the four stand above each other. A
+  sample whose spillover matrix was flagged in `compensation_status.csv` gets a
+  figure as well. `fig_unmixing_sample()` draws it.
+- **Tested by changing the spillover matrix of one sample at a time** on a
+  conventional whole-blood cohort, for each of 22 samples, with gates and cuts
+  held. The limits above were set beforehand. The number of samples named:
+
+  | Change to the matrix | too low | too high |
+  |---|---|---|
+  | every coefficient by 50% | 22 | 22 |
+  | every coefficient by 20% | 19 | 22 |
+  | every coefficient by 10% | 4 | 11 |
+  | the three largest by 0.10 | 15 | 16 |
+  | the three largest by 0.05 | 2 | 8 |
+  | the largest one by 0.10 | 2 | 2 |
+
+  - No other sample was newly named in any of these tests. Unchanged, one
+    sample was named, for possible under-compensation or co-expression.
+  - One wrong coefficient therefore rarely names a sample. The pair is marked
+    in `residual_spillover_samples.csv` (`sample_specific`).
+- **The residual spillover screen now covers every sample**, not eight.
+  Medians and verdicts in `residual_spillover_pairs.csv` can change.
+  Samples are screened in parallel (`--threads`).
+
+## Compensation status of every file
+
+- **`compensation_status.csv`**, one row per file: whether a spillover matrix
+  was applied, had no effect, could not be applied, or is absent.
+  - It gives the matrix's largest coefficient and its pair, negative
+    coefficients, coefficients above 1 and the condition number.
+  - `matrix_id` groups files with the same matrix, with the number of
+    acquisition dates and days it was used over.
+  - `flags` marks a matrix with no off-diagonal values, negative coefficients,
+    coefficients above 1, and different matrices on one acquisition date.
+  - The log warns when the files do not share one status.
+- **A matrix that is zero off its diagonal is no longer called compensation.**
+  It was reported as `compensated, file $SPILLOVER`; it is now `no effect`.
+  No value changes.
+- **Fixed: `miflowcyt.md` said the files' spillover matrix was applied to every
+  file** when every file was declared unmixed in `$PnTYPE`, or when no matrix
+  could be applied. It now says that no matrix was in effect.
+
 ## Two-marker mixture contours (`contour:`)
 
 - **A population can be gated by a contour of a two-marker t mixture fitted

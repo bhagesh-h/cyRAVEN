@@ -77,7 +77,8 @@ utils::globalVariables(c(
   "lisi", "marker", "md", "mean_val", "median_asinh", "n_cells", "pair",
   "panel", "pct", "pct_of_cd45_pos", "pct_positive", "population",
   "population_label", "qc_status", "sample_id", "sub", "threshold", "umap_1",
-  "umap_2", "value", "x", "y",
+  "umap_2", "value", "x", "y", "shift", "side", "med", "cut", "step", "who",
+  "dev", "fill", "role", "rsd",
   # ggplot2 aesthetics evaluated against columns built inside the figure
   # functions themselves, and therefore invisible to static analysis.
   # `hj` is the label justification fig_gating_qc() assigns per cut, so a

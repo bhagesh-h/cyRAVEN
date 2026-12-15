@@ -63,7 +63,8 @@ read_external_labels <- function(path, sample_col = NULL, event_col = NULL,
     names(d)[match(hit[1], tolower(names(d)))]
   }
   sc <- pick(sample_col, c("sample_id", "sample", "file", "filename"), "sample")
-  ec <- pick(event_col, c("event_index", "event", "index", "cell_id", "event_id"),
+  # file_event first: cyRAVEN's own cell_labels.csv.gz can then be passed back.
+  ec <- pick(event_col, c("file_event", "event_index", "event", "index", "cell_id", "event_id"),
              "event index")
   lc <- pick(label_col, c("label", "cluster", "metacluster", "cell_type",
                           "celltype", "population"), "label")

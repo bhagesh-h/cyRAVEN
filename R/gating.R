@@ -27,9 +27,17 @@
 #' @param sc The sc.
 #' @param fsc_hi_q The fsc hi q. Default `0.999`.
 #' @param ssc_q The ssc q. Default `c(0.005, 0.995)`.
+#' @param autofix where FSC-A shows no minimum, keep the events instead of
+#'   cutting at the 60th percentile. A file whose debris was removed before has
+#'   no debris mode to cut off, and the percentile then discards three cells in
+#'   five whatever they are. `--auto-fix-gates` sets it.
+#' @param cd45 CD45 of every event, or NULL. Debris carries none: where fewer
+#'   than one in eight events below the percentile reach the median of those
+#'   above it (one in two would, were they the same cells), the events below are
+#'   debris and the percentile stays. Without CD45 this cannot be checked.
 #' @keywords internal
 derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
-                               ssc_q = c(0.005, 0.995)) {
+                               ssc_q = c(0.005, 0.995), autofix = FALSE, cd45 = NULL) {
   if (!all(c("FSC-A", "SSC-A") %in% names(sc)))
     stop("FSC-A and SSC-A are required for the scatter gate but were not found")
   lf <- log10(pmax(ex[, sc[["FSC-A"]]], 1))
@@ -39,9 +47,16 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   # between two groups of cells above the debris. Taking it rejected the cells
   # below the gap, granulocytes included; see density_valley(prefer =).
   v <- density_valley(lf, bins = 240L, smooth = 5, min_gap_frac = 0.10, prefer = "lowest")
+  src <- "valley"; not_applied <- NA_real_
   if (!is.finite(v)) {
     v <- as.numeric(quantile(lf, 0.60, na.rm = TRUE))
-    warning("no FSC-A density valley found; using the 60th percentile (",
+    src <- "quantile_fallback"
+    debris <- !is.null(cd45) &&
+      isTRUE(mean(cd45[lf <= v] > stats::median(cd45[lf > v], na.rm = TRUE), na.rm = TRUE) < 0.125)
+    if (isTRUE(autofix) && !debris) {
+      src <- "skipped_autofix"; not_applied <- v
+      v <- as.numeric(quantile(lf, 1 - fsc_hi_q, na.rm = TRUE))
+    } else warning("no FSC-A density valley found; using the 60th percentile (",
             round(v, 2), "), CHECK THE QC FIGURE")
   }
   fsc_hi <- as.numeric(quantile(lf, fsc_hi_q, na.rm = TRUE))
@@ -49,7 +64,7 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   sb <- as.numeric(quantile(ls[inw], ssc_q, na.rm = TRUE))
   list(fsc_lo = v, fsc_hi = fsc_hi, ssc_lo = sb[1], ssc_hi = sb[2],
        mask = inw & ls > sb[1] & ls < sb[2],
-       fsc_log10 = lf, ssc_log10 = ls)
+       fsc_log10 = lf, ssc_log10 = ls, fsc_source = src, fsc_not_applied = not_applied)
 }
 
 #' A CD45-negative reference from the events the scatter gate rejected
@@ -169,7 +184,7 @@ detect_viability_marker <- function(markers, explicit = NULL) {
     if (explicit %in% markers) return(explicit)
     warning("named viability marker '", explicit, "' not in panel; auto-detecting")
   }
-  pat <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|viability|propidium|^pi$|sytox|dracula"
+  pat <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|viability|propidium|^pi$|sytox|dracula|cis-?platin"
   hit <- markers[grepl(pat, markers, ignore.case = TRUE)]
   if (!length(hit)) return(NA_character_)
   hit[1]
@@ -215,9 +230,11 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                                  overrides = NULL, autofix = FALSE,
                                  adaptive = FALSE, dead_side = c("upper", "lower")) {
   dead_side <- match.arg(dead_side)
-  ex <- rd$exprs; sc <- rd$scatter_cols; mc <- rd$marker_cols
-  sg <- derive_scatter_gate(ex, sc)
-  sb <- derive_singlet_band(ex, sc, sg$mask, k = singlet_k)
+  mass <- identical(rd$platform, "mass")
+  if (mass) withr::local_options(count_scale_option(cofactor))
+  ex <- rd$exprs; mc <- rd$marker_cols
+  .cs <- cell_and_singlet_gates(rd, k = singlet_k, autofix = autofix)
+  sg <- .cs$scatter; sb <- .cs$singlet
 
   # Default to arcsinh with the supplied cofactor so every existing caller keeps
   # its behaviour unchanged; a caller that wants logicle passes the object built
@@ -236,6 +253,14 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   vmk <- detect_viability_marker(names(mc), viability_name)
   live <- sb$mask; v_thr <- NA_real_; v_src <- "skipped"; v_alt_live <- NA_real_
   adjustments <- list()
+  if (identical(sg$fsc_source, "skipped_autofix")) {
+    adjustments[["scatter"]] <- gate_adjustment_row(
+      rd$sample_id, "leukocytes", "FSC-A", "quantile_fallback", sg$fsc_not_applied, "skipped",
+      paste("no FSC-A minimum between debris and cells, so the cut would be the 60th",
+            "percentile. No cut is applied; only the outer 0.1% is trimmed"),
+      nrow(ex), sum(sg$fsc_log10 > sg$fsc_not_applied & sg$fsc_log10 < sg$fsc_hi, na.rm = TRUE))
+    log_msg("  ", rd$sample_id, ": no debris minimum in FSC-A, scatter cut skipped (--auto-fix-gates)")
+  }
   if (!is.na(vmk)) {
     vx_raw <- tf(vmk)
     # DEAD-CELL SIDE. Amine-reactive and DNA dyes stain dead cells brightly, and
@@ -332,7 +357,17 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # the boundary are rejected by the scatter gate too, carry CD45, and a few
     # hundred of them were enough to put the reference among the CD45+ cells.
     .neg_ref <- cd45_negative_reference(cd45_x, !(sg$fsc_log10 < sg$fsc_lo - 0.15))
+    # Ion counts have a true zero, so the background is known without debris to
+    # measure it on. With no density minimum every cell is on one side of it.
+    if (mass) .neg_ref <- count_scale()$background
     .split <- cd45_cut_splits_positive(cd45_x[live], c_thr, .neg_ref)
+    if (mass && !c_src %in% c("manual", "config") &&
+        (isTRUE(.split) || no_minimum(c_src))) {
+      log_msg("  CD45 cut set at the background limit, ", MASS_BACKGROUND, " ion counts (",
+              if (no_minimum(c_src)) "no density minimum" else
+                "the minimum would exclude CD45-dim cells", ")")
+      c_thr <- .neg_ref; c_src <- "count_background"; .split <- FALSE
+    }
     if (isTRUE(.split) && !c_src %in% c("manual", "config")) {
       log_msg("  CD45 valley at ", round(c_thr, 2), " would exclude CD45-dim cells; ",
               "using the debris events' 99.5th percentile, ", round(.neg_ref, 2), ", instead")
@@ -624,7 +659,7 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
            call. = FALSE)
     return(d)
   }
-  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable"
+  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable|viability|cis-?platin|^(pt|rh)[0-9]{3}$"
   if (!is.null(named) && nzchar(named) && !grepl(dead_dyes, named, ignore.case = TRUE))
     log_msg("  WARNING viability marker '", named, "' is not a known dead-cell dye; gated ",
             "with dead cells on the BRIGHT side. For a live-cell dye pass ",
@@ -768,6 +803,8 @@ unlabelled_cells_table <- function(pops, gates) {
   rows <- lapply(names(pops), function(s) {
     lab <- pops[[s]]$scored$labels; g <- gates[[s]]
     m <- g$masks$cd45_pos; ssc <- g$scatter_gate$ssc_log10
+    # mass cytometry has no side scatter; its second axis is the event length
+    if (identical(g$scatter_gate$platform, "mass")) ssc <- rep(NA_real_, length(m))
     if (is.null(lab) || is.null(m) || is.null(ssc) || length(lab) != length(m)) return(NULL)
     rest <- m & lab %in% catch_all_label(); named <- m & !is.na(lab) & !rest
     data.frame(sample_id = s, pct_unlabelled = 100 * sum(rest) / max(1L, sum(m)),

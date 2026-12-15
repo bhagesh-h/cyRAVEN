@@ -9,7 +9,9 @@ read_fcs_resolved(
   sample_id = NULL,
   max_events = 0L,
   ignore_channels = NULL,
-  margins = c("remove", "cap")
+  keep_af = character(0),
+  margins = c("remove", "cap"),
+  platform = c("fluorescence", "mass")
 )
 }
 \arguments{
@@ -23,13 +25,21 @@ read_fcs_resolved(
 panel fingerprint is taken, or NULL. Names match whole and
 case-insensitively; a name containing \code{*} is treated as a glob.}
 
+\item{keep_af}{autofluorescence channels the configuration names. These stay
+markers; every other one is set aside, see \code{\link[=is_autofluorescence_channel]{is_autofluorescence_channel()}}.}
+
 \item{margins}{\code{"remove"} (default) drops every saturated event of a marker
 or scatter channel (\code{\link[=margin_events]{margin_events()}}); \code{"cap"} keeps every event and sets
 each value above the declared range to it instead, which is what earlier
 versions did.}
+
+\item{platform}{\code{"fluorescence"}, or \code{"mass"} for mass cytometry: markers are
+then the isotope channels with a target (\code{\link[=resolve_mass_channels]{resolve_mass_channels()}}), no
+event counts as saturated, and \code{technical} names the DNA, bead, event-length
+and Gaussian-parameter columns.}
 }
 \value{
-list(exprs, marker_cols, scatter_cols, channel_names, descs,
+list(exprs, marker_cols, scatter_cols, af_cols, channel_names, descs,
 keywords, channel_range, margin, n_events, n_events_file, subsampled,
 file, sample_id)
 }
