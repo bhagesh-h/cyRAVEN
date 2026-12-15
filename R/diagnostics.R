@@ -212,7 +212,7 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
       n_batches = nrow(tb), n_groups = ncol(tb),
       cramers_v = round(v, 3),
       verdict = if (!is.finite(v)) "not estimable"
-                else if (v >= 0.8) "SEVERE - batch and group are near-identical; NO batch correction is safe"
+                else if (v >= 0.8) "SEVERE - batch and group are near-identical; no batch correction learned from the study samples is safe"
                 else if (v > 0.5 / k1) "substantial - batch and group overlap; correction would remove real signal and is refused"
                 else if (v >= 0.3 / k1) "moderate - interpret batch-adjacent findings with care"
                 else "low - batch and group are largely separable",

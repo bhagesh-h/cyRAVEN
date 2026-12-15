@@ -168,6 +168,21 @@ Notes:
   Correction is refused above the Cramér's *V* limit, before the method is read,
   and applies to the embedding, clustering and gate-cluster agreement only.
   `batch_correction.csv` records what ran or why it was refused.
+- **Anchors.** An anchor is one donor's cells, stained and measured again in
+  every batch, so a difference between its batches is technical. With
+  `--batch-method anchor` one map per batch and marker is learned from the
+  samples marked `anchor` in the sheet and applied to every sample of the batch.
+  No study sample enters the fit, so the correction also runs when batch and
+  group coincide. Every batch needs an anchor, or nothing is corrected.
+  - Use anchors like the study samples: the same tissue, preparation and
+    stimulation. Maps learned on resting cells carried over poorly to stimulated
+    cells in our test.
+  - Mark a second donor as `anchor_set` `B`. It stays out of the fit, and its
+    rows in `anchor_qc.csv` (`role` is `held out`) show whether the maps help.
+    A positive `change_pct` means that marker got worse.
+  - `anchor_frequencies.csv` is written whenever anchors and a batch column are
+    given. Its CV is the technical error of each population's percentage; a group
+    difference smaller than that needs care.
 - **Conformance.** Cuts are compared in instrument units, carried back through
   each run's transform. The baseline holds summaries and the specification, no
   patient data, and can be version-controlled.
@@ -309,6 +324,8 @@ tables give each cell one label.
 | `marker_batch_drift.csv` | Earth Mover's distance per marker between batches, `emd_max`, `emd_over_mad`, `worst_pair` |
 | `populations_by_batch.png` | each population's abundance per batch |
 | `batch_correction.csv` | `--correct-batch`: method, *V*, reason |
+| `anchor_qc.csv` | `--batch-method anchor`: distance between batches per anchor donor and marker, before and after |
+| `anchor_frequencies.csv` | anchors in the sheet: mean, SD and CV of each population over the batches |
 
 ### Clinical variables (`--clinical-columns`)
 

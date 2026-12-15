@@ -160,6 +160,22 @@ resolve_group_of <- function(patients, smap, gcol) {
   setNames(as.character(m[[gcol]]), m$sample_id)
 }
 
+#' Study group per sample, from the patient table or else the sample map
+#' @param patients Patient table, or NULL.
+#' @param smap Sample map.
+#' @param gcol Group column; NULL means `cohort`, as in the statistics.
+#' @return named character vector sample_id -> group without blanks, or NULL.
+#' @keywords internal
+sample_groups <- function(patients, smap, gcol = NULL) {
+  gcol <- gcol %||% "cohort"
+  if (!is.null(patients) && gcol %in% names(patients) && "patient_id" %in% names(smap))
+    return(resolve_group_of(patients, smap, gcol))
+  if (is.null(smap) || !all(c("sample_id", gcol) %in% names(smap))) return(NULL)
+  g <- as.character(smap[[gcol]])
+  k <- !is.na(g) & nzchar(g) & !is.na(smap$sample_id)
+  if (any(k)) stats::setNames(g[k], smap$sample_id[k]) else NULL
+}
+
 #' Match each --absolute-counts row to this run's sample_id
 #'
 #' Tries patient_id first, then the acquisition filename (both

@@ -222,6 +222,8 @@ report_table_note <- function(file) {
     "batch_group_confounding.csv" = "Cramer's V between batch and each design variable (the study group, and the timepoint where the sheet has one), graded on Cohen's scale for the table's size; the substantial grade is where --correct-batch refuses.",
     "marker_batch_drift.csv" = "Earth Mover's distance between batches per marker, in analysis units and scaled by the marker's own MAD.",
     "threshold_batch_drift.csv" = "The threshold drift test grouped by acquisition batch instead of by study group.",
+    "anchor_qc.csv" = "With --batch-method anchor: per anchor donor and marker the mean Earth Mover's distance between batches before and after the maps. Only rows with role 'held out' test the maps; those of the fit are small by construction.",
+    "anchor_frequencies.csv" = "Per anchor donor and population: mean, standard deviation and coefficient of variation of its percentage over the batches. The cells are the same each time, so this is the technical error of staining, measurement and gating together.",
     "batch_correction.csv" = "Whether a batch correction ran, which method fitted it, and the reason. Written on a refusal too.",
     # ---- clustering ----
     "unsupervised_clusters.csv" = "Cluster assignment per cell, from the unsupervised cross-check on the gate specification.",

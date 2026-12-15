@@ -822,7 +822,7 @@ run_cyraven_impl <- function(opt) {
     }
 
     run_explore(reads, fpr, opt, opt$outdir, transforms = tr_only,
-                group_of = .ex_group, total_counts = .ex_tc,
+                group_of = ungroup_anchors(.ex_group, smap), total_counts = .ex_tc,
                 file_paths = fcs)
     # No manifest write here: the on.exit handler above already owns that file,
     # writes it to the right path, and flips it to "completed" off .finished_ok.
@@ -1006,6 +1006,22 @@ run_cyraven_impl <- function(opt) {
               "reference: ", .rc$refused[[s]])
     }
     discovered <- .rc$keep
+  }
+
+  # An anchor is one donor measured again in every batch. It is gated, scored and
+  # embedded like a sample and belongs in no statistic, where it would count as
+  # one subject per batch.
+  .anchors <- anchor_samples(smap)
+  if (!is.null(.anchors)) {
+    for (s in intersect(.anchors$sample_id, names(verdicts)))
+      if (identical(verdicts[[s]]$qc_status %||% "pass", "pass")) {
+        verdicts[[s]]$qc_status <- "anchor"
+        verdicts[[s]]$verdict <- paste0(verdicts[[s]]$verdict, " [anchor, kept out of statistics]")
+      }
+    log_msg(nrow(.anchors), " anchor sample(s), kept out of every statistic: ",
+            paste(sprintf("set %s (%s) x%d", names(table(.anchors$set)),
+                          .anchors$role[match(names(table(.anchors$set)), .anchors$set)],
+                          as.integer(table(.anchors$set))), collapse = ", "))
   }
 
   discovered <- setdiff(discovered, .bead_controls)
@@ -1817,7 +1833,7 @@ run_cyraven_impl <- function(opt) {
 
   # ---- embed per panel ------------------------------------------------------
   log_step("STEP 6 - embedding")
-  embeddings <- list(); all_cells <- list(); .split_panels <- list()
+  embeddings <- list(); all_cells <- list(); .split_panels <- list(); .anchor_qc <- list()
   for (p in fpr$panels) {
     inc <- p$samples[vapply(p$samples, function(s) isTRUE(verdicts[[s]]$include), TRUE)]
     if (!length(inc)) {
@@ -1919,26 +1935,31 @@ run_cyraven_impl <- function(opt) {
       if (is.null(bcol)) {
         log_msg("  --correct-batch needs --batch-column; skipping correction")
       } else {
-        # Both vectors come from the sample map rather than from group_of(),
-        # which is not resolved until the statistics stage several hundred lines
-        # below. The confounding check only needs the labels, and taking them
-        # from the map keeps this step independent of how groups are later
-        # merged with the patient table.
+        # The group is looked up where the statistics look for it, patient table
+        # first. Read from the sample map alone it was missing for every sheet
+        # given with --samples, and the confounding check passed unseen.
         .col <- function(nm) if (!is.null(smap) && !is.null(nm) && nm %in% names(smap))
           smap[[nm]][match(cells$sample_id, smap$sample_id)] else NULL
         bvec <- .col(bcol)
-        gvec <- .col(opt$group_column)
+        .gs <- ungroup_anchors(sample_groups(patients, smap, opt$group_column), smap)
+        gvec <- if (is.null(.gs)) NULL else unname(.gs[as.character(cells$sample_id)])
         if (is.null(bvec) || all(is.na(bvec))) {
           log_msg("  batch column '", bcol, "' not found in the sample map; ",
                   "skipping correction")
         } else {
           .bm <- tolower(trimws(opt$batch_method %||% "quantile"))
-          if (!.bm %in% c("quantile", "cluster", "cytonorm")) {
+          if (!.bm %in% c("quantile", "cluster", "cytonorm", "anchor")) {
             log_msg("  --batch-method '", .bm, "' not recognised; using ",
-                    "'quantile'. Valid: quantile, cluster, cytonorm")
+                    "'quantile'. Valid: quantile, cluster, anchor, cytonorm")
             .bm <- "quantile"
           }
-          bres <- correct_batch(.fmat, bvec, gvec,
+          bres <- if (identical(.bm, "anchor")) {
+            .ai <- intersect(.anchors$sample_id, inc)
+            correct_batch_anchor(.fmat, bvec, gvec, anchors = .anchors,
+              values = lapply(stats::setNames(nm = .ai), function(s)
+                pops[[s]]$tmat[gates[[s]]$masks$cd45_pos, fcols, drop = FALSE]),
+              batch_of = stats::setNames(as.character(smap[[bcol]]), smap$sample_id))
+          } else correct_batch(.fmat, bvec, gvec,
                                 max_cramers_v = opt$batch_max_cramers_v,
                                 force = isTRUE(opt$force_batch_correction),
                                 method = .bm,
@@ -1965,6 +1986,12 @@ run_cyraven_impl <- function(opt) {
             stringsAsFactors = FALSE),
             file.path(opt$outdir, "batch_correction.csv"), row.names = FALSE)
           log_msg("wrote batch_correction.csv")
+          if (!is.null(bres$qc)) {
+            .anchor_qc[[p$name]] <- cbind(panel = p$name, bres$qc)
+            write.csv(do.call(rbind, unname(.anchor_qc)),
+                      file.path(opt$outdir, "anchor_qc.csv"), row.names = FALSE)
+            log_msg("wrote anchor_qc.csv")
+          }
         }
       }
     }
@@ -3239,6 +3266,18 @@ run_cyraven_impl <- function(opt) {
   }
 
   write.csv(freq, file.path(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
+  # The anchors' own frequencies: the technical error of staining, measurement
+  # and gating together.
+  .bc <- opt[["batch_column", exact = TRUE]]
+  if (!is.null(.anchors) && !is.null(.bc) && .bc %in% names(smap)) {
+    .af <- anchor_frequency_qc(freq, .anchors,
+                               stats::setNames(as.character(smap[[.bc]]), smap$sample_id))
+    if (!is.null(.af)) {
+      write.csv(.af, file.path(opt$outdir, "anchor_frequencies.csv"), row.names = FALSE)
+      log_msg("wrote anchor_frequencies.csv (technical spread over the batches: median CV ",
+              round(stats::median(.af$cv_pct, na.rm = TRUE), 1), "%)")
+    }
+  }
 
   unav <- do.call(rbind, lapply(names(pops), function(s) {
     u <- pops[[s]]$scored$unavailable
@@ -3452,9 +3491,7 @@ run_cyraven_impl <- function(opt) {
     # skipped the grouped comparison, the compositional tests and the paired
     # test, which is most of the point of the run.
     #
-    # The batch-correction step above already reads the group straight from the
-    # sample map, so without this the pipeline disagreed with itself about where
-    # the group lives.
+    # sample_groups() follows the same order for the batch correction above.
     g <- as.character(smap[[gcol]])
     keep <- !is.na(g) & nzchar(g) & !is.na(smap$sample_id)
     if (any(keep)) {
@@ -5352,7 +5389,7 @@ run_cyraven_impl <- function(opt) {
                          gates = if (.learn) gates else NULL,
                          verdicts = if (.learn) verdicts else NULL,
                          pops = if (.learn) pops else NULL,
-                         group_of = group_of, confounding = .conf,
+                         group_of = ungroup_anchors(group_of, smap), confounding = .conf,
                          total_counts = .total_counts,
                          file_paths = fcs)
 

@@ -26,7 +26,8 @@ the pooled goal is a blend of the two groups, each batch is pulled towards
 it, and a real difference between the groups is reduced along with the batch
 effect. That homogeneity is exactly what anchor samples exist to avoid
 assuming (Schuyler et al. 2019). Without anchors, CytoNorm 2.0 tailors its
-goal distribution to the experimental design (Quintelier et al. 2025).
+goal distribution to the experimental design (Quintelier et al. 2025). With
+anchors in the sheet, \code{\link[=correct_batch_anchor]{correct_batch_anchor()}} learns the maps from them.
 }
 \details{
 WHAT IS DONE. Each study group is aligned separately: a batch's cells of
