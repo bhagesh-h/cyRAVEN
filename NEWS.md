@@ -24,6 +24,31 @@
   further channel, and 14 of its markers shifted with that one.
 - The manual describes unmixing with AutoSpectral before cyRAVEN.
 
+## Output for CATALYST, diffcyt and Spectre
+
+- **`--export-catalyst`** writes the CD45+ cells of each panel under
+  `catalyst/`: compensated FCS files with `panel.csv` and `md.csv` for
+  `CATALYST::prepData()`, and `cyraven_sce.rds`, a `SingleCellExperiment` with
+  the run's transformed values, labels and UMAP. `as_sce()` builds the object.
+  - The gated labels are the clustering `"population"`.
+  - A marker has class `type` when a declared population is defined by it and
+    `state` when only a functional block names it.
+- **`--export-spectre`** writes one CSV per sample and a sample table under
+  `spectre/`, in the column naming Spectre uses.
+- Tested with CATALYST 1.30.2, diffcyt and Spectre's `read.files()` on a
+  conventional whole-blood cohort (86,119 cells) and a spectral PBMC cohort
+  (1,240,898 cells):
+  - `prepData()` read the files to the values of `cyraven_sce.rds`, within the
+    precision of FCS files.
+  - `plotExprHeatmap()`, `plotAbundances()`, `plotCounts()`, `pbMDS()`,
+    `plotDR()`, `plotPbExprs()`, `cluster()` and `sce2fcs()` ran on both. A
+    diffcyt abundance test ran on the first, which has groups.
+  - The 0/1 population columns of the Spectre files gave the counts in
+    `population_frequencies.csv` for every declared population.
+- SingleCellExperiment is a new suggested package and is in the Docker image.
+  The FCS files and tables need no new package.
+- The manual shows how to convert the object to `.h5ad` for Scanpy.
+
 ## The events left after each step, as FCS files (`--export-filtered-fcs`)
 
 - **`--export-filtered-fcs` writes one folder per step under `filtered_fcs/`**,

@@ -53,6 +53,9 @@ Suggests:
     PeacoQC,
     readxl,
     rmarkdown,
+    S4Vectors,
+    SingleCellExperiment,
+    SummarizedExperiment,
     testthat (>= 3.0.0),
     withr,
     XML

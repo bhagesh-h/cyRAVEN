@@ -328,6 +328,8 @@ reference:
   contents:
   - export_flowjo_fcs
   - export_filtered_fcs
+  - export_single_cell
+  - as_sce
 
 - title: Appearance and session state
   contents:

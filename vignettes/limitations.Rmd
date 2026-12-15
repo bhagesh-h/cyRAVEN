@@ -50,7 +50,7 @@ What a result can and cannot support, and what is left out on purpose.
 | flowTrans | the cofactor is already derived; long-standing biexponential bug |
 | ggcyto, flowViz | one figure system already |
 | Rtsne | UMAP only; two embeddings invite comparing things that are not comparable |
-| diffcyt, CATALYST | they test clusters defined on the subsample. Their edgeR test on the gated populations' counts is available as `--edger`, limma as `--state-test limma` |
+| diffcyt, CATALYST | they test clusters defined on the subsample. Their edgeR test on the gated populations' counts is available as `--edger`, limma as `--state-test limma`. `--export-catalyst` writes the gated cells for both |
 | FastPG, Rphenograph | FlowSOM is a cross-check here; Phenograph is not on CRAN or Bioconductor |
 | openCyto | applies one template uniformly, the approach per-sample cuts replace |
 | flowAI, flowClean | they remove events; here removal is reported first. PeacoQC is available with `--peacoqc` |

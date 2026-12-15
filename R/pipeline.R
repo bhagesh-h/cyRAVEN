@@ -3247,7 +3247,8 @@ run_cyraven_impl <- function(opt) {
 
   if (length(all_cells)) {
     cu <- data.table::rbindlist(all_cells, use.names = TRUE, fill = TRUE)
-    data.table::fwrite(cu, file.path(opt$outdir, "cells_umap.csv"))
+    # One thread, see export_single_cell().
+    data.table::fwrite(cu, file.path(opt$outdir, "cells_umap.csv"), nThread = 1L)
     log_msg("wrote cells_umap.csv (", nrow(cu), " cells)")
 
     # ---- optional FlowJo hand-off ------------------------------------------
@@ -3379,6 +3380,45 @@ run_cyraven_impl <- function(opt) {
       log_msg("  NOTE ", sum(grepl("^no events", .fix$note)), " step(s) left no events and ",
               "were not written; see the note column of the index")
   })
+
+  # ---- --export-catalyst, --export-spectre: gated cells for other tools ------
+  if ((isTRUE(opt$export_catalyst) || isTRUE(opt$export_spectre)) && length(pops))
+    .ext_ok("single-cell export", {
+      .ids <- setdiff(names(pops), declared_controls(smap))
+      .sm_col <- function(k) if (!is.null(smap) && !is.null(k) &&
+                                 all(c("sample_id", k) %in% names(smap)))
+        as.character(smap[[k]])[match(.ids, as.character(smap$sample_id))]
+      .or <- function(v, alt) { v <- v %||% alt; ifelse(is.na(v) | !nzchar(v), alt, v) }
+      .smp <- data.frame(
+        sample_id = .ids,
+        condition = .or(if (!is.null(group_of)) unname(group_of[.ids]),
+                        if (is.null(group_of)) "all" else "not given"),
+        patient_id = .or(.sm_col("patient_id") %||% .sm_col(opt$paired_column), .ids),
+        stringsAsFactors = FALSE)
+      # The reference first: model-based tests take the first level as baseline.
+      .smp$condition <- factor(.smp$condition,
+        levels = unique(c(intersect(opt$reference_group, .smp$condition), sort(.smp$condition))))
+      .smp$batch <- .sm_col(opt[["batch_column", exact = TRUE]])
+      .smp$timepoint <- .sm_col("timepoint")
+      .xc <- export_single_cell(
+        reads, gates, pops, transforms, fpr$assignment, opt$outdir,
+        catalyst = isTRUE(opt$export_catalyst), spectre = isTRUE(opt$export_spectre),
+        spec = spec, blocks = blocks, samples = .smp,
+        umap = lapply(all_cells, function(d)
+          d[, intersect(c("sample_id", "file_event", "umap_1", "umap_2"), names(d))]),
+        external = .ext_spill, cap = isTRUE(opt$keep_margin_events))
+      for (.i in seq_len(NROW(.xc)))
+        log_msg("wrote ", .xc$output[.i], "/", basename(.xc$folder[.i]), "/ (",
+                .xc$samples[.i], " sample(s), ", format(.xc$cells[.i], big.mark = ","),
+                " CD45+ cells, ", .xc$markers[.i], " markers, compensated linear values",
+                if (isTRUE(.xc$sce[.i])) "; cyraven_sce.rds", ")")
+      if (any(.xc$output == "catalyst" & !.xc$sce))
+        log_msg("  NOTE cyraven_sce.rds not written: the Bioconductor package ",
+                "SingleCellExperiment is not installed. The FCS files, panel.csv and ",
+                "md.csv are complete without it")
+      if (!is.null(opt$calibration_beads))
+        log_msg("  NOTE the linear values are the instrument's, not bead-calibrated")
+    })
 
   p_src <- if (identical(opt$p_adjust_display, "BH")) "BH" else "raw"
   grouped <- !is.null(group_of) && length(unique(group_of)) > 1L

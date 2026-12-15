@@ -22,6 +22,7 @@
 #   data.table 1.17.0 . ggplot2 3.5.2 . patchwork 1.3.0 . viridisLite 0.4.2
 #   scales 1.3.0 . yaml 2.3.10 . optparse 1.7.5 . hexbin 1.28.5
 #   flowClust 3.44.0 (the t-mixture behind contour: conditions)
+#   SingleCellExperiment 1.28.1 (the object --export-catalyst writes)
 #
 # WHAT ELSE IS IN THE IMAGE, SO A RUN NEEDS NOTHING FROM THE HOST
 #   pandoc       from Ubuntu 24.04, for rendering the vignettes and any R
@@ -195,7 +196,7 @@ COPY --from=builder /opt/cyraven/reference-spectra /opt/cyraven/reference-spectr
 RUN Rscript "$(Rscript -e "cat(system.file('scripts','cyraven.R',package='cyRAVEN'))")" --help > /dev/null \
  && Rscript -e "for (p in c('cyRAVEN','flowCore','uwot','data.table','ggplot2', \
                             'patchwork','viridisLite','scales','yaml','optparse','hexbin', \
-                            'FlowSOM','edgeR','flowClust')) \
+                            'FlowSOM','edgeR','flowClust','SingleCellExperiment')) \
                   cat(sprintf('%-12s %s\n', p, as.character(packageVersion(p))))" \
  && Rscript -e "if (requireNamespace('PeacoQC', quietly = TRUE)) cat('PeacoQC     ', as.character(packageVersion('PeacoQC')), '\n') else cat('PeacoQC      not installed\n')" \
  && Rscript -e "cat('flowCore patch:', packageDescription('flowCore')\$cyRAVENPatch, '\n')" \

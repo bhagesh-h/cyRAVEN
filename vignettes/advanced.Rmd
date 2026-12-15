@@ -12,7 +12,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
 Explore mode, the diagnostics in reading order, every output file, the
-statistics, and using cyRAVEN with cyCONDOR. Why each is built the way it is:
+statistics, and using cyRAVEN with CATALYST, Spectre and cyCONDOR. Why each is built the way it is:
 [About](about.html).
 
 ## Explore mode
@@ -352,6 +352,20 @@ the same name, so a folder opens as a data set on its own.
 - Integer channels stored on a log scale are written linear, because FCS allows
   no log amplification for floating-point data.
 
+### CATALYST and Spectre (`--export-catalyst`, `--export-spectre`)
+
+Both hold the CD45+ cells of every scored sample, without declared controls.
+See [Using cyRAVEN with CATALYST and Spectre](#using-cyraven-with-catalyst-and-spectre).
+
+| File | Content |
+|---|---|
+| `catalyst/<panel>/fcs/<sample>.fcs` | compensated linear values of the markers every sample carries, without a spillover matrix |
+| `catalyst/<panel>/panel.csv` | `fcs_colname`, `antigen`, `marker_class` (`type`: a declared population is defined by it; `state`: only a functional block names it; `none`: neither), and the arcsinh `cofactor` (empty under logicle) |
+| `catalyst/<panel>/md.csv` | `file_name`, `sample_id`, `condition`, `patient_id`, and `batch` and `timepoint` when given |
+| `catalyst/<panel>/cyraven_sce.rds` | a `SingleCellExperiment` with linear values, transformed values, labels and UMAP. Needs the Bioconductor package SingleCellExperiment, which the image has |
+| `spectre/<panel>/data/<sample>.csv` | per cell: `<channel>_<marker>` (compensated, linear), `<channel>_<marker>_asinh` or `_logicle`, sample variables, `Population` (one label per cell), a 0/1 column per population, `file_event`, `UMAP_X` and `UMAP_Y` where the cell was embedded |
+| `spectre/<panel>/sample_table.csv` | per file: sample, group, patient, batch, timepoint, cells |
+
 ### Counts
 
 | File | Content |
@@ -513,6 +527,69 @@ Then run cyRAVEN with `--dir unmixed/`.
   other detector voltages than the samples, which is common on the Sony ID7000.
 - This route has not been tested on real data here. cyRAVEN's handling of the two
   channels is tested on files with AutoSpectral's channel names.
+
+## Using cyRAVEN with CATALYST and Spectre
+
+### CATALYST
+
+`--export-catalyst` writes an object that CATALYST's plots and diffcyt read. The
+gated labels are the clustering `"population"`:
+
+```r
+library(CATALYST)
+sce <- readRDS("results/catalyst/panel_1/cyraven_sce.rds")
+plotExprHeatmap(sce, features = "type", by = "cluster_id", k = "population")
+plotAbundances(sce, k = "population", by = "cluster_id", group_by = "condition")
+```
+
+To start from the files and cluster again:
+
+```r
+d     <- "results/catalyst/panel_1"
+panel <- read.csv(file.path(d, "panel.csv"))
+md    <- read.csv(file.path(d, "md.csv"))
+cf    <- setNames(panel$cofactor, panel$fcs_colname)
+sce   <- prepData(file.path(d, "fcs"), panel, md, cofactor = cf, FACS = TRUE)
+sce   <- cluster(sce, features = "type")
+```
+
+- `prepData()` does not compensate, so the files hold compensated values.
+- `FACS = TRUE` is needed. Without it `prepData()` expects mass channels and
+  removes the others.
+- After a run with `--transform logicle` the `cofactor` column is empty, since
+  CATALYST transforms with arcsinh only. Choose a cofactor, or use
+  `cyraven_sce.rds`, whose `exprs` are the run's logicle values.
+- `marker_class` decides what CATALYST clusters on (`type`) and tests as a
+  state (`state`). Check it in `panel.csv`.
+- A channel named differently in some files (`[[RB613]]-A` and `RB613-A`) gets
+  one name. A marker measured with different dyes is exported under its own
+  name, with a warning: its values are not comparable between those files.
+- A cell has one label here. Populations that overlap are counted separately in
+  `population_frequencies.csv`, so the two can differ for those.
+
+For Python, convert the object with a package of your own R installation:
+`zellkonverter::writeH5AD(sce, "cells.h5ad")`, or
+`anndataR::write_h5ad(sce, "cells.h5ad")` with R 4.5 or later. Scanpy reads the
+result. The image has neither.
+
+### Spectre
+
+```r
+library(Spectre)
+d     <- "results/spectre/panel_1"
+cells <- do.merge.files(read.files(file.path(d, "data"), file.type = ".csv"))
+info  <- read.csv(file.path(d, "sample_table.csv"))
+```
+
+`read.files()` adds `FileName`, which `sample_table.csv` also holds. The values
+are compensated and transformed already: use the `_asinh` (or `_logicle`)
+columns and do not run `do.asinh()` on them again.
+
+Sources: Crowell and others (2020, *F1000Research* 9:1263) and Nowicka and
+others (2017, *F1000Research* 6:748) for CATALYST and its workflow; Amezquita
+and others (2020, *Nat Methods* 17:137) for SingleCellExperiment; Ashhurst and
+others (2022, *Cytometry A* 101:237) for Spectre; Virshup and others (2023, *Nat
+Biotechnol* 41:604) for the Python formats.
 
 ## Using cyRAVEN with cyCONDOR
 
