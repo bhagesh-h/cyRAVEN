@@ -9,7 +9,8 @@ derive_scatter_gate(
   sc,
   fsc_hi_q = 0.999,
   ssc_q = c(0.005, 0.995),
-  autofix = FALSE
+  autofix = FALSE,
+  cd45 = NULL
 )
 }
 \arguments{
@@ -25,6 +26,11 @@ derive_scatter_gate(
 cutting at the 60th percentile. A file whose debris was removed before has
 no debris mode to cut off, and the percentile then discards three cells in
 five whatever they are. \code{--auto-fix-gates} sets it.}
+
+\item{cd45}{CD45 of every event, or NULL. Debris carries none: where fewer
+than one in eight events below the percentile reach the median of those
+above it (one in two would, were they the same cells), the events below are
+debris and the percentile stays. Without CD45 this cannot be checked.}
 }
 \description{
 WHAT: lower FSC bound = the lowest qualifying valley in log10 FSC-A; upper

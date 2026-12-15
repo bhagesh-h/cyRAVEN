@@ -64,6 +64,10 @@
   they are, which is wrong for files cleaned of debris before. On the three files
   above F1 over all events rose from 0.61 to 0.96-0.98 for T cells. Without the option
   nothing changes, and the log warns as before.
+- Where CD45 was measured, the cut stays if the events below it carry none, since
+  those are debris. Fewer than one in eight of them then reach the median CD45 of
+  the events above. It was one in twenty in a file with debris, and at least one
+  in five in 15 public files gated to CD45+ cells before.
 - `--list-channels` and `--check` name a channel without a marker name as the run
   does (`CD3.APC.H7.A`). They used to print the spelling of the file, which the
   run did not find.

@@ -172,3 +172,15 @@ test_that("a scatter gate without a debris minimum is skipped under auto-fix onl
   expect_equal(derive_scatter_gate(d, sc, autofix = TRUE), derive_scatter_gate(d, sc))
   expect_equal(derive_scatter_gate(d, sc)$fsc_source, "valley")
 })
+
+test_that("the percentile stays where the events below it have no CD45", {
+  withr::local_seed(5)
+  f <- stats::rnorm(5000, 5, 0.3); ex <- cbind(F = 10^f, S = 10^stats::rnorm(5000, 4.5, 0.15))
+  sc <- list(`FSC-A` = 1L, `SSC-A` = 2L); gate <- function(cd45) suppressWarnings(
+    derive_scatter_gate(ex, sc, autofix = TRUE, cd45 = cd45))$fsc_source
+  small <- f < stats::quantile(f, 0.6)
+  expect_equal(gate(stats::rnorm(5000, ifelse(small, 0, 5))), "quantile_fallback")
+  expect_equal(gate(stats::rnorm(5000, 5)), "skipped_autofix")
+  # small cells a little dimmer than large ones are still cells
+  expect_equal(gate(stats::rnorm(5000, ifelse(small, 4.5, 5))), "skipped_autofix")
+})

@@ -31,9 +31,13 @@
 #'   cutting at the 60th percentile. A file whose debris was removed before has
 #'   no debris mode to cut off, and the percentile then discards three cells in
 #'   five whatever they are. `--auto-fix-gates` sets it.
+#' @param cd45 CD45 of every event, or NULL. Debris carries none: where fewer
+#'   than one in eight events below the percentile reach the median of those
+#'   above it (one in two would, were they the same cells), the events below are
+#'   debris and the percentile stays. Without CD45 this cannot be checked.
 #' @keywords internal
 derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
-                               ssc_q = c(0.005, 0.995), autofix = FALSE) {
+                               ssc_q = c(0.005, 0.995), autofix = FALSE, cd45 = NULL) {
   if (!all(c("FSC-A", "SSC-A") %in% names(sc)))
     stop("FSC-A and SSC-A are required for the scatter gate but were not found")
   lf <- log10(pmax(ex[, sc[["FSC-A"]]], 1))
@@ -47,7 +51,9 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   if (!is.finite(v)) {
     v <- as.numeric(quantile(lf, 0.60, na.rm = TRUE))
     src <- "quantile_fallback"
-    if (isTRUE(autofix)) {
+    debris <- !is.null(cd45) &&
+      isTRUE(mean(cd45[lf <= v] > stats::median(cd45[lf > v], na.rm = TRUE), na.rm = TRUE) < 0.125)
+    if (isTRUE(autofix) && !debris) {
       src <- "skipped_autofix"; not_applied <- v
       v <- as.numeric(quantile(lf, 1 - fsc_hi_q, na.rm = TRUE))
     } else warning("no FSC-A density valley found; using the 60th percentile (",
