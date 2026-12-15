@@ -94,7 +94,8 @@ run_cyraven_impl <- function(opt) {
   if (isTRUE(opt$list_channels)) {
     .sp <- function(v) if (!is.null(v) && nzchar(v)) trimws(strsplit(v, ",")[[1]]) else NULL
     list_channels(fcs, ignore = .sp(opt[["ignore_channels", exact = TRUE]]),
-                  optional = .sp(opt[["panel_optional_markers", exact = TRUE]]))
+                  optional = .sp(opt[["panel_optional_markers", exact = TRUE]]),
+                  platform = opt$platform, keep = .sp(opt$viability_marker))
     return(invisible(NULL))
   }
 
@@ -167,12 +168,25 @@ run_cyraven_impl <- function(opt) {
   for (.ch in list(list("subsample", c("uniform", "rare")),
                    list("p_adjust_display", c("raw", "BH")),
                    list("transform", c("arcsinh", "logicle", "none")),
+                   list("platform", c("fluorescence", "mass")),
                    list("overlap_label", c("ambiguous", "conditions")),
                    list("filtered_values", c("stored", "compensated")))) {
     .v <- opt[[.ch[[1]], exact = TRUE]]
     if (!is.null(.v) && !.v %in% .ch[[2]])
       stop("--", gsub("_", "-", .ch[[1]]), " must be one of ",
            paste(.ch[[2]], collapse = ", "), "; got '", .v, "'", call. = FALSE)
+  }
+  if (is_mass_run(opt)) {
+    check_mass_options(opt)
+    # One published scale for the technique, so nothing is estimated here.
+    if (is.null(opt[["cofactor", exact = TRUE]])) opt[["cofactor"]] <- MASS_COFACTOR
+    .cs_opt <- options(count_scale_option(opt[["cofactor", exact = TRUE]]))
+    on.exit(options(.cs_opt), add = TRUE)
+    # Both reports describe photon noise and emission overlap.
+    opt$no_spreading <- TRUE
+    log_msg("platform: mass cytometry. arcsinh cofactor ", opt[["cofactor", exact = TRUE]],
+            "; cells and singlets from the DNA intercalator, event length and ",
+            "Gaussian parameters; spreading and compensation checks off")
   }
   parse_filter_steps(opt[["export_filtered_fcs", exact = TRUE]])
   if (isTRUE(opt$drop_unstable_events) && isTRUE(opt$no_acquisition_qc) &&
@@ -346,9 +360,13 @@ run_cyraven_impl <- function(opt) {
   .read_one <- function(f) {
     rd <- read_fcs_resolved(f, sample_id = .sid_for(f),
                             max_events = opt$max_events_per_file %||% 0L,
-                            ignore_channels = ignore_ch, keep_af = .named_markers,
-                            margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove")
-    rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = .ext_spill)
+                            ignore_channels = ignore_ch,
+                            # a viability metal often has no label to find it by
+                            keep_af = c(.named_markers, if (is_mass_run(opt)) opt$viability_marker),
+                            margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove",
+                            platform = opt$platform %||% "fluorescence")
+    rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = .ext_spill,
+                                 platform = rd$platform)
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
     rd$spillover <- attr(rd$exprs, "spillover")
     attr(rd$exprs, "compensation") <- attr(rd$exprs, "spillover") <- NULL
@@ -586,7 +604,7 @@ run_cyraven_impl <- function(opt) {
   # Beads or cells: a control that is a bead tube sets cuts at bead background.
   .bead_controls <- character(0)
   .core <- NULL
-  if (!.check_only) {
+  if (!.check_only && !is_mass_run(opt)) {
     .core <- tryCatch(scatter_core_table(reads, controls = declared_controls(smap)),
                       error = function(e) NULL)
     if (!is.null(.core)) {
@@ -1052,12 +1070,35 @@ run_cyraven_impl <- function(opt) {
                        fsc_log10 = g$scatter_gate$fsc_log10,
                        ssc_log10 = g$scatter_gate$ssc_log10,
                        cd45 = g$cd45_x,
+                       axis_labels = g$scatter_gate$axis_labels,
                        gate = g$scatter_gate[c("fsc_lo","fsc_hi","ssc_lo","ssc_hi")],
                        cd45_threshold = g$cd45_threshold,
                        marker_densities = dens)
   }
   fig_recon_diagnostics(recon, file.path(opt$outdir, "recon_diagnostics.png"),
                         scale_label = .scale_lab)
+
+  # ---- what the mass cytometry cleanup did -----------------------------------
+  if (is_mass_run(opt)) {
+    .me <- mass_event_tables(reads, gates)
+    write.csv(.me$samples, file.path(opt$outdir, "mass_events.csv"), row.names = FALSE)
+    if (!is.null(.me$cuts))
+      write.csv(.me$cuts, file.path(opt$outdir, "mass_cuts.csv"), row.names = FALSE)
+    log_msg("wrote mass_events.csv and mass_cuts.csv (median of samples: ",
+            stats::median(.me$samples$pct_bead), "% bead events, ",
+            stats::median(.me$samples$pct_cells), "% cells, ",
+            stats::median(.me$samples$pct_singlets_of_cells), "% of them singlets)")
+    .nn <- .me$samples$sample_id[!startsWith(.me$samples$normalised, "yes")]
+    if (length(.nn))
+      log_msg("  WARNING ", length(.nn), " file(s) do not say they were bead-normalised: ",
+              paste(utils::head(.nn, 5), collapse = ", "),
+              ". Intensities are not comparable between files that were not")
+    .bd <- .me$samples[which(.me$samples$bead_drift > 1.3), , drop = FALSE]
+    if (nrow(.bd))
+      log_msg("  WARNING the beads' signal changed by more than 1.3-fold within ", nrow(.bd),
+              " acquisition(s) (bead_drift): ", paste(.bd$sample_id, collapse = ", "),
+              ". Normalise these files again")
+  }
 
   # ---- populations ----------------------------------------------------------
   log_step("STEP 4 - scoring populations")
@@ -3417,13 +3458,16 @@ run_cyraven_impl <- function(opt) {
       .ok <- write_declared_gating_ml(s, gates[[s]], pops[[s]], spec,
         file.path(.dg, paste0(gsub("[^A-Za-z0-9_.-]", "_", s), ".gatingml.xml")),
         transform = .tr, scatter_map = .sm,
+        technical_map = if (length(.rs$technical))
+          stats::setNames(read_pnn(.rs)[unname(.rs$technical)], names(.rs$technical)),
         channel_map = gating_ml_markers(list(.rs)),
         compensation_ref = gating_ml_compensation(list(.rs)),
         spillover = gating_ml_spillover(list(.rs), .ext_spill))
       if (!is.null(.ok)) .n_dg <- .n_dg + 1L
     })
     log_msg("wrote declared_gates/ (", .n_dg, " of ", length(pops), " sample(s), ",
-            "Gating-ML 2.0: scatter, singlet, live and CD45 gates, then each declared ",
+            "Gating-ML 2.0: ", if (is_mass_run(opt)) "cell" else "scatter",
+            ", singlet, live and CD45 gates, then each declared ",
             "population with that sample's cuts)")
   }
 

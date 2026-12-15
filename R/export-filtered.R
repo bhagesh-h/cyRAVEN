@@ -83,11 +83,13 @@ filtered_event_sets <- function(rd, gate, scored = NULL, acquisition = FALSE) {
 #' @param cap whether the run capped saturated events instead of removing them;
 #'   a compensated export then starts from the capped values, as the run did
 #' @param used channels the cap applies to, in `alter.names` spelling
+#' @param platform `"fluorescence"` or `"mass"`, as the file was read.
 #' @return list(ff, linearised, compensation): the frame, the number of channels
 #'   converted and the compensation status of its values
 #' @keywords internal
 filtered_source_frame <- function(path, values = "stored", external = NULL,
-                                  cap = FALSE, used = NULL) {
+                                  cap = FALSE, used = NULL,
+                                  platform = "fluorescence") {
   ff <- flowCore::read.FCS(path, transformation = FALSE, truncate_max_range = FALSE)
   kw <- flowCore::keyword(ff)
   ex <- flowCore::exprs(ff)
@@ -104,7 +106,7 @@ filtered_source_frame <- function(path, values = "stored", external = NULL,
     ckw <- kw
     for (k in intersect(SPILL_KEYWORDS, names(ckw)))
       if (is.matrix(ckw[[k]])) colnames(ckw[[k]]) <- make.names(colnames(ckw[[k]]))
-    ex <- suppressMessages(maybe_compensate(ex, ckw, external = external))
+    ex <- suppressMessages(maybe_compensate(ex, ckw, external = external, platform = platform))
     comp <- attr(ex, "compensation")
     attr(ex, "compensation") <- attr(ex, "spillover") <- NULL
   }
@@ -208,7 +210,8 @@ export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
     path <- paths[[s]]
     src <- if (!is.na(path) && file.exists(path))
       filtered_source_frame(path, values, external, cap,
-                            unique(c(unname(rd$marker_cols), unname(unlist(rd$scatter_cols)))))
+                            unique(c(unname(rd$marker_cols), unname(unlist(rd$scatter_cols)))),
+                            platform = rd$platform %||% "fluorescence")
     if (is.null(src))
       log_msg("  WARNING ", s, ": original file not found, its filtered files are not written")
 

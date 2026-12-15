@@ -170,6 +170,7 @@ pair_projection <- function(x, y, scope = rep(TRUE, length(x)), sign = c(1, 1),
   depth <- vapply(angles, function(a) {
     th <- a * pi / 180
     v <- suppressWarnings(density_valley(cos(th) * zx[scope] + sin(th) * zy[scope],
+                                         spike = -Inf,
                                          details = TRUE, ...))
     if (is.finite(v$cut)) v$rel_depth else NA_real_
   }, numeric(1))

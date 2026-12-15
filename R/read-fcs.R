@@ -68,14 +68,21 @@ ignore_channel_match <- function(sym, patterns) {
 #'   or scatter channel ([margin_events()]); `"cap"` keeps every event and sets
 #'   each value above the declared range to it instead, which is what earlier
 #'   versions did.
+#' @param platform `"fluorescence"`, or `"mass"` for mass cytometry: markers are
+#'   then the isotope channels with a target ([resolve_mass_channels()]), no
+#'   event counts as saturated, and `technical` names the DNA, bead, event-length
+#'   and Gaussian-parameter columns.
 #' @return list(exprs, marker_cols, scatter_cols, af_cols, channel_names, descs,
 #'   keywords, channel_range, margin, n_events, n_events_file, subsampled,
 #'   file, sample_id)
 #' @export
 read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
                               ignore_channels = NULL, keep_af = character(0),
-                              margins = c("remove", "cap")) {
+                              margins = c("remove", "cap"),
+                              platform = c("fluorescence", "mass")) {
   margins <- match.arg(margins)
+  platform <- match.arg(platform)
+  mass <- identical(platform, "mass")
   # Bound the events read per file when asked.
   #
   # WHY EVENLY SPACED rather than the first N: acquisition order is time order,
@@ -118,7 +125,12 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   kw   <- flowCore::keyword(ff)
   feat_kw <- vapply(seq_along(nm), function(i)
     as.character(kw[[paste0("$P", i, "FEATURE")]] %||% NA_character_)[1], "")
-  rc <- resolve_channels(nm, desc, features = feat_kw)
+  if (!mass) stop_if_mass_cytometry(nm, desc, kw, basename(path))
+  rc <- if (mass) resolve_mass_channels(nm, desc, keep = keep_af) else
+    resolve_channels(nm, desc, features = feat_kw)
+  if (mass && !length(rc$markers))
+    stop(basename(path), ": no channel names a marker. --list-channels --platform mass ",
+         "shows what each one was read as", call. = FALSE)
   marker_cols <- rc$markers; sc_cols <- rc$scatter
   # Pulse height and pulse area are not the same measurement: height
   # understates a bright wide event, so a cut on one is not interchangeable
@@ -130,7 +142,6 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
             if (length(rc$height_markers) > 8L) ", ..." else "",
             ". Their cuts are not comparable with an area acquisition of the ",
             "same panel")
-  stop_if_mass_cytometry(nm, desc, kw, basename(path))
 
   # WHY DROPPING A CHANNEL HERE MATTERS MORE THAN IT LOOKS. The panel
   # fingerprint is the sorted set of marker names, so a channel present in some
@@ -159,9 +170,16 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
 
   lin <- linearise_channels(flowCore::exprs(ff), kw, label = basename(path))
   ex <- lin$exprs
+  # Ion counts run to hundreds or thousands; nothing above 20 in any channel
+  # is the arcsinh of them, and a second arcsinh would flatten every marker.
+  if (mass && max(ex[, unname(marker_cols)], na.rm = TRUE) < 20)
+    stop(basename(path), ": no marker value reaches 20, so these look like arcsinh-",
+         "transformed values and not ion counts. Export the counts", call. = FALSE)
   # Judged on the channels the analysis reads, and nowhere else: an event
   # saturating a width or autofluorescence channel nobody uses is a cell.
-  used <- unique(c(unname(marker_cols), unname(sc_cols)))
+  # $PnR of a mass cytometry file is the largest count written, not a limit of
+  # the detector, so no event there is saturated.
+  used <- if (mass) integer(0) else unique(c(unname(marker_cols), unname(sc_cols)))
   mg <- margin_events(ex, lin$scale, used, label = basename(path))
   if (identical(margins, "remove")) {
     if (mg$n) {
@@ -176,6 +194,9 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   # --max-events-per-file and by the saturated events removed.
   n_file <- suppressWarnings(as.integer(kw$`$TOT`))
   list(exprs = ex, marker_cols = marker_cols, scatter_cols = sc_cols, af_cols = af_cols,
+       platform = platform, technical = if (mass) rc$technical,
+       # from the header: read.FCS() replaces the file name the instrument wrote
+       normalised = if (mass) mass_normalised(flowCore::read.FCSheader(path)[[1]]),
        channel_names = nm, descs = desc, keywords = kw,
        # The top of each channel's range in the units `exprs` now holds: the
        # declared $PnR for a linear channel, f2 * 10^f1 for a linearised log
@@ -300,15 +321,12 @@ resolve_channels <- function(nm, desc, features = NULL) {
        height_only = length(marker_cols) > 0L && length(hm) == length(marker_cols))
 }
 
-#' Stop on mass cytometry data, which this package does not process
+#' Stop when mass cytometry files are read as fluorescence
 #'
-#' A CyTOF file has no scatter, carries ion counts rather than fluorescence, and
-#' needs bead normalisation, a DNA-intercalator singlet gate and an arcsinh
-#' cofactor of 5 before analysis (Finck et al. 2013; Nowicka et al. 2017). None
-#' of that is implemented here, and the fluorescence path would run on it far
-#' enough to produce numbers before failing at the scatter gate. Recognised by
-#' FCS 3.2 `$PnTYPE` "Mass", by `$CYT`, or by channel names written as a metal
-#' isotope with the `Di`/`Dd` suffix the acquisition software uses.
+#' A CyTOF file has no scatter and carries ion counts and calibration beads, so
+#' the fluorescence path would run on it far enough to produce numbers before
+#' failing at the scatter gate. See [is_mass_cytometry()] for how it is
+#' recognised.
 #'
 #' @param nm,desc `$PnN` and `$PnS` values.
 #' @param kw keyword list.
@@ -316,22 +334,14 @@ resolve_channels <- function(nm, desc, features = NULL) {
 #' @return `invisible(FALSE)`, or an error.
 #' @keywords internal
 stop_if_mass_cytometry <- function(nm, desc, kw, label = "") {
-  types <- vapply(seq_along(nm), function(i)
-    as.character(kw[[paste0("$P", i, "TYPE")]] %||% "")[1], "")
+  m <- is_mass_cytometry(nm, kw)
+  if (!m) return(invisible(FALSE))
   cyt <- as.character(kw[["$CYT"]] %||% "")[1]
-  # "Yb176Di", and "(Yb176)Dd", which alter.names turns into ".Yb176.Dd"
-  iso <- grepl("[A-Z][a-z]?[0-9]{2,3}[^A-Za-z0-9]?(Di|Dd)$", nm)
-  if (any(tolower(types) == "mass") ||
-      grepl("cytof|helios|hyperion|fluidigm|standard biotools", cyt, ignore.case = TRUE) ||
-      sum(iso) >= 3L)
-    stop(label, ": this looks like MASS CYTOMETRY data (",
-         if (nzchar(cyt)) paste0("$CYT '", cyt, "', ") else "",
-         sum(iso), " isotope channel(s)). cyRAVEN analyses fluorescence ",
-         "cytometry only: mass cytometry has no scatter and needs bead ",
-         "normalisation, a DNA-based singlet gate and an arcsinh cofactor of 5, ",
-         "none of which this package applies. See vignette('limitations').",
-         call. = FALSE)
-  invisible(FALSE)
+  stop(label, ": this looks like MASS CYTOMETRY data (",
+       if (nzchar(cyt)) paste0("$CYT '", cyt, "', ") else "",
+       attr(m, "isotopes"), " isotope channel(s)). Pass --platform mass to analyse it ",
+       "as such; the files must be bead-normalised first. See ",
+       "vignette('advanced').", call. = FALSE)
 }
 
 #' Put every channel on a linear scale and find the top of its range

@@ -146,8 +146,7 @@ bisect_cofactor <- function(x, target_iqr = 0.5, lo = 1, hi = 5000) {
 #' @keywords internal
 cofactor_rows <- function(rd) {
   r <- tryCatch(suppressWarnings(suppressMessages({
-    sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols)
-    derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask)$mask
+    cell_and_singlet_gates(rd)$singlet$mask
   })), error = function(e) NULL)
   if (is.null(r) || sum(r) < 500L) NULL else r
 }
@@ -301,13 +300,17 @@ declared_unmixed <- function(keywords) {
 #' @param ff_exprs The ff exprs.
 #' @param keywords FCS keyword list.
 #' @param external A spillover matrix from [read_spillover_file()], or NULL.
+#' @param platform `"fluorescence"` or `"mass"`.
 #' @return `ff_exprs`, compensated where a matrix applied, with attribute
 #'   `compensation` stating what was done and, where a usable matrix was found,
 #'   attribute `spillover` holding it for the detectors present.
 #' @export
-maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
+maybe_compensate <- function(ff_exprs, keywords, external = NULL,
+                             platform = "fluorescence") {
   done <- function(x, status, matrix = NULL)
     structure(x, compensation = status, spillover = matrix)
+  if (identical(platform, "mass"))
+    return(done(ff_exprs, "not applied: mass cytometry, counts used as measured"))
   key <- intersect(SPILL_KEYWORDS, names(keywords))
   if (!is.null(external)) {
     sp <- external

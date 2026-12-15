@@ -73,7 +73,8 @@ data/
 
 **FCS files.** Export FCS 3.0 or 3.1 with uncompensated channel values. The
 spillover matrix stays in the file (`$SPILLOVER`) and cyRAVEN applies it.
-Spectral data: export the unmixed values. Name each marker in the stain
+Spectral data: export the unmixed values. Mass cytometry: use bead-normalised
+files and add `--platform mass`. Name each marker in the stain
 description (`$PnS`), for example `CD3`. Files whose path contains
 `compensation`, `single stain` or `comp control` are skipped
 (`--exclude ''` keeps them).

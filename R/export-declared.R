@@ -11,6 +11,8 @@
 #   scatter gate        RectangleGate on FSC-A and SSC-A, linear units: the
 #                       gate is log10(x) between two bounds, so x between their
 #                       powers of ten.
+#   mass cytometry      both gates as RectangleGates on the ion counts of DNA,
+#                       140Ce, event length and the Gaussian parameters
 #   singlet gate        RectangleGate on the ratio FSC-H / FSC-A, a new
 #                       dimension through Gating-ML's fratio (A = 1, B = C = 0).
 #   live, CD45          one-dimension RectangleGates on the analysis scale.
@@ -74,6 +76,8 @@
 #' @param spec the resolved specification ([resolve_population_parents()]).
 #' @param path destination `.xml`.
 #' @param transform the transform the run used.
+#' @param technical_map for mass cytometry, named character vector: the measure
+#'   (`dna`, `bead`, `event_length`, ...) to the file's `$PnN`.
 #' @param scatter_map named character vector, scatter channel (`FSC-A`,
 #'   `FSC-H`, `SSC-A`) to the file's `$PnN`.
 #' @param cd45_name the CD45 marker the run gated on.
@@ -84,7 +88,7 @@ write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform
                                      scatter_map = NULL, channel_map = NULL,
                                      cd45_name = "CD45",
                                      compensation_ref = c("FCS", "uncompensated", "supplied"),
-                                     spillover = NULL, M = 4.5) {
+                                     spillover = NULL, M = 4.5, technical_map = NULL) {
   compensation_ref <- match.arg(compensation_ref)
   ctx <- gating_ml_context(transform, channel_map, compensation_ref, spillover, M)
   identity_scale <- identical(transform$method, "none")
@@ -131,7 +135,20 @@ write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform
 
   # ---- the gates every population sits under ---------------------------------
   sg <- gate$scatter_gate; parent <- NULL
-  if (!is.null(sg) && all(is.finite(c(sg$fsc_lo, sg$fsc_hi, sg$ssc_lo, sg$ssc_hi)))) {
+  # Mass cytometry: every step is a cut on a channel's ion counts.
+  if (identical(sg$platform, "mass")) {
+    for (g in list(list("leukocytes", sg$limits), list("single_cells", gate$singlet$limits)))
+      if (!is.null(g[[2]])) {
+        body <- c(body, rect_gate(g[[1]], parent, lapply(seq_len(nrow(g[[2]])), function(i) {
+          l <- g[[2]][i, ]
+          c(paste0('    <gating:dimension gating:compensation-ref="uncompensated"',
+                   if (is.finite(l$lo)) paste0(' gating:min="', num(l$lo), '"') else "",
+                   if (is.finite(l$hi)) paste0(' gating:max="', num(l$hi), '"') else "", '>'),
+            fcs_dim(xml_escape(unname(technical_map[l$measure]))), '    </gating:dimension>')
+        })))
+        parent <- g[[1]]
+      }
+  } else if (!is.null(sg) && all(is.finite(c(sg$fsc_lo, sg$fsc_hi, sg$ssc_lo, sg$ssc_hi)))) {
     body <- c(body, rect_gate("leukocytes", NULL, list(
       rect_dim("FSC-A", sg$fsc_lo, sg$fsc_hi), rect_dim("SSC-A", sg$ssc_lo, sg$ssc_hi))))
     parent <- "leukocytes"

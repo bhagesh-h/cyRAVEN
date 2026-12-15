@@ -132,6 +132,10 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
     out$basis <- "debris-event reference, not resampled here"
     return(out)
   }
+  if (identical(source, "count_background")) {
+    out$basis <- "fixed background limit in ion counts, not resampled"
+    return(out)
+  }
   if (identical(source, "peer_median")) {
     out$basis <- "median of the other samples' density minima, not resampled here"
     return(out)

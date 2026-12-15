@@ -97,7 +97,8 @@ export_sample_cells <- function(rd, gate, pop, tr, markers, umap = NULL,
                                 external = NULL, cap = FALSE) {
   if (is.null(rd$path) || !file.exists(rd$path)) stop("original file not found")
   src <- filtered_source_frame(rd$path, "compensated", external, cap,
-                               unique(c(unname(rd$marker_cols), unname(unlist(rd$scatter_cols)))))
+                               unique(c(unname(rd$marker_cols), unname(unlist(rd$scatter_cols)))),
+                               platform = rd$platform %||% "fluorescence")
   if (!identical(src$compensation, rd$compensation))
     stop("the export would hold values the run did not use (", src$compensation,
          "; the run: ", rd$compensation, ")")

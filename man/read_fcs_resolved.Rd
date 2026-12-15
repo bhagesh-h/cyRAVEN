@@ -10,7 +10,8 @@ read_fcs_resolved(
   max_events = 0L,
   ignore_channels = NULL,
   keep_af = character(0),
-  margins = c("remove", "cap")
+  margins = c("remove", "cap"),
+  platform = c("fluorescence", "mass")
 )
 }
 \arguments{
@@ -31,6 +32,11 @@ markers; every other one is set aside, see \code{\link[=is_autofluorescence_chan
 or scatter channel (\code{\link[=margin_events]{margin_events()}}); \code{"cap"} keeps every event and sets
 each value above the declared range to it instead, which is what earlier
 versions did.}
+
+\item{platform}{\code{"fluorescence"}, or \code{"mass"} for mass cytometry: markers are
+then the isotope channels with a target (\code{\link[=resolve_mass_channels]{resolve_mass_channels()}}), no
+event counts as saturated, and \code{technical} names the DNA, bead, event-length
+and Gaussian-parameter columns.}
 }
 \value{
 list(exprs, marker_cols, scatter_cols, af_cols, channel_names, descs,

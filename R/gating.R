@@ -169,7 +169,7 @@ detect_viability_marker <- function(markers, explicit = NULL) {
     if (explicit %in% markers) return(explicit)
     warning("named viability marker '", explicit, "' not in panel; auto-detecting")
   }
-  pat <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|viability|propidium|^pi$|sytox|dracula"
+  pat <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|viability|propidium|^pi$|sytox|dracula|cis-?platin"
   hit <- markers[grepl(pat, markers, ignore.case = TRUE)]
   if (!length(hit)) return(NA_character_)
   hit[1]
@@ -215,9 +215,11 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                                  overrides = NULL, autofix = FALSE,
                                  adaptive = FALSE, dead_side = c("upper", "lower")) {
   dead_side <- match.arg(dead_side)
-  ex <- rd$exprs; sc <- rd$scatter_cols; mc <- rd$marker_cols
-  sg <- derive_scatter_gate(ex, sc)
-  sb <- derive_singlet_band(ex, sc, sg$mask, k = singlet_k)
+  mass <- identical(rd$platform, "mass")
+  if (mass) withr::local_options(count_scale_option(cofactor))
+  ex <- rd$exprs; mc <- rd$marker_cols
+  .cs <- cell_and_singlet_gates(rd, k = singlet_k)
+  sg <- .cs$scatter; sb <- .cs$singlet
 
   # Default to arcsinh with the supplied cofactor so every existing caller keeps
   # its behaviour unchanged; a caller that wants logicle passes the object built
@@ -332,7 +334,17 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # the boundary are rejected by the scatter gate too, carry CD45, and a few
     # hundred of them were enough to put the reference among the CD45+ cells.
     .neg_ref <- cd45_negative_reference(cd45_x, !(sg$fsc_log10 < sg$fsc_lo - 0.15))
+    # Ion counts have a true zero, so the background is known without debris to
+    # measure it on. With no density minimum every cell is on one side of it.
+    if (mass) .neg_ref <- count_scale()$background
     .split <- cd45_cut_splits_positive(cd45_x[live], c_thr, .neg_ref)
+    if (mass && !c_src %in% c("manual", "config") &&
+        (isTRUE(.split) || no_minimum(c_src))) {
+      log_msg("  CD45 cut set at the background limit, ", MASS_BACKGROUND, " ion counts (",
+              if (no_minimum(c_src)) "no density minimum" else
+                "the minimum would exclude CD45-dim cells", ")")
+      c_thr <- .neg_ref; c_src <- "count_background"; .split <- FALSE
+    }
     if (isTRUE(.split) && !c_src %in% c("manual", "config")) {
       log_msg("  CD45 valley at ", round(c_thr, 2), " would exclude CD45-dim cells; ",
               "using the debris events' 99.5th percentile, ", round(.neg_ref, 2), ", instead")
@@ -624,7 +636,7 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
            call. = FALSE)
     return(d)
   }
-  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable"
+  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable|viability|cis-?platin|^(pt|rh)[0-9]{3}$"
   if (!is.null(named) && nzchar(named) && !grepl(dead_dyes, named, ignore.case = TRUE))
     log_msg("  WARNING viability marker '", named, "' is not a known dead-cell dye; gated ",
             "with dead cells on the BRIGHT side. For a live-cell dye pass ",
@@ -768,6 +780,8 @@ unlabelled_cells_table <- function(pops, gates) {
   rows <- lapply(names(pops), function(s) {
     lab <- pops[[s]]$scored$labels; g <- gates[[s]]
     m <- g$masks$cd45_pos; ssc <- g$scatter_gate$ssc_log10
+    # mass cytometry has no side scatter; its second axis is the event length
+    if (identical(g$scatter_gate$platform, "mass")) ssc <- rep(NA_real_, length(m))
     if (is.null(lab) || is.null(m) || is.null(ssc) || length(lab) != length(m)) return(NULL)
     rest <- m & lab %in% catch_all_label(); named <- m & !is.na(lab) & !rest
     data.frame(sample_id = s, pct_unlabelled = 100 * sum(rest) / max(1L, sum(m)),
