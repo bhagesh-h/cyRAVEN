@@ -460,7 +460,7 @@ Each is the base command above plus these flags.
 | Rare populations in the UMAP | `--subsample rare` |
 | Gates for FlowJo or the instrument | `--export-gates --flowjo-export` |
 | The cells left after each step, as FCS files | `--export-filtered-fcs all`, or only some: `singlets,live,cd45` |
-| The gated cells in CATALYST or Spectre | `--export-catalyst`, `--export-spectre` |
+| The gated cells in CATALYST, Spectre or cyCONDOR | `--export-catalyst`, `--export-spectre`, `--export-cycondor` |
 | Labels from another tool | `--external-labels /data/labels.csv --export-gates` |
 | Count-model test beside the rank tests | `--edger` |
 | Less memory | `--max-events-per-file 300000 --cells-per-sample 6000 --max-cells 150000 --no-session` |
@@ -613,6 +613,7 @@ See [Adjust the gating](#adjust-the-gating).
 | `--filtered-values` | `stored` | values in those files: `stored` (as in the original, with its spillover matrix) or `compensated` (linear, the matrix removed) |
 | `--export-catalyst` | off | CD45+ cells for CATALYST, in `catalyst/<panel>/`: compensated FCS files, `panel.csv`, `md.csv`, and `cyraven_sce.rds` |
 | `--export-spectre` | off | CD45+ cells for Spectre, in `spectre/<panel>/`: one CSV per sample and `sample_table.csv` |
+| `--export-cycondor` | off | CD45+ cells as the object cyCONDOR works on, `cycondor/<panel>/cyraven_fcd.rds` |
 | `--flowjo-export` | off | UMAP-annotated FCS |
 | `--flowjo-outdir`, `--flowjo-no-concat`, `--flowjo-no-groups` | `<outdir>/flowjo`, off, off | its folder and files |
 

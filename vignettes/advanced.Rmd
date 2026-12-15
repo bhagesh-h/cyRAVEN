@@ -353,10 +353,11 @@ the same name, so a folder opens as a data set on its own.
 - Integer channels stored on a log scale are written linear, because FCS allows
   no log amplification for floating-point data.
 
-### CATALYST and Spectre (`--export-catalyst`, `--export-spectre`)
+### CATALYST, Spectre and cyCONDOR (`--export-catalyst`, `--export-spectre`, `--export-cycondor`)
 
-Both hold the CD45+ cells of every scored sample, without declared controls.
-See [Using cyRAVEN with CATALYST and Spectre](#using-cyraven-with-catalyst-and-spectre).
+All hold the CD45+ cells of every scored sample, without declared controls. See
+[Using cyRAVEN with CATALYST and Spectre](#using-cyraven-with-catalyst-and-spectre)
+and [Using cyRAVEN with cyCONDOR](#using-cyraven-with-cycondor).
 
 | File | Content |
 |---|---|
@@ -366,6 +367,7 @@ See [Using cyRAVEN with CATALYST and Spectre](#using-cyraven-with-catalyst-and-s
 | `catalyst/<panel>/cyraven_sce.rds` | a `SingleCellExperiment` with linear values, transformed values, labels and UMAP. Needs the Bioconductor package SingleCellExperiment, which the image has |
 | `spectre/<panel>/data/<sample>.csv` | per cell: `<channel>_<marker>` (compensated, linear), `<channel>_<marker>_asinh` or `_logicle`, sample variables, `Population` (one label per cell), a 0/1 column per population, `file_event`, `UMAP_X` and `UMAP_Y` where the cell was embedded |
 | `spectre/<panel>/sample_table.csv` | per file: sample, group, patient, batch, timepoint, cells |
+| `cycondor/<panel>/cyraven_fcd.rds` | the object cyCONDOR works on: transformed values of the markers every sample carries, sample variables, labels, and the UMAP. Reading it needs only base R |
 
 ### Counts
 
@@ -598,12 +600,58 @@ Biotechnol* 41:604) for the Python formats.
 |---|---|
 | Abundance of declared populations between groups, with gate checks | cyRAVEN |
 | A population nobody declared | cyRAVEN finds it (`--cluster`, `--explore`); cyCONDOR's ridge, violin and dot plots characterise it |
+| The gated cells in cyCONDOR | cyRAVEN `--export-cycondor` |
 | A cyCONDOR cluster as gates for the instrument | cyRAVEN `--external-labels --export-gates` |
 | Whether such a gate works on the next donor | cyRAVEN, leave-one-donor-out |
 | Differentiation trajectory | cyCONDOR (diffusion map, Slingshot) |
 | Label transfer to a new cohort | cyCONDOR classifiers |
 | Reading FlowJo `.wsp` gates | cyCONDOR |
 | Cluster count from the data | cyCONDOR (Phenograph) |
+
+### The gated cells in cyCONDOR
+
+`--export-cycondor` writes the object that `prep_fcd()` would return, with
+cyRAVEN's cells, values and labels:
+
+```r
+library(cyCONDOR)
+condor <- readRDS("results/cycondor/panel_1/cyraven_fcd.rds")
+check_IDs(condor)
+plot_marker_HM(condor, expr_slot = "orig",
+               cluster_slot = "cyRAVEN", cluster_var = "metaclusters")
+plot_frequency_boxplot(condor, cluster_slot = "cyRAVEN", cluster_var = "metaclusters",
+                       sample_var = "sample_id", group_var = "condition")
+
+# cyCONDOR's own steps, on the same cells
+condor <- runPCA(condor, data_slot = "orig")
+condor <- runUMAP(condor, input_type = "pca", data_slot = "orig")
+condor <- runPhenograph(condor, input_type = "pca", data_slot = "orig", k = 60)
+```
+
+- `expr$orig` holds the run's transformed values. Do not transform them again.
+- `anno$cell_anno` has `sample_id`, `condition`, `patient_id`, and `batch` and
+  `timepoint` when given. The reference group is the first level of
+  `condition`.
+- The run's UMAP is `condor$umap$cyRAVEN` when every cell was embedded.
+  cyCONDOR needs one row per cell in every table, so after a subsampled UMAP the
+  coordinates are in `cell_anno` instead. To plot them, keep the embedded cells:
+
+```r
+an     <- condor$anno$cell_anno
+shown  <- filter_fcd(condor, rownames(an)[is.finite(an$umap_1)])
+xy     <- as.matrix(shown$anno$cell_anno[, c("umap_1", "umap_2")])
+colnames(xy) <- c("UMAP1", "UMAP2")
+shown$umap <- list(cyRAVEN = xy)
+plot_dim_red(shown, expr_slot = "orig", reduction_method = "umap",
+             reduction_slot = "cyRAVEN", cluster_slot = "cyRAVEN", param = "metaclusters")
+```
+
+- cyCONDOR works on all cells in memory. `subset_fcd(condor, size = 100000)`
+  draws a smaller set.
+- `train_cytonorm()` and `run_cytonorm()` read the FCS files again and do not
+  work on this object. `harmonize_PCA()` works on the values in it.
+- A cell has one label here. Populations that overlap are counted separately in
+  `population_frequencies.csv`.
 
 ### A cyCONDOR clustering into cyRAVEN
 

@@ -24,6 +24,28 @@
   further channel, and 14 of its markers shifted with that one.
 - The manual describes unmixing with AutoSpectral before cyRAVEN.
 
+## Output for cyCONDOR
+
+- **`--export-cycondor`** writes the CD45+ cells of each panel as the object
+  cyCONDOR works on, `cycondor/<panel>/cyraven_fcd.rds`, with the run's
+  transformed values, sample variables, gated labels and UMAP. `as_fcd()` builds
+  it. No new package is needed.
+  - The labels are in the clustering slot `cyRAVEN`, column `metaclusters`.
+  - The UMAP has its own slot when every cell was embedded. Otherwise its
+    coordinates are columns of `cell_anno`, because cyCONDOR needs one row per
+    cell in every table.
+- Tested with cyCONDOR 0.3.0 on a conventional whole-blood cohort (86,119 cells)
+  and a spectral PBMC cohort (1,240,898 cells):
+  - `check_IDs()` found the same cells in every table. Every label equalled the
+    run's own per-cell files, for all cells of the first cohort and the 199,980
+    embedded cells of the second.
+  - Heatmap, bar, box, dot and confusion plots, `subset_fcd()`,
+    `filter_fcd()`, `runPCA()`, `harmonize_PCA()`, `runUMAP()`, `runFlowSOM()`,
+    `runPhenograph()`, `runDM()`, `train_transfer_model()` and
+    `prepInputDiffcyt()` ran on both. Some ran on a sample of 5,000 cells.
+  - `frequency_kruskal_test()` and a diffcyt abundance test ran on the first,
+    which has groups.
+
 ## A second opinion on supplied labels
 
 - **`--external-labels` also writes `label_disagreement.csv`**: per label, the
@@ -122,9 +144,9 @@
   bright for another one, against all other samples. Below, the three worst
   pairs: the marker's signal in cells negative, dim, middle and bright for the
   other marker, beside a typical sample. The bright cells are the ones the top
-  measures. When compensation is right the four stand above each other. A sample whose spillover matrix was flagged in
-  `compensation_status.csv` gets a figure as well. `fig_unmixing_sample()` draws
-  it.
+  measures. When compensation is right the four stand above each other. A
+  sample whose spillover matrix was flagged in `compensation_status.csv` gets a
+  figure as well. `fig_unmixing_sample()` draws it.
 - **Tested by changing the spillover matrix of one sample at a time** on a
   conventional whole-blood cohort, for each of 22 samples, with gates and cuts
   held. The limits above were set beforehand. The number of samples named:

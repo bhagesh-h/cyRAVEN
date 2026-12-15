@@ -1,5 +1,5 @@
 # =============================================================================
-# Gated cells for CATALYST, Spectre and other single-cell tools
+# Gated cells for CATALYST, Spectre, cyCONDOR and other single-cell tools
 #
 # WHY. Those tools start from cleaned, compensated cells and a table describing
 # samples and markers. cyRAVEN has all of it, in its own files.
@@ -13,6 +13,10 @@
 #   Spectre 1.3.0, read.files(): every .csv of one folder, and adds FileName and
 #     FileNo itself. The sample table therefore stands outside that folder, and
 #     the files are not gzipped: fread() needs a further package for that.
+#   cyCONDOR 0.3.1, prep_fcd(): a plain list of class "flow_cytometry_dataframe".
+#     Its slots are lists of tables with one row per cell, and check_IDs() wants
+#     the same row names in every table. All functions read expr$orig, which
+#     holds transformed values.
 #
 # WHICH CELLS. The CD45+ events of every scored sample, declared controls
 # excepted. Labels are cyRAVEN's one label per cell (`population_label`); a cell
@@ -185,22 +189,82 @@ as_sce <- function(linear, transformed, cells, markers, samples) {
   sce
 }
 
-#' Write the gated cells for CATALYST and Spectre
+#' Build the object cyCONDOR works on
+#'
+#' A list of class `flow_cytometry_dataframe`, laid out as `cyCONDOR::prep_fcd()`
+#' returns it, with every cell in the same row of every table:
+#' * `expr$orig`: the transformed values, markers in columns.
+#' * `anno$cell_anno`: `expfcs_filename`, the columns of `samples` and
+#'   `file_event`.
+#' * `clustering$cyRAVEN`: the gated label, in `metaclusters`. Pass
+#'   `cluster_slot = "cyRAVEN"` and `cluster_var = "metaclusters"`.
+#' * `umap$cyRAVEN`: the run's UMAP, when every cell has coordinates. cyCONDOR
+#'   needs one row per cell in every table, so with fewer the coordinates are
+#'   columns `umap_1` and `umap_2` of `cell_anno` instead.
+#'
+#' Nothing from cyCONDOR is needed to build it.
+#'
+#' @param transformed matrix of transformed values with markers in rows, named,
+#'   and cells in columns
+#' @param cells,samples see [as_sce()]. `samples` may carry `expfcs_filename`,
+#'   the name of the sample's FCS file; without it the sample's name is used
+#' @param transform name of the transform the values went through, kept in
+#'   `extras$prep_param`
+#' @return list of class `flow_cytometry_dataframe`
+#' @export
+as_fcd <- function(transformed, cells, samples, transform = NULL) {
+  if (is.null(rownames(transformed)) || ncol(transformed) != nrow(cells))
+    stop("as_fcd(): needs one column per cell and the markers as row names", call. = FALSE)
+  if (!all(cells$sample_id %in% samples$sample_id))
+    stop("as_fcd(): a cell's sample is missing from `samples`", call. = FALSE)
+  id <- paste(cells$sample_id, cells$file_event, sep = "_")
+  if (anyDuplicated(id)) stop("as_fcd(): an event is listed twice", call. = FALSE)
+  if (is.null(samples$expfcs_filename)) samples$expfcs_filename <- samples$sample_id
+  samples <- samples[c("expfcs_filename", setdiff(names(samples), "expfcs_filename"))]
+  samples[] <- lapply(samples, function(v) if (is.factor(v)) droplevels(v) else
+    factor(as.character(v), levels = unique(as.character(v))))
+  anno <- samples[match(cells$sample_id, as.character(samples$sample_id)), , drop = FALSE]
+  anno$file_event <- as.integer(cells$file_event)
+  rownames(anno) <- id
+  expr <- as.data.frame(t(transformed), optional = TRUE)
+  rownames(expr) <- id
+  fcd <- list(
+    expr = list(orig = expr),
+    anno = list(cell_anno = anno),
+    clustering = list(cyRAVEN = data.frame(
+      metaclusters = factor(cells$population, levels = sort(unique(cells$population))),
+      Description = "cyRAVEN gates", row.names = id, stringsAsFactors = FALSE)))
+  n_umap <- if (is.null(cells$umap_1)) 0L else sum(is.finite(cells$umap_1))
+  if (n_umap == nrow(cells)) {
+    fcd$umap <- list(cyRAVEN = matrix(c(cells$umap_1, cells$umap_2), ncol = 2,
+                                      dimnames = list(id, c("UMAP1", "UMAP2"))))
+  } else if (n_umap) {
+    fcd$anno$cell_anno$umap_1 <- cells$umap_1
+    fcd$anno$cell_anno$umap_2 <- cells$umap_2
+  }
+  fcd$extras <- list(prep_param = list(
+    prep_function = "cyRAVEN", transformation = transform,
+    version = as.character(utils::packageVersion("cyRAVEN"))))
+  structure(fcd, class = "flow_cytometry_dataframe")
+}
+
+#' Write the gated cells for CATALYST, Spectre and cyCONDOR
 #'
 #' One folder per panel. `catalyst/<panel>/` holds `fcs/<sample>.fcs`,
 #' `panel.csv`, `md.csv` and, when SingleCellExperiment is installed,
 #' `cyraven_sce.rds` (see [as_sce()]). `spectre/<panel>/` holds
-#' `data/<sample>.csv` and `sample_table.csv`.
+#' `data/<sample>.csv` and `sample_table.csv`. `cycondor/<panel>/` holds
+#' `cyraven_fcd.rds` (see [as_fcd()]).
 #'
-#' CATALYST's files hold only the markers every sample carries; Spectre's hold
-#' all, with empty values where a sample lacks one. A marker whose channel is
+#' CATALYST's files and the cyCONDOR object hold only the markers every sample
+#' carries; Spectre's hold all, with empty values where a sample lacks one. A marker whose channel is
 #' named differently between files gets one name, see [common_channel()].
 #'
 #' @param reads,gates,pops per-sample reads, gate objects and scoring results
 #' @param transforms transforms per panel
 #' @param panel_of named vector, sample to panel
 #' @param outdir the run's output directory
-#' @param catalyst,spectre which outputs to write
+#' @param catalyst,spectre,cycondor which outputs to write
 #' @param spec,blocks resolved population specification and functional blocks
 #' @param samples data.frame with one row per sample: `sample_id`, `condition`,
 #'   `patient_id`, and optionally `batch` and `timepoint`
@@ -213,10 +277,10 @@ as_sce <- function(linear, transformed, cells, markers, samples) {
 export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
                                catalyst = TRUE, spectre = FALSE, spec = NULL,
                                blocks = NULL, samples = NULL, umap = NULL,
-                               external = NULL, cap = FALSE) {
+                               external = NULL, cap = FALSE, cycondor = FALSE) {
   ids <- intersect(names(pops), names(gates))
   if (!is.null(samples)) ids <- intersect(samples$sample_id, ids)
-  if (!length(ids) || !(catalyst || spectre)) return(invisible(NULL))
+  if (!length(ids) || !(catalyst || spectre || cycondor)) return(invisible(NULL))
   if (is.null(samples))
     samples <- data.frame(sample_id = ids, condition = "all", patient_id = ids,
                           stringsAsFactors = FALSE)
@@ -234,19 +298,22 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
               " measured on different channels in different files. Exported under the ",
               "marker's name; the values are not comparable between those files")
     shared <- mk$n_files == length(sid)
-    if (catalyst && any(!shared))
+    if ((catalyst || cycondor) && any(!shared))
       log_msg("  NOTE ", p, ": ", paste(mk$antigen[!shared], collapse = ", "),
-              " not stained in every sample, left out of the CATALYST files")
+              " not stained in every sample, left out of ",
+              paste(c("the CATALYST files", "the cyCONDOR object")[c(catalyst, cycondor)],
+                    collapse = " and "))
     cdir <- file.path(outdir, "catalyst", safe(p)); sdir <- file.path(outdir, "spectre", safe(p))
+    odir <- file.path(outdir, "cycondor", safe(p))
     if (catalyst) dir.create(file.path(cdir, "fcs"), recursive = TRUE, showWarnings = FALSE)
     if (spectre) dir.create(file.path(sdir, "data"), recursive = TRUE, showWarnings = FALSE)
     all_masks <- unique(unlist(lapply(pops[sid], function(x) names(x$scored$masks))))
-    # The object's two matrices are filled in place: joining per-sample pieces
+    # The objects' matrices are filled in place: joining per-sample pieces
     # afterwards held several copies of every cell at once.
-    if (have_sce) {
-      n_max <- sum(vapply(gates[sid], function(g) sum(g$masks$cd45_pos), 0))
-      lin_all <- trans_all <- matrix(NA_real_, sum(shared), n_max)
-    }
+    n_max <- sum(vapply(gates[sid], function(g) sum(g$masks$cd45_pos), 0))
+    lin_all <- if (have_sce) matrix(NA_real_, sum(shared), n_max)
+    trans_all <- if (have_sce || cycondor)
+      matrix(NA_real_, sum(shared), n_max, dimnames = list(mk$antigen[shared], NULL))
     cells <- list(); wrote <- character(0); n_cells <- 0L
     for (s in sid) {
       # Whole files are read here, and after a large earlier step R waits long
@@ -276,11 +343,11 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
                CYRAVEN_COMPENSATION = reads[[s]]$compensation %||% "unknown",
                CYRAVEN_VERSION = as.character(utils::packageVersion("cyRAVEN"))))
         rm(ff)
-        if (have_sce) {
-          lin_all[, at] <- t(x$linear[, shared, drop = FALSE])
-          trans_all[, at] <- t(x$transformed[, shared, drop = FALSE])
-          cells[[s]] <- cbind(sample_id = s, x$cells, stringsAsFactors = FALSE)
-        }
+      }
+      if (have_sce) lin_all[, at] <- t(x$linear[, shared, drop = FALSE])
+      if (have_sce || cycondor) {
+        trans_all[, at] <- t(x$transformed[, shared, drop = FALSE])
+        cells[[s]] <- cbind(sample_id = s, x$cells, stringsAsFactors = FALSE)
       }
       if (spectre) {
         nm <- ifelse(mk$mixed, mk$antigen, paste(mk$fcs_colname, mk$antigen, sep = "_"))
@@ -308,19 +375,20 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
     }
     if (!length(wrote)) next
     md <- samples[samples$sample_id %in% wrote, , drop = FALSE]
+    # Samples that could not be exported left columns unused at the end.
+    if (n_cells < n_max) {
+      if (!is.null(lin_all)) lin_all <- lin_all[, seq_len(n_cells), drop = FALSE]
+      if (!is.null(trans_all)) trans_all <- trans_all[, seq_len(n_cells), drop = FALSE]
+    }
+    cells <- do.call(rbind, cells)
     if (catalyst) {
       utils::write.csv(mk[shared, c("fcs_colname", "antigen", "marker_class", "cofactor")],
                        file.path(cdir, "panel.csv"), row.names = FALSE)
       utils::write.csv(cbind(file_name = paste0(stem[md$sample_id], ".fcs"), md),
                        file.path(cdir, "md.csv"), row.names = FALSE)
       if (have_sce) {
-        # Samples that could not be exported left columns unused at the end.
-        if (n_cells < n_max) {
-          lin_all <- lin_all[, seq_len(n_cells), drop = FALSE]
-          trans_all <- trans_all[, seq_len(n_cells), drop = FALSE]
-        }
-        sce <- as_sce(lin_all, trans_all, do.call(rbind, cells), mk[shared, ], md)
-        rm(lin_all, trans_all)
+        sce <- as_sce(lin_all, trans_all, cells, mk[shared, ], md)
+        rm(lin_all)
         S4Vectors::metadata(sce)$cyraven <- list(
           version = as.character(utils::packageVersion("cyRAVEN")),
           transform = tr$method, panel = p)
@@ -329,6 +397,19 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
       }
       done[[length(done) + 1L]] <- data.frame(output = "catalyst", panel = p, folder = cdir,
         samples = length(wrote), cells = n_cells, markers = sum(shared), sce = have_sce)
+    }
+    if (cycondor) {
+      dir.create(odir, recursive = TRUE, showWarnings = FALSE)
+      f <- vapply(md$sample_id, function(s) basename(reads[[s]]$path), "")
+      md$expfcs_filename <- if (anyDuplicated(f)) md$sample_id else unname(f)
+      fcd <- as_fcd(trans_all, cells, md, tr$method)
+      fcd$extras$cyraven <- list(panel = p, markers = mk[shared, c("fcs_colname", "antigen",
+                                                                   "marker_class", "cofactor")])
+      saveRDS(fcd, file.path(odir, "cyraven_fcd.rds"))
+      rm(fcd)
+      md$expfcs_filename <- NULL
+      done[[length(done) + 1L]] <- data.frame(output = "cycondor", panel = p, folder = odir,
+        samples = length(wrote), cells = n_cells, markers = sum(shared), sce = NA)
     }
     if (spectre) {
       tb <- cbind(FileName = unname(stem[md$sample_id]), md)

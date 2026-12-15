@@ -2,7 +2,7 @@
 % Please edit documentation in R/export-singlecell.R
 \name{export_single_cell}
 \alias{export_single_cell}
-\title{Write the gated cells for CATALYST and Spectre}
+\title{Write the gated cells for CATALYST, Spectre and cyCONDOR}
 \usage{
 export_single_cell(
   reads,
@@ -18,7 +18,8 @@ export_single_cell(
   samples = NULL,
   umap = NULL,
   external = NULL,
-  cap = FALSE
+  cap = FALSE,
+  cycondor = FALSE
 )
 }
 \arguments{
@@ -30,7 +31,7 @@ export_single_cell(
 
 \item{outdir}{the run's output directory}
 
-\item{catalyst, spectre}{which outputs to write}
+\item{catalyst, spectre, cycondor}{which outputs to write}
 
 \item{spec, blocks}{resolved population specification and functional blocks}
 
@@ -50,10 +51,11 @@ markers, invisibly
 One folder per panel. \verb{catalyst/<panel>/} holds \verb{fcs/<sample>.fcs},
 \code{panel.csv}, \code{md.csv} and, when SingleCellExperiment is installed,
 \code{cyraven_sce.rds} (see \code{\link[=as_sce]{as_sce()}}). \verb{spectre/<panel>/} holds
-\verb{data/<sample>.csv} and \code{sample_table.csv}.
+\verb{data/<sample>.csv} and \code{sample_table.csv}. \verb{cycondor/<panel>/} holds
+\code{cyraven_fcd.rds} (see \code{\link[=as_fcd]{as_fcd()}}).
 }
 \details{
-CATALYST's files hold only the markers every sample carries; Spectre's hold
-all, with empty values where a sample lacks one. A marker whose channel is
+CATALYST's files and the cyCONDOR object hold only the markers every sample
+carries; Spectre's hold all, with empty values where a sample lacks one. A marker whose channel is
 named differently between files gets one name, see \code{\link[=common_channel]{common_channel()}}.
 }

@@ -142,3 +142,54 @@ test_that("no cofactor is stored under another transform", {
   expect_error(as_sce(t(1:3), t(1:2), data.frame(sample_id = "a"), mk, data.frame(sample_id = "a")),
                "do not describe the same data")
 })
+
+test_that("the cyCONDOR object has one row per cell in every table", {
+  d <- withr::local_tempdir(); s <- sc_state(d)
+  s$samples$condition <- factor(s$samples$condition, levels = c("b", "a"))
+  sc_run(s, d, catalyst = FALSE, cycondor = TRUE)
+  expect_false(dir.exists(file.path(d, "catalyst")))
+  x <- readRDS(file.path(d, "cycondor", "panel_1", "cyraven_fcd.rds"))
+  expect_s3_class(x, "flow_cytometry_dataframe")
+  expect_identical(names(x$expr$orig), c("CD45", "CD3"))   # CD16 is in one file only
+  an <- x$anno$cell_anno
+  expect_true(all(vapply(unlist(unclass(x)[c("expr", "anno", "clustering")], recursive = FALSE),
+                         function(t) identical(rownames(t), rownames(an)), logical(1))))
+  expect_identical(anyDuplicated(rownames(an)), 0L)
+  expect_identical(levels(an$condition), c("b", "a"))
+  expect_identical(levels(an$expfcs_filename), c("one.fcs", "two.fcs"))
+  for (i in 1:2) {
+    k <- s$gates[[i]]$masks$cd45_pos
+    at <- an$sample_id == names(s$gates)[i]
+    expect_identical(an$file_event[at], as.integer(s$reads[[i]]$file_event[k]))
+    expect_equal(x$expr$orig$CD3[at], unname(s$pops[[i]]$tmat[k, "CD3"]), tolerance = 1e-5)
+    expect_identical(as.character(x$clustering$cyRAVEN$metaclusters[at]),
+                     s$pops[[i]]$scored$labels[k])
+  }
+  # five cells were embedded: no umap table, coordinates beside the sample variables
+  expect_null(x[["umap"]])
+  expect_identical(sum(is.finite(an$umap_1)), 5L)
+})
+
+test_that("the cyCONDOR object carries the UMAP when every cell has coordinates", {
+  cells <- data.frame(sample_id = c("a", "a", "b"), population = c("x", "y", "x"),
+                      file_event = c(1, 4, 1), umap_1 = 1:3, umap_2 = 4:6)
+  v <- matrix(1:6 / 10, 2, dimnames = list(c("CD3", "HLA-DR"), NULL))
+  x <- as_fcd(v, cells, data.frame(sample_id = c("a", "b"), condition = "c"), "logicle")
+  expect_identical(colnames(x$umap$cyRAVEN), c("UMAP1", "UMAP2"))
+  expect_identical(rownames(x$umap$cyRAVEN), rownames(x$expr$orig))
+  expect_null(x$anno$cell_anno$umap_1)
+  expect_identical(names(x$expr$orig), c("CD3", "HLA-DR"))
+  expect_equal(x$expr$orig[["HLA-DR"]], c(0.2, 0.4, 0.6))
+  expect_identical(as.character(x$anno$cell_anno$expfcs_filename), c("a", "a", "b"))
+  expect_error(as_fcd(v, cells[c(1, 1, 3), ], data.frame(sample_id = c("a", "b"))), "twice")
+  expect_error(as_fcd(v, cells, data.frame(sample_id = "a")), "missing from `samples`")
+})
+
+test_that("all three outputs come from one pass", {
+  d <- withr::local_tempdir(); s <- sc_state(d)
+  r <- sc_run(s, d, spectre = TRUE, cycondor = TRUE)
+  expect_setequal(r$output, c("catalyst", "spectre", "cycondor"))
+  expect_identical(length(unique(r$cells)), 1L)
+  expect_false("expfcs_filename" %in%
+                 names(utils::read.csv(file.path(d, "spectre", "panel_1", "sample_table.csv"))))
+})
