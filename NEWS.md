@@ -33,6 +33,11 @@
   - For Zombie Aqua the prediction did not hold: that channel also fell as other
     dyes rose, which is a misfit and not spreading.
 
+## Documentation site
+
+- The pages use the full width, with links, licence, citation and authors on
+  the right. The logo has one size on every page, and no web fonts are loaded.
+
 ## Extracted autofluorescence as quality control
 
 - **Autofluorescence channels are set aside without `--ignore-channels`.**
