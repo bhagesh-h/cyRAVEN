@@ -1,5 +1,41 @@
 # cyRAVEN (development)
 
+## Samples with their own compensation or unmixing error
+
+- **`unmixing_qc.csv` and `unmixing_qc.png`** name the samples whose residual
+  spillover the other samples do not share, such as a file compensated with
+  another day's matrix. `residual_spillover_pairs.csv` judges each pair by its
+  median over samples and cannot show one.
+  - A marker pair is sample-specific when it carries a residual in this sample
+    and its slope lies more than 3.5 scaled MAD from the panel's median slope
+    for that pair (the modified z-score limit of Iglewicz and Hoaglin, 1993).
+  - A sample is named with at least three such pairs and more of them than 3.5
+    scaled MAD above the panel's median count. Five samples are needed.
+  - Over- and under-compensation are counted apart, because co-expression looks
+    like under-compensation.
+  - The sample is kept. This is a warning to look at its matrix or reference
+    controls.
+- **Tested by changing the spillover matrix of one sample at a time** on a
+  conventional whole-blood cohort, for each of 22 samples, with gates and cuts
+  held. The limits above were set beforehand. The number of samples named:
+
+  | Change to the matrix | too low | too high |
+  |---|---|---|
+  | every coefficient by 50% | 22 | 22 |
+  | every coefficient by 20% | 19 | 22 |
+  | every coefficient by 10% | 4 | 11 |
+  | the three largest by 0.10 | 15 | 16 |
+  | the three largest by 0.05 | 2 | 8 |
+  | the largest one by 0.10 | 2 | 2 |
+
+  - No other sample was newly named in any of these tests. Unchanged, one
+    sample was named, for possible under-compensation or co-expression.
+  - One wrong coefficient therefore rarely names a sample. The pair is marked
+    in `residual_spillover_samples.csv` (`sample_specific`).
+- **The residual spillover screen now covers every sample**, not eight.
+  Medians and verdicts in `residual_spillover_pairs.csv` can change.
+  Samples are screened in parallel (`--threads`).
+
 ## Compensation status of every file
 
 - **`compensation_status.csv`**, one row per file: whether a spillover matrix

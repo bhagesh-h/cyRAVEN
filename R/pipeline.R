@@ -348,6 +348,7 @@ run_cyraven_impl <- function(opt) {
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
     rd$spillover <- attr(rd$exprs, "spillover")
     attr(rd$exprs, "compensation") <- attr(rd$exprs, "spillover") <- NULL
+    rd$path <- f
     rd$lower_limit <- lower_limit_outliers(rd$exprs, unname(rd$marker_cols))
     rd
   }
@@ -2619,7 +2620,11 @@ run_cyraven_impl <- function(opt) {
   # only, under the same switch as the spreading report.
   if (!isTRUE(opt$no_spreading)) {
     .rs <- tryCatch(run_residual_spillover_report(pops, gates, transforms, fpr$assignment,
-                      max_samples = opt$spreading_max_samples %||% 8L,
+                      cores = {
+                        .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+                        if (is.na(.t) || .t < 1L)
+                          max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+                      },
                       exclude = c(declared_controls(smap),
                         names(verdicts)[vapply(verdicts, function(v)
                           !identical(v$qc_status %||% "pass", "pass"), logical(1))])),
@@ -2631,8 +2636,35 @@ run_cyraven_impl <- function(opt) {
     if (!is.null(.rs)) {
       write.csv(.rs$pairs, file.path(opt$outdir, "residual_spillover_pairs.csv"),
                 row.names = FALSE)
-      write.csv(.rs$per_sample, file.path(opt$outdir, "residual_spillover_samples.csv"),
-                row.names = FALSE)
+      # The same table read per sample: which sample carries residuals the
+      # others do not. Every sample is screened, not a subset, because a sample
+      # left out could not be named.
+      .uq <- tryCatch(sample_unmixing_verdict(.rs$per_sample,
+                        dates = stats::setNames(parse_fcs_date(acquisition_dates(reads)),
+                                                names(reads))),
+                      error = function(e) {
+                        log_msg("  WARNING per-sample unmixing check failed: ", conditionMessage(e))
+                        NULL
+                      })
+      write.csv(.uq$per_sample %||% .rs$per_sample,
+                file.path(opt$outdir, "residual_spillover_samples.csv"), row.names = FALSE)
+      if (!is.null(.uq)) {
+        write.csv(.uq$samples, file.path(opt$outdir, "unmixing_qc.csv"), row.names = FALSE)
+        .uq_bad <- .uq$samples[grepl("^check", .uq$samples$verdict), , drop = FALSE]
+        log_msg("wrote unmixing_qc.csv (", nrow(.uq$samples), " sample(s) screened, ",
+                nrow(.uq_bad), " to check)")
+        for (.i in seq_len(nrow(.uq_bad)))
+          log_msg("  WARNING ", .uq_bad$sample_id[.i], ": ", .uq_bad$verdict[.i], " (",
+                  .uq_bad$n_over_sample_specific[.i], " over, ",
+                  .uq_bad$n_under_sample_specific[.i], " under-compensated pair(s) the other ",
+                  "samples do not share: ", paste(Filter(nzchar,
+                    c(.uq_bad$worst_over[.i], .uq_bad$worst_under[.i])), collapse = "; "),
+                  "). Compare its matrix or reference controls with the other samples'; ",
+                  "the sample is kept")
+        tryCatch(fig_unmixing_qc(.uq, file.path(opt$outdir, "unmixing_qc.png")),
+                 error = function(e)
+                   log_msg("  WARNING unmixing_qc.png not drawn: ", conditionMessage(e)))
+      }
       .vt <- table(factor(.rs$pairs$verdict, levels = c("over-compensated",
         "lower background without a trend: cell type, not compensation",
         "possible under-compensation or co-expression", "not identifiable: co-expression",
