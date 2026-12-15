@@ -57,6 +57,43 @@
   - CD107a agreed badly (F1 at most 0.57 within the parent): the derived cut lies
     below the manual one.
 
+## Batch correction learned from anchor samples
+
+- **`anchor` and `anchor_set`** columns in the sample sheet mark one donor's
+  cells stained and measured again in every batch. Anchors are gated and embedded
+  and stay out of every statistic.
+- **`--batch-method anchor`** learns one map per batch and marker from the
+  anchors. No study sample enters the fit, so it also runs when batch and group
+  coincide. As before, only the embedding and the clustering use corrected values.
+  - `anchor_qc.csv` gives the distance between batches before and after. A
+    second donor set, kept out of the fit, tests the maps.
+  - `anchor_frequencies.csv` gives the technical error of each population.
+  - A batch without an anchor stops the correction for every batch.
+- Tested on public spectral data with four controls in each of 18 batches
+  (Zenodo 15388817, 25 markers). The distance is the mean Earth Mover's distance
+  between batches.
+  - In 12 batches the two controls of a kind look like tubes of the same cells
+    (distance below 0.2 within the batch). Maps learned on one tube brought the
+    other 71 to 77% closer, for every marker.
+  - In the other 6 batches the two controls differ. The maps still brought the
+    second control 34 to 42% closer, for 14 to 20 of the 25 markers.
+  - Maps from resting cells brought stimulated cells 10 to 25% closer and moved
+    5 to 13 markers further apart. Maps from stimulated cells did nothing useful
+    for resting cells. Anchors have to be treated like the samples.
+  - With batch and group fully overlapping, the mean error of a group difference
+    fell from 0.178 to 0.102 (arcsinh units, 6 batches, all 20 splits better)
+    with an anchor that differed from both groups.
+
+## Fixed: batch correction did not see the study group
+
+- With `--samples` or `--patient-table` the group column is part of the patient
+  data, and `--correct-batch` looked only at the sample map. Cramér's *V* was
+  reported as "not assessed" and a design with batch and group overlapping was
+  corrected instead of refused. The same happened when `--group-column` was left
+  at its default.
+- Only runs with `--correct-batch` are affected, and only their embedding and
+  clustering. If `batch_correction.csv` says "V = not assessed", run again.
+
 ## Scatter gate on files without debris
 
 - **`--auto-fix-gates`** now also skips a scatter gate that found no minimum in

@@ -52,7 +52,7 @@ samplesheet_columns <- function() {
     # pipeline.R divides cells_absolute by it to get cells_per_ml.
     acquisition = c("file", "well", "sample_id", "patient_id", "panel",
                     "timepoint", "is_control", "fmo_for", "control_group",
-                    "blood_volume_ml"),
+                    "blood_volume_ml", "anchor", "anchor_set"),
     # Recognised by name here so that the sheet needs no translation step. A
     # German header still works: it is resolved through default_column_map()
     # exactly as in a standalone patient table.
@@ -327,6 +327,7 @@ write_samplesheet_template <- function(fcs_files, path, sample_ids = NULL,
     patient_id = ids, panel = blank, timepoint = blank,
     is_control = "FALSE", fmo_for = blank, control_group = blank,
     blood_volume_ml = blank,
+    anchor = blank, anchor_set = blank,
     stringsAsFactors = FALSE)
 
   # Subject columns: a property of the donor, repeated on each of that donor's
@@ -347,7 +348,7 @@ write_samplesheet_template <- function(fcs_files, path, sample_ids = NULL,
   log_msg("  every reserved column is present and blank. Blank is ignored, so ",
           "delete what you do not have rather than filling it in")
   log_msg("  acquisition: sample_id, well, patient_id, panel, timepoint, ",
-          "is_control, fmo_for, control_group, blood_volume_ml")
+          "is_control, fmo_for, control_group, blood_volume_ml, anchor, anchor_set")
   log_msg("  subject: cohort, sex, age_years, date_of_birth, height_cm, ",
           "weight_kg, infection_focus, wbc_per_ul")
   log_msg("  count.<Population>: an externally measured count for that ",

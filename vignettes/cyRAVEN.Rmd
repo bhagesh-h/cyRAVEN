@@ -112,12 +112,14 @@ fmo_CD25.fcs,fmo_CD25,,TRUE,CD25,,2025-03-04,,,,
 | `sample_id` | Name used in every output. Default: from the file name |
 | `well` | Used as the name when `sample_id` is empty |
 | `patient_id` | Subject. Rows sharing it are repeat samples of one subject |
-| `panel` | Forces a panel; otherwise panels are found from the channels |
+| `panel` | Your own note, not used. Panels are found from the channels; `--panel-optional-markers` keeps files together that differ in a few markers |
 | `timepoint` | Visit or draw |
 | `is_control` | `TRUE` for unstained and FMO tubes, `FALSE` for samples. Write it on every row: a sheet without it declares no controls |
 | `fmo_for` | Markers an FMO tube lacks, comma-separated |
 | `control_group` | Limits a control to the samples with the same value (a batch or reagent lot) |
 | `blood_volume_ml` | Volume of this draw; with `--total-counts` adds `cells_per_ml` |
+| `anchor` | `TRUE` for a batch anchor: cells of one donor, stained and measured again in every batch. Gated and embedded, kept out of every statistic |
+| `anchor_set` | Names the donor set, for example `A` and `B`. The maps of `--batch-method anchor` are learned from `A` and tested on the others |
 | `cohort` | Usual group column; any column can be the group (`--group-column`) |
 | `sex`, `age_years`, `date_of_birth`, `height_cm`, `weight_kg`, `infection_focus` | Subject attributes |
 | `wbc_per_ul` | White cell count; adds `cells_per_ul` per population |
@@ -453,6 +455,7 @@ Each is the base command above plus these flags.
 | Adjust for covariates | `--covariates age,sex --reference-date 2025-01-01 --rank-ancova` |
 | Several acquisition days | `--batch-column acquisition_date` |
 | Correct the batch (embedding only) | `--batch-column acquisition_date --correct-batch` |
+| The same with one donor measured in every batch | `--batch-column acquisition_date --correct-batch --batch-method anchor` |
 | Every figure per visit | `--split-by-timepoint` |
 | Populations the config does not list | `--cluster --explain-clusters` |
 | Unsupervised analysis beside the declared one | `--cluster --explore` (output in `results/explore/`) |
@@ -644,7 +647,7 @@ See [Adjust the gating](#adjust-the-gating).
 |---|---|---|
 | `--batch-column` | `$DATE` where it varies | batch column |
 | `--correct-batch` | off | align markers across batches (embedding and clustering only) |
-| `--batch-method` | `quantile` | `quantile` or `cluster` |
+| `--batch-method` | `quantile` | `quantile`, `cluster`, or `anchor` (maps learned from the samples marked `anchor`; not refused when batch and group overlap) |
 | `--batch-cluster-k` | 10 | clusters for `cluster` |
 | `--batch-max-cramers-v` | Cohen's large | refuse correction above this batch-group association |
 | `--batch-pooled-goal` | off | align to all cells pooled |
