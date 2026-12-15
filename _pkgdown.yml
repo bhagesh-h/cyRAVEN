@@ -66,6 +66,7 @@ reference:
   - read_fcs_resolved
   - fingerprint_panels
   - maybe_compensate
+  - compensation_status
   - read_spillover_file
   - make_transform
   - derive_cofactor

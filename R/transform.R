@@ -290,10 +290,12 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
 #' @param keywords FCS keyword list.
 #' @param external A spillover matrix from [read_spillover_file()], or NULL.
 #' @return `ff_exprs`, compensated where a matrix applied, with attribute
-#'   `compensation` stating what was done.
+#'   `compensation` stating what was done and, where a usable matrix was found,
+#'   attribute `spillover` holding it for the detectors present.
 #' @export
 maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
-  done <- function(x, status) structure(x, compensation = status)
+  done <- function(x, status, matrix = NULL)
+    structure(x, compensation = status, spillover = matrix)
   key <- intersect(c("$SPILLOVER", "SPILL", "$SPILL", "spillover"), names(keywords))
   if (!is.null(external)) {
     sp <- external
@@ -369,9 +371,17 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
     log_msg("  spillover matrix is singular, skipping compensation")
     return(done(ff_exprs, paste0("not applied: ", src, " singular")))
   }
+  dimnames(m) <- list(cn, cn)
+  # A matrix with nothing off its diagonal compensates nothing. Acquisition
+  # software writes one when no compensation was set, so calling the file
+  # compensated would be wrong.
+  if (all(m[row(m) != col(m)] == 0)) {
+    log_msg("  ", src, " has no off-diagonal values: no compensation in effect")
+    return(done(ff_exprs, paste0("no effect: ", src, " has no off-diagonal values"), m))
+  }
   log_msg("  applying ", src, " (", length(cn), " channels)")
   ff_exprs[, cn] <- as.matrix(ff_exprs[, cn]) %*% inv
-  done(ff_exprs, paste0("compensated, ", src))
+  done(ff_exprs, paste0("compensated, ", src), m)
 }
 
 #' Read a spillover matrix from a CSV file

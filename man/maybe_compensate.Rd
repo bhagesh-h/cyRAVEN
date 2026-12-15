@@ -15,7 +15,8 @@ maybe_compensate(ff_exprs, keywords, external = NULL)
 }
 \value{
 \code{ff_exprs}, compensated where a matrix applied, with attribute
-\code{compensation} stating what was done.
+\code{compensation} stating what was done and, where a usable matrix was found,
+attribute \code{spillover} holding it for the detectors present.
 }
 \description{
 WHY: spectral instruments (e.g. Sony ID7000) write already-unmixed data and
