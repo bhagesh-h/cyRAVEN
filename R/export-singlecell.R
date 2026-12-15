@@ -130,7 +130,8 @@ export_sample_cells <- function(rd, gate, pop, tr, markers, umap = NULL,
 #' `experiment_info`, `cluster_codes` and the cofactors follow what
 #' `CATALYST::prepData()` and `CATALYST::cluster()` write, so CATALYST's plots
 #' and diffcyt accept the object. The gated labels are the clustering
-#' `"population"`: pass `k = "population"`.
+#' `"population"`: pass `k = "population"`. `colData` holds the same labels by
+#' name, in `population`.
 #'
 #' Needs the Bioconductor package SingleCellExperiment.
 #'
@@ -160,6 +161,8 @@ as_sce <- function(linear, transformed, cells, markers, samples) {
   pops <- sort(unique(cells$population))
   cd <- S4Vectors::DataFrame(lapply(samples, function(v) v[at]), row.names = NULL)
   cd$cluster_id <- factor(match(cells$population, pops), levels = seq_along(pops))
+  # cluster_codes, which names the codes, is lost on most conversions.
+  cd$population <- factor(cells$population, levels = pops)
   cd$file_event <- as.integer(cells$file_event)
   ei <- data.frame(samples, n_cells = as.integer(tabulate(at, length(ids))),
                    check.names = FALSE, row.names = NULL)
