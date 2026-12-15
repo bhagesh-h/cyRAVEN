@@ -331,6 +331,7 @@ reference:
   - export_filtered_fcs
   - export_single_cell
   - as_sce
+  - as_fcd
 
 - title: Appearance and session state
   contents:

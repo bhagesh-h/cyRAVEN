@@ -3381,8 +3381,9 @@ run_cyraven_impl <- function(opt) {
               "were not written; see the note column of the index")
   })
 
-  # ---- --export-catalyst, --export-spectre: gated cells for other tools ------
-  if ((isTRUE(opt$export_catalyst) || isTRUE(opt$export_spectre)) && length(pops))
+  # ---- --export-catalyst, -spectre, -cycondor: gated cells for other tools ---
+  if ((isTRUE(opt$export_catalyst) || isTRUE(opt$export_spectre) ||
+       isTRUE(opt$export_cycondor)) && length(pops))
     .ext_ok("single-cell export", {
       .ids <- setdiff(names(pops), declared_controls(smap))
       .sm_col <- function(k) if (!is.null(smap) && !is.null(k) &&
@@ -3403,6 +3404,7 @@ run_cyraven_impl <- function(opt) {
       .xc <- export_single_cell(
         reads, gates, pops, transforms, fpr$assignment, opt$outdir,
         catalyst = isTRUE(opt$export_catalyst), spectre = isTRUE(opt$export_spectre),
+        cycondor = isTRUE(opt$export_cycondor),
         spec = spec, blocks = blocks, samples = .smp,
         umap = lapply(all_cells, function(d)
           d[, intersect(c("sample_id", "file_event", "umap_1", "umap_2"), names(d))]),
@@ -3410,13 +3412,15 @@ run_cyraven_impl <- function(opt) {
       for (.i in seq_len(NROW(.xc)))
         log_msg("wrote ", .xc$output[.i], "/", basename(.xc$folder[.i]), "/ (",
                 .xc$samples[.i], " sample(s), ", format(.xc$cells[.i], big.mark = ","),
-                " CD45+ cells, ", .xc$markers[.i], " markers, compensated linear values",
+                " CD45+ cells, ", .xc$markers[.i], " markers, ",
+                switch(.xc$output[.i], catalyst = "compensated linear values",
+                       spectre = "linear and transformed values", "transformed values"),
                 if (isTRUE(.xc$sce[.i])) "; cyraven_sce.rds", ")")
       if (any(.xc$output == "catalyst" & !.xc$sce))
         log_msg("  NOTE cyraven_sce.rds not written: the Bioconductor package ",
                 "SingleCellExperiment is not installed. The FCS files, panel.csv and ",
                 "md.csv are complete without it")
-      if (!is.null(opt$calibration_beads))
+      if (!is.null(opt$calibration_beads) && any(.xc$output != "cycondor"))
         log_msg("  NOTE the linear values are the instrument's, not bead-calibrated")
     })
 
