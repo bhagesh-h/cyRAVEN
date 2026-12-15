@@ -198,6 +198,10 @@ export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
   writeLines("sample_id,file_event,removed_at", ef)
   index <- list()
   for (s in ids) {
+    # After a large earlier step R waits long before it collects, and the whole
+    # files read here would pile up, about 1 GB per sample.
+    src <- NULL
+    gc()
     rd <- reads[[s]]
     sets <- filtered_event_sets(rd, gates[[s]], pops[[s]]$scored, acquisition)
     n_read <- if (is.null(rd$file_event_read)) rd$n_events_read else length(rd$file_event_read)
