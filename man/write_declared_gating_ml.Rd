@@ -16,7 +16,8 @@ write_declared_gating_ml(
   cd45_name = "CD45",
   compensation_ref = c("FCS", "uncompensated", "supplied"),
   spillover = NULL,
-  M = 4.5
+  M = 4.5,
+  technical_map = NULL
 )
 }
 \arguments{
@@ -51,6 +52,9 @@ the files were compensated with, the files' \verb{$PnN} as its column names
 
 \item{M}{decades for the Gating-ML asinh parameters. Any positive value
 states the same transform; 4.5 matches the logicle default.}
+
+\item{technical_map}{for mass cytometry, named character vector: the measure
+(\code{dna}, \code{bead}, \code{event_length}, ...) to the file's \verb{$PnN}.}
 }
 \value{
 \code{path} invisibly, or NULL when the transform has no Gating-ML form.

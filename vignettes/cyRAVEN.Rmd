@@ -408,6 +408,7 @@ each cut was placed:
 | `otsu` | Otsu's split, `--adaptive-gates` | no |
 | `tailgate`, `tailgate_upper`, `tailgate_lower` | no minimum: 3.5 robust SD above the main peak (below it with `tail: lower`) | yes |
 | `quantile_fallback` | no minimum and no tail gate: a fixed percentile | yes |
+| `count_background` | 10 ion counts, the CD45 cut of `--platform mass` without a usable minimum | yes |
 | `control_q995`, `fmo_q995` | 99.5th percentile of the declared control | no |
 | `peer_median` | median of the other samples' cuts, `--peer-cuts` | yes |
 | `config` | `thresholds:` in the config | no |
@@ -515,6 +516,7 @@ a result.
 | `--pattern` | `[.]fcs$` | file name regex |
 | `--exclude` | compensation controls | path regex to drop; `''` keeps all |
 | `--max-events-per-file` | all | events read per file, sampled evenly |
+| `--platform` | `fluorescence` | `mass` for mass cytometry, see [Mass cytometry](advanced.html#mass-cytometry-cytof) |
 | `--outdir` | `results` | output folder |
 | `--samples` | none | sample sheet |
 | `--config` | built-in | config YAML |

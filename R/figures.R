@@ -1142,7 +1142,8 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
       stat_bin_hex(bins = 80, aes(fill = after_stat(count))) +
       scale_fill_viridis_c(option = colors$density_viridis, trans = "log10", guide = "none") +
       labs(title = lab, subtitle = sub,
-           x = expression(log[10]~"FSC-A"), y = expression(log[10]~"SSC-A")) +
+           x = r$axis_labels[1] %||% expression(log[10]~"FSC-A"),
+           y = r$axis_labels[2] %||% expression(log[10]~"SSC-A")) +
       theme_cyto(10, colors = colors)
     g <- r$gate
     if (!is.null(g))
@@ -1157,7 +1158,8 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
       p2 <- ggplot(d2, aes(cd45, ssc)) +
         stat_bin_hex(bins = 80, aes(fill = after_stat(count))) +
         scale_fill_viridis_c(option = colors$density_viridis, trans = "log10", guide = "none") +
-        labs(x = paste0("CD45 (", scale_label, ")"), y = expression(log[10]~"SSC-A")) +
+        labs(x = paste0("CD45 (", scale_label, ")"), 
+             y = r$axis_labels[2] %||% expression(log[10]~"SSC-A")) +
         theme_cyto(10, colors = colors)
       if (is.finite(r$cd45_threshold %||% NA))
         p2 <- p2 + geom_vline(xintercept = r$cd45_threshold, colour = colors$gate_highlight,
@@ -1238,8 +1240,12 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
                                byrow = TRUE) +
     patchwork::plot_annotation(
       title = "Initial QC diagnostics, inspect before trusting any downstream result",
-      subtitle = paste("Row 1: scatter occupancy with the derived leukocyte gate (outlined).",
-                       "Row 2: CD45 vs SSC-A with the derived cutoff (dashed).",
+      subtitle = paste(if (is.null(recon[[1]]$axis_labels))
+                         "Row 1: scatter occupancy with the derived leukocyte gate (outlined)."
+                       else "Row 1: DNA against event length; outlined, cells up to the doublets.",
+                       if (is.null(recon[[1]]$axis_labels))
+                         "Row 2: CD45 vs SSC-A with the derived cutoff (dashed)."
+                       else "Row 2: CD45 against event length with the derived cutoff (dashed).",
                        "Row 3: lineage-marker densities within CD45+.",
                        if (n_bands > 1)
                          paste0("\n", n, " samples wrapped into ", n_bands,

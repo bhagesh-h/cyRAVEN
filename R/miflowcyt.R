@@ -212,6 +212,8 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
             paste0("Mixed: ", n_comp, " of ", length(comp), " files were ",
                    "compensated and the rest analysed as stored. This is worth ",
                    "resolving before the results are used.")
+          else if (is_mass_run(opt))
+            "Mass cytometry: no compensation matrix was applied; ion counts as measured."
           else if (any(grepl("^unknown", comp)))
             paste("A file without a `$SPILLOVER` keyword was analysed as stored.",
                   "That is right for data the acquisition software already",
@@ -269,6 +271,16 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
           "took the median of the other samples' density minima",
           "(`peer_median`); the count of each source is listed below. The",
           "hierarchy preceding any marker evaluation is:", "",
+          if (is_mass_run(opt)) c(
+            paste("1. Cells: events below the calibration beads' cluster in",
+                  "140Ce and above the debris in the DNA intercalator (the",
+                  "lowest density minimum below the cell peak, or that peak",
+                  "minus three SD)."),
+            paste0("2. Singlets: DNA below the doublets (the minimum between the two ",
+                   "peaks, or the cell peak plus three SD); event length and the ",
+                   "Gaussian parameters within ", or_absent(opt$singlet_mad_k %||% 3),
+                   " spreads of the singlets' median. Every cut is in `mass_cuts.csv`."))
+          else c(
           paste("0. Saturated events, at the top of a marker or scatter",
                 "channel's range, removed at reading; values above a declared",
                 "range that is too low kept (`margin_events.csv`)."),
@@ -278,7 +290,7 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
                 "to 99.5th percentile of SSC-A."),
           paste0("2. Singlets: FSC-H:FSC-A ratio above its median minus ",
                  or_absent(opt$singlet_mad_k %||% 3), " MAD. Doublets have a low",
-                 " ratio, so the gate has a lower bound only."),
+                 " ratio, so the gate has a lower bound only.")),
           paste("3. Viability, at a density minimum above the live cells' mode",
                 "of the viability dye, or a tail gate above that mode where",
                 "there is none, where the panel carries a dye."),

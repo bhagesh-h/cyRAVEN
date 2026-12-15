@@ -51,6 +51,12 @@
 #'   samples, most of them below 95% of the events, and on a flat shoulder of a
 #'   few events per bin it split the shoulder. Default `0.05`; `NA` turns the
 #'   test off.
+#' @param spike for ion counts, the transformed value of one count. Most cells
+#'   have exactly zero counts of a marker they do not express, and that spike
+#'   sets the scale every other peak is measured against, so a positive
+#'   population of a few percent no longer counts as a peak. Values up to
+#'   `spike` are left out of the histogram, and the lowest bin may then be the
+#'   negative mode. Default: [count_scale()], which is empty for fluorescence.
 #' @param details when TRUE return a list carrying the cut plus the relative
 #'   depth of the valley and why no cut was found, instead of the bare cut.
 #'   The default returns exactly what it always has: one number or `NA_real_`.
@@ -63,12 +69,13 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
                            min_rel_depth = 0.30, min_upper_frac = 0.002,
                            floor = -Inf, prefer = c("deepest", "lowest"),
                            min_lower_frac = 0.01, details = FALSE, noise_alpha = 0.05,
-                           ceiling = Inf) {
+                           ceiling = Inf, spike = count_scale()$spike %||% -Inf) {
   prefer <- match.arg(prefer)
   none <- function(reason)
     if (details) list(cut = NA_real_, rel_depth = NA_real_, n_peaks = NA_integer_,
                       reason = reason) else NA_real_
   x <- x[is.finite(x)]
+  if (is.finite(spike)) { x <- spread_counts(x, spike); x <- x[x > spike] }
   if (length(x) < 500L) return(none("fewer than 500 finite values"))
   rg <- quantile(x, range_q, na.rm = TRUE)
   if (!all(is.finite(rg)) || diff(rg) <= 0) return(none("degenerate range"))
@@ -89,6 +96,7 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
   mx <- max(ys)
   pk <- which(c(FALSE, ys[-1] >= ys[-length(ys)]) &
               c(ys[-length(ys)] >= ys[-1], FALSE) & ys > peak_frac * mx)
+  if (is.finite(spike) && nb > 1L && ys[1] >= ys[2]) pk <- union(1L, pk)
   if (length(pk) < 2L) return(none("unimodal: fewer than two peaks"))
   min_gap <- min_gap_frac * diff(range(ctr))
   tot <- sum(ys[is.finite(ys)])

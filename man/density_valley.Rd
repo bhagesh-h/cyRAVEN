@@ -18,7 +18,8 @@ density_valley(
   min_lower_frac = 0.01,
   details = FALSE,
   noise_alpha = 0.05,
-  ceiling = Inf
+  ceiling = Inf,
+  spike = count_scale()$spike \%||\% -Inf
 )
 }
 \arguments{
@@ -83,6 +84,13 @@ test off.}
 \item{ceiling}{no cut is accepted at or above this value. Default \code{Inf}; the
 viability step passes the dye's dominant mode to look for a minimum below
 it (see \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}}).}
+
+\item{spike}{for ion counts, the transformed value of one count. Most cells
+have exactly zero counts of a marker they do not express, and that spike
+sets the scale every other peak is measured against, so a positive
+population of a few percent no longer counts as a peak. Values up to
+\code{spike} are left out of the histogram, and the lowest bin may then be the
+negative mode. Default: \code{\link[=count_scale]{count_scale()}}, which is empty for fluorescence.}
 }
 \description{
 WHAT: smooths a histogram, locates peaks above \code{peak_frac} of the maximum,

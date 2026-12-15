@@ -1,5 +1,28 @@
 # cyRAVEN (development)
 
+## Mass cytometry
+
+- **`--platform mass`** runs bead-normalised CyTOF files. Beads are removed by
+  140Ce, debris by the DNA intercalator, and doublets by DNA, event length and
+  the Gaussian parameters. The arcsinh cofactor is 5.
+  - `mass_events.csv` and `mass_cuts.csv` hold the counts and every cut.
+  - Gating-ML, filtered FCS, the single-cell exports, `--check` and
+    `--list-channels` work as for fluorescence.
+  - Options that describe fluorescence stop the run. So does a mass cytometry
+    file without `--platform mass`.
+- Tested on three public datasets:
+  - Bone marrow of two donors with published manual labels (Levine and others,
+    2015, 32 markers). F1 was 0.997 and 0.998 for CD4 and for CD8 T cells, 0.98
+    and 0.99 for B cells, 0.99 and 1.00 for NK cells, 0.94 and 0.99 for
+    progenitors, 0.90 and 0.99 for plasmacytoid dendritic cells, 0.92 and 0.95
+    for basophils, and 0.79 and 0.85 for monocytes, whose CD14 is dim. The
+    definitions use the markers that separated in this dataset.
+  - Whole blood (Capelle and others, 2023), one million events. The DNA cut
+    and the pulse parameters lowered the share of CD14+ cells that also carry
+    CD3 from 13.4% to 4.2%.
+  - Whole blood, four files (Figshare 25351981): beads were 1.6 to 4.4% of the
+    events, with a drift of at most 1.05.
+
 ## Unmixing checked against the raw files
 
 - **`--raw-files <directory>`** pairs each unmixed spectral file with its raw

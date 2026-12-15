@@ -45,6 +45,8 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
     # See kw_value() for why a missing $PnS aborted the command instead.
     s <- vapply(seq_len(np), function(i) kw_value(kw, i, "S"), character(1))
     n <- vapply(seq_len(np), function(i) kw_value(kw, i, "N"), character(1))
+    if (is_mass_run(opt))
+      return(names(resolve_mass_channels(n, s, keep = opt$viability_marker %||% character(0))$markers))
     s <- marker_symbol(s, n)
     s[nzchar(s)]
   })
@@ -344,9 +346,13 @@ is_autofluorescence_channel <- function(x) {
 #' @param ignore Patterns as given to `--ignore-channels` (see
 #'   [ignore_channel_match()]), or NULL.
 #' @param optional Marker names as given to `--panel-optional-markers`, or NULL.
+#' @param platform `"fluorescence"` or `"mass"`.
+#' @param keep Channels to keep without a target, see [resolve_mass_channels()].
 #' @return invisible data.frame of the reference file's parameters.
 #' @keywords internal
-list_channels <- function(fcs, ignore = NULL, optional = NULL) {
+list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluorescence",
+                          keep = character(0)) {
+  mass <- identical(platform, "mass")
   optional <- optional[nzchar(optional %||% character(0))]
   read_params <- function(f) {
     kw <- tryCatch(flowCore::read.FCSheader(f)[[1]], error = function(e) NULL)
@@ -358,8 +364,12 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL) {
     n <- get_kw("N")
     s <- get_kw("S")
     f <- get_kw("FEATURE")
-    data.frame(idx = seq_len(np), name = n, desc = s, feature = f,
-               symbol = marker_symbol(s, n),
+    sym <- marker_symbol(s, n)
+    if (mass) {
+      mk <- resolve_mass_channels(n, s, keep)$markers
+      sym[unname(mk)] <- names(mk)
+    }
+    data.frame(idx = seq_len(np), name = n, desc = s, feature = f, symbol = sym,
                stringsAsFactors = FALSE, check.names = FALSE)
   }
 
@@ -368,6 +378,16 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL) {
   # height where it records only height, and scatter matched by its own patterns
   # because it is used for gating rather than as a marker.
   role_of <- function(nm, ds, feat = NULL) {
+    if (mass) {
+      rc <- resolve_mass_channels(nm, ds, keep)
+      out <- rep("ignored, no target named", length(nm))
+      out[rc$markers] <- "marker"
+      t <- rc$technical
+      out[unname(t)] <- c(dna = "DNA, finds cells and doublets", bead = "bead metal, finds beads",
+                          time = "ignored, acquisition time")[names(t)]
+      out[unname(t)][is.na(out[unname(t)])] <- "finds doublets"
+      return(out)
+    }
     rc <- resolve_channels(nm, ds, features = feat)
     pf <- pulse_feature(nm, ds, feat)
     scatter <- c("FSC.*A(rea)?$", "FSC.*H(eight)?$", "SSC.*A(rea)?$", "SSC.*H(eight)?$")

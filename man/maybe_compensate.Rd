@@ -4,7 +4,12 @@
 \alias{maybe_compensate}
 \title{Apply the spillover matrix if one is present}
 \usage{
-maybe_compensate(ff_exprs, keywords, external = NULL)
+maybe_compensate(
+  ff_exprs,
+  keywords,
+  external = NULL,
+  platform = "fluorescence"
+)
 }
 \arguments{
 \item{ff_exprs}{The ff exprs.}
@@ -12,6 +17,8 @@ maybe_compensate(ff_exprs, keywords, external = NULL)
 \item{keywords}{FCS keyword list.}
 
 \item{external}{A spillover matrix from \code{\link[=read_spillover_file]{read_spillover_file()}}, or NULL.}
+
+\item{platform}{\code{"fluorescence"} or \code{"mass"}.}
 }
 \value{
 \code{ff_exprs}, compensated where a matrix applied, with attribute

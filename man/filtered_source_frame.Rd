@@ -9,7 +9,8 @@ filtered_source_frame(
   values = "stored",
   external = NULL,
   cap = FALSE,
-  used = NULL
+  used = NULL,
+  platform = "fluorescence"
 )
 }
 \arguments{
@@ -23,6 +24,8 @@ filtered_source_frame(
 a compensated export then starts from the capped values, as the run did}
 
 \item{used}{channels the cap applies to, in \code{alter.names} spelling}
+
+\item{platform}{\code{"fluorescence"} or \code{"mass"}, as the file was read.}
 }
 \value{
 list(ff, linearised, compensation): the frame, the number of channels
