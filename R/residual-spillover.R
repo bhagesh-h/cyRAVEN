@@ -228,10 +228,12 @@ residual_slope_pair <- function(xl, yl, thr_s, thr_r, max_passes = 3L,
 #' @param inv inverse transform, `function(y, marker)`, to the linear scale; NULL
 #'   skips the residual slope
 #' @param min_events see [ssi_pair()]
+#' @param sources columns of `tmat` to read as sources instead of every marker.
+#'   They are then not receivers, and do not enter the separation band
 #' @return data.frame, one row per ordered (source, receiver) pair, or NULL
 #' @export
 residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
-                                     min_events = 50L) {
+                                     min_events = 50L, sources = NULL) {
   if (is.null(tmat) || !ncol(tmat)) return(NULL)
   mk <- intersect(colnames(tmat), names(thr))
   # Scatter is gated on by some configs but carries no fluorochrome to spill.
@@ -240,7 +242,9 @@ residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
   if (is.null(parent)) parent <- rep(TRUE, nrow(tmat))
   tm <- tmat[parent, mk, drop = FALSE]
   if (nrow(tm) < min_events * 2L) return(NULL)
-  d <- ssi_band(tm)
+  receivers <- setdiff(mk, sources)
+  sources <- if (is.null(sources)) mk else intersect(sources, mk)
+  d <- ssi_band(tm[, receivers, drop = FALSE])
   # Per marker: one marker without an inverse (a logicle channel with no fitted
   # parameters) must cost that marker's pairs only, not every pair's slope.
   lin <- NULL
@@ -255,7 +259,7 @@ residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
     if (is.null(inv)) NA_real_ else
       tryCatch(as.numeric(inv(thr[[m]], m))[1], error = function(e) NA_real_), numeric(1))
   rows <- list()
-  for (src in mk) for (rec in setdiff(mk, src)) {
+  for (src in sources) for (rec in setdiff(receivers, src)) {
     s <- ssi_pair(tm[, src], tm[, rec], thr[[src]], thr[[rec]], d, min_events = min_events)
     rs <- c(slope = NA_real_, se = NA_real_, coverage = NA_real_, slope_pos = NA_real_, se_pos = NA_real_)
     if (!is.null(lin)) {

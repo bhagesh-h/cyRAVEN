@@ -128,14 +128,15 @@ test_that("the listing applies --ignore-channels and --panel-optional-markers", 
   # the suggested fix, applied, merges the files into one panel
   msg <- capture.output(invisible(cyRAVEN:::list_channels(
     fs, ignore = "AF", optional = "CD3")), type = "message")
-  expect_true(any(grepl("panels: 3 from the files as they are; 1 with", msg)))
+  # the autofluorescence channel alone never split them
+  expect_true(any(grepl("panels: 2 from the files as they are; 1 with", msg)))
   expect_true(any(grepl("once the options are applied: one panel", msg)))
   expect_false(any(grepl("PANEL DIFFERS", msg)))
   # the reference file's ignored channel is labelled so
   out <- NULL
   invisible(capture.output(out <- cyRAVEN:::list_channels(fs, ignore = "AF"),
                            type = "message"))
-  expect_identical(out$role[out$symbol == "AF"], "ignored, --ignore-channels")
+  expect_identical(out$role[out$symbol == "AF"], "ignored, autofluorescence, not a stain")
   # ignoring alone leaves the minority marker as the difference
   one <- capture.output(invisible(cyRAVEN:::list_channels(fs, ignore = "AF")),
                         type = "message")

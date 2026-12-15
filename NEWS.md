@@ -1,5 +1,29 @@
 # cyRAVEN (development)
 
+## Extracted autofluorescence as quality control
+
+- **Autofluorescence channels are set aside without `--ignore-channels`.**
+  Spectral unmixing can write the autofluorescence it extracted as channels
+  (`AF color 1`, `AF`). They were taken for markers, and files with different
+  numbers of them became separate panels. A run on such files that did not name
+  them in `--ignore-channels` can therefore change: fewer panels, and cofactors
+  and cuts shared by more files. A configuration that names one of these
+  channels still gets it as a marker.
+- `autofluorescence_qc.csv` gives each channel's median and 95th percentile per
+  sample, in all CD45+ cells and in each population.
+- `autofluorescence_spill.csv` names the markers that rise or fall with
+  autofluorescence, with the rule used between two markers in
+  `residual_spillover_pairs.csv`. A marker that falls points to autofluorescence
+  subtracted in excess. One that rises may also be expressed by the cells that
+  have most autofluorescence, such as monocytes.
+- AutoSpectral's `AF Index`, the number of the spectrum chosen for a cell, is
+  counted per sample and population in `autofluorescence_index.csv`.
+- No value is corrected and no sample is left out.
+- On a spectral PBMC cohort, 26 samples carried such channels. No marker
+  shifted with a channel that more than one sample has. One sample carried a
+  further channel, and 14 of its markers shifted with that one.
+- The manual describes unmixing with AutoSpectral before cyRAVEN.
+
 ## The events left after each step, as FCS files (`--export-filtered-fcs`)
 
 - **`--export-filtered-fcs` writes one folder per step under `filtered_fcs/`**,

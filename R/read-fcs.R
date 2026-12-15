@@ -62,16 +62,18 @@ ignore_channel_match <- function(sym, patterns) {
 #' @param ignore_channels Character vector of marker names to drop before the
 #'   panel fingerprint is taken, or NULL. Names match whole and
 #'   case-insensitively; a name containing `*` is treated as a glob.
+#' @param keep_af autofluorescence channels the configuration names. These stay
+#'   markers; every other one is set aside, see [is_autofluorescence_channel()].
 #' @param margins `"remove"` (default) drops every saturated event of a marker
 #'   or scatter channel ([margin_events()]); `"cap"` keeps every event and sets
 #'   each value above the declared range to it instead, which is what earlier
 #'   versions did.
-#' @return list(exprs, marker_cols, scatter_cols, channel_names, descs,
+#' @return list(exprs, marker_cols, scatter_cols, af_cols, channel_names, descs,
 #'   keywords, channel_range, margin, n_events, n_events_file, subsampled,
 #'   file, sample_id)
 #' @export
 read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
-                              ignore_channels = NULL,
+                              ignore_channels = NULL, keep_af = character(0),
                               margins = c("remove", "cap")) {
   margins <- match.arg(margins)
   # Bound the events read per file when asked.
@@ -138,6 +140,18 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   # stains, they vary in number between acquisitions, and left in they can turn
   # twelve comparable files into seven incomparable panels. Removing them before
   # the fingerprint is taken is what makes the cohort one cohort again.
+  # Set aside without being asked, for that reason. Their values stay readable
+  # through `af_cols`, for autofluorescence_qc(). A channel the configuration
+  # names is a decision and stays a marker.
+  af <- is_autofluorescence_channel(names(marker_cols)) |
+    is_autofluorescence_channel(nm[unlist(marker_cols)])
+  af_cols <- marker_cols[af]
+  # AutoSpectral's "AF Index" is a category with no pulse area, so it is not
+  # among the channels resolved above.
+  .afn <- ifelse(is.na(desc) | !nzchar(desc), nm, desc)
+  .idx <- setdiff(which(is_af_index(.afn) & is_autofluorescence_channel(.afn)), af_cols)
+  af_cols <- c(af_cols, stats::setNames(.idx, .afn[.idx]))
+  marker_cols <- marker_cols[!(af & !names(marker_cols) %in% keep_af)]
   if (length(ignore_channels)) {
     drop <- ignore_channel_match(names(marker_cols), ignore_channels)
     if (any(drop)) marker_cols <- marker_cols[!drop]
@@ -161,7 +175,7 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   # percentage); n_events_file is what the file claims. They differ under
   # --max-events-per-file and by the saturated events removed.
   n_file <- suppressWarnings(as.integer(kw$`$TOT`))
-  list(exprs = ex, marker_cols = marker_cols, scatter_cols = sc_cols,
+  list(exprs = ex, marker_cols = marker_cols, scatter_cols = sc_cols, af_cols = af_cols,
        channel_names = nm, descs = desc, keywords = kw,
        # The top of each channel's range in the units `exprs` now holds: the
        # declared $PnR for a linear channel, f2 * 10^f1 for a linearised log
