@@ -1,5 +1,23 @@
 # cyRAVEN (development)
 
+## Compensation status of every file
+
+- **`compensation_status.csv`**, one row per file: whether a spillover matrix
+  was applied, had no effect, could not be applied, or is absent.
+  - It gives the matrix's largest coefficient and its pair, negative
+    coefficients, coefficients above 1 and the condition number.
+  - `matrix_id` groups files with the same matrix, with the number of
+    acquisition dates and days it was used over.
+  - `flags` marks a matrix with no off-diagonal values, negative coefficients,
+    coefficients above 1, and different matrices on one acquisition date.
+  - The log warns when the files do not share one status.
+- **A matrix that is zero off its diagonal is no longer called compensation.**
+  It was reported as `compensated, file $SPILLOVER`; it is now `no effect`.
+  No value changes.
+- **Fixed: `miflowcyt.md` said the files' spillover matrix was applied to every
+  file** when every file was declared unmixed in `$PnTYPE`, or when no matrix
+  could be applied. It now says that no matrix was in effect.
+
 ## Two-marker mixture contours (`contour:`)
 
 - **A population can be gated by a contour of a two-marker t mixture fitted

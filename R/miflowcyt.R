@@ -222,9 +222,12 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
           else if (any(grepl("supplied", comp)))
             paste("A spillover matrix supplied with `--spillover` was applied in",
                   "place of the files' own `$SPILLOVER`.")
-          else paste("The acquisition spillover matrix stored in the `$SPILLOVER`",
-                     "keyword was applied to every file as read. No matrix was",
-                     "computed here."),
+          else if (n_comp > 0L)
+            paste("The acquisition spillover matrix stored in the `$SPILLOVER`",
+                  "keyword was applied to every file as read. No matrix was",
+                  "computed here.")
+          else paste("No spillover matrix was in effect for any file, and the",
+                     "values were analysed as stored."),
           "")
 
   ln <- c(ln, "### 4.3 Transformation", "")

@@ -120,6 +120,17 @@ test_that("compensation is reported as applied, absent or mixed, never assumed",
   f3 <- tempfile(fileext = ".md")
   suppressMessages(write_miflowcyt(f3, mixed, spec = spec))
   expect_match(paste(readLines(f3), collapse = " "), "Mixed: 1 of 2")
+
+  # Declared unmixed, or a matrix with no effect: nothing was applied.
+  for (st in c("unmixed, declared by $PnTYPE",
+               "no effect: file $SPILLOVER has no off-diagonal values")) {
+    rd <- lapply(fake_reads(2L), function(r) { r$compensation <- st; r })
+    f4 <- tempfile(fileext = ".md")
+    suppressMessages(write_miflowcyt(f4, rd, spec = spec))
+    txt <- paste(readLines(f4), collapse = " ")
+    expect_match(txt, "No spillover matrix was in effect")
+    expect_false(grepl("applied to every file", txt))
+  }
 })
 
 test_that("a threshold source tally is reported when the table is supplied", {

@@ -123,7 +123,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       }
       re$exprs <- maybe_compensate(re$exprs, re$keywords,
                                    external = read_spillover_file(opt[["spillover", exact = TRUE]]))
-      attr(re$exprs, "compensation") <- NULL
+      attr(re$exprs, "compensation") <- attr(re$exprs, "spillover") <- NULL
       re
     }
     # SINGLE CELLS ONLY. The scatter and singlet gates need neither the

@@ -346,7 +346,8 @@ run_cyraven_impl <- function(opt) {
                             margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove")
     rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = .ext_spill)
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
-    attr(rd$exprs, "compensation") <- NULL
+    rd$spillover <- attr(rd$exprs, "spillover")
+    attr(rd$exprs, "compensation") <- attr(rd$exprs, "spillover") <- NULL
     rd$lower_limit <- lower_limit_outliers(rd$exprs, unname(rd$marker_cols))
     rd
   }
@@ -468,6 +469,26 @@ run_cyraven_impl <- function(opt) {
             " across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s); ",
             sum(.rq$above_declared_range), " event(s) above a declared range ",
             if (isTRUE(opt$keep_margin_events)) "capped" else "kept", ")")
+  }
+  # ---- what compensation each file had ----------------------------------------
+  .cst <- compensation_status(reads)
+  if (!is.null(.cst)) {
+    write.csv(.cst, file.path(opt$outdir, "compensation_status.csv"), row.names = FALSE)
+    .cst_n <- table(.cst$status)
+    log_msg("wrote compensation_status.csv (",
+            paste(.cst_n, names(.cst_n), collapse = ", "), ")")
+    if (length(.cst_n) > 1L)
+      log_msg("  WARNING the files do not share one compensation status; a ",
+              "population compared across them may differ for that reason alone")
+    .cst_long <- which.max(.cst$matrix_n_dates)
+    if (length(.cst_long) && .cst$matrix_n_dates[.cst_long] > 1L)
+      log_msg("  NOTE one spillover matrix was used on ", .cst$matrix_n_dates[.cst_long],
+              " acquisition dates over ", .cst$matrix_span_days[.cst_long],
+              " days; residual_spillover_pairs.csv shows whether it still fits")
+    if (any(nzchar(.cst$flags)))
+      log_msg("  NOTE ", sum(nzchar(.cst$flags)), " file(s) with a matrix to check: ",
+              paste(unique(unlist(strsplit(.cst$flags[nzchar(.cst$flags)], "; "))),
+                    collapse = "; "))
   }
   .opt_mk <- if (!is.null(opt$panel_optional_markers))
     trimws(strsplit(opt$panel_optional_markers, ",")[[1]]) else character(0)

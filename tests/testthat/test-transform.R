@@ -91,6 +91,7 @@ test_that("maybe_compensate leaves unmixed data alone and reports why", {
   # The status is reported as unknown, not as "already compensated": an absent
   # keyword cannot tell unmixed data from conventional data nobody compensated.
   expect_match(attr(out, "compensation"), "^unknown")
+  expect_null(attr(out, "spillover"))
   attr(out, "compensation") <- NULL
   expect_identical(out, ex)
 })
@@ -157,11 +158,13 @@ test_that("maybe_compensate survives a spillover matrix with no rownames", {
   ex <- matrix(stats::rnorm(300), ncol = 3,
                dimnames = list(NULL, c("A", "B", "C")))
   sp <- diag(3); colnames(sp) <- c("A", "B", "C")   # rownames deliberately NULL
+  sp[1, 2] <- 0.1
   expect_message(out <- maybe_compensate(ex, list(`$SPILLOVER` = sp)),
                  "applying file \\$SPILLOVER")
   expect_identical(attr(out, "compensation"), "compensated, file $SPILLOVER")
-  attr(out, "compensation") <- NULL
-  expect_equal(unname(out), unname(ex), tolerance = 1e-12)
+  expect_equal(unname(attr(out, "spillover")), unname(sp))
+  expect_equal(unname(out[, "B"]), unname(ex[, "B"] - 0.1 * ex[, "A"]))
+  expect_equal(unname(out[, c("A", "C")]), unname(ex[, c("A", "C")]))
 })
 
 test_that("declared controls do not set the transform", {
@@ -197,6 +200,6 @@ test_that("a matrix naming an absent detector that spills is refused, not sub-in
   sp0 <- sp; sp0[3, 1:2] <- 0; sp0[1:2, 3] <- 0
   out0 <- suppressMessages(maybe_compensate(ex, list(`$SPILLOVER` = sp0)))
   expect_match(attr(out0, "compensation"), "^compensated")
-  attr(out0, "compensation") <- NULL
+  attr(out0, "compensation") <- attr(out0, "spillover") <- NULL
   expect_equal(unname(out0), unname(ex %*% solve(sp0[1:2, 1:2])))
 })
