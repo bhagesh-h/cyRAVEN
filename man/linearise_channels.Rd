@@ -17,8 +17,8 @@ linearise_channels(ex, kw, label = "")
 list(exprs, scale), \code{scale} a data.frame with one row per channel:
 \code{f1}, \code{f2}, \code{stored} ("linear", "log, linearised" or "log declared on
 floats, used as stored"), \code{range} (top of scale in the units now held, or
-NA) and \code{margin_at} (the value at and above which an event is at the
-margin, or NA).
+NA), \code{margin_at} (the value at and above which an event is at the
+margin, or NA) and \code{integer} (whether the file stores integers).
 }
 \description{
 WHY. An analog instrument with log amplifiers (a FACSCalibur, for one) stores

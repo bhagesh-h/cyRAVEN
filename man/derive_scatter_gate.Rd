@@ -34,7 +34,7 @@ margins instead. Tried, and scored against manual gating on 21 whole-blood
 files: in one sample the untrimmed top of the SSC distribution formed a
 small mode of its own, the SSC-A population cut then fell between it and
 the granulocytes, and the granulocytes went from 68\% to 0.4\% of CD45+
-cells. Margin events are now removed at reading as well
+cells. Saturated events are now removed at reading as well
 (\code{\link[=margin_events]{margin_events()}}); the trims are what keeps the extreme scatter tail from
 becoming a mode.
 }
