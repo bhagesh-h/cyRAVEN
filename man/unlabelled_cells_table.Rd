@@ -15,7 +15,8 @@ unlabelled_cells_table(pops, gates)
 data.frame, or NULL.
 }
 \description{
-A PBMC preparation from a septic patient carries low-density granulocytes;
+A PBMC preparation can carry low-density granulocytes, which stay with the
+mononuclear cells on a density gradient;
 a specification without a granulocyte definition leaves them in the
 remainder ("Other CD45+") or lets them into a definition that does not
 exclude them, and they stay in the CD45+ denominator of every percentage.

@@ -363,6 +363,18 @@ counting_uncertainty <- function(k, n, z = 1, lod_events = 20L,
 #'   `parent_at(delta)` returning the CD45+ parent with that gate's cut moved
 #'   by `delta` and every other gate held where it was. Each adds a term named
 #'   `name` to every population. A term whose `u` is NA is counted missing.
+#' @param pair_terms the direction terms of `pair:` cuts: a list of
+#'   `list(name, key, tmat_lo, tmat_hi, thr_lo, thr_hi, scoped_lo, scoped_hi)`,
+#'   the line turned by minus and plus the standard uncertainty of its
+#'   direction ([pair_angle_uncertainty()], [pair_rotated()]). Each adds a term
+#'   `name` to every population whose definition reads `key`. An entry with
+#'   `missing = TRUE` is counted missing, one with `zero = TRUE` is not.
+#' @param contour_terms the fit terms of `contour:` conditions: a list of
+#'   `list(name, key, u)`, `u` each population's bootstrap standard deviation
+#'   from refitting the mixture ([contour_uncertainty()]). Each adds a term
+#'   `name` to every population whose definition reads `key`; the contour's
+#'   level itself is declared and adds none. An entry with `missing = TRUE` is
+#'   counted missing.
 #' @return list(per_population = data.frame, budget = data.frame)
 #' @export
 population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
@@ -371,11 +383,12 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
                                              cd45_u = NA_real_,
                                              lod_events = 20L,
                                              loq_events = 50L, scoped = NULL,
-                                             scoped_u = NULL, gate_terms = NULL) {
-  pct_at <- function(thr2, parent2, scoped2 = scoped) {
-    hi <- derive_intermediate_bounds(tmat, thr2, parent2, spec)
-    sp <- score_populations(tmat, thr2, parent2, spec, hi_thr = hi, quiet = TRUE,
-                            scoped = scoped2)
+                                             scoped_u = NULL, gate_terms = NULL,
+                                             pair_terms = NULL, contour_terms = NULL) {
+  pct_at <- function(thr2, parent2, scoped2 = scoped, tmat2 = tmat) {
+    hi <- derive_intermediate_bounds(tmat2, thr2, parent2, spec)
+    sp <- score_populations(tmat2, thr2, parent2, spec, hi_thr = hi, quiet = TRUE,
+                            scoped = scoped2, labels = FALSE)
     den <- max(1L, sum(parent2))
     vapply(sp$masks, function(m) 100 * sum(m) / den, numeric(1))
   }
@@ -386,7 +399,7 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   n_parent <- sum(parent)
   hi0  <- derive_intermediate_bounds(tmat, thr, parent, spec)
   sp0  <- score_populations(tmat, thr, parent, spec, hi_thr = hi0, quiet = TRUE,
-                            scoped = scoped)
+                            scoped = scoped, labels = FALSE)
   k0   <- vapply(sp0$masks, sum, integer(1))
   base <- 100 * k0 / max(1L, n_parent)
   if (!length(base)) return(NULL)
@@ -440,7 +453,7 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   for (P in names(scoped_u %||% list())) for (k in names(scoped_u[[P]])) {
     uk <- scoped_u[[P]][[k]]
     nm <- paste0("within ", P, ": ", k)
-    users <- names(cs)[vapply(cs, function(x) isTRUE(x[[k]] %in% P), logical(1))]
+    users <- names(cs)[vapply(cs, function(x) isTRUE(k %in% names(x) && x[[k]] %in% P), logical(1))]
     for (p in intersect(users, pops)) scoped_names[[p]] <- c(scoped_names[[p]], nm)
     if (is.finite(uk) && uk <= 0) scoped_zero <- c(scoped_zero, nm)
     if (!is.finite(uk) || uk <= 0 || is.null(scoped[[P]])) next
@@ -448,6 +461,32 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
     lo[[P]]$thr[[k]] <- scoped[[P]]$thr[[k]] - uk
     hi2[[P]]$thr[[k]] <- scoped[[P]]$thr[[k]] + uk
     terms[[nm]] <- abs(pct_at(thr, parent, hi2) - pct_at(thr, parent, lo))[pops] / 2
+  }
+
+  # THE DIRECTION OF A PAIR CUT. Its offset is a cut like any other (above);
+  # the direction it was chosen at is a second estimated quantity, varied the
+  # same way: the line turned by minus and plus its standard uncertainty about
+  # its anchor, everything else held.
+  pair_names <- list(); pair_zero <- character(0)
+  for (pt in pair_terms %||% list()) {
+    users <- names(spec)[vapply(spec, function(d) pt$key %in% names(d), logical(1))]
+    for (p in intersect(users, pops)) pair_names[[p]] <- c(pair_names[[p]], pt$name)
+    if (isTRUE(pt$zero)) pair_zero <- c(pair_zero, pt$name)
+    if (isTRUE(pt$missing) || isTRUE(pt$zero)) next
+    terms[[pt$name]] <- abs(pct_at(pt$thr_hi, parent, pt$scoped_hi, pt$tmat_hi) -
+                              pct_at(pt$thr_lo, parent, pt$scoped_lo, pt$tmat_lo))[pops] / 2
+  }
+
+  # THE FIT OF A CONTOUR. Its level is declared; what is estimated is the
+  # cluster, whose spread over refitted replicates is the term.
+  contour_names <- list(); contour_keys <- character(0)
+  for (ct in contour_terms %||% list()) {
+    contour_keys <- c(contour_keys, ct$key)
+    users <- names(spec)[vapply(spec, function(d) ct$key %in% names(d), logical(1))]
+    for (p in intersect(users, pops)) contour_names[[p]] <- c(contour_names[[p]], ct$name)
+    if (isTRUE(ct$missing) || is.null(ct$u)) next
+    terms[[ct$name]] <- unname(ct$u[pops])
+    names(terms[[ct$name]]) <- pops
   }
 
   budget <- list(); u_pop <- setNames(rep(NA_real_, length(pops)), pops)
@@ -459,7 +498,8 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   cd45_wanted <- !is.null(cd45_x) && is.finite(cd45_threshold)
   for (p in pops) {
     rel <- c(markers_of[[p]] %||% character(0), "parent_CD45", gate_names,
-             scoped_names[[p]] %||% character(0))
+             scoped_names[[p]] %||% character(0), pair_names[[p]] %||% character(0),
+             contour_names[[p]] %||% character(0))
     v <- vapply(intersect(names(terms), rel), function(k) terms[[k]][[p]],
                 numeric(1))
     v <- v[is.finite(v)]
@@ -468,7 +508,8 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
     # a gate whose cut has no resampled uncertainty is missing; one whose u is
     # zero (a declared cut) is not
     not_wanted <- c(if (!cd45_wanted) "parent_CD45",
-                    setdiff(gate_names, gate_missing), scoped_zero)
+                    setdiff(gate_names, gate_missing), scoped_zero, pair_zero,
+                    contour_keys)
     n_miss[[p]] <- length(setdiff(rel, c(names(terms), not_wanted)))
     for (k in names(v))
       budget[[length(budget) + 1L]] <- data.frame(
@@ -539,6 +580,10 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
   }, add = TRUE)
 
   grid <- valley_setting_grid()
+  .pairs <- attr(spec, "pairs") %||% list()
+  .pscope <- lapply(stats::setNames(names(.pairs), names(.pairs)), pair_scope, spec = spec)
+  .contours <- attr(spec, "contours") %||% list()
+  .cscope <- lapply(stats::setNames(names(.contours), names(.contours)), contour_scope, spec = spec)
 
   # ONE SAMPLE AT A TIME, ON AS MANY CORES AS ALLOWED. Every draw comes from a
   # stream seeded by its sample and marker (seed_for()), so neither the order
@@ -552,8 +597,16 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
     thr <- P$thresholds
     u <- setNames(rep(NA_real_, length(thr)), names(thr))
 
+    .corner <- character(0)
     for (m in names(thr)) {
       src <- P$details[[m]]$source %||% "valley"
+      # a contour's cut is its declared level: the fit's term is added below
+      if (is_contour_key(m)) { u[[m]] <- 0; next }
+      # a corner cut is fixed by the two markers' cuts: propagated below, once
+      # their uncertainties are known
+      if (identical(src, "pair_corner") && !is.null(P$pairs[[m]])) {
+        .corner <- c(.corner, m); next
+      }
       tu <- threshold_uncertainty(P$tmat[parent, m], source = src, B = B,
                                   seed = seed_for(paste0(s, "\r", m)),
                                   max_events = max_events, grid = grid,
@@ -568,6 +621,20 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
         valley_rel_depth = round(tu$rel_depth, 4),
         bootstrap_valley_rate = round(tu$valley_rate, 3),
         n_parent_events = tu$n_events, basis = tu$basis,
+        stringsAsFactors = FALSE)
+    }
+
+    .uv <- function(z) if (z %in% names(u)) u[[z]] else NA_real_
+    for (m in .corner) {
+      ab <- .pairs[[m]]$markers
+      u[[m]] <- pair_corner_u(P$pairs[[m]], .uv(ab[1]), .uv(ab[2]))
+      trows[[length(trows) + 1L]] <- data.frame(
+        sample_id = s, panel = panel_of[[s]] %||% NA_character_, marker = m,
+        threshold = unname(thr[[m]]), source = "pair_corner",
+        u_sampling = NA_real_, u_method = NA_real_, u_combined = round(u[[m]], 5),
+        valley_rel_depth = NA_real_, bootstrap_valley_rate = NA_real_,
+        n_parent_events = sum(parent),
+        basis = "propagated from the two markers' cuts (JCGM 100:2008 eq. 10)",
         stringsAsFactors = FALSE)
     }
 
@@ -601,12 +668,18 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
     scoped_u <- NULL
     if (length(P$scoped)) {
       sp_m <- score_populations(P$tmat, thr, parent, spec,
-                                hi_thr = P$hi_thresholds, quiet = TRUE, scoped = P$scoped)$masks
+                                hi_thr = P$hi_thresholds, quiet = TRUE, scoped = P$scoped,
+                                labels = FALSE)$masks
       scoped_u <- lapply(setNames(names(P$scoped), names(P$scoped)), function(PP) {
         mP <- sp_m[[PP]]
         ks <- names(P$scoped[[PP]]$thr)
         vapply(ks, function(k) {
           d <- P$scoped[[PP]]$details[[k]]
+          if (is_contour_key(k)) return(0)      # declared level; fit term below
+          if (identical(d$source, "pair_corner") && !is.null(P$pairs[[k]])) {
+            ab <- .pairs[[k]]$markers
+            return(pair_corner_u(P$pairs[[k]], .uv(ab[1]), .uv(ab[2])))
+          }
           if (is.null(mP) || sum(mP) < 500L || !is.finite(P$scoped[[PP]]$thr[[k]])) return(NA_real_)
           threshold_uncertainty(P$tmat[mP, k], source = d$source %||% "valley", B = B,
                                 seed = seed_for(paste0(s, "\r", PP, "\r", k)),
@@ -616,11 +689,88 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
         }, numeric(1))
       })
     }
+    # The direction of each pair cut, bootstrapped by re-choosing it
+    # (pair_angle_uncertainty()), then turned by plus and minus that spread.
+    pair_terms <- list()
+    for (k in intersect(names(P$pairs %||% list()), names(.pairs))) {
+      pp <- P$pairs[[k]]; w <- .pscope[[k]]; ab <- .pairs[[k]]$markers
+      if (!all(ab %in% colnames(P$tmat))) next
+      t <- if (is.na(w)) thr[[k]] %||% NA_real_ else P$scoped[[w]]$thr[[k]] %||% NA_real_
+      d <- if (is.na(w)) P$details[[k]] else P$scoped[[w]]$details[[k]]
+      if (!is.finite(t)) next
+      mk <- if (is.na(w)) parent else score_populations(
+        P$tmat, thr, parent, spec, hi_thr = P$hi_thresholds, quiet = TRUE,
+        scoped = P$scoped, labels = FALSE)$masks[[w]]
+      if (is.null(mk)) next
+      au <- pair_angle_uncertainty(P$tmat[, ab[1]], P$tmat[, ab[2]], mk,
+                                   .pairs[[k]]$sign, B = B,
+                                   seed = seed_for(paste0(s, "\r", k, "\rdirection")),
+                                   max_events = max_events)
+      nm <- paste0("direction of ", k)
+      trows[[length(trows) + 1L]] <- data.frame(
+        sample_id = s, panel = panel_of[[s]] %||% NA_character_, marker = nm,
+        threshold = pp$angle_deg, source = d$source %||% NA_character_,
+        u_sampling = round(au$u_angle, 5), u_method = NA_real_,
+        u_combined = round(au$u_angle, 5), valley_rel_depth = round(pp$rel_depth, 4),
+        bootstrap_valley_rate = round(au$valley_rate, 3),
+        n_parent_events = au$n_events, basis = au$basis, stringsAsFactors = FALSE)
+      if (!is.finite(au$u_angle)) { pair_terms[[nm]] <- list(name = nm, key = k, missing = TRUE); next }
+      if (au$u_angle <= 0) { pair_terms[[nm]] <- list(name = nm, key = k, zero = TRUE); next }
+      .tv <- function(z) if (z %in% names(thr)) thr[[z]] else NA_real_
+      an <- pair_anchor(pp, t, d$source %||% "", .tv(ab[1]), .tv(ab[2]))
+      lo <- pair_rotated(pp, P$tmat[, ab[1]], P$tmat[, ab[2]], an, -au$u_angle)
+      hi <- pair_rotated(pp, P$tmat[, ab[1]], P$tmat[, ab[2]], an, au$u_angle)
+      tm_lo <- P$tmat; tm_lo[, k] <- lo$values
+      tm_hi <- P$tmat; tm_hi[, k] <- hi$values
+      th_lo <- thr; th_hi <- thr; sc_lo <- P$scoped; sc_hi <- P$scoped
+      if (is.na(w)) { th_lo[[k]] <- lo$threshold; th_hi[[k]] <- hi$threshold }
+      else { sc_lo[[w]]$thr[[k]] <- lo$threshold; sc_hi[[w]]$thr[[k]] <- hi$threshold }
+      pair_terms[[nm]] <- list(name = nm, key = k, tmat_lo = tm_lo, tmat_hi = tm_hi,
+                               thr_lo = th_lo, thr_hi = th_hi,
+                               scoped_lo = sc_lo, scoped_hi = sc_hi)
+    }
+    # The fit of each contour, bootstrapped by refitting the mixture on
+    # resampled parent cells (contour_uncertainty()).
+    contour_terms <- list()
+    for (k in intersect(names(P$contours %||% list()), names(.contours))) {
+      cf <- P$contours[[k]]; w <- .cscope[[k]]; ab <- .contours[[k]]$markers
+      if (!isTRUE(cf$ok) || !all(ab %in% colnames(P$tmat))) next
+      mk <- if (is.na(w)) parent else score_populations(
+        P$tmat, thr, parent, spec, hi_thr = P$hi_thresholds, quiet = TRUE,
+        scoped = P$scoped, labels = FALSE)$masks[[w]]
+      if (is.null(mk)) next
+      score_at <- function(levels) {
+        tm <- P$tmat; tm[, k] <- levels
+        sp <- score_populations(tm, thr, parent, spec, hi_thr = P$hi_thresholds, quiet = TRUE,
+                                scoped = P$scoped, labels = FALSE)
+        vapply(sp$masks, function(z) 100 * sum(z) / max(1L, sum(parent)), numeric(1))
+      }
+      cu <- contour_uncertainty(P$tmat[, ab[1]], P$tmat[, ab[2]], mk, .contours[[k]],
+                                score = score_at, K_full = cf$K, B = B,
+                                seed = seed_for(paste0(s, "\r", k, "\rcontour")),
+                                max_events = max_events)
+      nm <- paste0("fit of ", k)
+      trows[[length(trows) + 1L]] <- data.frame(
+        sample_id = s, panel = panel_of[[s]] %||% NA_character_, marker = nm,
+        threshold = cf$level, source = "mixture_contour",
+        u_sampling = round(cu$u_inside, 5), u_method = NA_real_,
+        u_combined = round(cu$u_inside, 5), valley_rel_depth = NA_real_,
+        bootstrap_valley_rate = round(cu$k_same_rate, 3),
+        n_parent_events = cu$n_events, basis = paste0(cu$basis, "; u is the spread of the ",
+                                                      "parent's share inside the contour, ",
+                                                      "percentage points; the valley-rate ",
+                                                      "column holds the share of replicates ",
+                                                      "choosing the same K"),
+        stringsAsFactors = FALSE)
+      contour_terms[[nm]] <- if (is.null(cu$u)) list(name = nm, key = k, missing = TRUE)
+                             else list(name = nm, key = k, u = cu$u)
+    }
     fu <- tryCatch(population_frequency_uncertainty(
       P$tmat, thr, parent, spec, u, cd45_x = g$cd45_x,
       cd45_live = g$masks$live_cells, cd45_threshold = g$cd45_threshold,
       cd45_u = cd45_u, lod_events = lod_events, loq_events = loq_events,
-      scoped = P$scoped, scoped_u = scoped_u, gate_terms = pg$terms),
+      scoped = P$scoped, scoped_u = scoped_u, gate_terms = pg$terms,
+      pair_terms = pair_terms, contour_terms = contour_terms),
       error = function(e) NULL)
     if (is.null(fu)) return(done())
 

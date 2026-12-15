@@ -83,3 +83,28 @@ test_that("the built-in regulatory T cell gate is cut within CD4 T cells", {
   expect_identical(attr(sp, "cut_scope")[["CD3 pos CD4 pos CD127 lo CD25 hi"]][["CD25"]],
                    "CD3 pos CD4 pos")
 })
+
+test_that("a child that re-cuts a marker of its parent's any_of stays inside the parent", {
+  # The parent's any_of is the parent's condition, at the parent's cuts. Read
+  # at the child's cut within the parent (lower here), it admitted cells the
+  # parent excluded, and the child came out larger than its parent.
+  withr::local_seed(3)
+  n <- 4000
+  tm <- cbind(CD3 = stats::rnorm(n, 0, 0.3),
+              CD14 = c(stats::rnorm(n / 2, 3, 0.5), stats::rnorm(n / 2, 0.5, 0.6)),
+              CD16 = stats::rnorm(n, 0, 0.5))
+  spec <- resolve_population_parents(list(
+    Mono = list(CD3 = "below", any_of = list(CD14 = "above", CD16 = "above")),
+    Child = list(parent = "Mono", CD14 = "above"),
+    Grandchild = list(parent = "Child", CD16 = "below")))
+  expect_identical(attr(spec, "any_of_owner")$Child, "Mono")
+  expect_identical(attr(spec, "any_of_owner")$Grandchild, "Mono")
+  thr <- c(CD3 = 1.5, CD14 = 2, CD16 = 1.5)
+  scoped <- list(Mono = list(thr = c(CD14 = 1), hi = list()),
+                 Child = list(thr = c(CD16 = 0.5), hi = list()))
+  s <- score_populations(tm, thr, rep(TRUE, n), spec, scoped = scoped, quiet = TRUE)
+  expect_false(any(s$masks$Child & !s$masks$Mono))
+  expect_false(any(s$masks$Grandchild & !s$masks$Child))
+  # the child's own cut still applies: CD14 above 1 within the parent
+  expect_identical(s$masks$Child, s$masks$Mono & tm[, "CD14"] > 1)
+})

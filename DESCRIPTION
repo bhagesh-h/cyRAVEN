@@ -26,6 +26,7 @@ Depends:
     R (>= 4.1)
 Imports:
     data.table,
+    flowClust,
     flowCore,
     ggplot2 (>= 3.4.0),
     grDevices,
@@ -53,7 +54,8 @@ Suggests:
     readxl,
     rmarkdown,
     testthat (>= 3.0.0),
-    withr
+    withr,
+    XML
 biocViews: FlowCytometry, SingleCell, DimensionReduction, Clustering,
     DifferentialExpression, QualityControl, Visualization
 VignetteBuilder: knitr

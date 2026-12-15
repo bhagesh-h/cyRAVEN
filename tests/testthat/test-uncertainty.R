@@ -481,3 +481,29 @@ test_that("the gate-uncertainty driver gives the same numbers on one core or two
   expect_identical(one$thresholds, two$thresholds)
   expect_identical(one$frequencies, two$frequencies)
 })
+
+test_that("a within-parent cut adds its term when other populations do not scope it", {
+  # REGRESSION. cut_scope holds a named vector per population; looking up a
+  # marker a population does not scope failed with "subscript out of bounds",
+  # and run_gate_uncertainty()'s tryCatch then dropped every population's
+  # frequency uncertainty for the sample without a word.
+  withr::local_seed(14)
+  n <- 3000L
+  tm <- cbind(CD3 = c(stats::rnorm(n, 3, 0.3), stats::rnorm(n, 0, 0.3)),
+              CD25 = c(stats::rnorm(n / 2, 0, 0.4), stats::rnorm(n / 2, 3, 0.4),
+                       stats::rnorm(n, 0, 0.4)))
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above"),
+    `B cells` = list(CD3 = "below"),
+    `CD25+ T cells` = list(parent = "T cells", CD25 = "above")))
+  thr <- c(CD3 = 1.5, CD25 = 1.5)
+  parent <- rep(TRUE, nrow(tm))
+  sc <- derive_scoped_cuts(tm, thr, parent, spec)
+  fu <- population_frequency_uncertainty(tm, thr, parent, spec, c(CD3 = 0.05, CD25 = 0.05),
+                                         scoped = sc,
+                                         scoped_u = list(`T cells` = c(CD25 = 0.05)))
+  expect_false(is.null(fu))
+  expect_true("within T cells: CD25" %in%
+                fu$budget$term[fu$budget$population == "CD25+ T cells"])
+  expect_false("within T cells: CD25" %in% fu$budget$term[fu$budget$population == "B cells"])
+})

@@ -196,6 +196,12 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       d <- as.data.frame(X, check.names = FALSE)
       d$sample_id <- s
       d$event_index <- take
+      # The event's number in the FCS file, as cells_umap.csv and
+      # --external-labels use it. event_index is the row among the events read
+      # here (after --max-events-per-file and margin removal), so it cannot be
+      # joined back to the file without re-reading it the same way.
+      d$file_event <- if (length(rd$file_event) == nrow(rd$exprs))
+        as.integer(rd$file_event[take]) else NA_integer_
       rows[[s]] <- d
       rm(rd, X)
     }
@@ -434,7 +440,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       vapply(cells$sample_id, function(s)
         if (isTRUE(verdicts[[s]]$include)) "pass" else "failed", character(1))
 
-    keepcols <- c("sample_id", "event_index", "cluster", "umap_1", "umap_2",
+    keepcols <- c("sample_id", "event_index", "file_event", "cluster", "umap_1", "umap_2",
                   intersect(c("group", "staining_qc_verdict"), colnames(cells)))
     wcsv(cells[, keepcols, drop = FALSE], sprintf("explore_cells%s.csv", tag))
 

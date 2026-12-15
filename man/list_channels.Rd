@@ -4,10 +4,15 @@
 \alias{list_channels}
 \title{List the acquisition parameters and the names the run resolves them to}
 \usage{
-list_channels(fcs)
+list_channels(fcs, ignore = NULL, optional = NULL)
 }
 \arguments{
 \item{fcs}{Paths to the FCS files.}
+
+\item{ignore}{Patterns as given to \code{--ignore-channels} (see
+\code{\link[=ignore_channel_match]{ignore_channel_match()}}), or NULL.}
+
+\item{optional}{Marker names as given to \code{--panel-optional-markers}, or NULL.}
 }
 \value{
 invisible data.frame of the reference file's parameters.
@@ -20,5 +25,11 @@ resolved symbol is the string a population specification has to name.
 \details{
 Reads headers only, so it costs nothing on large files, and reads every file
 rather than the first so a panel that differs between files is reported.
+
+With \code{ignore} and \code{optional}, the files are compared as the run will compare
+them: channels matched by \code{--ignore-channels} are dropped before the panel
+fingerprint, and markers named by \code{--panel-optional-markers} do not enter it.
+The split without them is reported beside, so a suggested fix can be
+confirmed before a run.
 }
 \keyword{internal}

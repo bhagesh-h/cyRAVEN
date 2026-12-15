@@ -209,11 +209,12 @@ reference:
 
 - title: Gate export
   desc: >
-    A learned gate that stays in R cannot be sorted on. These write it out in the
-    units the FCS file stores, as ISAC Gating-ML 2.0 and as a plain table of
-    vertices.
+    A gate that stays in R cannot be sorted on. These write learned gates, and
+    each sample's declared-population gates, in the units the FCS file stores,
+    as ISAC Gating-ML 2.0 and as a plain table of vertices.
   contents:
   - write_gating_ml
+  - write_declared_gating_ml
   - polygons_linear_table
   - polygon_to_linear
 

@@ -1,5 +1,83 @@
 # cyRAVEN (development)
 
+## Two-marker mixture contours (`contour:`)
+
+- **A population can be gated by a contour of a two-marker t mixture fitted
+  in each sample**, within its parent or on the CD45+ cells:
+  `contour: {markers: [CD14, CD16], toward: [high, low]}`.
+  - The method is openCyto's `gate_flowclust_2d` (Finak and others, 2014,
+    *PLoS Comput Biol* 10:e1003806): a bivariate t mixture fitted by EM with
+    flowClust (Lo, Brinkman and Gottardo, 2008, *Cytometry A* 73:321), the
+    cluster nearest a target, and the cells inside its 0.9 contour. For a
+    bivariate t the contour is d² ≤ 2·F⁻¹(0.9; 2, ν), since d²/2 follows
+    F(2, ν).
+  - `toward` sets the target: the parent's 90th percentile on a `high` marker
+    and its 10th on a `low` one. The nearest cluster is found with each marker
+    scaled by its standard deviation. This translation is cyRAVEN's own.
+  - The number of clusters is chosen by BIC from 1 to 4, with ν estimated.
+    `k:` and `nu:` fix either; `level:` sets the contour.
+    - openCyto fixes ν at 4. On simulated Gaussian clusters BIC then split
+      them: 4 clusters found for 2, and 5 for 3. With ν estimated it found 2
+      and 3.
+    - ICL merged overlapping clusters, so it is not used.
+  - Each fit is recorded in `contour_cuts.csv`: K, whether K reached the top
+    of the range, the centre, scale and ν, and the number of events.
+    `contour_gates_*.png` draws each sample's ellipse. The log notes fits
+    whose K reached the top of the range.
+  - The uncertainty bootstrap refits the mixture on m-out-of-n resamples of
+    the parent, choosing K again each time. The spread of each population's
+    percentage is one term of its budget (`fit of …` rows in
+    `threshold_uncertainty.csv`).
+  - `--export-gates` writes the contour as a Gating-ML 2.0 `EllipsoidGate`.
+    - All 56 documents from the two cohorts below validate against the
+      Gating-ML 2.0 schema.
+    - Evaluated with flowCore's `ellipsoidGate`, every kept event was
+      assigned as the run assigned it: 36,285 and 51,733 contour cells, no
+      mismatch.
+  - flowClust (MIT licence) is a new import.
+- **On a 24-sample whole-blood cohort with manual gating**, classical monocytes
+  were defined within one monocyte parent (22 samples fitted, 21 scored):
+  - With a contour, Lin's CCC was 0.83 and the median error 0.28 points. A
+    `pair:` line gave 0.56 and 0.92; one-marker cuts gave 0.25 and 0.96.
+  - Without one sample, the contour gave CCC 0.96 and 0.25 points. In that
+    sample manual gating counted 0.79% classical monocytes. Its monocytes form
+    one cluster that the manual gate does not call classical, and a
+    nearest-cluster rule takes it: 5.2% by the contour, 7.6% by the pair line.
+  - K reached 4 in 20 of 22 fits. The range was set on simulations, not on
+    this cohort. Fixing K at 2, openCyto's default, gave CCC 0.76; allowing 1
+    to 6 gave 0.79.
+- **On a 30-sample PBMC cohort without manual gating**, contours were fitted
+  in 21 samples. Eight lack CD16 in their panel, and in one the monocyte
+  parent held 88 events.
+  - Of the events cyCONDOR also clustered, 97.3% of the classical contour's
+    were in clusters it named monocytes, and 95.0% of the CD16+ contour's.
+  - K reached 4 in 14 of 21 fits. With K from 1 to 6, the classical contour
+    held 14% fewer events.
+
+## Cuts within a parent after `--peer-cuts`
+
+- **The cuts, pairs and contours within a parent are found again when
+  `--peer-cuts` replaces a cut that gates the parent.**
+  - Before, they were found on the old parent and the sample was then scored
+    with them.
+  - The sample's rows in `thresholds_within_parents.csv`, `pair_cuts.csv` and
+    `contour_cuts.csv` are replaced.
+  - On the whole-blood cohort, one sample's monocyte parent held 2 events
+    when its cuts were looked for and 2,961 when it was counted, so no cut
+    was found within it.
+  - On the PBMC cohort, 19 of 30 samples had a replaced cut on a marker
+    that defines the monocyte parent.
+
+## The Docker image needs nothing from the host
+
+- **pandoc is in the image**, so the vignettes and R Markdown reports render
+  with the image's own R.
+- **AutoSpectral's reference spectra are in the image** at
+  `/opt/cyraven/reference-spectra`, for `--reference-spectra`.
+  - They are fetched from one pinned commit at build time and shipped with
+    their licence (AGPL-3.0-or-later).
+  - They are not part of the cyRAVEN source.
+
 ## Documentation rewritten
 
 - The home page is the quick start: the demo, the input files and the command
@@ -12,6 +90,156 @@
 - **About** is the one page that explains why each step works as it does.
   Advanced, Gallery, Limitations and the flow cytometry terms page keep the
   facts, commands and tables. About 52,000 words became 16,000.
+
+## Declared gates in Gating-ML, and an inherited `any_of` fix
+
+- **`--export-gates` also writes, per sample, the gates its declared
+  populations were counted through** (`declared_gates/<sample>.gatingml.xml`,
+  ISAC Gating-ML 2.0; Spidlen and others, 2015, *Cytometry A* 87:683).
+  - The scatter, singlet, live and CD45+ gates come first. Each population
+    follows under CD45+, with that sample's own cuts:
+    - its one-marker conditions as a rectangle;
+    - a `pair:` cut as a polygon;
+    - an `any_of` as a Boolean `or`.
+  - A pair line stays exact. The analysis scale is the Gating-ML transformed
+    scale times a constant per marker, so the line is straight on both. The
+    side of the line is written as the half-plane clipped to a square far
+    beyond the data.
+  - Some steps are not regions of the measurement space, so they cannot be
+    gates and are left out:
+    - margin events, PeacoQC, `--drop-unstable-events` and the per-file
+      subsample, which remove events before any gate;
+    - the capping `--keep-margin-events` applies before compensation.
+  - Checked with flowCore's Gating-ML classes on every sample of two cohorts:
+    every event the run kept is assigned as the run assigned it.
+    - One cohort ran with the default margin handling.
+    - The other ran with `--keep-margin-events`, where the capping changed no
+      assignment.
+    - With `--keep-margin-events` on the first cohort, up to 122 of a
+      sample's CD45+ events changed side.
+- **A child that re-cut a marker of its parent's `any_of` could be larger
+  than its parent.**
+  - `parent:` copies the parent's conditions into the child and places the
+    child's cuts inside the parent. An inherited `any_of` was then evaluated
+    at the child's cuts, so cells that failed the parent's `any_of` passed
+    it in the child.
+  - It is now evaluated at the cuts of the population that declared it.
+  - On a 24-sample whole-blood cohort, a classical monocyte population (CD14
+    above and CD16 below, inside monocytes declared with an `any_of`) held
+    more cells than its parent in 7 samples.
+  - Neither validation cohort's specification has an inherited `any_of`.
+
+## Limits of declared gating
+
+- **Cells claimed by two lineages are no longer given to the one with more
+  conditions.** For the single label per cell, an overlap of two definitions
+  that are not nested is now one of two kinds (`definition_overlaps.csv`,
+  columns `kind` and `common_ancestor`):
+  - `cross_cut`: a third declared population is contained in both, as
+    Monocytes is in classical and HLA-DR-low monocytes. The cell keeps the
+    label with more conditions, as before.
+  - `competing`: none is, as with NK cells (CD3- CD56+) and non-classical
+    monocytes (CD3- CD14- CD16+). The cell is labelled "Several
+    definitions". `overlap_resolution.csv` counts these per sample.
+
+  This changes the compositional tests and the embedding colours, not
+  `population_frequencies.csv`. On a 30-sample PBMC cohort, 2.7% of CD45+
+  cells were contested. The most-conditions rule agreed with the same run's
+  corrected definitions on 23% of them: 12,950 cells it called non-classical
+  monocytes are NK cells, and 2,910 are B cells. Labelling them by their
+  nearest unambiguous neighbours agreed on 35%. Contested cells sit where both
+  definitions' clear cases are excluded, so the vote follows the nearer cut,
+  not the cell. That rule is therefore not offered.
+  - `--overlap-label conditions` restores the old rule.
+  - `--ambiguous-label` still labels every overlap "Several definitions",
+    cross-cuts included.
+- **`cuts_across:` and `label: false` in a population definition.**
+  - `cuts_across: [A, B]` declares an overlap legitimate when no common
+    population is declared. The shipped `config_cohorts.yaml` uses it for
+    NKT-like cells across CD4 and CD8 T cells, which its comment already
+    described.
+  - `label: false` keeps a population in every table but out of the single
+    label.
+- **`population_purity.csv`: does a population hold cells another lineage
+  claims?** The phenotype heatmap shows a wrong definition only to someone
+  reading it. The table reads it for the markers where the reading is
+  unambiguous: the lineage markers (required `above`) of definitions that
+  could match the same cells and are neither the population's own subsets nor
+  subsets of the same lineage. Per sample, it gives the share of the
+  population above each such marker's cut, and whether the marker has a
+  density minimum inside the population. It is descriptive: no flag, no count
+  changes.
+  - On a PBMC cohort's first specification it named non-classical monocytes
+    holding CD56+ cells (median 3.9%, a minimum in 11 of 22 samples) and NK
+    cells holding CD14+ cells (median 23%). The lab's corrected specification
+    removed both by adding CD56- and CD14- to those definitions.
+  - On the corrected specification it still names granulocytes split by CD16,
+    and B cells by CD16 in 17 of 22 samples. A marker that is not
+    lineage-specific can split a population for biological reasons, which is
+    why the table sets no flag.
+- **`pair:` cuts along the diagonal of two markers.** One cut per marker
+  cannot separate two populations that overlap on each marker alone and
+  separate only on the two together. `pair: {markers: [CD14, CD16], toward:
+  [high, low]}` declares such a boundary:
+  - Each sample's direction is chosen within 40° of the declared one, in the
+    plane of the two markers scaled by their median absolute deviation, at the
+    deepest density valley. The projection of every cell onto it is then cut
+    like a marker, so fallbacks, scoping under `parent:`, uncertainty and the
+    QC figures apply unchanged.
+  - Where no direction shows a valley, the line runs at the declared angle
+    through the corner where the two markers' own CD45+ cuts meet (source
+    `pair_corner`, flagged). The tail rule cannot be used: it needs a negative
+    population, and on monocytes alone it put a whole classical cluster on the
+    CD16+ side.
+  - `pair_cuts.csv` and `pair_gates_*.png` record each sample's line.
+    `angle_at_limit` marks a direction at the edge of the range tried, where
+    one marker separates the two populations better than the diagonal does.
+  - It is opt-in and changes nothing in a specification without `pair:`.
+  - Tested on a 24-sample whole-blood cohort with manual gating, within one
+    monocyte parent (20 samples):
+    - Classical monocytes defined by `pair:` agreed with manual gating at
+      Lin's CCC 0.74, median error 0.92 points.
+    - One-marker cuts in the same parent agreed at 0.14. A CD14 cut found
+      again inside cells that nearly all carry CD14 has no valley, and its
+      tail gate sat above them in 5 of 20 samples.
+    - An earlier comparison that favoured a CD16 cut (CCC 0.82) was measured
+      with the inherited `any_of` error fixed above.
+  - Ten of the 14 cuts placed at a valley chose a direction at or next to the
+    edge of the range: in that panel the monocyte subsets separate mostly
+    along one marker, not on the diagonal.
+- **A `pair:` cut's uncertainty includes its direction.** The bootstrap
+  resampled only the projection at the chosen direction, which leaves out a
+  step the data decide; a bootstrap has to repeat every data-dependent step
+  of the estimator (Efron and Tibshirani 1993, *An Introduction to the
+  Bootstrap*, ch. 6).
+  - Each replicate now chooses the direction again, centring and scaling
+    included. `threshold_uncertainty.csv` gains a row `direction of
+    <channel>` with the spread in degrees.
+  - In the frequency budget, the line is turned by plus and minus that spread
+    about its anchor: the corner for a `pair_corner` line, otherwise its point
+    nearest the parent's median.
+  - A `pair_corner` cut is a linear function of its two markers' cuts, so its
+    uncertainty is propagated from theirs (JCGM 100:2008, eq. 10). Before, it
+    was resampled as though a valley had placed it.
+
+## Uncertainty, explore and channel-listing fixes
+
+- **Frequency uncertainty was dropped for a whole sample when the
+  specification used `parent:`.** Assigning a within-parent cut's term looked
+  up the marker in every population's cut scope, and failed on a population
+  that does not scope that marker. The error was caught, and every
+  population's `u_pct_points` and budget for that sample were left out
+  without a message. Any specification with a `parent:` population beside
+  others was affected; neither validation cohort's specification was.
+- **`explore_cells.csv` gains `file_event`**, the event's number in the FCS
+  file, beside `event_index`, the row among the events explore read. Explore's
+  clusters can now be passed back through `--external-labels`, which joins on
+  `file_event`, without re-reading each file.
+- **`--list-channels` applies `--ignore-channels` and
+  `--panel-optional-markers`.** It compared the files as recorded, so it could
+  suggest a fix but not confirm that it merges the cohort into one panel. It
+  now reports the number of panels with and without the options, labels
+  ignored channels, and names only the differences that remain.
 
 ## Batch, longitudinal and QC checks
 

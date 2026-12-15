@@ -21,6 +21,17 @@
 #   R 4.4.3 . Bioconductor 3.20 . flowCore 2.18.0 (with the fix below) . uwot 0.2.3
 #   data.table 1.17.0 . ggplot2 3.5.2 . patchwork 1.3.0 . viridisLite 0.4.2
 #   scales 1.3.0 . yaml 2.3.10 . optparse 1.7.5 . hexbin 1.28.5
+#   flowClust 3.44.0 (the t-mixture behind contour: conditions)
+#
+# WHAT ELSE IS IN THE IMAGE, SO A RUN NEEDS NOTHING FROM THE HOST
+#   pandoc       from Ubuntu 24.04, for rendering the vignettes and any R
+#                Markdown report with the R inside this image.
+#   reference spectra
+#                AutoSpectral's dye and instrument spectrum libraries, for
+#                --reference-spectra /opt/cyraven/reference-spectra. They are
+#                AutoSpectral's (Dr Cytometer, AGPL-3.0-or-later), downloaded
+#                at build time from the commit pinned below and shipped with
+#                their licence; they are not part of the cyRAVEN source.
 #
 # BUILD (from the package root -- the directory holding DESCRIPTION):
 #   docker build -f inst/scripts/Dockerfile -t cyraven:1.0.0 .
@@ -111,6 +122,21 @@ RUN Rscript -e "install.packages('BiocManager', repos='https://cloud.r-project.o
 COPY inst/scripts/patch_flowcore.R /opt/cyraven/
 RUN Rscript /opt/cyraven/patch_flowcore.R
 
+# AutoSpectral's reference spectra, pinned to one commit so a rebuild ships the
+# same libraries. Only the data folder and the licence are kept.
+ARG AUTOSPECTRAL_COMMIT=7dd19e4b176327638610d6f2bb20c897b8c2e8a7
+ADD https://codeload.github.com/DrCytometer/AutoSpectral/tar.gz/${AUTOSPECTRAL_COMMIT} /tmp/autospectral.tar.gz
+RUN mkdir -p /opt/cyraven/reference-spectra /tmp/as \
+ && tar -xzf /tmp/autospectral.tar.gz -C /tmp/as --strip-components=1 \
+ && cp /tmp/as/inst/extdata/*.csv /opt/cyraven/reference-spectra/ \
+ && cp /tmp/as/LICENSE.md /opt/cyraven/reference-spectra/LICENSE-AutoSpectral.md \
+ && printf '%s\n' "AutoSpectral reference spectrum libraries (inst/extdata)" \
+      "source: https://github.com/DrCytometer/AutoSpectral" \
+      "commit: ${AUTOSPECTRAL_COMMIT}" \
+      "licence: AGPL-3.0-or-later, see LICENSE-AutoSpectral.md" \
+      > /opt/cyraven/reference-spectra/SOURCE.txt \
+ && rm -rf /tmp/as /tmp/autospectral.tar.gz
+
 # The package itself, installed from source.
 COPY . /opt/cyraven/src
 RUN R CMD INSTALL --no-multiarch --with-keep.source /opt/cyraven/src \
@@ -155,12 +181,13 @@ COPY --from=builder /opt/cyraven/runtime-packages.txt /opt/cyraven/runtime-packa
 RUN apt-get update \
  && xargs -a /opt/cyraven/runtime-packages.txt apt-get install -y --no-install-recommends \
  && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig tzdata ca-certificates \
-        libreadline8t64 \
+        libreadline8t64 pandoc \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /usr/local/lib/R /usr/local/lib/R
 COPY --from=builder /usr/local/bin/R /usr/local/bin/Rscript /usr/local/bin/
 COPY --from=builder /opt/cyraven/entrypoint.sh /opt/cyraven/entrypoint.sh
+COPY --from=builder /opt/cyraven/reference-spectra /opt/cyraven/reference-spectra
 
 # Verify the image actually works at BUILD time, so a broken image fails here
 # instead of an hour into someone's analysis. --help exercises the full option
@@ -168,10 +195,13 @@ COPY --from=builder /opt/cyraven/entrypoint.sh /opt/cyraven/entrypoint.sh
 RUN Rscript "$(Rscript -e "cat(system.file('scripts','cyraven.R',package='cyRAVEN'))")" --help > /dev/null \
  && Rscript -e "for (p in c('cyRAVEN','flowCore','uwot','data.table','ggplot2', \
                             'patchwork','viridisLite','scales','yaml','optparse','hexbin', \
-                            'FlowSOM','edgeR')) \
+                            'FlowSOM','edgeR','flowClust')) \
                   cat(sprintf('%-12s %s\n', p, as.character(packageVersion(p))))" \
  && Rscript -e "if (requireNamespace('PeacoQC', quietly = TRUE)) cat('PeacoQC     ', as.character(packageVersion('PeacoQC')), '\n') else cat('PeacoQC      not installed\n')" \
  && Rscript -e "cat('flowCore patch:', packageDescription('flowCore')\$cyRAVENPatch, '\n')" \
+ && pandoc --version | head -1 \
+ && test -s /opt/cyraven/reference-spectra/fluorophore_database.csv \
+ && ls /opt/cyraven/reference-spectra \
  && Rscript -e "x <- flowCore::flowFrame(matrix(rnorm(2000), ncol = 2, dimnames = list(NULL, c('A','B')))); \
                 f <- tempfile(fileext = '.fcs'); flowCore::write.FCS(x, f); \
                 stopifnot(nrow(flowCore::read.FCS(f)) == 1000L); \
