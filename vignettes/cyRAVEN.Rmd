@@ -404,7 +404,7 @@ The common fixes, with the config entries, are in the Quick start under
 | `--min-cd45-pct` | 5 | staining QC: minimum CD45+ percent of live cells |
 | `--min-live-pct` | unset | staining QC: minimum live percent of single cells; unset, reported only |
 | `--include-qc-failed` | off | keep samples that failed staining QC in every stage |
-| `--keep-margin-events` | off | keep events at the top of a channel's range (capped) instead of removing them; `margin_events.csv` counts them |
+| `--keep-margin-events` | off | keep saturated events (capped at the declared range) instead of removing them; `margin_events.csv` counts them |
 | `--fmo-sets-cut` | off | see Controls |
 
 ## Commands for common tasks

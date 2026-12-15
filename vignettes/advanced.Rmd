@@ -177,7 +177,7 @@ Notes:
 | `recon_diagnostics.png` | scatter, singlet and hierarchy gates per sample |
 | `staining_qc.csv` | per sample: verdict and reason, CD45+ share of live, live share of singlets (`pct_live_of_singlets`), `pct_live_if_dominant_dead`, `pct_margin_removed`, `margin_flag` |
 | `lineage_staining.csv` | per sample and lineage marker: share above the panel's reference cut, cohort median, `suspect_failed_stain` |
-| `margin_events.csv` | per file: margin events removed or capped, events below range (counted, not removed), linearised channels, compensation applied |
+| `margin_events.csv` | per file: saturated events removed or capped, events above a declared range that is too low (kept), events below range (counted, not removed), linearised channels, compensation applied |
 | `thresholds_used.csv` | per sample and marker: `threshold`, `source`, `needs_review`, cofactor, `derived_threshold`, `derived_source`, `peer_median`, `robust_z`, `scale_outlier`; `override_reason`, `override_by` when overrides exist |
 | `thresholds_within_parents.csv` | cuts for populations with `parent:` |
 | `threshold_scale_qc.csv` | per panel and marker: median, range, outliers, fallbacks (when any cut is an outlier) |

@@ -49,10 +49,12 @@ ignore_channel_match <- function(sym, patterns) {
 #' are converted first, exactly as flowCore's own default does: see
 #' [linearise_channels()].
 #'
-#' MARGIN EVENTS ARE REMOVED. An event at or beyond the top of a channel's
+#' SATURATED EVENTS ARE REMOVED. A saturated event at the top of a channel's
 #' range has no true value in that channel, so it is dropped, as flowAI and
-#' PeacoQC's `RemoveMargins()` do. See [margin_events()] for which channels are
-#' judged, and `margins = "cap"` for the earlier behaviour.
+#' PeacoQC's `RemoveMargins()` do. Values that spread on continuously above a
+#' declared range that is too low are measurements and are kept. See
+#' [margin_events()] for how the two are told apart, and `margins = "cap"` for
+#' the earlier behaviour.
 #'
 #' @param path File path.
 #' @param sample_id The sample id.
@@ -60,9 +62,10 @@ ignore_channel_match <- function(sym, patterns) {
 #' @param ignore_channels Character vector of marker names to drop before the
 #'   panel fingerprint is taken, or NULL. Names match whole and
 #'   case-insensitively; a name containing `*` is treated as a glob.
-#' @param margins `"remove"` (default) drops every event at the top of the range
-#'   of a marker or scatter channel; `"cap"` keeps the event and sets the value
-#'   to the top of the range instead, which is what earlier versions did.
+#' @param margins `"remove"` (default) drops every saturated event of a marker
+#'   or scatter channel ([margin_events()]); `"cap"` keeps every event and sets
+#'   each value above the declared range to it instead, which is what earlier
+#'   versions did.
 #' @return list(exprs, marker_cols, scatter_cols, channel_names, descs,
 #'   keywords, channel_range, margin, n_events, n_events_file, subsampled,
 #'   file, sample_id)
@@ -152,7 +155,7 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   }
   # n_events is what was READ and kept (the denominator of every downstream
   # percentage); n_events_file is what the file claims. They differ under
-  # --max-events-per-file and by the margin events removed.
+  # --max-events-per-file and by the saturated events removed.
   n_file <- suppressWarnings(as.integer(kw$`$TOT`))
   list(exprs = ex, marker_cols = marker_cols, scatter_cols = sc_cols,
        channel_names = nm, descs = desc, keywords = kw,
@@ -164,6 +167,7 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
        channel_scale = lin$scale,
        margin = list(n = if (identical(margins, "remove")) mg$n else 0L,
                      n_at_margin = mg$n, by_channel = mg$by_channel,
+                     n_above_range = mg$n_above, above_range = mg$above,
                      handling = margins),
        n_events = nrow(ex),
        file_event = as.integer(file_event),
@@ -338,15 +342,15 @@ stop_if_mass_cytometry <- function(nm, desc, kw, label = "") {
 #' @return list(exprs, scale), `scale` a data.frame with one row per channel:
 #'   `f1`, `f2`, `stored` ("linear", "log, linearised" or "log declared on
 #'   floats, used as stored"), `range` (top of scale in the units now held, or
-#'   NA) and `margin_at` (the value at and above which an event is at the
-#'   margin, or NA).
+#'   NA), `margin_at` (the value at and above which an event is at the
+#'   margin, or NA) and `integer` (whether the file stores integers).
 #' @keywords internal
 linearise_channels <- function(ex, kw, label = "") {
   n <- ncol(ex)
   dt <- toupper(trimws(as.character(kw[["$DATATYPE"]] %||% "")[1]))
   sc <- data.frame(channel = colnames(ex), f1 = 0, f2 = 0, stored = "linear",
                    range = NA_real_, margin_at = NA_real_,
-                   stringsAsFactors = FALSE)
+                   integer = identical(dt, "I"), stringsAsFactors = FALSE)
   for (i in seq_len(n)) {
     pnr <- suppressWarnings(as.numeric(kw[[paste0("$P", i, "R")]] %||% NA)[1])
     pne <- suppressWarnings(as.numeric(strsplit(
@@ -389,59 +393,144 @@ linearise_channels <- function(ex, kw, label = "") {
   list(exprs = ex, scale = sc)
 }
 
-#' Find the events sitting at the top of a channel's range
+#' Find the saturated events at the top of a channel's range
 #'
-#' WHAT: an event is at the margin when, in any of the channels `used`, it is at
-#' or above that channel's highest value (`margin_at` from
-#' [linearise_channels()]).
+#' WHAT: an event is saturated (a margin event) when, in any of the channels
+#' `used`, it is at or above that channel's highest value (`margin_at` from
+#' [linearise_channels()]) AND one of these holds:
 #'
-#' WHY THEY ARE REMOVED RATHER THAN KEPT. A saturated event has no true value in
-#' the saturated channel: it is somewhere above the top, by an unknown amount.
-#' flowAI removes "margin events in the upper limit of the dynamic range"
-#' (Monaco et al. 2016) and PeacoQC's `RemoveMargins()` does the same (Emmaneel
-#' et al. 2022). Capping them instead, which flowCore's `read.FCS()` and earlier
-#' versions of this package did, keeps the event and invents a value for it: a
-#' pile of identical values at the top of the scale. Floating-point files can
-#' also carry values far above the declared range, up to 6.8e8 under a declared
-#' 262,144 on one cohort, which are not measurements at all.
+#' * the data are integers (`$DATATYPE I`, or a linearised log channel), which
+#'   cannot hold a value above the highest channel number, so every event there
+#'   was clipped;
+#' * it is one of a pile of identical values at or above the top: at least
+#'   `pile_min` events, or `pile_frac` of the file if more, sharing one value.
+#'   That pile is what a clipping digitiser writes;
+#' * it lies more than `stray_gap` times above the next value below it in the
+#'   channel: an isolated value far beyond the rest of the data, such as the
+#'   6.8e8 found under a declared 262,144 on one cohort, which is not a
+#'   measurement at all;
+#' * the channel's data do not reach the top: fewer than `cont_frac` times as
+#'   many events lie in the band from half the top to the top as above the top
+#'   (and fewer than `pile_min`). The values above the top are then not the
+#'   continuation of the data below it. A digital instrument that writes the
+#'   area of a clipped pulse does this: on one conventional cohort about 2,000
+#'   events per file were above the top in ten or more channels at once, at
+#'   1.3 to 50 times the top and no two alike, while the cells below the top
+#'   stopped at half of it.
 #'
-#' On the 30 spectral files of one PBMC cohort the margin events were 0.01% to
-#' 0.7% of each file. A file losing more than 1% is named in a warning, because
-#' at that rate the voltage was set too high or the declared range is wrong.
+#' Any other value above the top of a floating-point channel is kept. Those
+#' values carry on from dense data just below the top, which a saturated
+#' detector does not produce: the channel measured them, and the declared range
+#' (`$PnR`) is lower than what the instrument recorded. They are counted per
+#' channel in `above`, and a channel with more than `warn_frac` of its events
+#' there is named in a warning about the file's header.
+#'
+#' WHY SATURATED EVENTS ARE REMOVED RATHER THAN KEPT. A saturated event has no
+#' true value in the saturated channel: it is somewhere above the top, by an
+#' unknown amount. flowAI removes "margin events in the upper limit of the
+#' dynamic range" (Monaco et al. 2016) and PeacoQC's `RemoveMargins()` does the
+#' same (Emmaneel et al. 2022). Capping them instead, which flowCore's
+#' `read.FCS()` and earlier versions of this package did, keeps the event and
+#' invents a value for it.
+#'
+#' WHY NOT EVERY VALUE ABOVE `$PnR`. Both tools judge against the declared
+#' range, so a header that declares too little removes cells. On a 30-file
+#' spectral cohort, files from one instrument declared SSC-A ranges from 16,384 to
+#' 524,288; in the file declaring 16,384, 8.8% of events lay above it, up to
+#' 469,932, with no more than three events sharing any value. Those were the
+#' file's largest cells, and removing them moved its scatter gate. Across the 30
+#' files no used channel had a pile at its top (at most eight events sharing
+#' a value); the rule removes 0.001% to 0.01% of each file and keeps the rest.
+#' On the conventional cohort it removes 0.07% to 1.3% of each file, as the
+#' rule by `$PnR` alone did, and keeps at most 0.2%.
 #'
 #' @param ex Expression matrix, linear units.
 #' @param scale The `scale` table from [linearise_channels()].
 #' @param used Column indices judged: the marker and scatter channels.
-#' @param warn_frac Warn when more than this fraction of events is at a margin.
-#'   Default `0.01`.
+#' @param warn_frac Warn when more than this fraction of events is removed, or
+#'   is above a channel's declared range and kept. Default `0.01`.
+#' @param pile_min,pile_frac The smallest pile of identical values read as
+#'   saturation: `max(pile_min, ceiling(pile_frac * nrow(ex)))` events. Defaults
+#'   `10` and `1e-4`.
+#' @param stray_gap A value above the top this many times the next value below
+#'   it is a stray. Default `10`.
+#' @param cont_frac The values above the top continue the data when the band
+#'   from half the top to the top holds at least this fraction of their number.
+#'   Default `0.25`.
 #' @param label File name for the log line.
-#' @return list(event = logical per event, n = count, by_channel = named
-#'   integer count per judged channel with any)
+#' @return list(event = logical per event removed, n = count, by_channel =
+#'   named integer count removed per judged channel with any, above = named
+#'   integer count kept above the declared range per channel with any, n_above =
+#'   events kept above the declared range of at least one channel)
 #' @keywords internal
-margin_events <- function(ex, scale, used, warn_frac = 0.01, label = "") {
+margin_events <- function(ex, scale, used, warn_frac = 0.01, pile_min = 10L,
+                          pile_frac = 1e-4, stray_gap = 10, cont_frac = 0.25,
+                          label = "") {
   hit <- rep(FALSE, nrow(ex)); by <- integer(0)
+  kept_by <- list()
+  pile_n <- max(pile_min, ceiling(pile_frac * nrow(ex)))
+  int_data <- if (is.null(scale$integer)) rep(FALSE, nrow(scale)) else scale$integer
   for (i in intersect(used, seq_len(ncol(ex)))) {
     top <- scale$margin_at[i]
     if (!is.finite(top)) next
-    h <- ex[, i] >= top
-    h[is.na(h)] <- FALSE
-    if (any(h)) {
-      by[colnames(ex)[i]] <- sum(h)
-      hit <- hit | h
+    x <- ex[, i]
+    over <- !is.na(x) & x >= top
+    if (!any(over)) next
+    if (isTRUE(int_data[i]) || identical(scale$stored[i], "log, linearised")) {
+      sat <- over
+    } else {
+      tab <- table(x[over])
+      piled <- as.numeric(names(tab)[tab >= pile_n])
+      sat <- over & x %in% piled
+      # Isolated values: the first value above the top that is more than
+      # stray_gap times the value below it in the sorted channel, and all above.
+      s <- sort(x[is.finite(x) & x > 0])
+      k <- which(s >= top)
+      if (length(k)) {
+        r <- s[k] / s[pmax(k - 1L, 1L)]
+        r[k == 1L] <- 1
+        jump <- which(r > stray_gap)
+        if (length(jump)) sat <- sat | (over & x >= s[k[jump[1]]])
+      }
+      # Data that stop short of the top: what lies above it is not their tail.
+      n_band <- sum(!is.na(x) & x >= top / 2 & x < top)
+      if (n_band < max(pile_min, cont_frac * sum(over))) sat <- over
     }
+    if (any(sat)) {
+      by[colnames(ex)[i]] <- sum(sat)
+      hit <- hit | sat
+    }
+    if (any(over & !sat)) kept_by[[colnames(ex)[i]]] <- over & !sat
   }
+  # Kept means kept: an event removed for another channel is not counted here.
+  above <- vapply(kept_by, function(k) sum(k & !hit), integer(1))
+  above <- above[above > 0L]
+  kept <- if (length(kept_by)) Reduce(`|`, kept_by) & !hit else rep(FALSE, nrow(ex))
   n <- sum(hit)
   if (n && nrow(ex)) {
     frac <- n / nrow(ex)
-    log_msg("  ", label, ": ", n, " margin event(s) (", signif(100 * frac, 2),
+    log_msg("  ", label, ": ", n, " saturated event(s) (", signif(100 * frac, 2),
             "%) at the top of the range of ", length(by), " channel(s)")
     if (frac > warn_frac)
       log_msg("  WARNING ", label, ": more than ", 100 * warn_frac, "% of events ",
-              "are at a channel's margin (", paste(sprintf("%s %d", names(by), by),
-                                                    collapse = ", "),
-              "). Check the detector voltages and the declared ranges ($PnR)")
+              "are saturated (", paste(sprintf("%s %d", names(by), by),
+                                       collapse = ", "),
+              "). Check the detector voltages")
   }
-  list(event = hit, n = n, by_channel = by)
+  if (length(above) && nrow(ex)) {
+    log_msg("  ", label, ": ", sum(kept), " event(s) above the declared range of ",
+            length(above), " channel(s), spread on continuously from the data ",
+            "below it: kept as measured")
+    many <- above[above > warn_frac * nrow(ex)]
+    if (length(many))
+      log_msg("  WARNING ", label, ": the declared range ($PnR) is below more than ",
+              100 * warn_frac, "% of the events in ",
+              paste(sprintf("%s (%.1f%%)", names(many), 100 * many / nrow(ex)),
+                    collapse = ", "),
+              ". These are not saturated and are kept; the file's header declares ",
+              "less than the instrument recorded")
+  }
+  list(event = hit, n = n, by_channel = by, above = above, n_above = sum(kept))
 }
 
 #' Count the events below a channel's lower limit, by flowAI's rule

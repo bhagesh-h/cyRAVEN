@@ -41,11 +41,99 @@ test_that("margin events are the ones at the top of a used channel", {
              `$P3R` = "262144")
   sc <- linearise_channels(ex, kw)$scale
   m <- margin_events(ex, sc, used = c(1L, 3L))
-  # events 2 and 4 in CD3, event 3 in SSC; the saturated width channel is not
-  # in use, so event 1 is a cell
+  # events 2 and 4 in CD3, event 3 in SSC, each far above every value below
+  # it; the saturated width channel is not in use, so event 1 is a cell
   expect_identical(which(m$event), c(2L, 3L, 4L))
   expect_identical(m$n, 3L)
   expect_identical(unname(m$by_channel[["CD3-A"]]), 2L)
+})
+
+test_that("on integer data every event at the top channel is saturated", {
+  ex <- cbind(`FSC-A` = c(10, 1023, 500, 1023, 1022))
+  kw <- list(`$DATATYPE` = "I", `$P1R` = "1024")
+  sc <- linearise_channels(ex, kw)$scale
+  expect_true(sc$integer[1])
+  m <- margin_events(ex, sc, used = 1L)
+  expect_identical(which(m$event), c(2L, 4L))
+  expect_identical(m$n_above, 0L)
+})
+
+test_that("a pile at the top is saturation, a continuous excess is a header fault", {
+  withr::local_seed(3)
+  n <- 20000L
+  # SSC-A declared 16,384 but measured on, smoothly, to ~2e5: no value repeats
+  ssc <- exp(rnorm(n, log(6000), 0.9))
+  # CD3 with 40 events clipped at 262,143 by the digitiser
+  cd3 <- c(exp(rnorm(n - 40L, log(2000), 1)), rep(262143, 40L))
+  ex <- cbind(`SSC-A` = ssc, `CD3-A` = cd3)
+  kw <- list(`$DATATYPE` = "F", `$P1R` = "16384", `$P2R` = "262144")
+  sc <- linearise_channels(ex, kw)$scale
+  m <- margin_events(ex, sc, used = 1:2)
+  expect_identical(m$n, 40L)
+  expect_identical(names(m$by_channel), "CD3-A")
+  expect_true(all(ex[m$event, "CD3-A"] == 262143))
+  # every SSC-A value above 16,383 is kept and counted, except on events
+  # removed for CD3
+  expect_identical(unname(m$above[["SSC-A"]]), sum(ssc >= 16383 & cd3 < 262143))
+  expect_gt(m$above[["SSC-A"]], 0.05 * n)
+  expect_identical(m$n_above, sum(ssc >= 16383 & cd3 < 262143))
+  # a few events tied above the top are not a pile
+  ex2 <- ex; ex2[1:3, "SSC-A"] <- 30000
+  m2 <- margin_events(ex2, sc, used = 1L)
+  expect_identical(m2$n, 0L)
+  # an isolated value far above the rest is removed
+  ex2[4, "SSC-A"] <- 1e9
+  m3 <- margin_events(ex2, sc, used = 1L)
+  expect_identical(which(m3$event), 4L)
+})
+
+test_that("values above the top that do not continue the data are saturated", {
+  withr::local_seed(8)
+  n <- 20000L
+  # cells stop at half the top; 60 clipped-pulse areas lie at 1.3 to 50 times
+  # it, no two alike, in two channels at once
+  a <- pmin(exp(rnorm(n, log(3000), 1)), 120000)
+  b <- pmin(exp(rnorm(n, log(800), 1)), 100000)
+  art <- 1:60
+  a[art] <- 262144 * exp(stats::runif(60, log(1.3), log(50)))
+  b[art] <- 262144 * exp(stats::runif(60, log(1.3), log(20)))
+  # and a third channel whose cells carry on past a declared top set too low
+  ssc <- exp(rnorm(n, log(6000), 0.9))
+  ex <- cbind(`FITC-A` = a, `PE-A` = b, `SSC-A` = ssc)
+  kw <- list(`$DATATYPE` = "F", `$P1R` = "262144", `$P2R` = "262144", `$P3R` = "16384")
+  sc <- linearise_channels(ex, kw)$scale
+  m <- margin_events(ex, sc, used = 1:3)
+  expect_identical(which(m$event), art)
+  expect_identical(names(m$above), "SSC-A")
+  # an event removed for FITC is not counted as kept in SSC-A
+  expect_identical(unname(m$above[["SSC-A"]]), sum(ssc[-art] >= 16383))
+  expect_identical(m$n_above, sum(ssc[-art] >= 16383))
+})
+
+test_that("read_fcs_resolved keeps values above a declared range that is too low", {
+  skip_if_not_installed("flowCore")
+  withr::local_seed(5)
+  n <- 5000L
+  m <- cbind(`FSC-A` = exp(rnorm(n, log(50000), 0.3)),
+             `SSC-A` = exp(rnorm(n, log(8000), 0.8)),
+             `FL1-A` = c(exp(rnorm(n - 20L, log(500), 1)), rep(262143, 20L)))
+  ff <- flowCore::flowFrame(m)
+  flowCore::keyword(ff)[["$P2R"]] <- "16384"
+  flowCore::keyword(ff)[["$P1R"]] <- "262144"
+  flowCore::keyword(ff)[["$P3R"]] <- "262144"
+  flowCore::keyword(ff)[["$P3S"]] <- "CD3"
+  pd <- flowCore::pData(flowCore::parameters(ff))
+  pd$desc <- c(NA, NA, "CD3"); pd$range <- c(262144, 16384, 262144)
+  flowCore::pData(flowCore::parameters(ff)) <- pd
+  f <- withr::local_tempfile(fileext = ".fcs")
+  suppressWarnings(flowCore::write.FCS(ff, f))
+  r <- read_fcs_resolved(f)
+  expect_identical(r$margin$n, 20L)
+  expect_identical(r$n_events, n - 20L)
+  expect_gt(r$margin$n_above_range, 0L)
+  ssc <- r$scatter_cols[["SSC-A"]]
+  expect_identical(names(r$margin$above_range), colnames(r$exprs)[ssc])
+  expect_gt(max(r$exprs[, ssc]), 16384)
 })
 
 test_that("lower-limit outliers are counted by flowAI's rule", {
