@@ -2535,6 +2535,33 @@ run_cyraven_impl <- function(opt) {
       log_msg("wrote spillover_spreading_matrix.csv (",
               length(unique(.ssm$control)), " single-stain control(s), ",
               nrow(.ssm), " coefficient(s))")
+      # cells above a cut by less than the spreading they receive
+      .spc <- tryCatch(do.call(rbind, lapply(names(pops), function(s) {
+        P <- pops[[s]]
+        if (is.null(P$tmat)) return(NULL)
+        # Read again: the linear values were released after scoring, and every
+        # stained marker is needed here, not only those a population names.
+        .r <- suppressMessages(.read_one(reads[[s]]$path))
+        .lin <- .r$exprs[match(reads[[s]]$file_event, .r$file_event), unname(.r$marker_cols),
+                         drop = FALSE]
+        colnames(.lin) <- names(.r$marker_cols)
+        .tr <- transforms[[fpr$assignment[[s]]]]
+        r <- spread_positive_check(.lin, vapply(names(P$thresholds), function(m)
+          as.numeric(.tr$inv(P$thresholds[[m]], m)), numeric(1)), .ssm,
+          gates[[s]]$masks$cd45_pos, P$scored$masks, spec)
+        if (!is.null(r)) cbind(sample_id = s, r, stringsAsFactors = FALSE)
+      })), error = function(e) {
+        log_msg("  WARNING spread-aware check failed: ", conditionMessage(e)); NA })
+      if (is.data.frame(.spc)) {
+        write.csv(.spc, file.path(opt$outdir, "spread_positive_check.csv"), row.names = FALSE)
+        .w <- .spc[.spc$population == "CD45+", , drop = FALSE]
+        .w <- sort(tapply(.w$pct_within_spread, .w$marker, stats::median), decreasing = TRUE)
+        log_msg("wrote spread_positive_check.csv. Positive cells within the spreading they ",
+                "receive, median of samples: ",
+                paste(sprintf("%s %.0f%%", names(.w), .w)[seq_len(min(5L, length(.w)))],
+                      collapse = ", "))
+      } else if (is.null(.spc)) log_msg("  NOTE the controls' detectors are not the samples' markers; ",
+                     "spread_positive_check.csv not written")
     } else log_msg("NOTE --single-stains: no control gave a usable positive and ",
                    "negative population; no spreading matrix written")
   }

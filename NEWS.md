@@ -19,6 +19,20 @@
     were beads.
   - The same samples unmixed with AutoSpectral were refused, as intended.
 
+## Positive cells that spreading could explain
+
+- **`spread_positive_check.csv`**, written with `--single-stains`, counts the
+  positive cells that lie above the cut by less than twice the spreading they
+  receive from the other dyes. No cell is removed.
+- Tested on a public FMO (Zenodo 22783306, CD34 PE left out), where every
+  positive cell is false:
+  - The width predicted from the single stains followed the width measured in the
+    FMO over nine of ten spreading levels.
+  - At three cuts the check named 78 to 81% of the FMO's positive cells, and 23
+    to 53% of those in the stained samples.
+  - For Zombie Aqua the prediction did not hold: that channel also fell as other
+    dyes rose, which is a misfit and not spreading.
+
 ## Extracted autofluorescence as quality control
 
 - **Autofluorescence channels are set aside without `--ignore-channels`.**
