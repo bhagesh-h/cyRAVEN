@@ -94,7 +94,8 @@ run_cyraven_impl <- function(opt) {
   if (isTRUE(opt$list_channels)) {
     .sp <- function(v) if (!is.null(v) && nzchar(v)) trimws(strsplit(v, ",")[[1]]) else NULL
     list_channels(fcs, ignore = .sp(opt[["ignore_channels", exact = TRUE]]),
-                  optional = .sp(opt[["panel_optional_markers", exact = TRUE]]))
+                  optional = .sp(opt[["panel_optional_markers", exact = TRUE]]),
+                  platform = opt$platform, keep = .sp(opt$viability_marker))
     return(invisible(NULL))
   }
 
@@ -167,12 +168,27 @@ run_cyraven_impl <- function(opt) {
   for (.ch in list(list("subsample", c("uniform", "rare")),
                    list("p_adjust_display", c("raw", "BH")),
                    list("transform", c("arcsinh", "logicle", "none")),
-                   list("overlap_label", c("ambiguous", "conditions")))) {
+                   list("platform", c("fluorescence", "mass")),
+                   list("overlap_label", c("ambiguous", "conditions")),
+                   list("filtered_values", c("stored", "compensated")))) {
     .v <- opt[[.ch[[1]], exact = TRUE]]
     if (!is.null(.v) && !.v %in% .ch[[2]])
       stop("--", gsub("_", "-", .ch[[1]]), " must be one of ",
            paste(.ch[[2]], collapse = ", "), "; got '", .v, "'", call. = FALSE)
   }
+  if (is_mass_run(opt)) {
+    check_mass_options(opt)
+    # One published scale for the technique, so nothing is estimated here.
+    if (is.null(opt[["cofactor", exact = TRUE]])) opt[["cofactor"]] <- MASS_COFACTOR
+    .cs_opt <- options(count_scale_option(opt[["cofactor", exact = TRUE]]))
+    on.exit(options(.cs_opt), add = TRUE)
+    # Both reports describe photon noise and emission overlap.
+    opt$no_spreading <- TRUE
+    log_msg("platform: mass cytometry. arcsinh cofactor ", opt[["cofactor", exact = TRUE]],
+            "; cells and singlets from the DNA intercalator, event length and ",
+            "Gaussian parameters; spreading and compensation checks off")
+  }
+  parse_filter_steps(opt[["export_filtered_fcs", exact = TRUE]])
   if (isTRUE(opt$drop_unstable_events) && isTRUE(opt$no_acquisition_qc) &&
       !isTRUE(opt$peacoqc))
     stop("--drop-unstable-events removes the intervals acquisition QC flags and ",
@@ -335,18 +351,31 @@ run_cyraven_impl <- function(opt) {
   }
   # A spillover matrix supplied on the command line replaces every file's own.
   # Read once, before any file, so a malformed matrix stops the run here.
-  .ext_spill <- read_spillover_file(opt[["spillover", exact = TRUE]])
+  .ext_spill <- read_spillover_file(opt[["spillover", exact = TRUE]],
+                                    opt$platform %||% "fluorescence")
   if (!is.null(.ext_spill))
     log_msg("compensating every file with the supplied spillover matrix (",
             ncol(.ext_spill), " detectors) in place of its own $SPILLOVER")
-  .read_one <- function(f) {
+  .named_markers <- unique(c(spec_marker_names(spec),
+                             unlist(lapply(blocks, `[[`, "markers"), use.names = FALSE)))
+  .read_one <- function(f, external = .ext_spill) {
     rd <- read_fcs_resolved(f, sample_id = .sid_for(f),
                             max_events = opt$max_events_per_file %||% 0L,
                             ignore_channels = ignore_ch,
-                            margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove")
-    rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = .ext_spill)
+                            # a viability metal often has no label to find it by
+                            keep_af = c(.named_markers, if (is_mass_run(opt)) opt$viability_marker),
+                            margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove",
+                            platform = opt$platform %||% "fluorescence")
+    rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = external,
+                                 platform = rd$platform)
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
-    attr(rd$exprs, "compensation") <- NULL
+    rd$spillover <- attr(rd$exprs, "spillover")
+    attr(rd$exprs, "compensation") <- attr(rd$exprs, "spillover") <- NULL
+    rd$path <- f
+    if (length(rd$af_cols)) {
+      rd$af <- rd$exprs[, unlist(rd$af_cols), drop = FALSE]
+      colnames(rd$af) <- names(rd$af_cols)
+    }
     rd$lower_limit <- lower_limit_outliers(rd$exprs, unname(rd$marker_cols))
     rd
   }
@@ -403,6 +432,13 @@ run_cyraven_impl <- function(opt) {
       reads[[length(reads) + 1L]] <- rd
     }
   }
+  .af_set <- unique(unlist(lapply(reads, function(r)
+    setdiff(names(r$af_cols), names(r$marker_cols))), use.names = FALSE))
+  if (length(.af_set))
+    log_msg("autofluorescence channel(s) set aside, not markers: ",
+            paste(sort(.af_set), collapse = ", "), " (in ",
+            sum(vapply(reads, function(r) length(r$af_cols) > 0L, logical(1))), " of ",
+            length(reads), " file(s); see autofluorescence_qc.csv)")
   # ONE FILE, ONE SAMPLE ID. The reads are keyed by sample_id, and a second file
   # with the same id replaced the first, which then left the analysis with no
   # message. Ids from the sheet are the user's: two files given one id stop the
@@ -468,6 +504,26 @@ run_cyraven_impl <- function(opt) {
             " across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s); ",
             sum(.rq$above_declared_range), " event(s) above a declared range ",
             if (isTRUE(opt$keep_margin_events)) "capped" else "kept", ")")
+  }
+  # ---- what compensation each file had ----------------------------------------
+  .cst <- compensation_status(reads)
+  if (!is.null(.cst)) {
+    write.csv(.cst, file.path(opt$outdir, "compensation_status.csv"), row.names = FALSE)
+    .cst_n <- table(.cst$status)
+    log_msg("wrote compensation_status.csv (",
+            paste(.cst_n, names(.cst_n), collapse = ", "), ")")
+    if (length(.cst_n) > 1L)
+      log_msg("  WARNING the files do not share one compensation status; a ",
+              "population compared across them may differ for that reason alone")
+    .cst_long <- which.max(.cst$matrix_n_dates)
+    if (length(.cst_long) && .cst$matrix_n_dates[.cst_long] > 1L)
+      log_msg("  NOTE one spillover matrix was used on ", .cst$matrix_n_dates[.cst_long],
+              " acquisition dates over ", .cst$matrix_span_days[.cst_long],
+              " days; residual_spillover_pairs.csv shows whether it still fits")
+    if (any(nzchar(.cst$flags)))
+      log_msg("  NOTE ", sum(nzchar(.cst$flags)), " file(s) with a matrix to check: ",
+              paste(unique(unlist(strsplit(.cst$flags[nzchar(.cst$flags)], "; "))),
+                    collapse = "; "))
   }
   .opt_mk <- if (!is.null(opt$panel_optional_markers))
     trimws(strsplit(opt$panel_optional_markers, ",")[[1]]) else character(0)
@@ -549,7 +605,7 @@ run_cyraven_impl <- function(opt) {
   # Beads or cells: a control that is a bead tube sets cuts at bead background.
   .bead_controls <- character(0)
   .core <- NULL
-  if (!.check_only) {
+  if (!.check_only && !is_mass_run(opt)) {
     .core <- tryCatch(scatter_core_table(reads, controls = declared_controls(smap)),
                       error = function(e) NULL)
     if (!is.null(.core)) {
@@ -616,6 +672,7 @@ run_cyraven_impl <- function(opt) {
           fl <- .aqc$flagged[[s]]
           if (is.null(fl) || !any(fl) || length(fl) != nrow(reads[[s]]$exprs)) next
           reads[[s]]$exprs <- reads[[s]]$exprs[!fl, , drop = FALSE]
+          if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][!fl, , drop = FALSE]
           if (!is.null(reads[[s]]$file_event))
             reads[[s]]$file_event <- reads[[s]]$file_event[!fl]
           reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
@@ -655,6 +712,7 @@ run_cyraven_impl <- function(opt) {
       ok <- !is.null(r$good) && length(r$good) == n0
       if (ok) {
         reads[[s]]$exprs <- reads[[s]]$exprs[r$good, , drop = FALSE]
+        if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][r$good, , drop = FALSE]
         if (!is.null(reads[[s]]$file_event))
           reads[[s]]$file_event <- reads[[s]]$file_event[r$good]
         reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
@@ -764,7 +822,7 @@ run_cyraven_impl <- function(opt) {
     }
 
     run_explore(reads, fpr, opt, opt$outdir, transforms = tr_only,
-                group_of = .ex_group, total_counts = .ex_tc,
+                group_of = ungroup_anchors(.ex_group, smap), total_counts = .ex_tc,
                 file_paths = fcs)
     # No manifest write here: the on.exit handler above already owns that file,
     # writes it to the right path, and flips it to "completed" off .finished_ok.
@@ -950,6 +1008,22 @@ run_cyraven_impl <- function(opt) {
     discovered <- .rc$keep
   }
 
+  # An anchor is one donor measured again in every batch. It is gated, scored and
+  # embedded like a sample and belongs in no statistic, where it would count as
+  # one subject per batch.
+  .anchors <- anchor_samples(smap)
+  if (!is.null(.anchors)) {
+    for (s in intersect(.anchors$sample_id, names(verdicts)))
+      if (identical(verdicts[[s]]$qc_status %||% "pass", "pass")) {
+        verdicts[[s]]$qc_status <- "anchor"
+        verdicts[[s]]$verdict <- paste0(verdicts[[s]]$verdict, " [anchor, kept out of statistics]")
+      }
+    log_msg(nrow(.anchors), " anchor sample(s), kept out of every statistic: ",
+            paste(sprintf("set %s (%s) x%d", names(table(.anchors$set)),
+                          .anchors$role[match(names(table(.anchors$set)), .anchors$set)],
+                          as.integer(table(.anchors$set))), collapse = ", "))
+  }
+
   discovered <- setdiff(discovered, .bead_controls)
   for (s in discovered) {
     pn <- fpr$assignment[[s]]
@@ -1013,12 +1087,35 @@ run_cyraven_impl <- function(opt) {
                        fsc_log10 = g$scatter_gate$fsc_log10,
                        ssc_log10 = g$scatter_gate$ssc_log10,
                        cd45 = g$cd45_x,
+                       axis_labels = g$scatter_gate$axis_labels,
                        gate = g$scatter_gate[c("fsc_lo","fsc_hi","ssc_lo","ssc_hi")],
                        cd45_threshold = g$cd45_threshold,
                        marker_densities = dens)
   }
   fig_recon_diagnostics(recon, file.path(opt$outdir, "recon_diagnostics.png"),
                         scale_label = .scale_lab)
+
+  # ---- what the mass cytometry cleanup did -----------------------------------
+  if (is_mass_run(opt)) {
+    .me <- mass_event_tables(reads, gates)
+    write.csv(.me$samples, file.path(opt$outdir, "mass_events.csv"), row.names = FALSE)
+    if (!is.null(.me$cuts))
+      write.csv(.me$cuts, file.path(opt$outdir, "mass_cuts.csv"), row.names = FALSE)
+    log_msg("wrote mass_events.csv and mass_cuts.csv (median of samples: ",
+            stats::median(.me$samples$pct_bead), "% bead events, ",
+            stats::median(.me$samples$pct_cells), "% cells, ",
+            stats::median(.me$samples$pct_singlets_of_cells), "% of them singlets)")
+    .nn <- .me$samples$sample_id[!startsWith(.me$samples$normalised, "yes")]
+    if (length(.nn))
+      log_msg("  WARNING ", length(.nn), " file(s) do not say they were bead-normalised: ",
+              paste(utils::head(.nn, 5), collapse = ", "),
+              ". Intensities are not comparable between files that were not")
+    .bd <- .me$samples[which(.me$samples$bead_drift > 1.3), , drop = FALSE]
+    if (nrow(.bd))
+      log_msg("  WARNING the beads' signal changed by more than 1.3-fold within ", nrow(.bd),
+              " acquisition(s) (bead_drift): ", paste(.bd$sample_id, collapse = ", "),
+              ". Normalise these files again")
+  }
 
   # ---- populations ----------------------------------------------------------
   log_step("STEP 4 - scoring populations")
@@ -1131,8 +1228,7 @@ run_cyraven_impl <- function(opt) {
     # positive and spans decades, so the asinh cofactor derived for fluorescence
     # is meaningless for it; the threshold machinery only needs a scale on which
     # the modes separate.
-    needed <- expand_pair_markers(unique(unlist(lapply(spec, function(d)
-      c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))))), spec)
+    needed <- spec_marker_names(spec)
     # Functional-block markers must be transformed too, even when NO gate
     # references them.
     #
@@ -1343,6 +1439,16 @@ run_cyraven_impl <- function(opt) {
       rd <- NULL
     }
   }
+  # Most often the files name their dyes and not their markers. Nothing after
+  # this step has anything to work on.
+  if (length(spec) && length(pops) &&
+      !any(vapply(pops, function(p) length(p$scored$masks) > 0L, logical(1))))
+    stop("no population could be scored: each one needs a marker these files do not ",
+         "have. They call their channels: ",
+         paste(unique(unlist(lapply(fpr$panels, `[[`, "markers"))), collapse = ", "),
+         ". Use these names in the configuration, or export the files with marker ",
+         "names. --explore-only clusters the cells without a configuration",
+         call. = FALSE)
   # ---- --peer-cuts: population cuts the sample could not measure -------------
   # A cut the sample's own density could not support is replaced by what the
   # other samples' cuts say, and the sample is scored again. See
@@ -1727,7 +1833,7 @@ run_cyraven_impl <- function(opt) {
 
   # ---- embed per panel ------------------------------------------------------
   log_step("STEP 6 - embedding")
-  embeddings <- list(); all_cells <- list(); .split_panels <- list()
+  embeddings <- list(); all_cells <- list(); .split_panels <- list(); .anchor_qc <- list()
   for (p in fpr$panels) {
     inc <- p$samples[vapply(p$samples, function(s) isTRUE(verdicts[[s]]$include), TRUE)]
     if (!length(inc)) {
@@ -1829,26 +1935,31 @@ run_cyraven_impl <- function(opt) {
       if (is.null(bcol)) {
         log_msg("  --correct-batch needs --batch-column; skipping correction")
       } else {
-        # Both vectors come from the sample map rather than from group_of(),
-        # which is not resolved until the statistics stage several hundred lines
-        # below. The confounding check only needs the labels, and taking them
-        # from the map keeps this step independent of how groups are later
-        # merged with the patient table.
+        # The group is looked up where the statistics look for it, patient table
+        # first. Read from the sample map alone it was missing for every sheet
+        # given with --samples, and the confounding check passed unseen.
         .col <- function(nm) if (!is.null(smap) && !is.null(nm) && nm %in% names(smap))
           smap[[nm]][match(cells$sample_id, smap$sample_id)] else NULL
         bvec <- .col(bcol)
-        gvec <- .col(opt$group_column)
+        .gs <- ungroup_anchors(sample_groups(patients, smap, opt$group_column), smap)
+        gvec <- if (is.null(.gs)) NULL else unname(.gs[as.character(cells$sample_id)])
         if (is.null(bvec) || all(is.na(bvec))) {
           log_msg("  batch column '", bcol, "' not found in the sample map; ",
                   "skipping correction")
         } else {
           .bm <- tolower(trimws(opt$batch_method %||% "quantile"))
-          if (!.bm %in% c("quantile", "cluster", "cytonorm")) {
+          if (!.bm %in% c("quantile", "cluster", "cytonorm", "anchor")) {
             log_msg("  --batch-method '", .bm, "' not recognised; using ",
-                    "'quantile'. Valid: quantile, cluster, cytonorm")
+                    "'quantile'. Valid: quantile, cluster, anchor, cytonorm")
             .bm <- "quantile"
           }
-          bres <- correct_batch(.fmat, bvec, gvec,
+          bres <- if (identical(.bm, "anchor")) {
+            .ai <- intersect(.anchors$sample_id, inc)
+            correct_batch_anchor(.fmat, bvec, gvec, anchors = .anchors,
+              values = lapply(stats::setNames(nm = .ai), function(s)
+                pops[[s]]$tmat[gates[[s]]$masks$cd45_pos, fcols, drop = FALSE]),
+              batch_of = stats::setNames(as.character(smap[[bcol]]), smap$sample_id))
+          } else correct_batch(.fmat, bvec, gvec,
                                 max_cramers_v = opt$batch_max_cramers_v,
                                 force = isTRUE(opt$force_batch_correction),
                                 method = .bm,
@@ -1875,6 +1986,12 @@ run_cyraven_impl <- function(opt) {
             stringsAsFactors = FALSE),
             file.path(opt$outdir, "batch_correction.csv"), row.names = FALSE)
           log_msg("wrote batch_correction.csv")
+          if (!is.null(bres$qc)) {
+            .anchor_qc[[p$name]] <- cbind(panel = p$name, bres$qc)
+            write.csv(do.call(rbind, unname(.anchor_qc)),
+                      file.path(opt$outdir, "anchor_qc.csv"), row.names = FALSE)
+            log_msg("wrote anchor_qc.csv")
+          }
         }
       }
     }
@@ -2487,8 +2604,75 @@ run_cyraven_impl <- function(opt) {
       log_msg("wrote spillover_spreading_matrix.csv (",
               length(unique(.ssm$control)), " single-stain control(s), ",
               nrow(.ssm), " coefficient(s))")
+      # cells above a cut by less than the spreading they receive
+      .spc <- tryCatch(do.call(rbind, lapply(names(pops), function(s) {
+        P <- pops[[s]]
+        if (is.null(P$tmat)) return(NULL)
+        # Read again: the linear values were released after scoring, and every
+        # stained marker is needed here, not only those a population names.
+        .r <- suppressMessages(.read_one(reads[[s]]$path))
+        .lin <- .r$exprs[match(reads[[s]]$file_event, .r$file_event), unname(.r$marker_cols),
+                         drop = FALSE]
+        colnames(.lin) <- names(.r$marker_cols)
+        .tr <- transforms[[fpr$assignment[[s]]]]
+        r <- spread_positive_check(.lin, vapply(names(P$thresholds), function(m)
+          as.numeric(.tr$inv(P$thresholds[[m]], m)), numeric(1)), .ssm,
+          gates[[s]]$masks$cd45_pos, P$scored$masks, spec)
+        if (!is.null(r)) cbind(sample_id = s, r, stringsAsFactors = FALSE)
+      })), error = function(e) {
+        log_msg("  WARNING spread-aware check failed: ", conditionMessage(e)); NA })
+      if (is.data.frame(.spc)) {
+        write.csv(.spc, file.path(opt$outdir, "spread_positive_check.csv"), row.names = FALSE)
+        .w <- .spc[.spc$population == "CD45+", , drop = FALSE]
+        .w <- sort(tapply(.w$pct_within_spread, .w$marker, stats::median), decreasing = TRUE)
+        log_msg("wrote spread_positive_check.csv. Positive cells within the spreading they ",
+                "receive, median of samples: ",
+                paste(sprintf("%s %.0f%%", names(.w), .w)[seq_len(min(5L, length(.w)))],
+                      collapse = ", "))
+      } else if (is.null(.spc)) log_msg("  NOTE the controls' detectors are not the samples' markers; ",
+                     "spread_positive_check.csv not written")
     } else log_msg("NOTE --single-stains: no control gave a usable positive and ",
                    "negative population; no spreading matrix written")
+  }
+
+  # ---- mass cytometry: positive cells that metal spillover could explain -----
+  if (is_mass_run(opt)) {
+    .ms <- tryCatch(lapply(stats::setNames(nm = names(pops)), function(s) {
+      P <- pops[[s]]
+      if (is.null(P$tmat)) return(NULL)
+      # Every metal channel as measured, read again: spillover comes from
+      # channels without a marker too.
+      .r <- suppressMessages(.read_one(reads[[s]]$path, external = NULL))
+      .i <- match(reads[[s]]$file_event, .r$file_event)
+      .iso <- mass_isotope(.r$channel_names)
+      .k <- which(!is.na(.iso) & !duplicated(.iso))
+      .x <- .r$exprs[.i, .k, drop = FALSE]
+      .co <- if (startsWith(reads[[s]]$compensation %||% "", "compensated"))
+        compensate_mass(.r$exprs, .ext_spill)$exprs[.i, .k, drop = FALSE]
+      colnames(.x) <- .iso[.k]
+      if (!is.null(.co)) colnames(.co) <- .iso[.k]
+      .mk <- stats::setNames(names(.r$marker_cols), .iso[unname(.r$marker_cols)])
+      .mk <- .mk[!is.na(names(.mk))]
+      .tr <- transforms[[fpr$assignment[[s]]]]
+      .ct <- vapply(.mk[.mk %in% names(P$thresholds)], function(m)
+        as.numeric(.tr$inv(P$thresholds[[m]], m)), numeric(1))
+      mass_spillover_check(.x, .ct, .mk, gates[[s]]$masks$cd45_pos, P$scored$masks, spec, .co)
+    }), error = function(e) {
+      log_msg("  WARNING mass spillover screen failed: ", conditionMessage(e),
+              ", every other output is unaffected"); NULL })
+    .mt <- mass_spillover_tables(.ms)
+    if (!is.null(.mt$positive)) {
+      write.csv(.mt$pairs, file.path(opt$outdir, "mass_spillover_pairs.csv"), row.names = FALSE)
+      write.csv(.mt$positive, file.path(opt$outdir, "mass_spillover_positive.csv"), row.names = FALSE)
+      .w <- .mt$positive[.mt$positive$population == "CD45+", , drop = FALSE]
+      .w <- sort(tapply(.w$pct_explained, .w$marker, stats::median), decreasing = TRUE)
+      log_msg("wrote mass_spillover_pairs.csv and mass_spillover_positive.csv. Positive cells ",
+              if (is.null(.ext_spill)) "that metal spillover could explain at most" else
+                "that the supplied matrix put below the cut",
+              ", median of samples: ",
+              paste(sprintf("%s %.0f%%", names(.w), .w)[seq_len(min(5L, length(.w)))],
+                    collapse = ", "))
+    } else log_msg("  NOTE no metal pair could be screened; mass_spillover_positive.csv not written")
   }
 
   # ---- expected spreading from the panel's reference spectra ----------------
@@ -2598,7 +2782,11 @@ run_cyraven_impl <- function(opt) {
   # only, under the same switch as the spreading report.
   if (!isTRUE(opt$no_spreading)) {
     .rs <- tryCatch(run_residual_spillover_report(pops, gates, transforms, fpr$assignment,
-                      max_samples = opt$spreading_max_samples %||% 8L,
+                      cores = {
+                        .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+                        if (is.na(.t) || .t < 1L)
+                          max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+                      },
                       exclude = c(declared_controls(smap),
                         names(verdicts)[vapply(verdicts, function(v)
                           !identical(v$qc_status %||% "pass", "pass"), logical(1))])),
@@ -2610,8 +2798,54 @@ run_cyraven_impl <- function(opt) {
     if (!is.null(.rs)) {
       write.csv(.rs$pairs, file.path(opt$outdir, "residual_spillover_pairs.csv"),
                 row.names = FALSE)
-      write.csv(.rs$per_sample, file.path(opt$outdir, "residual_spillover_samples.csv"),
-                row.names = FALSE)
+      # The same table read per sample: which sample carries residuals the
+      # others do not. Every sample is screened, not a subset, because a sample
+      # left out could not be named.
+      .uq <- tryCatch(sample_unmixing_verdict(.rs$per_sample,
+                        dates = stats::setNames(parse_fcs_date(acquisition_dates(reads)),
+                                                names(reads))),
+                      error = function(e) {
+                        log_msg("  WARNING per-sample unmixing check failed: ", conditionMessage(e))
+                        NULL
+                      })
+      write.csv(.uq$per_sample %||% .rs$per_sample,
+                file.path(opt$outdir, "residual_spillover_samples.csv"), row.names = FALSE)
+      if (!is.null(.uq)) {
+        write.csv(.uq$samples, file.path(opt$outdir, "unmixing_qc.csv"), row.names = FALSE)
+        .uq_bad <- .uq$samples[grepl("^check", .uq$samples$verdict), , drop = FALSE]
+        log_msg("wrote unmixing_qc.csv (", nrow(.uq$samples), " sample(s) screened, ",
+                nrow(.uq_bad), " to check)")
+        for (.i in seq_len(nrow(.uq_bad)))
+          log_msg("  WARNING ", .uq_bad$sample_id[.i], ": ", .uq_bad$verdict[.i], " (",
+                  .uq_bad$n_over_sample_specific[.i], " over, ",
+                  .uq_bad$n_under_sample_specific[.i], " under-compensated pair(s) the other ",
+                  "samples do not share: ", paste(Filter(nzchar,
+                    c(.uq_bad$worst_over[.i], .uq_bad$worst_under[.i])), collapse = "; "),
+                  "). Compare its matrix or reference controls with the other samples'; ",
+                  "the sample is kept")
+        tryCatch(fig_unmixing_qc(.uq, file.path(opt$outdir, "unmixing_qc.png")),
+                 error = function(e)
+                   log_msg("  WARNING unmixing_qc.png not drawn: ", conditionMessage(e)))
+        # One figure per sample named here, or whose matrix was flagged on
+        # reading. A folder from an earlier run may hold samples no longer named.
+        .uq_dir <- file.path(opt$outdir, "unmixing_qc")
+        unlink(list.files(.uq_dir, "[.]png$", full.names = TRUE))
+        .uq_why <- stats::setNames(.uq_bad$verdict, .uq_bad$sample_id)
+        .cst_bad <- .cst[nzchar(.cst$flags), , drop = FALSE]
+        for (s in setdiff(intersect(.cst_bad$sample_id, .uq$samples$sample_id), names(.uq_why)))
+          .uq_why[[s]] <- paste("Spillover matrix to check:", .cst_bad$flags[.cst_bad$sample_id == s][1])
+        if (length(.uq_why) > 30L) {
+          log_msg("  NOTE ", length(.uq_why), " samples flagged; unmixing_qc/ holds a figure for ",
+                  "the first 30")
+          .uq_why <- utils::head(.uq_why, 30L)
+        }
+        if (length(.uq_why)) dir.create(.uq_dir, showWarnings = FALSE)
+        for (s in names(.uq_why)) tryCatch(
+          fig_unmixing_sample(.uq, s, pops, gates, file.path(.uq_dir,
+            paste0(gsub("[^A-Za-z0-9._-]+", "_", s), ".png")), reason = .uq_why[[s]]),
+          error = function(e)
+            log_msg("  WARNING unmixing_qc/ figure for ", s, " not drawn: ", conditionMessage(e)))
+      }
       .vt <- table(factor(.rs$pairs$verdict, levels = c("over-compensated",
         "lower background without a trend: cell type, not compensation",
         "possible under-compensation or co-expression", "not identifiable: co-expression",
@@ -2630,6 +2864,82 @@ run_cyraven_impl <- function(opt) {
                 " samples below -1). Check this pair's spillover value or reference control")
     }
   }
+
+  # ---- what the unmixing left unexplained, where the raw files are given ------
+  if (!is.null(opt[["raw_files", exact = TRUE]])) tryCatch({
+    .ur <- run_unmixing_residual(
+      vapply(reads, function(r) as.character(r$path %||% NA_character_), ""), opt$raw_files)
+    .mk <- reads[[1]]
+    .mk <- stats::setNames(names(.mk$marker_cols), .mk$channel_names[unname(.mk$marker_cols)])
+    .mk_of <- function(ch) unname(.mk[make.names(ch)])
+    write.csv(.ur$samples, file.path(opt$outdir, "unmixing_residual.csv"), row.names = FALSE)
+    .ok <- .ur$samples$status == "computed"
+    log_msg("wrote unmixing_residual.csv (", sum(.ok), " of ", nrow(.ur$samples),
+            " sample(s) computed)")
+    for (.w in unique(.ur$samples$status[!.ok]))
+      log_msg("  NOTE ", sum(.ur$samples$status == .w), " sample(s): ", .w)
+    if (length(unique(stats::na.omit(.ur$samples$matrix_id))) > 1L)
+      log_msg("  NOTE the samples were unmixed with ",
+              length(unique(stats::na.omit(.ur$samples$matrix_id))),
+              " different sets of spectra (matrix_id)")
+    if (!is.null(.ur$dyes)) {
+      .ur$dyes <- cbind(.ur$dyes[, 1:2], marker = .mk_of(.ur$dyes$channel), .ur$dyes[, -(1:2)])
+      write.csv(.ur$dyes, file.path(opt$outdir, "unmixing_residual_dyes.csv"), row.names = FALSE)
+      .chs <- unique(.ur$dyes$channel)
+      fig_unmixing_residual(.ur, file.path(opt$outdir, "unmixing_residual.png"),
+                            labels = stats::setNames(.mk_of(.chs), .chs))
+      .rd <- .ur$dyes[.ur$dyes$readable %in% TRUE, , drop = FALSE]
+      .sh <- sort(tapply(.rd$residual_share, .rd$channel, stats::median), decreasing = TRUE)
+      log_msg("wrote unmixing_residual_dyes.csv", if (length(.sh)) paste0(
+        ". Largest misfit against the reference spectrum: ",
+        paste(sprintf("%s %.1f%%", names(.sh), 100 * .sh)[seq_len(min(3L, length(.sh)))],
+              collapse = ", ")))
+    }
+  }, error = function(e)
+    log_msg("  WARNING unmixing residual failed: ", conditionMessage(e)))
+
+  # ---- extracted autofluorescence --------------------------------------------
+  # Files unmixed with autofluorescence extraction carry it as channels no gate
+  # reads. See R/autofluorescence-qc.R for what they can and cannot show.
+  if (any(vapply(reads, function(r) !is.null(r[["af"]]), logical(1)))) tryCatch({
+    .afl <- autofluorescence_levels(reads, gates, pops,
+      dates = stats::setNames(parse_fcs_date(acquisition_dates(reads)), names(reads)))
+    if (!is.null(.afl)) {
+      write.csv(.afl, file.path(opt$outdir, "autofluorescence_qc.csv"), row.names = FALSE)
+      log_msg("wrote autofluorescence_qc.csv (", length(unique(.afl$sample_id)), " sample(s), ",
+              length(unique(.afl$channel)), " channel(s))")
+    }
+    .afi <- autofluorescence_index(reads, gates, pops)
+    if (!is.null(.afi)) {
+      write.csv(.afi, file.path(opt$outdir, "autofluorescence_index.csv"), row.names = FALSE)
+      log_msg("wrote autofluorescence_index.csv (cells per autofluorescence spectrum)")
+    }
+    .afs <- if (!isTRUE(opt$no_spreading)) autofluorescence_spill(
+      reads, gates, pops, transforms, fpr$assignment, cofactors,
+      exclude = c(declared_controls(smap), names(verdicts)[vapply(verdicts, function(v)
+        !identical(v$qc_status %||% "pass", "pass"), logical(1))]),
+      cores = {
+        .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+        if (is.na(.t) || .t < 1L) max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+      })
+    if (!is.null(.afs)) {
+      write.csv(.afs$pairs, file.path(opt$outdir, "autofluorescence_spill.csv"), row.names = FALSE)
+      write.csv(.afs$per_sample, file.path(opt$outdir, "autofluorescence_spill_samples.csv"),
+                row.names = FALSE)
+      .fall <- .afs$pairs[grepl("^falls", .afs$pairs$verdict), , drop = FALSE]
+      .rise <- .afs$pairs[grepl("^rises", .afs$pairs$verdict), , drop = FALSE]
+      log_msg("wrote autofluorescence_spill.csv (", nrow(.afs$pairs), " channel and marker ",
+              "pair(s): ", nrow(.fall), " falling and ", nrow(.rise), " rising with ",
+              "autofluorescence)")
+      for (.i in seq_len(min(5L, nrow(.fall))))
+        log_msg("  NOTE ", .fall$marker[.i], " falls below its negatives as ",
+                .fall$af_channel[.i], " rises (median SSI ", .fall$median_ssi[.i], ", ",
+                .fall$n_samples_falling[.i], " of ", .fall$n_samples[.i], " samples): ",
+                "autofluorescence was probably subtracted in excess. Check the unstained ",
+                "reference used for unmixing")
+    }
+  }, error = function(e)
+    log_msg("  WARNING autofluorescence checks failed: ", conditionMessage(e)))
 
   # ---- controls that could not serve as controls -----------------------------
   # A refused control is a finding about the experiment, not an internal detail.
@@ -2956,6 +3266,18 @@ run_cyraven_impl <- function(opt) {
   }
 
   write.csv(freq, file.path(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
+  # The anchors' own frequencies: the technical error of staining, measurement
+  # and gating together.
+  .bc <- opt[["batch_column", exact = TRUE]]
+  if (!is.null(.anchors) && !is.null(.bc) && .bc %in% names(smap)) {
+    .af <- anchor_frequency_qc(freq, .anchors,
+                               stats::setNames(as.character(smap[[.bc]]), smap$sample_id))
+    if (!is.null(.af)) {
+      write.csv(.af, file.path(opt$outdir, "anchor_frequencies.csv"), row.names = FALSE)
+      log_msg("wrote anchor_frequencies.csv (technical spread over the batches: median CV ",
+              round(stats::median(.af$cv_pct, na.rm = TRUE), 1), "%)")
+    }
+  }
 
   unav <- do.call(rbind, lapply(names(pops), function(s) {
     u <- pops[[s]]$scored$unavailable
@@ -3116,7 +3438,8 @@ run_cyraven_impl <- function(opt) {
 
   if (length(all_cells)) {
     cu <- data.table::rbindlist(all_cells, use.names = TRUE, fill = TRUE)
-    data.table::fwrite(cu, file.path(opt$outdir, "cells_umap.csv"))
+    # One thread, see export_single_cell().
+    data.table::fwrite(cu, file.path(opt$outdir, "cells_umap.csv"), nThread = 1L)
     log_msg("wrote cells_umap.csv (", nrow(cu), " cells)")
 
     # ---- optional FlowJo hand-off ------------------------------------------
@@ -3168,9 +3491,7 @@ run_cyraven_impl <- function(opt) {
     # skipped the grouped comparison, the compositional tests and the paired
     # test, which is most of the point of the run.
     #
-    # The batch-correction step above already reads the group straight from the
-    # sample map, so without this the pipeline disagreed with itself about where
-    # the group lives.
+    # sample_groups() follows the same order for the batch correction above.
     g <- as.character(smap[[gcol]])
     keep <- !is.na(g) & nzchar(g) & !is.na(smap$sample_id)
     if (any(keep)) {
@@ -3215,15 +3536,85 @@ run_cyraven_impl <- function(opt) {
       .ok <- write_declared_gating_ml(s, gates[[s]], pops[[s]], spec,
         file.path(.dg, paste0(gsub("[^A-Za-z0-9_.-]", "_", s), ".gatingml.xml")),
         transform = .tr, scatter_map = .sm,
+        technical_map = if (length(.rs$technical))
+          stats::setNames(read_pnn(.rs)[unname(.rs$technical)], names(.rs$technical)),
         channel_map = gating_ml_markers(list(.rs)),
         compensation_ref = gating_ml_compensation(list(.rs)),
         spillover = gating_ml_spillover(list(.rs), .ext_spill))
       if (!is.null(.ok)) .n_dg <- .n_dg + 1L
     })
     log_msg("wrote declared_gates/ (", .n_dg, " of ", length(pops), " sample(s), ",
-            "Gating-ML 2.0: scatter, singlet, live and CD45 gates, then each declared ",
+            "Gating-ML 2.0: ", if (is_mass_run(opt)) "cell" else "scatter",
+            ", singlet, live and CD45 gates, then each declared ",
             "population with that sample's cuts)")
   }
+
+  # ---- --export-filtered-fcs: the events left after each step ----------------
+  .fst <- parse_filter_steps(opt[["export_filtered_fcs", exact = TRUE]])
+  if (!is.null(.fst) && length(pops)) .ext_ok("filtered FCS export", {
+    .fdir <- file.path(opt$outdir, "filtered_fcs")
+    .mb <- filtered_fcs_size(reads, gates, pops, .fst, !is.null(.removal))
+    log_msg("--export-filtered-fcs: writing about ", format(round(.mb), big.mark = ","),
+            " MB to filtered_fcs/")
+    if (any(vapply(reads[names(pops)], function(r) isTRUE(r$subsampled), logical(1))))
+      log_msg("  NOTE --max-events-per-file was given: the files hold the events this ",
+              "run read, not every event of the originals")
+    .fix <- export_filtered_fcs(
+      reads, gates, pops,
+      paths = vapply(reads[names(pops)], function(r) as.character(r$path %||% NA_character_), ""),
+      outdir = .fdir, steps = .fst, values = opt$filtered_values %||% "stored",
+      external = .ext_spill, acquisition = !is.null(.removal),
+      cap = isTRUE(opt$keep_margin_events))
+    log_msg("wrote filtered_fcs/ (", sum(!is.na(.fix$file)), " file(s) of ",
+            length(unique(.fix$sample_id)), " sample(s), ", opt$filtered_values %||% "stored",
+            " values; filtered_fcs_index.csv, event_filter.csv.gz)")
+    if (any(grepl("^no events", .fix$note)))
+      log_msg("  NOTE ", sum(grepl("^no events", .fix$note)), " step(s) left no events and ",
+              "were not written; see the note column of the index")
+  })
+
+  # ---- --export-catalyst, -spectre, -cycondor: gated cells for other tools ---
+  if ((isTRUE(opt$export_catalyst) || isTRUE(opt$export_spectre) ||
+       isTRUE(opt$export_cycondor)) && length(pops))
+    .ext_ok("single-cell export", {
+      .ids <- setdiff(names(pops), declared_controls(smap))
+      .sm_col <- function(k) if (!is.null(smap) && !is.null(k) &&
+                                 all(c("sample_id", k) %in% names(smap)))
+        as.character(smap[[k]])[match(.ids, as.character(smap$sample_id))]
+      .or <- function(v, alt) { v <- v %||% alt; ifelse(is.na(v) | !nzchar(v), alt, v) }
+      .smp <- data.frame(
+        sample_id = .ids,
+        condition = .or(if (!is.null(group_of)) unname(group_of[.ids]),
+                        if (is.null(group_of)) "all" else "not given"),
+        patient_id = .or(.sm_col("patient_id") %||% .sm_col(opt$paired_column), .ids),
+        stringsAsFactors = FALSE)
+      # The reference first: model-based tests take the first level as baseline.
+      .smp$condition <- factor(.smp$condition,
+        levels = unique(c(intersect(opt$reference_group, .smp$condition), sort(.smp$condition))))
+      .smp$batch <- .sm_col(opt[["batch_column", exact = TRUE]])
+      .smp$timepoint <- .sm_col("timepoint")
+      .xc <- export_single_cell(
+        reads, gates, pops, transforms, fpr$assignment, opt$outdir,
+        catalyst = isTRUE(opt$export_catalyst), spectre = isTRUE(opt$export_spectre),
+        cycondor = isTRUE(opt$export_cycondor),
+        spec = spec, blocks = blocks, samples = .smp,
+        umap = lapply(all_cells, function(d)
+          d[, intersect(c("sample_id", "file_event", "umap_1", "umap_2"), names(d))]),
+        external = .ext_spill, cap = isTRUE(opt$keep_margin_events))
+      for (.i in seq_len(NROW(.xc)))
+        log_msg("wrote ", .xc$output[.i], "/", basename(.xc$folder[.i]), "/ (",
+                .xc$samples[.i], " sample(s), ", format(.xc$cells[.i], big.mark = ","),
+                " CD45+ cells, ", .xc$markers[.i], " markers, ",
+                switch(.xc$output[.i], catalyst = "compensated linear values",
+                       spectre = "linear and transformed values", "transformed values"),
+                if (isTRUE(.xc$sce[.i])) "; cyraven_sce.rds", ")")
+      if (any(.xc$output == "catalyst" & !.xc$sce))
+        log_msg("  NOTE cyraven_sce.rds not written: the Bioconductor package ",
+                "SingleCellExperiment is not installed. The FCS files, panel.csv and ",
+                "md.csv are complete without it")
+      if (!is.null(opt$calibration_beads) && any(.xc$output != "cycondor"))
+        log_msg("  NOTE the linear values are the instrument's, not bead-calibrated")
+    })
 
   p_src <- if (identical(opt$p_adjust_display, "BH")) "BH" else "raw"
   grouped <- !is.null(group_of) && length(unique(group_of)) > 1L
@@ -4121,6 +4512,29 @@ run_cyraven_impl <- function(opt) {
     })
   }
 
+  # ---- agreement with manual gating, cell by cell ---------------------------
+  if (!is.null(opt[["manual_membership", exact = TRUE]])) {
+    .ext_ok("cell by cell agreement with manual gating", {
+      .mm <- read_manual_membership(opt$manual_membership)
+      .me <- manual_membership_tables(.mm, reads, gates, pops, opt[["manual_map", exact = TRUE]])
+      if (length(.me$missing))
+        log_msg("  NOTE ", length(.me$missing), " manual membership file(s) match no FCS file: ",
+                paste(utils::head(.me$missing, 5), collapse = ", "))
+      if (is.null(.me$events)) {
+        log_msg("  WARNING no manual population could be compared; check the names in --manual-map")
+      } else {
+        write.csv(.me$events, file.path(opt$outdir, "manual_agreement_events.csv"), row.names = FALSE)
+        .nr <- sum(.me$events$status != "compared")
+        if (.nr) log_msg("  NOTE ", .nr, " gate(s) not compared: their counts differ from the ",
+                         "workspace's own by more than 0.5% of the parent")
+        .f <- sort(tapply(.me$events$f1, .me$events$cyraven_population, stats::median, na.rm = TRUE))
+        log_msg("wrote manual_agreement_events.csv (", nrow(.me$events), " comparisons). Median F1, ",
+                "lowest first: ", paste(sprintf("%s %.2f", names(.f), .f)[seq_len(min(6L, length(.f)))],
+                                        collapse = ", "))
+      }
+    })
+  }
+
   # ---- agreement with manual gating -----------------------------------------
   if (!is.null(opt$manual_frequencies) && !is.null(freq)) {
     .ext_ok("agreement with manual gating", {
@@ -4740,8 +5154,38 @@ run_cyraven_impl <- function(opt) {
         # labelled ones only, since an unlabelled cell's type is unknown.
         .ec <- join_external_labels(all_cells[[pn]] %||% embeddings[[pn]]$cells, .lab)
         if (is.null(.ec)) next
+        # The person, where the sample map names one: with several samples per
+        # person, leaving out one sample keeps the same person in training.
+        .ec$.donor <- as.character(.ec$sample_id)
+        if (!is.null(smap) && all(c("sample_id", "patient_id") %in% names(smap))) {
+          .who <- as.character(smap$patient_id)[match(.ec$.donor, as.character(smap$sample_id))]
+          .ec$.donor[!is.na(.who)] <- .who[!is.na(.who)]
+        }
+        .ld <- label_disagreement(
+          .ec, embeddings[[pn]]$features, .ec$.donor,
+          max_cells = opt$transfer_max_cells %||% 20000L,
+          cores = {
+            .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+            if (is.na(.t) || .t < 1L)
+              max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+          },
+          seed = opt$seed %||% 42L)
+        if (!is.null(.ld)) {
+          write.csv(.ld$summary, file.path(opt$outdir,
+                    paste0("label_disagreement", sfx3, ".csv")), row.names = FALSE)
+          write.csv(.ld$per_donor, file.path(opt$outdir,
+                    paste0("label_disagreement_donors", sfx3, ".csv")), row.names = FALSE)
+          .top <- .ld$summary[is.finite(.ld$summary$share_disagree_worst) &
+                                .ld$summary$share_disagree_worst > 0.1, , drop = FALSE]
+          log_msg("  wrote label_disagreement", sfx3, ".csv (", nrow(.ld$summary),
+                  " label(s))",
+                  if (nrow(.top)) paste0("; more than 10% of a donor's cells look like ",
+                    "another label in the other donors: ",
+                    paste(.top$label, collapse = ", ")))
+        }
         .xl <- explain_external_labels(
-          .ec, embeddings[[pn]]$features, seed = opt$seed %||% 42L,
+          .ec, embeddings[[pn]]$features, donor_col = ".donor",
+          seed = opt$seed %||% 42L,
           max_labels = opt$external_max_labels %||% 6L,
           max_donors = opt$transfer_max_donors %||% 8L,
           transfer_max_cells = opt$transfer_max_cells %||% 20000L,
@@ -4945,7 +5389,7 @@ run_cyraven_impl <- function(opt) {
                          gates = if (.learn) gates else NULL,
                          verdicts = if (.learn) verdicts else NULL,
                          pops = if (.learn) pops else NULL,
-                         group_of = group_of, confounding = .conf,
+                         group_of = ungroup_anchors(group_of, smap), confounding = .conf,
                          total_counts = .total_counts,
                          file_paths = fcs)
 

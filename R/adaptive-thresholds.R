@@ -113,6 +113,12 @@ tail_threshold <- function(x, k = 3.5, side = c("upper", "lower"), adjust = 2) {
   d <- stats::density(x, n = 1024, adjust = adjust)
   i <- which.max(d$y)
   m <- d$x[i]
+  # Ion counts: a negative population piled up at zero has no lower half to
+  # measure. Its upper half is taken as half a normal curve, whose median is
+  # 0.6745 SD, and the cut is never inside the background.
+  cs <- count_scale()
+  if (!is.null(cs) && side == "upper" && m < cs$background)
+    return(max(cs$background, k * stats::median(pmax(x, 0)) / stats::qnorm(0.75)))
   half <- if (side == "upper") x[x <= m] else x[x >= m]
   s <- stats::mad(c(half, 2 * m - half), constant = 1.4826)
   sf <- flank_sd(d, i, side)

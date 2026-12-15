@@ -1,17 +1,17 @@
-# Single-platform R CMD check.
+# R CMD check inside cyRAVEN's own image. About 5 minutes; stopped at 15.
 #
-# WHY ONE RUNNER AND NOT THE USUAL THREE-OS MATRIX. The matrix version ran five
-# jobs (macOS, Windows, Ubuntu devel/release/oldrel). Every one of them had to
-# build the Bioconductor flow stack -- flowCore and its dependencies -- from
-# source on runners with no matching binaries, which took a long time and failed
-# on all five. A check that never goes green tells you nothing, and a slow one
-# that never goes green costs contributors time as well.
+# The image holds R, cyRAVEN and every package it uses, so nothing is installed
+# or compiled here, and no package mirror can slow the check down or break it.
 #
-# Ubuntu release with the Posit binary repository is the configuration where the
-# dependencies actually resolve as binaries, so it is the one kept. Cross-platform
-# coverage is not lost so much as deferred: the package is pure R with no compiled
-# code, and r-universe (see release.yaml) builds and checks it on Windows, macOS
-# and Linux on every push anyway.
+# A NEW DEPENDENCY in DESCRIPTION needs an image that has it: push the image
+# first, then the commit.
+#
+# Vignettes are built by pkgdown.yaml. r-universe (see release.yaml) checks the
+# package on Windows, macOS and Linux.
+#
+# The same check on your own computer, from the package root:
+#   docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash \
+#     bhagesh/cyraven:1.0.0 /src/.github/check.sh
 on:
   push:
     branches: [main]
@@ -22,47 +22,18 @@ name: R-CMD-check
 
 permissions: read-all
 
+# A new push to a pull request replaces the check of the old one.
+concurrency:
+  group: R-CMD-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   R-CMD-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
-      # FlowSOM is a Suggests. Without it R CMD check ERRORs on a missing
-      # suggested package rather than NOTEing, which would fail the build for a
-      # dependency the package is explicitly designed to run without.
-      _R_CHECK_FORCE_SUGGESTS_: false
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-
-      # R CMD check builds the vignettes, which needs pandoc, and the runner image
-      # does not ship one. Two sources rather than one, because a single download
-      # from a single host is what failed a release build on a 503. See
-      # .github/actions/pandoc.
-      - uses: ./.github/actions/pandoc
-
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: release
-          use-public-rspm: true
-
-      # flowCore is a Bioconductor dependency, so the Bioconductor repositories
-      # have to be on the search path before anything is resolved.
-      - name: Add Bioconductor repositories
-        run: |
-          install.packages("BiocManager")
-          cat('options(repos = BiocManager::repositories())\n',
-              file = "~/.Rprofile", append = TRUE)
-        shell: Rscript {0}
-
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::rcmdcheck
-          needs: check
-
-      - uses: r-lib/actions/check-r-package@v2
-        with:
-          upload-snapshots: true
-          args: 'c("--no-manual", "--as-cran")'
-          build_args: 'c("--no-manual")'
+      - name: Check the package
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash
+          bhagesh/cyraven:1.0.0 /src/.github/check.sh

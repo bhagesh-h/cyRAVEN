@@ -2,7 +2,7 @@
 % Please edit documentation in R/read-fcs.R
 \name{stop_if_mass_cytometry}
 \alias{stop_if_mass_cytometry}
-\title{Stop on mass cytometry data, which this package does not process}
+\title{Stop when mass cytometry files are read as fluorescence}
 \usage{
 stop_if_mass_cytometry(nm, desc, kw, label = "")
 }
@@ -17,12 +17,9 @@ stop_if_mass_cytometry(nm, desc, kw, label = "")
 \code{invisible(FALSE)}, or an error.
 }
 \description{
-A CyTOF file has no scatter, carries ion counts rather than fluorescence, and
-needs bead normalisation, a DNA-intercalator singlet gate and an arcsinh
-cofactor of 5 before analysis (Finck et al. 2013; Nowicka et al. 2017). None
-of that is implemented here, and the fluorescence path would run on it far
-enough to produce numbers before failing at the scatter gate. Recognised by
-FCS 3.2 \verb{$PnTYPE} "Mass", by \verb{$CYT}, or by channel names written as a metal
-isotope with the \code{Di}/\code{Dd} suffix the acquisition software uses.
+A CyTOF file has no scatter and carries ion counts and calibration beads, so
+the fluorescence path would run on it far enough to produce numbers before
+failing at the scatter gate. See \code{\link[=is_mass_cytometry]{is_mass_cytometry()}} for how it is
+recognised.
 }
 \keyword{internal}

@@ -53,7 +53,43 @@ cd cyRAVEN
 docker build -t cyraven:1.0.0 -f inst/scripts/Dockerfile .
 ```
 
-The image fixes R 4.4.3, a dated CRAN snapshot and Bioconductor 3.20.
+The image fixes R 4.4.3, a dated CRAN snapshot and Bioconductor 3.20. A run
+reads only the files you give it: everything else is in the image, and it needs
+no network.
+
+### Singularity or Apptainer
+
+For clusters without Docker. Both programs take the same commands. Build the
+container from its definition file:
+
+```bash
+git clone https://github.com/bhagesh-h/cyRAVEN
+cd cyRAVEN
+apptainer build cyraven.sif inst/scripts/cyraven.def
+```
+
+Or convert the Docker image, which is faster:
+
+```bash
+apptainer build cyraven.sif docker://bhagesh/cyraven:1.0.0
+```
+
+Run it with the paths of your own system:
+
+```bash
+apptainer run cyraven.sif \
+  --dir "$PWD/data/fcs" --recursive \
+  --samples "$PWD/data/samples.csv" \
+  --config "$PWD/data/analysis.yaml" \
+  --outdir "$PWD/results"
+```
+
+- Your home and the current folder are visible to the container. Add
+  `--bind /path` for any other folder.
+- A container built from the definition file ignores the R packages, `.Rprofile`
+  and `.Renviron` in your home. For one converted from the Docker image, add
+  `--cleanenv --no-home` and bind the data folder.
+- It uses 4 threads unless you set `OMP_NUM_THREADS` or `--threads`.
 
 ## FCS files
 
@@ -79,7 +115,7 @@ docker run --rm -v "$PWD/data:/data:ro" \
 | Files in subfolders | `--recursive` |
 | Only some files | `--pattern 'd7.*[.]fcs$'` (regex on the file name), or `--files a.fcs,b.fcs` |
 | Drop files | `--exclude 'unstained'`. The default drops paths containing `compensation`, `single stain` or `comp control`; `--exclude ''` keeps everything |
-| Autofluorescence channels from unmixing split one cohort into panels | `--ignore-channels '*AF color*'` (whole names, case-insensitive, `*` is a glob; the leading `*` also covers the bracketed `[AF color 2]` spelling) |
+| Extra channels split one cohort into panels | `--ignore-channels 'Dump*,CD161'` (whole names, case-insensitive, `*` is a glob). Autofluorescence channels from unmixing (`AF color 1`, `AF`) are set aside without it and used for quality control |
 | A marker stained in only some files | `--panel-optional-markers CD16,LAG-3`: one panel; populations needing it are UNAVAILABLE where it is absent |
 | Large files | `--max-events-per-file 300000`: events sampled evenly through the acquisition |
 
@@ -112,12 +148,14 @@ fmo_CD25.fcs,fmo_CD25,,TRUE,CD25,,2025-03-04,,,,
 | `sample_id` | Name used in every output. Default: from the file name |
 | `well` | Used as the name when `sample_id` is empty |
 | `patient_id` | Subject. Rows sharing it are repeat samples of one subject |
-| `panel` | Forces a panel; otherwise panels are found from the channels |
+| `panel` | Your own note, not used. Panels are found from the channels; `--panel-optional-markers` keeps files together that differ in a few markers |
 | `timepoint` | Visit or draw |
 | `is_control` | `TRUE` for unstained and FMO tubes, `FALSE` for samples. Write it on every row: a sheet without it declares no controls |
 | `fmo_for` | Markers an FMO tube lacks, comma-separated |
 | `control_group` | Limits a control to the samples with the same value (a batch or reagent lot) |
 | `blood_volume_ml` | Volume of this draw; with `--total-counts` adds `cells_per_ml` |
+| `anchor` | `TRUE` for a batch anchor: cells of one donor, stained and measured again in every batch. Gated and embedded, kept out of every statistic |
+| `anchor_set` | Names the donor set, for example `A` and `B`. The maps of `--batch-method anchor` are learned from `A` and tested on the others |
 | `cohort` | Usual group column; any column can be the group (`--group-column`) |
 | `sex`, `age_years`, `date_of_birth`, `height_cm`, `weight_kg`, `infection_focus` | Subject attributes |
 | `wbc_per_ul` | White cell count; adds `cells_per_ul` per population |
@@ -370,7 +408,7 @@ allowed. The inverse (a compensation matrix) is refused. Then add
 |---|---|
 | `--spillover file.csv` | apply this matrix to every file instead of `$SPILLOVER` |
 | `--single-stains dir/` | single-stain controls; writes `spillover_spreading_matrix.csv` and the checks of each control, `single_stain_controls.csv`. A file named `unstain*` or `autofluor*` is the unstained reference. Not analysed as samples |
-| `--reference-spectra dir/` | AutoSpectral's `fluorophore_database.csv` and `<instrument>_spectral_reference_library.csv`; writes `panel_spectral_complexity.csv`. Without it an installed AutoSpectral is used; with neither, skipped. The Docker image carries AutoSpectral's libraries at `/opt/cyraven/reference-spectra` |
+| `--reference-spectra dir/` | AutoSpectral's `fluorophore_database.csv` and `<instrument>_spectral_reference_library.csv`; writes `panel_spectral_complexity.csv`. Without it an installed AutoSpectral is used, then the libraries in the container images; with neither, skipped |
 
 ### Absolute counts
 
@@ -408,6 +446,7 @@ each cut was placed:
 | `otsu` | Otsu's split, `--adaptive-gates` | no |
 | `tailgate`, `tailgate_upper`, `tailgate_lower` | no minimum: 3.5 robust SD above the main peak (below it with `tail: lower`) | yes |
 | `quantile_fallback` | no minimum and no tail gate: a fixed percentile | yes |
+| `count_background` | 10 ion counts, the CD45 cut of `--platform mass` without a usable minimum | yes |
 | `control_q995`, `fmo_q995` | 99.5th percentile of the declared control | no |
 | `peer_median` | median of the other samples' cuts, `--peer-cuts` | yes |
 | `config` | `thresholds:` in the config | no |
@@ -424,7 +463,7 @@ The common fixes, with the config entries, are in the Quick start under
 |---|---|---|
 | `--adaptive-gates` | off | try several smoothing widths, the tail rule and Otsu; keep the cut in the deepest gap |
 | `--peer-cuts` | off | a sample that cannot place a cut the others can takes their median; each change in `gate_adjustments.csv` |
-| `--auto-fix-gates` | off | skip a live or CD45 gate that found no minimum (it would keep a fixed share); implies `--peer-cuts` |
+| `--auto-fix-gates` | off | skip a scatter, live or CD45 gate that found no minimum (it would keep a fixed share); implies `--peer-cuts` |
 | `--transform` | `arcsinh` | `arcsinh`, `logicle` or `none` |
 | `--cofactor` | derived per panel | fixed arcsinh cofactor |
 | `--per-marker-cofactor` | off | one cofactor per marker |
@@ -452,6 +491,7 @@ Each is the base command above plus these flags.
 | Adjust for covariates | `--covariates age,sex --reference-date 2025-01-01 --rank-ancova` |
 | Several acquisition days | `--batch-column acquisition_date` |
 | Correct the batch (embedding only) | `--batch-column acquisition_date --correct-batch` |
+| The same with one donor measured in every batch | `--batch-column acquisition_date --correct-batch --batch-method anchor` |
 | Every figure per visit | `--split-by-timepoint` |
 | Populations the config does not list | `--cluster --explain-clusters` |
 | Unsupervised analysis beside the declared one | `--cluster --explore` (output in `results/explore/`) |
@@ -459,6 +499,8 @@ Each is the base command above plus these flags.
 | No config yet | `--explore-only`, no `--samples` or `--config` |
 | Rare populations in the UMAP | `--subsample rare` |
 | Gates for FlowJo or the instrument | `--export-gates --flowjo-export` |
+| The cells left after each step, as FCS files | `--export-filtered-fcs all`, or only some: `singlets,live,cd45` |
+| The gated cells in CATALYST, Spectre or cyCONDOR | `--export-catalyst`, `--export-spectre`, `--export-cycondor` |
 | Labels from another tool | `--external-labels /data/labels.csv --export-gates` |
 | Count-model test beside the rank tests | `--edger` |
 | Less memory | `--max-events-per-file 300000 --cells-per-sample 6000 --max-cells 150000 --no-session` |
@@ -513,6 +555,7 @@ a result.
 | `--pattern` | `[.]fcs$` | file name regex |
 | `--exclude` | compensation controls | path regex to drop; `''` keeps all |
 | `--max-events-per-file` | all | events read per file, sampled evenly |
+| `--platform` | `fluorescence` | `mass` for mass cytometry, see [Mass cytometry](advanced.html#mass-cytometry-cytof) |
 | `--outdir` | `results` | output folder |
 | `--samples` | none | sample sheet |
 | `--config` | built-in | config YAML |
@@ -528,9 +571,9 @@ a result.
 | `--reference-date` | today | date for age from date of birth |
 | `--sample-map`, `--patient-table`, `--absolute-counts` | none | three-file input |
 | `--total-counts` | none | total yield per draw |
-| `--spillover` | none | spillover CSV for every file |
+| `--spillover` | none | spillover CSV for every file; with `--platform mass`, one measured on single-stained beads |
 | `--single-stains` | none | single-stain folder for the spreading matrix |
-| `--reference-spectra` | installed AutoSpectral, if any | library spectra for the expected spreading |
+| `--reference-spectra` | installed AutoSpectral, or the container's copy | library spectra for the expected spreading |
 | `--calibration-beads`, `--calibration-values`, `--calibration-min-r2` | none, none, 0.98 | bead calibration |
 
 ### Gating
@@ -607,6 +650,11 @@ See [Adjust the gating](#adjust-the-gating).
 | `--transfer-max-donors`, `--transfer-max-cells` | 8, 20000 | leave-one-donor-out folds, cells per fold |
 | `--export-gates` | off | Gating-ML 2.0 and vertex tables for learned gates; per sample, the declared populations' gates (`declared_gates/`) |
 | `--export-cell-labels` | off | every gated event's labels, `cell_labels.csv.gz` |
+| `--export-filtered-fcs` | none | the events left after each step as FCS files, in `filtered_fcs/`: any of `margins`, `acquisition`, `leukocytes`, `singlets`, `live`, `cd45`, `populations`, or `all` |
+| `--filtered-values` | `stored` | values in those files: `stored` (as in the original, with its spillover matrix) or `compensated` (linear, the matrix removed) |
+| `--export-catalyst` | off | CD45+ cells for CATALYST, in `catalyst/<panel>/`: compensated FCS files, `panel.csv`, `md.csv`, and `cyraven_sce.rds` |
+| `--export-spectre` | off | CD45+ cells for Spectre, in `spectre/<panel>/`: one CSV per sample and `sample_table.csv` |
+| `--export-cycondor` | off | CD45+ cells as the object cyCONDOR works on, `cycondor/<panel>/cyraven_fcd.rds` |
 | `--flowjo-export` | off | UMAP-annotated FCS |
 | `--flowjo-outdir`, `--flowjo-no-concat`, `--flowjo-no-groups` | `<outdir>/flowjo`, off, off | its folder and files |
 
@@ -627,6 +675,7 @@ See [Adjust the gating](#adjust-the-gating).
 | `--edger-test`, `--edger-norm`, `--edger-nested` | `lrt`, `none`, off | `ql` test, `TMM` normalisation, patient block |
 | `--no-differential-state`, `--no-compositional`, `--no-parametric`, `--no-confounding`, `--no-threshold-drift` | off | skip that analysis |
 | `--manual-frequencies`, `--manual-map` | none | compare with manual gating (CSV: `sample_id`, `population`, `percent`, `parent`); writes `manual_agreement.csv` |
+| `--manual-membership` | none | compare with manual gates cell by cell, see [FlowJo workspace](advanced.html#comparing-with-a-flowjo-workspace-cell-by-cell) |
 
 ### Batch
 
@@ -634,7 +683,7 @@ See [Adjust the gating](#adjust-the-gating).
 |---|---|---|
 | `--batch-column` | `$DATE` where it varies | batch column |
 | `--correct-batch` | off | align markers across batches (embedding and clustering only) |
-| `--batch-method` | `quantile` | `quantile` or `cluster` |
+| `--batch-method` | `quantile` | `quantile`, `cluster`, or `anchor` (maps learned from the samples marked `anchor`; not refused when batch and group overlap) |
 | `--batch-cluster-k` | 10 | clusters for `cluster` |
 | `--batch-max-cramers-v` | Cohen's large | refuse correction above this batch-group association |
 | `--batch-pooled-goal` | off | align to all cells pooled |

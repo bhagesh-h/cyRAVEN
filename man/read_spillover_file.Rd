@@ -4,10 +4,12 @@
 \alias{read_spillover_file}
 \title{Read a spillover matrix from a CSV file}
 \usage{
-read_spillover_file(path)
+read_spillover_file(path, platform = "fluorescence")
 }
 \arguments{
 \item{path}{CSV path, or NULL.}
+
+\item{platform}{\code{"fluorescence"} or \code{"mass"}.}
 }
 \value{
 numeric matrix with detector column names, or NULL when \code{path} is
@@ -18,4 +20,10 @@ The layout FlowJo and AutoSpill export and the \verb{$SPILLOVER} keyword encodes
 a square matrix whose columns are the detectors, row i giving the fraction
 of detector i's fluorochrome seen in each detector, with ones on the
 diagonal. A first column holding the row names is accepted and dropped.
+}
+\details{
+For mass cytometry the first column must hold the source channels. Fewer rows
+than columns are accepted there, as \code{CATALYST::computeSpillmat()} gives them:
+a channel without a row received signal but was no single stain, and is taken
+to spill nothing.
 }

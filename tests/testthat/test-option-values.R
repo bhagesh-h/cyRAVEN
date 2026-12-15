@@ -11,4 +11,7 @@ test_that("an unknown value for a fixed-choice option stops the run", {
   expect_error(run(subsample = "Rare"), "--subsample must be one of uniform, rare")
   expect_error(run(p_adjust_display = "bh"), "--p-adjust-display must be one of raw, BH")
   expect_error(run(transform = "asinh"), "--transform must be one of arcsinh, logicle, none")
+  expect_error(run(export_filtered_fcs = "cd45,singlet"), "unknown step\\(s\\) singlet")
+  expect_error(run(export_filtered_fcs = "cd45", filtered_values = "raw"),
+               "--filtered-values must be one of stored, compensated")
 })

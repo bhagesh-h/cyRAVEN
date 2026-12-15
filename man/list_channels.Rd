@@ -4,7 +4,13 @@
 \alias{list_channels}
 \title{List the acquisition parameters and the names the run resolves them to}
 \usage{
-list_channels(fcs, ignore = NULL, optional = NULL)
+list_channels(
+  fcs,
+  ignore = NULL,
+  optional = NULL,
+  platform = "fluorescence",
+  keep = character(0)
+)
 }
 \arguments{
 \item{fcs}{Paths to the FCS files.}
@@ -13,6 +19,10 @@ list_channels(fcs, ignore = NULL, optional = NULL)
 \code{\link[=ignore_channel_match]{ignore_channel_match()}}), or NULL.}
 
 \item{optional}{Marker names as given to \code{--panel-optional-markers}, or NULL.}
+
+\item{platform}{\code{"fluorescence"} or \code{"mass"}.}
+
+\item{keep}{Channels to keep without a target, see \code{\link[=resolve_mass_channels]{resolve_mass_channels()}}.}
 }
 \value{
 invisible data.frame of the reference file's parameters.

@@ -146,8 +146,7 @@ bisect_cofactor <- function(x, target_iqr = 0.5, lo = 1, hi = 5000) {
 #' @keywords internal
 cofactor_rows <- function(rd) {
   r <- tryCatch(suppressWarnings(suppressMessages({
-    sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols)
-    derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask)$mask
+    cell_and_singlet_gates(rd)$singlet$mask
   })), error = function(e) NULL)
   if (is.null(r) || sum(r) < 500L) NULL else r
 }
@@ -267,6 +266,18 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
             events = if (isTRUE(cells)) "scatter-gated single cells" else "all events")
 }
 
+#' Which keyword declares a file's data unmixed
+#'
+#' @param keywords FCS keyword list
+#' @return a short text naming the keyword, or NULL when none does
+#' @keywords internal
+declared_unmixed <- function(keywords) {
+  types <- unlist(keywords[grepl("^\\$P[0-9]+TYPE$", names(keywords))])
+  if (any(grepl("unmixed", types, ignore.case = TRUE))) return("$PnTYPE")
+  method <- trimws(as.character(keywords[["UNMIXINGMETHOD"]] %||% ""))[1]
+  if (nzchar(method)) paste0("UNMIXINGMETHOD (", method, ")")
+}
+
 #' Apply the spillover matrix if one is present
 #'
 #' WHY: spectral instruments (e.g. Sony ID7000) write already-unmixed data and
@@ -279,7 +290,7 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
 #' data nobody compensated. The keyword cannot tell those apart, and the result
 #' says the status is unknown rather than guessing the reassuring answer. FCS 3.2
 #' files can say it per parameter in `$PnTYPE` ("Unmixed_Fluorescence"), and
-#' that is read where it is written.
+#' AutoSpectral writes the keyword `UNMIXINGMETHOD`. Both are read.
 #'
 #' A MATRIX FROM ELSEWHERE. `external`, from `--spillover`, replaces the file's
 #' own matrix: a matrix recomputed from single-stain controls, in AutoSpill or in
@@ -289,20 +300,33 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
 #' @param ff_exprs The ff exprs.
 #' @param keywords FCS keyword list.
 #' @param external A spillover matrix from [read_spillover_file()], or NULL.
+#' @param platform `"fluorescence"` or `"mass"`.
 #' @return `ff_exprs`, compensated where a matrix applied, with attribute
-#'   `compensation` stating what was done.
+#'   `compensation` stating what was done and, where a usable matrix was found,
+#'   attribute `spillover` holding it for the detectors present.
 #' @export
-maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
-  done <- function(x, status) structure(x, compensation = status)
-  key <- intersect(c("$SPILLOVER", "SPILL", "$SPILL", "spillover"), names(keywords))
+maybe_compensate <- function(ff_exprs, keywords, external = NULL,
+                             platform = "fluorescence") {
+  done <- function(x, status, matrix = NULL)
+    structure(x, compensation = status, spillover = matrix)
+  if (identical(platform, "mass")) {
+    if (is.null(external))
+      return(done(ff_exprs, "not applied: mass cytometry, counts used as measured"))
+    m <- compensate_mass(ff_exprs, external)
+    if (is.null(m))
+      return(done(ff_exprs, "not applied: supplied matrix (--spillover) names no data column"))
+    return(done(m$exprs, paste("compensated, supplied matrix (--spillover),",
+                               "non-negative least squares"), m$matrix))
+  }
+  key <- intersect(SPILL_KEYWORDS, names(keywords))
   if (!is.null(external)) {
     sp <- external
     src <- "supplied matrix (--spillover)"
   } else if (!length(key)) {
-    types <- unlist(keywords[grepl("^\\$P[0-9]+TYPE$", names(keywords))])
-    if (any(grepl("unmixed", types, ignore.case = TRUE))) {
-      log_msg("  no spillover matrix; $PnTYPE declares the data unmixed")
-      return(done(ff_exprs, "unmixed, declared by $PnTYPE"))
+    by <- declared_unmixed(keywords)
+    if (!is.null(by)) {
+      log_msg("  no spillover matrix; ", by, " declares the data unmixed")
+      return(done(ff_exprs, paste0("unmixed, declared by ", by)))
     }
     log_msg("  no spillover matrix in the keywords: compensation status UNKNOWN. ",
             "Treated as already compensated or unmixed, which is what spectral ",
@@ -369,9 +393,23 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
     log_msg("  spillover matrix is singular, skipping compensation")
     return(done(ff_exprs, paste0("not applied: ", src, " singular")))
   }
+  dimnames(m) <- list(cn, cn)
+  # A matrix with nothing off its diagonal compensates nothing. Acquisition
+  # software writes one when no compensation was set, so calling the file
+  # compensated would be wrong. SpectroFlo writes a single 1e-06 into an
+  # otherwise empty matrix; below 1e-4, 10,000 units spill less than 1.
+  if (all(abs(m[row(m) != col(m)]) < 1e-4)) {
+    by <- if (is.null(external)) declared_unmixed(keywords)
+    if (!is.null(by)) {
+      log_msg("  spillover matrix empty; ", by, " declares the data unmixed")
+      return(done(ff_exprs, paste0("unmixed, declared by ", by), m))
+    }
+    log_msg("  ", src, " has no off-diagonal values: no compensation in effect")
+    return(done(ff_exprs, paste0("no effect: ", src, " has no off-diagonal values"), m))
+  }
   log_msg("  applying ", src, " (", length(cn), " channels)")
   ff_exprs[, cn] <- as.matrix(ff_exprs[, cn]) %*% inv
-  done(ff_exprs, paste0("compensated, ", src))
+  done(ff_exprs, paste0("compensated, ", src), m)
 }
 
 #' Read a spillover matrix from a CSV file
@@ -381,13 +419,29 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
 #' of detector i's fluorochrome seen in each detector, with ones on the
 #' diagonal. A first column holding the row names is accepted and dropped.
 #'
+#' For mass cytometry the first column must hold the source channels. Fewer rows
+#' than columns are accepted there, as `CATALYST::computeSpillmat()` gives them:
+#' a channel without a row received signal but was no single stain, and is taken
+#' to spill nothing.
+#'
 #' @param path CSV path, or NULL.
+#' @param platform `"fluorescence"` or `"mass"`.
 #' @return numeric matrix with detector column names, or NULL when `path` is
 #'   NULL or empty.
 #' @export
-read_spillover_file <- function(path) {
+read_spillover_file <- function(path, platform = "fluorescence") {
   if (is.null(path) || !nzchar(path)) return(NULL)
   d <- utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE)
+  if (identical(platform, "mass") && !is.numeric(d[[1]])) {
+    rn <- d[[1]]; d <- d[, -1, drop = FALSE]
+    i <- match(rn, names(d))
+    if (anyNA(i) || anyDuplicated(rn))
+      stop("--spillover: ", path, " has rows that are not among its columns, or twice: ",
+           paste(utils::head(rn[is.na(i) | duplicated(rn)], 5), collapse = ", "), call. = FALSE)
+    m <- diag(ncol(d))
+    m[i, ] <- as.matrix(d)
+    d <- stats::setNames(as.data.frame(m), names(d))
+  }
   if (ncol(d) == nrow(d) + 1L && !is.numeric(d[[1]])) d <- d[, -1, drop = FALSE]
   m <- suppressWarnings(as.matrix(sapply(d, as.numeric)))
   if (is.null(dim(m)) || nrow(m) != ncol(m) || any(!is.finite(m)))
@@ -397,6 +451,8 @@ read_spillover_file <- function(path) {
     stop("--spillover: the diagonal of ", path, " is not all ones, so it is not ",
          "a spillover matrix. A compensation matrix (its inverse) is not accepted",
          call. = FALSE)
+  if (identical(platform, "mass") && any(m < 0 | m > 1))
+    stop("--spillover: ", path, " holds shares below 0 or above 1", call. = FALSE)
   colnames(m) <- names(d)
   m
 }

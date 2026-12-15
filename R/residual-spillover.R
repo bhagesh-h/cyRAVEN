@@ -117,7 +117,9 @@ ssi_band <- function(tmat) {
 #' @param d band half-width from [ssi_band()]
 #' @param n_seg segments of the positive population
 #' @param min_events events each merged segment and each population must hold
-#' @return list(ssi, n_pos_last, n_neg), NA when a population is too small
+#' @return list(ssi, ssi_first, n_pos_last, n_neg, bright_from), NA when a
+#'   population is too small. `bright_from` is the source value at which the
+#'   brightest segment starts
 #' @keywords internal
 ssi_pair <- function(xs, ys, cut_s, cut_r, d, n_seg = 4L, min_events = 50L) {
   rneg <- is.finite(ys) & is.finite(xs) & ys <= cut_r
@@ -164,7 +166,7 @@ ssi_pair <- function(xs, ys, cut_s, cut_r, d, n_seg = 4L, min_events = 50L) {
   m0 <- stats::median(ys[neg])
   list(ssi = (stats::median(yp[top]) - m0) / (2 * sd_neg),
        ssi_first = (stats::median(yp[low]) - m0) / (2 * sd_neg),
-       n_pos_last = sum(top), n_neg = sum(neg))
+       n_pos_last = sum(top), n_neg = sum(neg), bright_from = min(lo_k[groups[[1]]]))
 }
 
 #' Residual spillover slope of one ordered pair, on the linear scale
@@ -228,10 +230,12 @@ residual_slope_pair <- function(xl, yl, thr_s, thr_r, max_passes = 3L,
 #' @param inv inverse transform, `function(y, marker)`, to the linear scale; NULL
 #'   skips the residual slope
 #' @param min_events see [ssi_pair()]
+#' @param sources columns of `tmat` to read as sources instead of every marker.
+#'   They are then not receivers, and do not enter the separation band
 #' @return data.frame, one row per ordered (source, receiver) pair, or NULL
 #' @export
 residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
-                                     min_events = 50L) {
+                                     min_events = 50L, sources = NULL) {
   if (is.null(tmat) || !ncol(tmat)) return(NULL)
   mk <- intersect(colnames(tmat), names(thr))
   # Scatter is gated on by some configs but carries no fluorochrome to spill.
@@ -240,7 +244,9 @@ residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
   if (is.null(parent)) parent <- rep(TRUE, nrow(tmat))
   tm <- tmat[parent, mk, drop = FALSE]
   if (nrow(tm) < min_events * 2L) return(NULL)
-  d <- ssi_band(tm)
+  receivers <- setdiff(mk, sources)
+  sources <- if (is.null(sources)) mk else intersect(sources, mk)
+  d <- ssi_band(tm[, receivers, drop = FALSE])
   # Per marker: one marker without an inverse (a logicle channel with no fitted
   # parameters) must cost that marker's pairs only, not every pair's slope.
   lin <- NULL
@@ -251,13 +257,16 @@ residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
       lin[, m] <- if (is.null(v) || length(v) != nrow(tm)) NA_real_ else v
     }
   }
+  thr_lin <- vapply(mk, function(m)
+    if (is.null(inv)) NA_real_ else
+      tryCatch(as.numeric(inv(thr[[m]], m))[1], error = function(e) NA_real_), numeric(1))
   rows <- list()
-  for (src in mk) for (rec in setdiff(mk, src)) {
+  for (src in sources) for (rec in setdiff(receivers, src)) {
     s <- ssi_pair(tm[, src], tm[, rec], thr[[src]], thr[[rec]], d, min_events = min_events)
     rs <- c(slope = NA_real_, se = NA_real_, coverage = NA_real_, slope_pos = NA_real_, se_pos = NA_real_)
     if (!is.null(lin)) {
-      ts <- tryCatch(inv(thr[[src]], src), error = function(e) NA_real_)
-      tr <- tryCatch(inv(thr[[rec]], rec), error = function(e) NA_real_)
+      ts <- thr_lin[[src]]
+      tr <- thr_lin[[rec]]
       if (is.finite(ts) && is.finite(tr) && !all(is.na(lin[, src])) &&
           !all(is.na(lin[, rec])))
         rs <- residual_slope_pair(lin[, src], lin[, rec], ts, tr)
@@ -310,8 +319,8 @@ residual_spillover_verdict <- function(ssi, coverage, trend_z = NA_real_, flag =
 
 #' Residual spillover across a cohort
 #'
-#' Runs [residual_spillover_pairs()] on up to `max_samples` evenly spaced
-#' cohort samples and aggregates per panel and pair: median SSI of the brightest
+#' Runs [residual_spillover_pairs()] on every sample, or on up to `max_samples`
+#' evenly spaced ones, and aggregates per panel and pair: median SSI of the brightest
 #' and the dimmest segment, how many samples cross -1 and +1, median residual
 #' slope, slope among the source-positives and its z, coverage, and the verdict
 #' from [residual_spillover_verdict()].
@@ -321,30 +330,41 @@ residual_spillover_verdict <- function(ssi, coverage, trend_z = NA_real_, flag =
 #' @param transforms named list of transforms per panel, each with `$inv`
 #' @param panel_of named vector, sample to panel
 #' @param exclude sample ids kept out (controls, QC failures)
-#' @param max_samples cap on samples screened
+#' @param max_samples cap on samples screened. [sample_unmixing_verdict()] can
+#'   only name a sample that was screened
+#' @param cores samples screened at once, by forking
 #' @return list(pairs, per_sample), or NULL
 #' @export
 run_residual_spillover_report <- function(pops, gates, transforms = NULL,
                                           panel_of = NULL, exclude = character(0),
-                                          max_samples = 8L) {
+                                          max_samples = Inf, cores = 1L) {
   if (is.null(pops) || !length(pops)) return(NULL)
   sids <- setdiff(names(pops), exclude)
   if (!length(sids)) return(NULL)
   if (length(sids) > max_samples)
     sids <- sids[unique(round(seq(1, length(sids), length.out = max_samples)))]
-  rows <- list()
-  for (s in sids) {
+  one_sample <- function(s) {
     P <- pops[[s]]; g <- gates[[s]]
-    if (is.null(P$tmat) || is.null(P$thresholds) || is.null(g)) next
+    if (is.null(P$tmat) || is.null(P$thresholds) || is.null(g)) return(NULL)
     pn <- if (!is.null(panel_of)) panel_of[[s]] %||% NA_character_ else NA_character_
     tr <- if (!is.na(pn)) transforms[[pn]] else NULL
     r <- tryCatch(residual_spillover_pairs(P$tmat, P$thresholds, g$masks$cd45_pos,
                                            inv = tr$inv),
                   error = function(e) NULL)
-    if (is.null(r)) next
+    if (is.null(r)) return(NULL)
     r$sample_id <- s; r$panel <- pn
-    rows[[length(rows) + 1L]] <- r
+    r
   }
+  cores <- if (identical(.Platform$OS.type, "windows")) 1L else max(1L, as.integer(cores))
+  rows <- if (cores > 1L && length(sids) > 1L)
+    parallel::mclapply(sids, one_sample, mc.cores = min(cores, length(sids)))
+  else lapply(sids, one_sample)
+  # A worker killed for memory returns NULL or an error, not a table.
+  lost <- sids[!vapply(rows, is.data.frame, logical(1))]
+  if (length(lost))
+    log_msg("  NOTE residual spillover not measured in ", length(lost), " sample(s): ",
+            paste(utils::head(lost, 6L), collapse = ", "))
+  rows <- rows[vapply(rows, is.data.frame, logical(1))]
   if (!length(rows)) return(NULL)
   per <- do.call(rbind, rows)
   key <- paste(per$panel, per$source, per$receiver, sep = "\r")

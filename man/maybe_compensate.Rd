@@ -4,7 +4,12 @@
 \alias{maybe_compensate}
 \title{Apply the spillover matrix if one is present}
 \usage{
-maybe_compensate(ff_exprs, keywords, external = NULL)
+maybe_compensate(
+  ff_exprs,
+  keywords,
+  external = NULL,
+  platform = "fluorescence"
+)
 }
 \arguments{
 \item{ff_exprs}{The ff exprs.}
@@ -12,10 +17,13 @@ maybe_compensate(ff_exprs, keywords, external = NULL)
 \item{keywords}{FCS keyword list.}
 
 \item{external}{A spillover matrix from \code{\link[=read_spillover_file]{read_spillover_file()}}, or NULL.}
+
+\item{platform}{\code{"fluorescence"} or \code{"mass"}.}
 }
 \value{
 \code{ff_exprs}, compensated where a matrix applied, with attribute
-\code{compensation} stating what was done.
+\code{compensation} stating what was done and, where a usable matrix was found,
+attribute \code{spillover} holding it for the detectors present.
 }
 \description{
 WHY: spectral instruments (e.g. Sony ID7000) write already-unmixed data and
@@ -29,7 +37,7 @@ a file without it is either unmixed or compensated already, or conventional
 data nobody compensated. The keyword cannot tell those apart, and the result
 says the status is unknown rather than guessing the reassuring answer. FCS 3.2
 files can say it per parameter in \verb{$PnTYPE} ("Unmixed_Fluorescence"), and
-that is read where it is written.
+AutoSpectral writes the keyword \code{UNMIXINGMETHOD}. Both are read.
 
 A MATRIX FROM ELSEWHERE. \code{external}, from \code{--spillover}, replaces the file's
 own matrix: a matrix recomputed from single-stain controls, in AutoSpill or in

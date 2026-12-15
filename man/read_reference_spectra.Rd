@@ -9,7 +9,8 @@ read_reference_spectra(dir = NULL, cytometer = NA_character_)
 \arguments{
 \item{dir}{directory holding \code{fluorophore_database.csv} and
 \verb{<instrument>_spectral_reference_library.csv}; NULL looks in AutoSpectral's
-installed extdata}
+installed extdata, then in the folder named by the environment variable
+\code{CYRAVEN_REFERENCE_SPECTRA}, which the container images set to their copy}
 
 \item{cytometer}{the files' \verb{$CYT}, e.g. \code{LE-ID7000E}}
 }

@@ -3,35 +3,19 @@ url: https://bhagesh-h.github.io/cyRAVEN
 template:
   bootstrap: 5
   light-switch: true
-  # The design language of the author's portfolio site: Bricolage Grotesque for
-  # text and headings, IBM Plex Mono for code, ink on a paper ground and the
-  # logo yellow. The typefaces are served from this site (pkgdown/assets/fonts,
-  # declared in extra.css) rather than fetched from Google through bslib, which
-  # can ask for weights but not for Bricolage's optical-size axis. extra.css
-  # holds the colours for both themes; the values here are the same ones, so
-  # Bootstrap's compiled components (buttons, focus rings) agree with it.
+  # Plain and light: the reader's system fonts, so no font is downloaded, and
+  # colours and widths in pkgdown/extra.css.
   bslib:
-    base_font: "Bricolage Grotesque"
-    heading_font: "Bricolage Grotesque"
-    code_font: "IBM Plex Mono"
-    primary: "#806600"
-    link-color: "#806600"
-    body-bg: "#F2F4F7"
-    body-color: "#12151B"
-    body-bg-dark: "#0E1014"
-    body-color-dark: "#ECEEF2"
-    font-size-base: "1rem"
-    line-height-base: 1.6
-    headings-font-weight: 700
-    border-radius: "0.875rem"
-  # The browser chrome takes the paper colour on phones, as on the portfolio, and
-  # the text face is requested before the stylesheet asks for it. The preload
-  # URL is absolute because the same header goes on pages at three depths.
-  includes:
-    in_header: |
-      <meta name="theme-color" content="#F2F4F7" media="(prefers-color-scheme: light)">
-      <meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
-      <link rel="preload" href="https://bhagesh-h.github.io/cyRAVEN/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+    base_font: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    heading_font: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    code_font: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
+    primary: "#0b5ea8"
+    link-color: "#0b5ea8"
+    body-bg: "#ffffff"
+    body-color: "#1c1f23"
+    body-bg-dark: "#14161a"
+    body-color-dark: "#e4e7eb"
+    border-radius: "0.25rem"
 
 # The licence in the sidebar is the GPLv3 BADGE, not a string and not a text
 # link. pkgdown prints the DESCRIPTION License field verbatim, and "GPL (>= 3)"
@@ -66,6 +50,7 @@ reference:
   - read_fcs_resolved
   - fingerprint_panels
   - maybe_compensate
+  - compensation_status
   - read_spillover_file
   - make_transform
   - derive_cofactor
@@ -104,6 +89,15 @@ reference:
   - run_spreading_report
   - residual_spillover_pairs
   - run_residual_spillover_report
+  - sample_unmixing_verdict
+  - fig_unmixing_qc
+  - fig_unmixing_sample
+  - spread_positive_check
+  - unmixing_residual
+  - run_unmixing_residual
+  - autofluorescence_spill
+  - autofluorescence_levels
+  - autofluorescence_index
   - read_reference_spectra
   - panel_spectral_complexity
   - spillover_spreading_matrix
@@ -204,6 +198,7 @@ reference:
   - read_external_labels
   - join_external_labels
   - explain_external_labels
+  - label_disagreement
   - gate_transferability
   - apply_gate_strategy
 
@@ -320,6 +315,10 @@ reference:
 - title: Metadata and export
   contents:
   - export_flowjo_fcs
+  - export_filtered_fcs
+  - export_single_cell
+  - as_sce
+  - as_fcd
 
 - title: Appearance and session state
   contents:
