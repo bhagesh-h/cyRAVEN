@@ -5,18 +5,16 @@
 
 test_that("extracted autofluorescence channels are recognised in every spelling", {
   af <- c("[AF color 2]-A", "[AF color 3] - Area", "AF color 2 - Area",
-          "AF-A", "AF", "AF_1", "[AF]-A", "Autofluorescence", "unmixing residual")
+          "AF-A", "AF", "AF_1", "[AF]-A", "Autofluorescence", "unmixing residual",
+          # as flowCore's alter.names writes them, for files without $PnS
+          "AF.A", "X.AF.color.2..A", "X.AF..A")
   expect_true(all(cyRAVEN:::is_autofluorescence_channel(af)))
 })
 
 test_that("Alexa Fluor stains are never taken for autofluorescence", {
-  stains <- c("AF488-A", "AF700-A", "AF647", "AF 488", "Alexa Fluor 700-A",
-              "TIM-3", "CTLA-4", "AF488", "CD3")
-  hit <- cyRAVEN:::is_autofluorescence_channel(stains)
-  # "AF 488" is the one ambiguous spelling: a space after AF reads as a word
-  # boundary. It is not how any instrument writes an Alexa Fluor channel, so it
-  # is pinned here as matching rather than left to drift unnoticed.
-  expect_equal(stains[hit], "AF 488")
+  stains <- c("AF488-A", "AF700-A", "AF647", "AF 488", "AF 700-A", "AF.700.A", "AF-647-A",
+              "Alexa Fluor 700-A", "TIM-3", "CTLA-4", "AF488", "CD3")
+  expect_false(any(cyRAVEN:::is_autofluorescence_channel(stains)))
 })
 
 test_that("the suggested --ignore-channels glob spares Alexa Fluor channels", {
