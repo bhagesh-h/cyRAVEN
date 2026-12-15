@@ -121,8 +121,8 @@
   `unmixing_qc/<sample>.png`. The top shows how far each marker shifts in cells
   bright for another one, against all other samples. Below, the three worst
   pairs: the marker's signal in cells negative, dim, middle and bright for the
-  other marker, beside a typical sample. When compensation is right the four
-  stand above each other. A sample whose spillover matrix was flagged in
+  other marker, beside a typical sample. The bright cells are the ones the top
+  measures. When compensation is right the four stand above each other. A sample whose spillover matrix was flagged in
   `compensation_status.csv` gets a figure as well. `fig_unmixing_sample()` draws
   it.
 - **Tested by changing the spillover matrix of one sample at a time** on a

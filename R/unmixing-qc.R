@@ -164,8 +164,10 @@ fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
 #' CompensAID's limit (an index of 1).
 #'
 #' Below, the three pairs that deviate most: the distribution of the receiver in
-#' cells negative for the source and in the dim, middle and bright third of the
-#' positives, in this sample and in the one closest to the panel's median. With
+#' cells negative for the source and in dim, middle and bright positives, in this
+#' sample and in the one closest to the panel's median. The bright ones are the
+#' brightest segment of [ssi_pair()], the cells the upper panel is measured on;
+#' the other positives are halved into dim and middle. With
 #' right compensation the four stand above each other. A row of them stepping to
 #' the left means too much was subtracted. Stepping to the right means too
 #' little was. A second, separate hump is usually a cell type that carries both
@@ -236,17 +238,18 @@ fig_unmixing_sample <- function(v, sample, pops, gates, outfile, max_pairs = 8L,
           panel.grid.major.x = element_blank())
 
   # ---- what it looks like -------------------------------------------------
-  steps <- function(s, src, rec, who) {
+  steps <- function(s, src, rec, who, band) {
     P <- pops[[s]]; i <- which(gates[[s]]$masks$cd45_pos)
     x <- P$tmat[i, src]; y <- P$tmat[i, rec]; ok <- is.finite(x) & is.finite(y)
     x <- x[ok]; y <- y[ok]; cx <- P$thresholds[[src]]; cy <- P$thresholds[[rec]]
-    pos <- x > cx
-    if (sum(pos) < 60L || sum(!pos) < 20L) return(NULL)
-    g <- rep(1L, length(x))
-    g[pos] <- 1L + pmin(3L, ceiling(3 * rank(x[pos], ties.method = "first") / sum(pos)))
+    from <- ssi_pair(x, y, cx, cy, band)$bright_from
+    if (is.null(from)) return(NULL)
+    rest <- x >= cx + band & x < from
+    g <- ifelse(x <= cx - band, 1L, ifelse(x >= from, 4L, NA_integer_))
+    if (any(rest)) g[rest] <- ifelse(x[rest] <= stats::median(x[rest]), 2L, 3L)
     rng <- stats::quantile(y, c(0.002, 0.998), names = FALSE)
-    out <- lapply(1:4, function(k) {
-      z <- y[g == k]; e <- stats::density(z, from = rng[1], to = rng[2], n = 256)
+    out <- lapply(which(tabulate(g, 4L) >= 20L), function(k) {
+      z <- y[which(g == k)]; e <- stats::density(z, from = rng[1], to = rng[2], n = 256)
       below <- z[z <= cy]
       list(h = data.frame(who = who, step = k, x = e$x, h = 0.85 * e$y / max(e$y)),
            m = data.frame(who = who, step = k, cut = cy,
@@ -261,8 +264,11 @@ fig_unmixing_sample <- function(v, sample, pops, gates, outfile, max_pairs = 8L,
     if (any(!peers$sample_id %in% named)) peers <- peers[!peers$sample_id %in% named, , drop = FALSE]
     ref <- peers$sample_id[order(abs(peers$slope_deviation))]
     who <- c("this sample", "a typical sample")
-    b <- list(steps(sample, src, rec, who[1]))
-    for (r in ref) if (!is.null(b[[2]] <- steps(r, src, rec, who[2])) && length(b) > 1L) break
+    b <- list(steps(sample, src, rec, who[1], own$band[k]))
+    for (r in ref) {
+      typical <- steps(r, src, rec, who[2], peers$band[match(r, peers$sample_id)])
+      if (!is.null(typical)) { b[[2]] <- typical; break }
+    }
     b <- b[!vapply(b, is.null, logical(1))]
     if (!length(b)) return(NULL)
     h <- do.call(rbind, lapply(b, `[[`, "h")); m <- do.call(rbind, lapply(b, `[[`, "m"))
@@ -304,9 +310,9 @@ fig_unmixing_sample <- function(v, sample, pops, gates, outfile, max_pairs = 8L,
         if (!is.null(reason) && nzchar(reason))
           paste0(toupper(substr(reason, 1, 1)), substring(reason, 2), ". "),
         if (n_all > nrow(own)) paste0("The ", nrow(own), " furthest of ", n_all, " pairs. "),
-        "Below: black ticks are medians of the cells under the cut (dotted). When compensation is ",
-        "right, all four ticks stand on the vertical line. A separate second hump is usually a ",
-        "cell type that carries both markers, not an error."), 8),
+        "Below: black ticks are medians of the cells under the cut (dotted). When compensation ",
+        "is right, all ticks stand on the vertical line. An empty row has too few cells. A ",
+        "separate second hump is usually a cell type that carries both markers, not an error."), 8),
       theme = theme(plot.title = element_text(size = 13, face = "bold"),
                     plot.subtitle = element_text(size = 9.5)))
   safe_ggsave(outfile, plot = fig, width = 8, height = h1 + 2.6 * length(ps) + 1, dpi = dpi)
