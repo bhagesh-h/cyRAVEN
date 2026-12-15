@@ -145,12 +145,16 @@ populations:
   # which are defined by a CD1d-restricted Valpha24-Jalpha18 receptor this panel
   # cannot see (Peralbo et al. 2007). Most are CD8+ or CD4-CD8-, so requiring
   # both CD4- and CD8- excluded most of them. Each cell keeps the deeper CD4 or
-  # CD8 T cell label in the embedding; this row counts them all.
+  # CD8 T cell label in the embedding; this row counts them all. cuts_across
+  # says so: no T-cell population is declared above these three, so without it
+  # their shared cells would be read as two lineages claiming the same cells
+  # and labelled "Several definitions".
   NKT-like cells:
     CD3: above
     Vd1: below
     Vd2: below
     CD56: above
+    cuts_across: [CD4 T cells, CD8 T cells]
 
   # ---- B and NK ------------------------------------------------------------
   B cells:

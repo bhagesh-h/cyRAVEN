@@ -12,7 +12,9 @@ score_populations(
   hi_thr = NULL,
   quiet = FALSE,
   scoped = NULL,
-  ambiguous = getOption("cyraven.ambiguous_label", FALSE)
+  ambiguous = getOption("cyraven.ambiguous_label", FALSE),
+  overlap_rule = getOption("cyraven.overlap_label", default_overlap_rule()),
+  labels = TRUE
 )
 }
 \arguments{
@@ -43,13 +45,21 @@ sample; callers that score in a loop pass TRUE.}
 \code{cut_scope} attribute (see \code{\link[=resolve_population_parents]{resolve_population_parents()}}) places within a
 parent; without it those markers fall back to the CD45+ cut.}
 
-\item{ambiguous}{Give cells that match two definitions, neither nested in
-the other, the label "Several definitions" instead of the one with more
-conditions. Default \code{getOption("cyraven.ambiguous_label", FALSE)}, which
+\item{ambiguous}{Give every cell that matches two definitions, neither nested
+in the other, the label "Several definitions", cross-cutting subsets
+included. Default \code{getOption("cyraven.ambiguous_label", FALSE)}, which
 \code{--ambiguous-label} sets.}
+
+\item{overlap_rule}{How cells claimed by competing definitions are labelled:
+\code{"ambiguous"} or \code{"conditions"}; see \code{\link[=assign_single_labels]{assign_single_labels()}}.
+Default \code{getOption("cyraven.overlap_label")}, which \code{--overlap-label} sets,
+else \code{\link[=default_overlap_rule]{default_overlap_rule()}}.}
+
+\item{labels}{Compute the single label per cell. Callers that need only the
+masks (the uncertainty bootstrap, scoped cuts) pass \code{FALSE}.}
 }
 \value{
-list(masks, labels, unavailable)
+list(masks, labels, unavailable, overlaps, overlap_resolution).
 }
 \description{
 Evaluate the population spec against one file's thresholded markers

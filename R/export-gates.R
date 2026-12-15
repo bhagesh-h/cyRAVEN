@@ -142,10 +142,8 @@ write_gating_ml <- function(polygons, path, transform, id_col = "label",
                             spillover = NULL, M = 4.5) {
   space <- match.arg(space)
   compensation_ref <- match.arg(compensation_ref)
-  if (identical(compensation_ref, "supplied") && (is.null(spillover) || is.null(channel_map)))
-    stop("compensation_ref = \"supplied\" needs the spillover matrix and channel_map",
-         call. = FALSE)
-  gml <- if (identical(space, "transformed")) gating_ml_scale(transform, M) else NULL
+  ctx <- gating_ml_context(transform, channel_map, compensation_ref, spillover, M)
+  gml <- if (identical(space, "transformed")) ctx$gml else NULL
   if (identical(space, "transformed") && is.null(gml)) space <- "linear"
   if (is.null(polygons) || !nrow(polygons)) return(invisible(NULL))
   need <- c(id_col, "depth", "marker_x", "marker_y", x_col, y_col)
@@ -153,44 +151,7 @@ write_gating_ml <- function(polygons, path, transform, id_col = "label",
   if (length(miss))
     stop("polygon table is missing: ", paste(miss, collapse = ", "), call. = FALSE)
 
-  pnn <- function(m) {
-    v <- if (!is.null(channel_map)) unname(channel_map[m])
-    if (is.null(v) || is.na(v)) m else v
-  }
-  # formatC pads to its digits; an attribute value is the number alone.
-  num <- function(x, digits) trimws(formatC(x, format = "g", digits = digits))
-  safe_id <- function(x) gsub("[^A-Za-z0-9_.-]", "_", as.character(x))
-
-  # Under the supplied matrix, one fluorochrome per detector: the marker the
-  # detector carries, or Comp- and the detector where that name is taken by a
-  # detector or there is no marker.
-  spill_id <- "cyRAVEN_spillover"
-  det <- if (identical(compensation_ref, "supplied")) colnames(spillover) else character(0)
-  det_of <- function(m) {
-    i <- match(make.names(pnn(m)), make.names(det))
-    if (is.na(i)) NA_character_ else det[i]
-  }
-  fluor_of_det <- function(d) {
-    m <- names(channel_map)[match(make.names(d), make.names(channel_map))]
-    if (is.na(m) || m %in% det) paste0("Comp-", d) else m
-  }
-  fluor <- vapply(det, fluor_of_det, "", USE.NAMES = FALSE)
-  compensated <- function(m) identical(compensation_ref, "supplied") && !is.na(det_of(m))
-  comp_of <- function(m) {
-    if (!identical(compensation_ref, "supplied")) return(compensation_ref)
-    if (compensated(m)) spill_id else "uncompensated"
-  }
-  chan <- function(m)
-    xml_escape(if (compensated(m)) fluor_of_det(det_of(m)) else pnn(m))
-
-  ns <- c("gating"    = "http://www.isac-net.org/std/Gating-ML/v2.0/gating",
-          "data-type" = "http://www.isac-net.org/std/Gating-ML/v2.0/datatypes",
-          "transforms" = "http://www.isac-net.org/std/Gating-ML/v2.0/transformations")
-  L <- c('<?xml version="1.0" encoding="UTF-8"?>',
-         paste0('<gating:Gating-ML xmlns:gating="', ns[["gating"]], '"'),
-         paste0('                  xmlns:data-type="', ns[["data-type"]], '"'),
-         paste0('                  xmlns:transforms="', ns[["transforms"]], '"'),
-         '                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+  L <- ctx$open(
          paste0('  <!-- written by cyRAVEN ',
                 as.character(utils::packageVersion("cyRAVEN")),
                 if (identical(space, "transformed"))
@@ -203,41 +164,11 @@ write_gating_ml <- function(polygons, path, transform, id_col = "label",
                             ' inversion from the ',
                             xml_escape(transform$label %||% "analysis"),
                             ' scale. -->')))
-
-  tid <- function(m) paste0("T_", safe_id(m))
-  if (identical(space, "transformed")) {
-    mk <- unique(c(polygons$marker_x, polygons$marker_y))
-    for (m in mk) {
-      p <- gml(m)
-      if (is.null(p)) next
-      L <- c(L, paste0('  <transforms:transformation transforms:id="',
-                       xml_escape(tid(m)), '">'),
-             paste0('    <transforms:', p$element, ' ',
-                    paste0('transforms:', names(p$params), '="',
-                           num(unlist(p$params), 10),
-                           '"', collapse = " "), '/>'),
-             '  </transforms:transformation>')
-    }
-  }
-  if (length(fluor)) {
-    fcs_dims <- function(x) paste0('      <data-type:fcs-dimension data-type:name="',
-                                   xml_escape(x), '"/>')
-    L <- c(L, paste0('  <transforms:spectrumMatrix transforms:id="', spill_id, '">'),
-           '    <transforms:fluorochromes>', fcs_dims(fluor), '    </transforms:fluorochromes>',
-           '    <transforms:detectors>', fcs_dims(det),
-           '    </transforms:detectors>')
-    for (i in seq_len(nrow(spillover)))
-      L <- c(L, '    <transforms:spectrum>',
-             paste0('      <transforms:coefficient transforms:value="',
-                    num(spillover[i, ], 10), '"/>'),
-             '    </transforms:spectrum>')
-    L <- c(L, '  </transforms:spectrumMatrix>')
-  }
-  dim_open <- function(m) paste0('    <gating:dimension gating:compensation-ref="',
-                                 comp_of(m), '"',
-                                 if (identical(space, "transformed"))
-                                   paste0(' gating:transformation-ref="',
-                                          xml_escape(tid(m)), '"') else "", '>')
+  if (identical(space, "transformed"))
+    L <- c(L, ctx$transforms(unique(c(polygons$marker_x, polygons$marker_y))))
+  L <- c(L, ctx$spectrum())
+  dim_open <- function(m) ctx$dim_open(m, transformed = identical(space, "transformed"))
+  num <- ctx$num; chan <- ctx$chan; safe_id <- ctx$safe_id
 
   n_gates <- 0L
   incomplete <- character(0)
@@ -299,6 +230,105 @@ write_gating_ml <- function(polygons, path, transform, id_col = "label",
           length(unique(polygons[[id_col]])) - length(incomplete),
           " strategy/strategies, Gating-ML 2.0)")
   invisible(path)
+}
+
+#' The parts every Gating-ML document cyRAVEN writes shares
+#'
+#' Dimension naming, compensation references, the transformations and the
+#' spectrum matrix, as documented in [write_gating_ml()]; one place, so a gate
+#' file of learned polygons and one of declared populations name and scale a
+#' dimension the same way.
+#' @inheritParams write_gating_ml
+#' @return a list of closures: `gml` (the transform's Gating-ML form, or NULL),
+#'   `pnn`, `chan`, `comp_of`, `dim_open(m, transformed)`, `tid`, `num`,
+#'   `safe_id`, `open(comment)` (the document's opening lines), `transforms(markers)`,
+#'   `spectrum()`.
+#' @keywords internal
+gating_ml_context <- function(transform, channel_map = NULL, compensation_ref = "FCS",
+                              spillover = NULL, M = 4.5) {
+  if (identical(compensation_ref, "supplied") && (is.null(spillover) || is.null(channel_map)))
+    stop("compensation_ref = \"supplied\" needs the spillover matrix and channel_map",
+         call. = FALSE)
+  gml <- gating_ml_scale(transform, M)
+  pnn <- function(m) {
+    v <- if (!is.null(channel_map)) unname(channel_map[m])
+    if (is.null(v) || is.na(v)) m else v
+  }
+  # formatC pads to its digits; an attribute value is the number alone.
+  num <- function(x, digits) trimws(formatC(x, format = "g", digits = digits))
+  safe_id <- function(x) gsub("[^A-Za-z0-9_.-]", "_", as.character(x))
+
+  # Under the supplied matrix, one fluorochrome per detector: the marker the
+  # detector carries, or Comp- and the detector where that name is taken by a
+  # detector or there is no marker.
+  spill_id <- "cyRAVEN_spillover"
+  det <- if (identical(compensation_ref, "supplied")) colnames(spillover) else character(0)
+  det_of <- function(m) {
+    i <- match(make.names(pnn(m)), make.names(det))
+    if (is.na(i)) NA_character_ else det[i]
+  }
+  fluor_of_det <- function(d) {
+    m <- names(channel_map)[match(make.names(d), make.names(channel_map))]
+    if (is.na(m) || m %in% det) paste0("Comp-", d) else m
+  }
+  fluor <- vapply(det, fluor_of_det, "", USE.NAMES = FALSE)
+  compensated <- function(m) identical(compensation_ref, "supplied") && !is.na(det_of(m))
+  comp_of <- function(m) {
+    if (!identical(compensation_ref, "supplied")) return(compensation_ref)
+    if (compensated(m)) spill_id else "uncompensated"
+  }
+  chan <- function(m)
+    xml_escape(if (compensated(m)) fluor_of_det(det_of(m)) else pnn(m))
+  tid <- function(m) paste0("T_", safe_id(m))
+
+  ns <- c("gating"    = "http://www.isac-net.org/std/Gating-ML/v2.0/gating",
+          "data-type" = "http://www.isac-net.org/std/Gating-ML/v2.0/datatypes",
+          "transforms" = "http://www.isac-net.org/std/Gating-ML/v2.0/transformations")
+  open <- function(comment)
+    c('<?xml version="1.0" encoding="UTF-8"?>',
+      paste0('<gating:Gating-ML xmlns:gating="', ns[["gating"]], '"'),
+      paste0('                  xmlns:data-type="', ns[["data-type"]], '"'),
+      paste0('                  xmlns:transforms="', ns[["transforms"]], '"'),
+      '                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+      comment)
+  transforms <- function(markers) {
+    L <- character(0)
+    if (is.null(gml)) return(L)
+    for (m in markers) {
+      p <- gml(m)
+      if (is.null(p)) next
+      L <- c(L, paste0('  <transforms:transformation transforms:id="',
+                       xml_escape(tid(m)), '">'),
+             paste0('    <transforms:', p$element, ' ',
+                    paste0('transforms:', names(p$params), '="',
+                           num(unlist(p$params), 10),
+                           '"', collapse = " "), '/>'),
+             '  </transforms:transformation>')
+    }
+    L
+  }
+  spectrum <- function() {
+    if (!length(fluor)) return(character(0))
+    fcs_dims <- function(x) paste0('      <data-type:fcs-dimension data-type:name="',
+                                   xml_escape(x), '"/>')
+    L <- c(paste0('  <transforms:spectrumMatrix transforms:id="', spill_id, '">'),
+           '    <transforms:fluorochromes>', fcs_dims(fluor), '    </transforms:fluorochromes>',
+           '    <transforms:detectors>', fcs_dims(det),
+           '    </transforms:detectors>')
+    for (i in seq_len(nrow(spillover)))
+      L <- c(L, '    <transforms:spectrum>',
+             paste0('      <transforms:coefficient transforms:value="',
+                    num(spillover[i, ], 10), '"/>'),
+             '    </transforms:spectrum>')
+    c(L, '  </transforms:spectrumMatrix>')
+  }
+  dim_open <- function(m, transformed = TRUE)
+    paste0('    <gating:dimension gating:compensation-ref="', comp_of(m), '"',
+           if (transformed) paste0(' gating:transformation-ref="',
+                                   xml_escape(tid(m)), '"') else "", '>')
+  list(gml = gml, pnn = pnn, chan = chan, comp_of = comp_of, dim_open = dim_open,
+       tid = tid, num = num, safe_id = safe_id, open = open,
+       transforms = transforms, spectrum = spectrum)
 }
 
 #' The Gating-ML 2.0 form of a cyRAVEN transform

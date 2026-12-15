@@ -18,7 +18,9 @@ population_frequency_uncertainty(
   loq_events = 50L,
   scoped = NULL,
   scoped_u = NULL,
-  gate_terms = NULL
+  gate_terms = NULL,
+  pair_terms = NULL,
+  contour_terms = NULL
 )
 }
 \arguments{
@@ -57,6 +59,20 @@ whose definition takes that marker's cut from that parent.}
 \code{parent_at(delta)} returning the CD45+ parent with that gate's cut moved
 by \code{delta} and every other gate held where it was. Each adds a term named
 \code{name} to every population. A term whose \code{u} is NA is counted missing.}
+
+\item{pair_terms}{the direction terms of \verb{pair:} cuts: a list of
+\code{list(name, key, tmat_lo, tmat_hi, thr_lo, thr_hi, scoped_lo, scoped_hi)},
+the line turned by minus and plus the standard uncertainty of its
+direction (\code{\link[=pair_angle_uncertainty]{pair_angle_uncertainty()}}, \code{\link[=pair_rotated]{pair_rotated()}}). Each adds a term
+\code{name} to every population whose definition reads \code{key}. An entry with
+\code{missing = TRUE} is counted missing, one with \code{zero = TRUE} is not.}
+
+\item{contour_terms}{the fit terms of \verb{contour:} conditions: a list of
+\code{list(name, key, u)}, \code{u} each population's bootstrap standard deviation
+from refitting the mixture (\code{\link[=contour_uncertainty]{contour_uncertainty()}}). Each adds a term
+\code{name} to every population whose definition reads \code{key}; the contour's
+level itself is declared and adds none. An entry with \code{missing = TRUE} is
+counted missing.}
 }
 \value{
 list(per_population = data.frame, budget = data.frame)

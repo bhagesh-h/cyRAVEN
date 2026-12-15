@@ -92,7 +92,10 @@ run_cyraven_impl <- function(opt) {
     write_samplesheet_template(fcs, opt$write_samples); return(invisible(NULL))
   }
   if (isTRUE(opt$list_channels)) {
-    list_channels(fcs); return(invisible(NULL))
+    .sp <- function(v) if (!is.null(v) && nzchar(v)) trimws(strsplit(v, ",")[[1]]) else NULL
+    list_channels(fcs, ignore = .sp(opt[["ignore_channels", exact = TRUE]]),
+                  optional = .sp(opt[["panel_optional_markers", exact = TRUE]]))
+    return(invisible(NULL))
   }
 
   # --check reads headers and stops: it writes nothing, so it needs no output
@@ -145,7 +148,8 @@ run_cyraven_impl <- function(opt) {
   # Figure pages are drawn serially. Forked workers deadlocked once the main
   # process had drawn with cairo (fontconfig holds locks across the fork); see
   # figure_lapply(), which forks only when cyraven.figure_cores is set above 1.
-  .amb_opt <- options(cyraven.ambiguous_label = isTRUE(opt$ambiguous_label))
+  .amb_opt <- options(cyraven.ambiguous_label = isTRUE(opt$ambiguous_label),
+                      cyraven.overlap_label = opt$overlap_label %||% default_overlap_rule())
   on.exit(options(.amb_opt), add = TRUE)
 
   cfg <- if (!is.null(opt$config)) yaml::read_yaml(opt$config) else list()
@@ -162,7 +166,8 @@ run_cyraven_impl <- function(opt) {
   # fallback: --subsample Rare silently ran the uniform draw.
   for (.ch in list(list("subsample", c("uniform", "rare")),
                    list("p_adjust_display", c("raw", "BH")),
-                   list("transform", c("arcsinh", "logicle", "none")))) {
+                   list("transform", c("arcsinh", "logicle", "none")),
+                   list("overlap_label", c("ambiguous", "conditions")))) {
     .v <- opt[[.ch[[1]], exact = TRUE]]
     if (!is.null(.v) && !.v %in% .ch[[2]])
       stop("--", gsub("_", "-", .ch[[1]]), " must be one of ",
@@ -1018,6 +1023,99 @@ run_cyraven_impl <- function(opt) {
   # ---- populations ----------------------------------------------------------
   log_step("STEP 4 - scoring populations")
   pops <- list(); thr_rows <- list(); qc_recon <- list(); .scoped_rows <- list()
+  .pair_rows <- list(); .contour_rows <- list()
+  .pairs <- attr(spec, "pairs") %||% list()
+  .pair_scopes <- lapply(stats::setNames(names(.pairs), names(.pairs)), pair_scope, spec = spec)
+  .contours <- attr(spec, "contours") %||% list()
+  .contour_scopes <- lapply(stats::setNames(names(.contours), names(.contours)),
+                            contour_scope, spec = spec)
+  # The cuts each population places within its parent, and the rows that record
+  # them, for one sample at its current population cuts. Called once per sample
+  # below, and again for a sample whose population cuts --peer-cuts replaced:
+  # a parent is gated by those cuts, so the cells its within-parent cuts, pairs
+  # and contours are found on change with them. `floors` is each channel's zero
+  # on its own scale (-Inf for scatter and derived channels), kept per sample so
+  # the second call does not need the sample's raw events.
+  .scope_sample <- function(s, pn, tmat, thr, tdet, cd45, hi, floors, pair_pp, contour_fit) {
+    scoped <- derive_scoped_cuts(
+      tmat, thr, cd45, spec, hi_thr = hi,
+      resolve = function(k, x) resolve_threshold(
+        k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
+        floor = if (k %in% names(floors)) floors[[k]] else -Inf))
+    for (.k in names(attr(scoped, "pair_columns"))) {
+      pair_pp[[.k]] <- attr(scoped, "pair_columns")[[.k]]
+      tmat[, .k] <- pair_pp[[.k]]$values
+    }
+    pair_rows <- list()
+    for (.k in names(pair_pp)) {
+      .w <- .pair_scopes[[.k]]
+      .tv <- if (is.na(.w)) thr else scoped[[.w]]$thr
+      .t <- if (.k %in% names(.tv)) .tv[[.k]] else NA_real_
+      .d <- if (is.na(.w)) tdet[[.k]] else scoped[[.w]]$details[[.k]]
+      .ln <- if (is.finite(.t)) pair_line(pair_pp[[.k]], .t) else
+        c(a = NA_real_, b = NA_real_, c = NA_real_, slope = NA_real_, intercept = NA_real_)
+      pair_rows[[length(pair_rows) + 1L]] <- data.frame(
+        sample_id = s, panel = pn, pair = .k,
+        marker_x = .pairs[[.k]]$markers[1], marker_y = .pairs[[.k]]$markers[2],
+        within = if (is.na(.w)) "CD45+" else .w,
+        angle_deg = pair_pp[[.k]]$angle_deg,
+        angle_at_limit = isTRUE(pair_pp[[.k]]$at_limit),
+        valley_rel_depth = pair_pp[[.k]]$rel_depth,
+        angles_with_valley = pair_pp[[.k]]$n_angles_with_valley,
+        threshold = .t, source = .d$source %||% NA_character_,
+        needs_review = isTRUE(.d$needs_review),
+        line_slope = unname(.ln["slope"]), line_intercept = unname(.ln["intercept"]),
+        stringsAsFactors = FALSE)
+      pair_pp[[.k]]$values <- NULL
+    }
+    for (.k in names(attr(scoped, "contour_columns"))) {
+      contour_fit[[.k]] <- attr(scoped, "contour_columns")[[.k]]
+      tmat[, .k] <- contour_fit[[.k]]$values
+    }
+    contour_rows <- list()
+    for (.k in names(.contours)) {
+      .w <- .contour_scopes[[.k]]; .st <- .contours[[.k]]
+      .src <- if (is.na(.w)) tdet[[.k]]$source else scoped[[.w]]$details[[.k]]$source
+      # a contour not fitted at all in this sample (parent too small, marker
+      # missing) still gets its row, with the reason
+      .cf <- contour_fit[[.k]] %||% list(ok = FALSE, level = .st$level,
+                                         reason = sub("^none: ", "", .src %||% "marker(s) not in panel"))
+      contour_rows[[length(contour_rows) + 1L]] <- data.frame(
+        sample_id = s, panel = pn, contour = .k,
+        marker_x = .st$markers[1], marker_y = .st$markers[2],
+        within = if (is.na(.w)) "CD45+" else .w,
+        source = .src %||% NA_character_, k_tried = paste(range(.st$k), collapse = "-"),
+        contour_fit_summary(.cf),
+        # within a parent this is filled in once the parent is scored
+        pct_of_scope_inside = if (isTRUE(.cf$ok) && is.na(.w))
+          100 * mean(tmat[cd45, .k] < .st$level) else NA_real_,
+        stringsAsFactors = FALSE)
+      if (!is.null(contour_fit[[.k]])) contour_fit[[.k]]$values <- NULL
+    }
+    scoped_rows <- list()
+    for (.P in names(scoped)) for (.k in names(scoped[[.P]]$thr)) {
+      .d <- scoped[[.P]]$details[[.k]]
+      scoped_rows[[length(scoped_rows) + 1L]] <- data.frame(
+        sample_id = s, panel = pn, marker = .k, within = .P,
+        n_parent_events = scoped[[.P]]$n_parent,
+        threshold = scoped[[.P]]$thr[[.k]],
+        upper_bound = scoped[[.P]]$hi[[.k]] %||% NA_real_,
+        source = .d$source %||% NA_character_,
+        needs_review = isTRUE(.d$needs_review),
+        cd45_threshold = if (.k %in% names(thr)) thr[[.k]] else NA_real_,
+        stringsAsFactors = FALSE)
+    }
+    list(scoped = scoped, tmat = tmat, pair_pp = pair_pp, contour_fit = contour_fit,
+         pair_rows = pair_rows, contour_rows = contour_rows, scoped_rows = scoped_rows)
+  }
+  # the share of a within-parent contour's parent inside it, once scored
+  .contour_inside <- function(rows, masks, tmat) lapply(rows, function(r) {
+    if (r$within != "CD45+" && isTRUE(r$fitted)) {
+      m <- masks[[r$within]]
+      if (!is.null(m) && sum(m)) r$pct_of_scope_inside <- 100 * mean(tmat[m, r$contour] < r$level)
+    }
+    r
+  })
   for (s in names(gates)) {
     g <- gates[[s]]; rd <- reads[[s]]; cf <- g$cofactor
     pn <- fpr$assignment[[s]]
@@ -1033,8 +1131,8 @@ run_cyraven_impl <- function(opt) {
     # positive and spans decades, so the asinh cofactor derived for fluorescence
     # is meaningless for it; the threshold machinery only needs a scale on which
     # the modes separate.
-    needed <- unique(unlist(lapply(spec, function(d)
-      c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]])))))
+    needed <- expand_pair_markers(unique(unlist(lapply(spec, function(d)
+      c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))))), spec)
     # Functional-block markers must be transformed too, even when NO gate
     # references them.
     #
@@ -1061,9 +1159,48 @@ run_cyraven_impl <- function(opt) {
       log_msg("  scatter channel(s) used as gates: ", paste(sc_need, collapse = ", "),
               " (log10 scale)")
     }
+    # Pair channels (R/pair-gates.R): the projection across a two-marker line.
+    # One cut on the CD45+ cells gets its direction here and is then cut like
+    # a marker; one cut within a parent is filled in by derive_scoped_cuts().
+    .pair_pp <- list()
+    for (.k in names(.pairs)) {
+      .ab <- .pairs[[.k]]$markers
+      if (!all(.ab %in% colnames(tmat))) next
+      if (is.na(.pair_scopes[[.k]])) {
+        .pp <- pair_projection(tmat[, .ab[1]], tmat[, .ab[2]], g$masks$cd45_pos,
+                               .pairs[[.k]]$sign)
+        tmat <- cbind(tmat, .pp$values); avail <- c(avail, .k); .pair_pp[[.k]] <- .pp
+      } else tmat <- cbind(tmat, NA_real_)
+      colnames(tmat)[ncol(tmat)] <- .k
+    }
+    # Contour channels (R/contour-gates.R): each cell's contour level under the
+    # declared cluster of a two-marker mixture. One fitted on the CD45+ cells
+    # is fitted here; one within a parent by derive_scoped_cuts().
+    .contour_fit <- list()
+    for (.k in names(.contours)) {
+      .ab <- .contours[[.k]]$markers
+      if (!all(.ab %in% colnames(tmat))) next
+      if (is.na(.contour_scopes[[.k]])) {
+        .cf <- contour_fit(tmat[, .ab[1]], tmat[, .ab[2]], g$masks$cd45_pos, .contours[[.k]])
+        tmat <- cbind(tmat, contour_levels(.cf, tmat[, .ab[1]], tmat[, .ab[2]]))
+        avail <- c(avail, .k); .contour_fit[[.k]] <- .cf
+      } else tmat <- cbind(tmat, NA_real_)
+      colnames(tmat)[ncol(tmat)] <- .k
+    }
     thr <- setNames(rep(NA_real_, length(avail)), avail)
     tdet <- list(); qdens <- list()
     for (m in avail) {
+      # A contour's cut is its declared level, not a density valley; like a
+      # pair channel it is kept out of thresholds_used.csv (contour_cuts.csv
+      # records the fit).
+      if (is_contour_key(m)) {
+        .cf <- .contour_fit[[m]]
+        thr[[m]] <- if (isTRUE(.cf$ok)) .cf$level else NA_real_
+        tdet[[m]] <- if (isTRUE(.cf$ok))
+          list(threshold = .cf$level, needs_review = FALSE, source = "mixture_contour")
+        else list(threshold = NA_real_, needs_review = TRUE, source = paste("none:", .cf$reason))
+        next
+      }
       # The control is gated to the same level as the sample it is a control
       # for. Taken one level looser it carries events -- dead cells, CD45
       # negatives -- that the sample's own distribution no longer contains, and
@@ -1128,6 +1265,17 @@ run_cyraven_impl <- function(opt) {
                               # zero signal on this marker's scale; scatter is
                               # log10 and strictly positive, so it has no floor
                               floor = if (m %in% names(rd$marker_cols)) tr$fn(0, m) else -Inf)
+      # A pair channel: no valley gives the corner of its two markers' cuts,
+      # resolved earlier in this loop (pair channels come last in avail). Its
+      # values are standardised per sample, so it is not compared across
+      # samples (peer cuts, drift, scale outliers): pair_cuts.csv records it.
+      if (is_pair_key(m)) {
+        .ab <- .pairs[[m]]$markers
+        .tv <- function(z) if (z %in% names(thr)) thr[[z]] else NA_real_
+        rr <- pair_fallback(rr, .pair_pp[[m]], .tv(.ab[1]), .tv(.ab[2]))
+        thr[[m]] <- rr$threshold; tdet[[m]] <- rr
+        next
+      }
       thr[[m]] <- rr$threshold; tdet[[m]] <- rr
       qdens[[m]] <- tmat[g$masks$cd45_pos, m]
       thr_rows[[length(thr_rows) + 1L]] <- data.frame(
@@ -1154,27 +1302,19 @@ run_cyraven_impl <- function(opt) {
     # Cuts a population places within its parent, derived on the parent's
     # events by the same rule as the CD45+ ones. Controls are not used here:
     # they are gated to CD45+, which is not the parent these cuts describe.
-    .scoped <- derive_scoped_cuts(
-      tmat, thr, g$masks$cd45_pos, spec, hi_thr = hi,
-      resolve = function(k, x) resolve_threshold(
-        k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
-        floor = if (k %in% names(rd$marker_cols)) tr$fn(0, k) else -Inf))
-    for (.P in names(.scoped)) for (.k in names(.scoped[[.P]]$thr)) {
-      .d <- .scoped[[.P]]$details[[.k]]
-      .scoped_rows[[length(.scoped_rows) + 1L]] <- data.frame(
-        sample_id = s, panel = pn, marker = .k, within = .P,
-        n_parent_events = .scoped[[.P]]$n_parent,
-        threshold = .scoped[[.P]]$thr[[.k]],
-        upper_bound = .scoped[[.P]]$hi[[.k]] %||% NA_real_,
-        source = .d$source %||% NA_character_,
-        needs_review = isTRUE(.d$needs_review),
-        cd45_threshold = thr[[.k]] %||% NA_real_,
-        stringsAsFactors = FALSE)
-    }
+    .floors <- vapply(stats::setNames(colnames(tmat), colnames(tmat)), function(k)
+      if (k %in% names(rd$marker_cols)) tr$fn(0, k) else -Inf, numeric(1))
+    .sc <- .scope_sample(s, pn, tmat, thr, tdet, g$masks$cd45_pos, hi, .floors,
+                         .pair_pp, .contour_fit)
+    tmat <- .sc$tmat
     sp <- score_populations(tmat, thr, g$masks$cd45_pos, spec, hi_thr = hi,
-                            scoped = .scoped)
+                            scoped = .sc$scoped)
+    .pair_rows <- c(.pair_rows, .sc$pair_rows)
+    .contour_rows <- c(.contour_rows, .contour_inside(.sc$contour_rows, sp$masks, tmat))
+    .scoped_rows <- c(.scoped_rows, .sc$scoped_rows)
     pops[[s]] <- list(scored = sp, thresholds = thr, hi_thresholds = hi,
-                      details = tdet, tmat = tmat, scoped = .scoped)
+                      details = tdet, tmat = tmat, scoped = .sc$scoped, pairs = .sc$pair_pp,
+                      contours = .sc$contour_fit, floors = .floors)
     qc_recon[[s]] <- list(sample_id = s, thresholds = tdet, marker_densities = qdens)
 
     # ---- release the raw expression matrix -----------------------------------
@@ -1230,12 +1370,43 @@ run_cyraven_impl <- function(opt) {
         pops[[s]]$details[[m]]$source <- "peer_median"
         qc_recon[[s]]$thresholds[[m]] <- pops[[s]]$details[[m]]
       }
+      # The parents these cuts gate have changed, so the cuts, pairs and
+      # contours found within them are derived again on the new parents, and
+      # the sample's rows in thresholds_within_parents.csv, pair_cuts.csv and
+      # contour_cuts.csv are replaced.
       for (s in unique(.rep$sample_id)) {
         P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
+        pn <- fpr$assignment[[s]]
+        # what was found within the old parents goes, so a parent now too small
+        # leaves no fit behind
+        .within <- c(names(.pair_scopes)[!is.na(unlist(.pair_scopes))],
+                     names(.contour_scopes)[!is.na(unlist(.contour_scopes))])
+        .within <- intersect(.within, colnames(P$tmat))
+        P$tmat[, .within] <- NA_real_
+        P$pairs <- P$pairs[setdiff(names(P$pairs), .within)]
+        P$contours <- P$contours[setdiff(names(P$contours), .within)]
         hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
-        pops[[s]]$scored <- score_populations(P$tmat, P$thresholds, cd45, spec,
-                                              hi_thr = hi, scoped = P$scoped)
+        .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
+                             P$pairs, P$contours)
+        sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec,
+                                hi_thr = hi, scoped = .sc$scoped)
+        # the sample's rows are replaced where they stood
+        .swap <- function(rows, new) {
+          is_s <- vapply(rows, function(r) identical(r$sample_id, s), logical(1))
+          if (!any(is_s)) return(c(rows, new))
+          i <- seq_along(rows); first <- which(is_s)[1]
+          c(rows[i < first], new, rows[i > first & !is_s])
+        }
+        .pair_rows <- .swap(.pair_rows, .sc$pair_rows)
+        .contour_rows <- .swap(.contour_rows,
+                               .contour_inside(.sc$contour_rows, sp$masks, .sc$tmat))
+        .scoped_rows <- .swap(.scoped_rows, .sc$scoped_rows)
+        pops[[s]]$scored <- sp
         pops[[s]]$hi_thresholds <- hi
+        pops[[s]]$tmat <- .sc$tmat
+        pops[[s]]$scoped <- .sc$scoped
+        pops[[s]]$pairs <- .sc$pair_pp
+        pops[[s]]$contours <- .sc$contour_fit
       }
       .padj <- do.call(rbind, lapply(seq_len(nrow(.rep)), function(r)
         gate_adjustment_row(.rep$sample_id[r], "population cut", .rep$marker[r],
@@ -1282,6 +1453,24 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- does a population hold cells another lineage claims? ------------------
+  # Descriptive: the lineage markers of competing definitions read inside each
+  # population, with a density-minimum test. See population_purity().
+  .pur <- tryCatch(population_purity(pops, spec, controls = declared_controls(smap)),
+                   error = function(e) { log_msg("NOTE population_purity.csv not written: ",
+                                                 conditionMessage(e)); NULL })
+  if (!is.null(.pur) && nrow(.pur)) {
+    write.csv(.pur, file.path(opt$outdir, "population_purity.csv"), row.names = FALSE)
+    .ps <- .pur[!.pur$is_control & !is.na(.pur$valley_inside), , drop = FALSE]
+    .pv <- if (nrow(.ps)) stats::aggregate(valley_inside ~ population + marker, .ps, mean) else .ps
+    .pv <- .pv[.pv$valley_inside >= 0.5, , drop = FALSE]
+    log_msg("wrote population_purity.csv (", length(unique(paste(.pur$population, .pur$marker))),
+            " population x marker pairs read; ", nrow(.pv), " with a density minimum inside ",
+            "the population in at least half the samples",
+            if (nrow(.pv)) paste0(": ", paste0(.pv$population, " / ", .pv$marker, collapse = "; "))
+            else "", ")")
+  }
+
   # ---- the cells no definition describes -------------------------------------
   .unl <- tryCatch(unlabelled_cells_table(pops, gates), error = function(e) NULL)
   if (!is.null(.unl) && nrow(.unl)) {
@@ -1297,6 +1486,10 @@ run_cyraven_impl <- function(opt) {
   }
 
   # ---- definitions that overlap without being nested --------------------------
+  # See assign_single_labels(): a pair with a declared common ancestor is two
+  # subsets of one lineage cutting across each other (cross_cut); a pair
+  # without one is two lineages claiming the same cells (competing), labelled
+  # by --overlap-label.
   .ovl <- do.call(rbind, lapply(names(pops), function(s) {
     o <- pops[[s]]$scored$overlaps
     if (is.null(o) || !nrow(o)) return(NULL)
@@ -1305,19 +1498,42 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(.ovl) && nrow(.ovl)) {
     write.csv(.ovl, file.path(opt$outdir, "definition_overlaps.csv"), row.names = FALSE)
     .ovs <- .ovl[!.ovl$sample_id %in% declared_controls(smap), , drop = FALSE]
-    .agg <- stats::aggregate(pct_of_parent ~ definition_a + definition_b, data = .ovs,
-                             FUN = stats::median)
+    .agg <- if (nrow(.ovs)) stats::aggregate(pct_of_parent ~ definition_a + definition_b + kind,
+                                             data = .ovs, FUN = stats::median) else .ovs
     .agg <- .agg[.agg$pct_of_parent >= 1, , drop = FALSE]
-    if (nrow(.agg)) {
-      log_msg("WARNING ", nrow(.agg), " pair(s) of definitions, neither nested in the other, ",
-              "match the same cells (median share of CD45+ >= 1%; definition_overlaps.csv). ",
-              if (isTRUE(opt$ambiguous_label)) "Those cells are labelled 'Several definitions'."
-              else "Each such cell takes the label with more conditions; check the definitions, or use --ambiguous-label:")
-      for (r in seq_len(nrow(.agg)))
-        log_msg("    ", .agg$definition_a[r], " & ", .agg$definition_b[r], ": median ",
-                signif(.agg$pct_of_parent[r], 3), "% of CD45+")
+    .cmp <- .agg[.agg$kind == "competing", , drop = FALSE]
+    .cut <- .agg[.agg$kind == "cross_cut", , drop = FALSE]
+    if (nrow(.cmp)) {
+      log_msg("WARNING ", nrow(.cmp), " pair(s) of definitions with no declared population ",
+              "contained in both match the same cells (median share of CD45+ >= 1%; ",
+              "definition_overlaps.csv): two lineages claim those cells. ",
+              if (isTRUE(opt$ambiguous_label)) "They are labelled 'Several definitions' (--ambiguous-label)."
+              else if (identical(opt$overlap_label, "conditions"))
+                "Each takes the definition with more conditions (--overlap-label conditions)."
+              else "They are labelled 'Several definitions' (overlap_resolution.csv).",
+              " A definition probably lacks a condition; if the two are subsets of one ",
+              "lineage, declare that lineage, or name one in the other's cuts_across:, ",
+              "and they are treated as cross-cutting subsets:")
+      for (r in seq_len(nrow(.cmp)))
+        log_msg("    ", .cmp$definition_a[r], " & ", .cmp$definition_b[r], ": median ",
+                signif(.cmp$pct_of_parent[r], 3), "% of CD45+")
     }
+    if (nrow(.cut))
+      log_msg("NOTE ", nrow(.cut), " pair(s) of subsets of one lineage cut across each other ",
+              "(median share of CD45+ >= 1%; definition_overlaps.csv, kind cross_cut). ",
+              if (isTRUE(opt$ambiguous_label)) "Their shared cells are labelled 'Several definitions' (--ambiguous-label). "
+              else "Their shared cells take the definition with more conditions. ",
+              "Give a subset `label: false` to keep it out of the single label: ",
+              paste0(.cut$definition_a, " & ", .cut$definition_b, " (",
+                     signif(.cut$pct_of_parent, 3), "%)", collapse = "; "))
   }
+  .ovr <- do.call(rbind, lapply(names(pops), function(s) {
+    o <- pops[[s]]$scored$overlap_resolution
+    if (is.null(o) || !nrow(o)) return(NULL)
+    cbind(sample_id = s, o, stringsAsFactors = FALSE)
+  }))
+  if (!is.null(.ovr) && nrow(.ovr))
+    write.csv(.ovr, file.path(opt$outdir, "overlap_resolution.csv"), row.names = FALSE)
 
   if (isTRUE(opt$export_cell_labels))
     tryCatch({
@@ -1823,6 +2039,7 @@ run_cyraven_impl <- function(opt) {
       .s1 <- intersect(unique(.ac$sample_id), names(pops))
       .mk <- unique(unlist(lapply(.s1, function(s)
         setdiff(colnames(pops[[s]]$tmat), names(reads[[s]]$scatter_cols %||% list())))))
+      .mk <- .mk[!is_derived_key(.mk)]
       .pos <- if (length(.mk)) cell_marker_positivity(.ac, pops, .mk) else NULL
       .w <- if ("sampling_weight" %in% names(.ac)) .ac$sampling_weight else NULL
       .lab <- as.character(.ac$population_label)
@@ -2185,6 +2402,39 @@ run_cyraven_impl <- function(opt) {
     log_msg("wrote thresholds_within_parents.csv (", nrow(.sr), " cut(s) derived ",
             "within ", length(unique(.sr$within)), " parent population(s); ",
             sum(!is.finite(.sr$threshold)), " not derivable)")
+  }
+
+  # Two-marker (pair:) cuts: the direction and line chosen per sample.
+  if (length(.pair_rows)) {
+    .pr <- do.call(rbind, .pair_rows)
+    write.csv(.pr, file.path(opt$outdir, "pair_cuts.csv"), row.names = FALSE)
+    .src <- ifelse(is.na(.pr$source), "none", .pr$source)
+    log_msg("wrote pair_cuts.csv (", nrow(.pr), " two-marker cut(s): ",
+            sum(startsWith(.src, "valley")), " at a valley, ",
+            sum(.src == "pair_corner"), " without one, through the corner of the two ",
+            "markers' cuts and flagged, ", sum(startsWith(.src, "none")),
+            " not placed (parent too small or marker missing))")
+    if (any(.pr$angle_at_limit))
+      log_msg("NOTE ", sum(.pr$angle_at_limit), " pair cut(s) found their deepest ",
+              "valley at the edge of the directions tried (angle_at_limit): there the ",
+              "two populations separate along one marker more than along the ",
+              "diagonal, and a single-marker cut may serve as well")
+    tryCatch(fig_pair_gates(pops, gates, .pr, opt$outdir),
+             error = function(e) log_msg("NOTE pair_gates figure not drawn: ", conditionMessage(e)))
+  }
+  # Two-marker mixture contours: the cluster and contour fitted per sample.
+  if (length(.contour_rows)) {
+    .cr <- do.call(rbind, .contour_rows)
+    write.csv(.cr, file.path(opt$outdir, "contour_cuts.csv"), row.names = FALSE)
+    log_msg("wrote contour_cuts.csv (", nrow(.cr), " mixture contour(s): ", sum(.cr$fitted),
+            " fitted, ", sum(!.cr$fitted), " not (parent too small, marker missing or ",
+            "no fit); K at the top of the range tried in ", sum(.cr$k_at_max), ")")
+    if (any(.cr$k_at_max))
+      log_msg("NOTE ", sum(.cr$k_at_max), " contour fit(s) chose the largest number of ",
+              "clusters tried (k_at_max): more were not tried, and the cluster kept ",
+              "can change with the range; a wider k: range shows whether it does")
+    tryCatch(fig_contour_gates(pops, gates, .cr, opt$outdir),
+             error = function(e) log_msg("NOTE contour_gates figure not drawn: ", conditionMessage(e)))
   }
 
   # ---- the published spillover spreading matrix, from single stains ---------
@@ -2718,8 +2968,8 @@ run_cyraven_impl <- function(opt) {
 
   # POSITIVITY WITHIN EACH POPULATION, derived once and shared by the MFI and
   # functional-marker tables. See within_population_cut().
-  .defm <- lapply(spec, function(dd) unique(c(setdiff(names(dd), c("any_of", "parent")),
-                                              any_of_markers(dd[["any_of"]]))))
+  .defm <- lapply(spec, function(dd) expand_pair_markers(unique(c(setdiff(names(dd), c("any_of", "parent")),
+                                              any_of_markers(dd[["any_of"]]))), spec))
   .wcut <- list()
   within_cut <- function(s, nm, k) {
     key <- paste(s, nm, k, sep = "\r")
@@ -2949,6 +3199,30 @@ run_cyraven_impl <- function(opt) {
     tryCatch(expr, error = function(e)
       log_msg("  WARNING ", label, " failed: ", conditionMessage(e),
               ", every other output is unaffected"))
+  }
+
+  # ---- --export-gates: each sample's declared populations ---------------------
+  # One Gating-ML document per sample, since every sample has its own cuts. See
+  # R/export-declared.R.
+  if (isTRUE(opt$export_gates) && length(pops)) {
+    .dg <- file.path(opt$outdir, "declared_gates")
+    dir.create(.dg, showWarnings = FALSE)
+    .n_dg <- 0L
+    for (s in names(pops)) .ext_ok(paste0("declared gate export (", s, ")"), {
+      .rs <- reads[[s]]; .pn <- fpr$assignment[[s]]
+      .tr <- transforms[[.pn]] %||% make_transform("arcsinh", cofactor = gates[[s]]$cofactor)
+      .sm <- stats::setNames(read_pnn(.rs)[unlist(.rs$scatter_cols)], names(.rs$scatter_cols))
+      .ok <- write_declared_gating_ml(s, gates[[s]], pops[[s]], spec,
+        file.path(.dg, paste0(gsub("[^A-Za-z0-9_.-]", "_", s), ".gatingml.xml")),
+        transform = .tr, scatter_map = .sm,
+        channel_map = gating_ml_markers(list(.rs)),
+        compensation_ref = gating_ml_compensation(list(.rs)),
+        spillover = gating_ml_spillover(list(.rs), .ext_spill))
+      if (!is.null(.ok)) .n_dg <- .n_dg + 1L
+    })
+    log_msg("wrote declared_gates/ (", .n_dg, " of ", length(pops), " sample(s), ",
+            "Gating-ML 2.0: scatter, singlet, live and CD45 gates, then each declared ",
+            "population with that sample's cuts)")
   }
 
   p_src <- if (identical(opt$p_adjust_display, "BH")) "BH" else "raw"

@@ -51,6 +51,33 @@
 #     parent: CD4 T cells
 #     CD25: above
 #     CD127: below
+#
+# Each cell also gets ONE label, used for the embedding colours and the
+# compositional tests. A cell in a population and in its subset takes the
+# subset. A cell matching two definitions where neither contains the other
+# takes the one with more conditions only if a third declared population is
+# contained in both (two subsets of one lineage cutting across each other);
+# otherwise it is "Several definitions", since two lineages claim it. Two keys
+# change this for one population:
+#
+#   NKT-like cells:
+#     CD3: above
+#     CD56: above
+#     cuts_across: [CD4 T cells, CD8 T cells]   # sharing cells with these is expected
+#   HLA-DR low monocytes:
+#     parent: Monocytes
+#     HLA-DR: below
+#     label: false                              # counted, but never the single label
+#
+# Two populations that overlap on each marker alone and separate only on the
+# diagonal of the two take a pair cut, inside the parent holding both:
+#
+#   Classical monocytes:
+#     parent: Monocytes
+#     pair: {markers: [CD14, CD16], toward: [high, low]}
+#   CD16+ monocytes:
+#     parent: Monocytes
+#     pair: {markers: [CD14, CD16], toward: [low, high]}
 populations:
   Granulocytes:
     SSC-A: above

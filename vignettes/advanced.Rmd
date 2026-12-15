@@ -160,13 +160,17 @@ Notes:
 | `gate_adjustments.csv` | each gate skipped and cut replaced by `--auto-fix-gates` / `--peer-cuts`: `threshold_not_applied`, `action`, `pct_of_parent_kept`, `reason` |
 | `detector_settings.csv` | per file and channel: voltage, gain, cytometer, serial; the log notes files whose settings differ |
 | `scatter_core.csv` | per file: area of the FSC-A/SSC-A core; a control as tight as beads is refused as a reference |
-| `definition_overlaps.csv` | per sample: cells meeting two definitions neither inside the other |
+| `definition_overlaps.csv` | per sample: cells meeting two definitions neither inside the other; `kind` `cross_cut` (a declared population is contained in both) or `competing` (none is) |
+| `overlap_resolution.csv` | per sample and set of competing definitions: how many shared cells got which label |
+| `population_purity.csv` | per sample, population and lineage marker of a definition that could claim its cells: share above the cut, `valley_inside` (a density minimum inside the population) |
+| `pair_cuts.csv`, `pair_gates_*.png` | per sample and `pair:` cut: the two markers, the parent, the chosen angle (`angle_at_limit` when it is the edge of the range tried: one marker separates the populations, and a single-marker cut may serve), the valley's relative depth, how many angles had a valley, the cut and its source (`pair_corner` where no valley placed it), and the line on the two markers' scale |
+| `contour_cuts.csv`, `contour_gates_*.png` | per sample and `contour:`: the two markers, the parent, whether a mixture could be fitted, the number of clusters BIC chose (`K`; `k_at_max` when it is the largest tried), the kept cluster's weight, centre and t scale matrix on the analysis scale, the estimated `nu`, the contour `level` and its squared Mahalanobis distance `d2_cut`, the target the cluster was chosen nearest to, and the share of the parent inside |
 | `acquisition_qc.csv`, `.png`, `acquisition_qc_bins.csv`, `acquisition_qc_impact.csv` | stability over time, per interval, and what removing the flagged intervals would change |
 | `peacoqc_summary.csv` | `--peacoqc`: events removed per file and per check |
 | `fmo_agreement.csv` | derived cut against its FMO, in units of its uncertainty (`distance_in_u` empty where the control set the cut) |
 | `controls_refused.csv` | controls not used, and why |
 | `spreading_pairs.csv`, `spreading_receivers.csv` | spillover spreading per channel pair and per receiver; `trend_rho` screens for compensation errors; `expected_hotspot` is the library spectra's prediction for the pair |
-| `panel_spectral_complexity.csv`, `panel_unmatched_fluorochromes.csv` | from the instrument's reference spectra (AutoSpectral's library, read at run time): per fluorochrome pair the cosine similarity and hotspot, the panel's `complexity_index`, and the channels with no library spectrum |
+| `panel_spectral_complexity.csv`, `panel_unmatched_fluorochromes.csv` | from the instrument's reference spectra (AutoSpectral's library, read at run time; the Docker image carries it at `/opt/cyraven/reference-spectra`): per fluorochrome pair the cosine similarity and hotspot, the panel's `complexity_index`, and the channels with no library spectrum |
 | `residual_spillover_pairs.csv`, `residual_spillover_samples.csv` | per ordered pair: CompensAID's Secondary Stain Index on the run's own cuts (`median_ssi` in the brightest segment, `median_ssi_first_segment` in the dimmest, samples below -1 and above 1), AutoSpectral's residual slope on the linear scale and its `coverage`, the slope among the source-positives and its z (`median_trend_z`), and the verdict (`over-compensated`, `possible under-compensation or co-expression`, `not identifiable: co-expression`, `lower` or `higher background without a trend`, `no residual`) |
 | `spillover_spreading_matrix.csv` | `--single-stains`: per control and receiver, Nguyen's `ss`, the coefficient `spill` and its `spill_se`, both with scatter-matched negatives (`ss_scatter_matched`, `spill_scatter_matched`), and against an unstained control (a file named `unstain*` or `autofluor*`) AutoSpectral's `secondary_spill` and `secondary_ssi` |
 | `single_stain_controls.csv` | `--single-stains`: per control, `status` `used` or `refused` with the `reason` (fewer than 200 positive or negative events, no signal, saturated), `warnings`, and `particle` (`bead-like` when its scatter core is ten times tighter than the samples') |
@@ -182,8 +186,8 @@ an FMO put it lower.
 
 | File or column | Content |
 |---|---|
-| `threshold_uncertainty.csv` | per cut: sampling and method components, `u_combined`, valley depth, `bootstrap_valley_rate`. `NA` where it cannot be computed (a control-supplied cut) |
-| `uncertainty_budget.csv`, `.png` | each cut's contribution to each population's uncertainty |
+| `threshold_uncertainty.csv` | per cut: sampling and method components, `u_combined`, valley depth, `bootstrap_valley_rate`. `NA` where it cannot be computed (a control-supplied cut). A `pair:` cut adds a row `direction of <channel>`: the bootstrap spread of its chosen direction in degrees, each replicate choosing the direction again; a `pair_corner` cut's offset is propagated from its two markers' cuts. A `contour:` adds a row `fit of <channel>`: the bootstrap spread of the parent's share inside the contour when the mixture is refitted on resampled cells (K chosen again each time; the share of replicates choosing the same K is in `bootstrap_valley_rate`) |
+| `uncertainty_budget.csv`, `.png` | each cut's contribution to each population's uncertainty; for a `pair:` cut, its offset and, as `direction of <channel>`, its direction (the line turned by plus and minus that spread); for a `contour:`, `fit of <channel>`, the spread of each population over the refitted replicates (the level itself is declared and adds nothing) |
 | `frequency_uncertainty.png` | per-sample frequencies with their uncertainty |
 | `detection_limits.png` | samples per population clearing each limit |
 | `u_pct_points` | placement uncertainty of a frequency |
@@ -284,6 +288,7 @@ tables give each cell one label.
 | `external_label_gates.csv`, `external_label_polygons.csv`, `external_label_strategy_<label>.png` | `--external-labels` |
 | `gate_transferability.csv`, `gate_transferability_summary.csv` | F1 per held-out donor; read `f1_min` |
 | `*.gatingml.xml`, `*_polygons_linear.csv` | `--export-gates`: Gating-ML 2.0 on the analysis scale (`fasinh` or `logicle` declared); vertices in linear units, edges subdivided |
+| `declared_gates/<sample>.gatingml.xml` | `--export-gates`: per sample, the gates its declared populations were counted through, with its own cuts: scatter (FSC-A, SSC-A), singlet (FSC-H / FSC-A as a `fratio` dimension), live, CD45, then each population under CD45+ (one-marker conditions as a `RectangleGate`, a `pair:` line as a `PolygonGate`, a `contour:` as an `EllipsoidGate`, `any_of` as a `BooleanGate`). Events removed before gating (margin events, PeacoQC, subsampling) are not regions and are not in it, and the capping `--keep-margin-events` applies is not either |
 
 To apply a Gating-ML file that references the files' own compensation with
 flowCore and flowUtils, use flowCore 2.25 or later, or the cyRAVEN image.
@@ -324,7 +329,7 @@ embedding and cuts, with no tests drawn. The paired views
 | `explore_cluster_mfi.csv`, `explore_cluster_composition.csv` | MFI and share per cluster |
 | `explore_qc_clusters.csv` | QC call and basis per node |
 | `explore_cluster_abundance.csv`, `explore_cluster_stats.csv` | per donor per cluster; group tests with the batch-group verdict |
-| `explore_cells.csv` | per cell: sample, event, cluster, coordinates |
+| `explore_cells.csv` | per cell: sample, `event_index` (row among the events explore read), `file_event` (the event's number in the FCS file, the key `--external-labels` joins on), cluster, coordinates |
 | `explore_vs_populations.csv`, `explore_findings.csv`, `explore_population_split.csv` | against the declared labels (with `--maybe-learn`) |
 | `explore_suggested_spec.yaml` | a draft specification, never used automatically |
 | `explore_provenance.csv` | every choice made, and on what basis |

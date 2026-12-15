@@ -147,10 +147,13 @@ sample). The ladder brought fallbacks under 1%.
 
 **Peer cuts** (`--peer-cuts`). Where a marker has a minimum in most samples of
 a panel but not in this one, the sample takes their median. Each change is a
-row of `gate_adjustments.csv`. Every cut is also compared with its panel's
-median (`peer_median`, `robust_z`, `scale_outlier` in `thresholds_used.csv`);
-that check cannot see a cohort that moved as a whole, which
-`--write-baseline` and `--baseline` compare across runs.
+row of `gate_adjustments.csv`. A replaced cut changes the cells of every
+population it gates, so the cuts, pairs and contours within those populations
+are found again on the new parent before the sample is scored. Every cut is
+also compared with its panel's median (`peer_median`, `robust_z`,
+`scale_outlier` in `thresholds_used.csv`); that check cannot see a cohort that
+moved as a whole, which `--write-baseline` and `--baseline` compare across
+runs.
 
 **Controls must be declared.** A control sets the cut for markers with no
 minimum. A stained sample used that way puts the cut at the top of a real
@@ -166,9 +169,16 @@ repeated requirement once took classified cells from 21% to 88% on one cohort.
 ## 4 Score
 
 A cell belongs to a population when it meets every condition against its
-sample's cuts. Cells meeting two definitions, neither inside the other, go to
-the one with more conditions (`definition_overlaps.csv` counts them); cells
-meeting none are `Other CD45+`. `parent:` cuts a population's markers on its
+sample's cuts. For the single label per cell, a cell meeting a population and
+its subset takes the subset. A cell meeting two definitions, neither inside the
+other, takes the one with more conditions only when both are subsets of one
+declared lineage (classical and HLA-DR-low monocytes, both inside Monocytes).
+Otherwise two lineages claim the cell, the number of conditions says nothing
+about which is right, and it is labelled "Several definitions"
+(`definition_overlaps.csv` counts both kinds). Labelling it by its nearest
+unambiguous neighbours was tried and agreed with corrected definitions on only
+a third of such cells: those cells sit where both definitions' clear cases are
+excluded. Cells meeting no definition are `Other CD45+`. `parent:` cuts a population's markers on its
 parent's cells, as a gating template does (Finak and others, 2014): a cut
 across all leukocytes sits wherever the dominant lineages put a valley, which
 is not where CD25 separates inside CD4 T cells (Santegoets and others, 2015).
