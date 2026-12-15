@@ -127,6 +127,7 @@ test_that("the SingleCellExperiment has the layout CATALYST reads", {
   lab <- md$cluster_codes$population[match(cd$cluster_id, md$cluster_codes[, 1])]
   expect_identical(as.character(lab), unlist(lapply(1:2, function(i)
     s$pops[[i]]$scored$labels[s$gates[[i]]$masks$cd45_pos])))
+  expect_identical(as.character(cd$population), as.character(lab))
   expect_identical(unname(SingleCellExperiment::int_metadata(sce)$cofactor), c(150, 150))
   expect_identical(names(SingleCellExperiment::int_metadata(sce)$cofactor), c("FITC-A", "PE-A"))
   expect_identical(sum(is.finite(SingleCellExperiment::reducedDim(sce, "UMAP")[, 1])), 5L)

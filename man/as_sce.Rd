@@ -28,7 +28,8 @@ values and \code{exprs} the run's transformed values. \code{rowData}, \code{colD
 \code{experiment_info}, \code{cluster_codes} and the cofactors follow what
 \code{CATALYST::prepData()} and \code{CATALYST::cluster()} write, so CATALYST's plots
 and diffcyt accept the object. The gated labels are the clustering
-\code{"population"}: pass \code{k = "population"}.
+\code{"population"}: pass \code{k = "population"}. \code{colData} holds the same labels by
+name, in \code{population}.
 }
 \details{
 Needs the Bioconductor package SingleCellExperiment.
