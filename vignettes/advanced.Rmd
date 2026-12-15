@@ -116,6 +116,7 @@ Written on every run:
 | 5a | `detection_limits.png`, `detection` column | populations below the limit of quantification | acquire more events; do not test them |
 | 6 | `cluster_gate_agreement_*.csv` (`--cluster`) | a cluster of unlabelled cells; a label across several clusters; a label much smaller than the cluster it dominates | a missing population; a coarse definition; a misplaced cut |
 | 7 | `gate_transferability_summary.csv` (`--external-labels`) | `f1_min` | the worst donor is the gate's real performance |
+| 7a | `label_disagreement.csv`, `label_disagreement_donors.csv` (`--external-labels`) | a label with a high `share_disagree`; a donor whose `ppv` for a label is below the others' | look at that donor's cut for the label. The model may also be seeing a shifted stain or real biology |
 | 8 | `cluster_gate_proposals.csv` (`--explain-clusters`) | held-out against resubstitution metrics | a large gap is overfitting |
 | 9 | `confounding_diagnostics.csv` | `confounder_risk` | a covariate that differs between groups and tracks the outcome within them |
 | 9a | `clinical_variables_correlation.png` | correlated clinical variables | they are one question, counted twice |
@@ -293,7 +294,7 @@ tables give each cell one label.
 | `cluster_gate_agreement_clusters.csv`, `_populations.csv` | dominant label and purity per cluster; recovery per population |
 | `subcluster_k_selection.csv` | `--auto-subcluster-k` |
 | `cluster_gate_proposals.csv`, `cluster_gate_polygons.csv`, `cluster_gate_strategy_<k>.png` | `--explain-clusters` |
-| `external_label_gates.csv`, `external_label_polygons.csv`, `external_label_strategy_<label>.png` | `--external-labels` |
+| `external_label_gates.csv`, `external_label_polygons.csv`, `external_label_strategy_<label>.png`, `label_disagreement.csv`, `label_disagreement_donors.csv` | `--external-labels` |
 | `gate_transferability.csv`, `gate_transferability_summary.csv` | F1 per held-out donor; read `f1_min` |
 | `*.gatingml.xml`, `*_polygons_linear.csv` | `--export-gates`: Gating-ML 2.0 on the analysis scale (`fasinh` or `logicle` declared); vertices in linear units, edges subdivided |
 | `declared_gates/<sample>.gatingml.xml` | `--export-gates`: per sample, the gates its declared populations were counted through, with its own cuts: scatter (FSC-A, SSC-A), singlet (FSC-H / FSC-A as a `fratio` dimension), live, CD45, then each population under CD45+ (one-marker conditions as a `RectangleGate`, a `pair:` line as a `PolygonGate`, a `contour:` as an `EllipsoidGate`, `any_of` as a `BooleanGate`). Events removed before gating (margin events, PeacoQC, subsampling) are not regions and are not in it, and the capping `--keep-margin-events` applies is not either. `--export-filtered-fcs` writes the cells themselves, with those removals applied |
@@ -599,6 +600,29 @@ tool removed as negatives, give them a label of their own (`removed`). Then:
 ```bash
 --external-labels /data/labels.csv --export-gates
 ```
+
+### A second opinion on the labels
+
+With `--external-labels`, a k-nearest-neighbour classifier is trained on the
+labelled cells of all donors but one and applied to the donor left out, for each
+donor in turn. `label_disagreement.csv` gives, per label, the share of cells
+that it calls something else with a probability above 0.8. Woods and others
+(2026, *Bioinformatics* 42:btag078) and Abdelaal and others (2019, *Cytometry A*
+95:769) also train classifiers on labelled samples and test them on others. Here
+the classifier only counts disagreements and never changes a label.
+
+To check cyRAVEN's own gates, run once with `--export-cell-labels` and once more
+with its file:
+
+```bash
+--external-labels /data/out/cell_labels.csv.gz
+```
+
+- A remainder label such as `Other CD45+` disagrees often, because it collects
+  different cells.
+- A label defined by scatter, or by one cut through a continuous marker, also
+  disagrees without being wrong.
+- A donor that stands apart from the others for one label is the one to look at.
 
 ### Comparing the two tools' output
 

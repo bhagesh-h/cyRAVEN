@@ -66,7 +66,7 @@ What a result can and cannot support, and what is left out on purpose.
 | limma-voom; GLMM by default | rank tests suit single-digit groups; the GLMM is opt-in (`--mixed-model`) | about fifteen samples per group |
 | Per-marker cofactor as default | on whole blood the worst-sample error rose from 2.1 to 3.9 points with mean Spearman unchanged (0.64); on PBMC it emptied CD4 T cells in 3 of 30 samples. Its estimate assumes negatives centred at zero. Available as `--per-marker-cofactor`; logicle fits its width per channel | a per-channel estimate without that assumption (flowVS) scores better on both cohorts |
 | Trajectory inference | blood panels measure mostly terminal populations; a trajectory is always returned | the panel resolves a developmental axis (cyCONDOR has diffusion maps and Slingshot) |
-| Classifier label transfer | a classifier reproduces its training labels' errors and cannot be read; a gating strategy can be inspected, exported and scored per donor | an externally annotated reference exists |
+| Classifier label transfer | a classifier reproduces its training labels' errors and cannot be read; a gating strategy can be inspected, exported and scored per donor | an externally annotated reference exists. `--external-labels` uses one only to count disagreements |
 | Reading FlowJo gates | needs CytoML and flowWorkspace; export works without them (`--export-gates`, `--flowjo-export`) | manual FlowJo gates are needed as input |
 | Cell-level p-values | degrees of freedom would come from acquisition time; `subcluster_marker_shifts.csv` gives effect sizes only | |
 | Computing a compensation matrix | belongs in acquisition software; `--spillover` applies one, `--single-stains` computes the spreading matrix | |

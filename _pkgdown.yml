@@ -211,6 +211,7 @@ reference:
   - read_external_labels
   - join_external_labels
   - explain_external_labels
+  - label_disagreement
   - gate_transferability
   - apply_gate_strategy
 

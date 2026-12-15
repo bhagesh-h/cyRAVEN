@@ -28,6 +28,7 @@ Imports:
     data.table,
     flowClust,
     flowCore,
+    FNN,
     ggplot2 (>= 3.4.0),
     grDevices,
     graphics,
