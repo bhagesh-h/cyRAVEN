@@ -469,7 +469,7 @@ the raw files, the single-stained controls and an unstained sample prepared like
 the stained ones:
 
 ```r
-library(AutoSpectral)                       # 1.9.0
+library(AutoSpectral)                       # 1.9.0, with FlowSOM or AutoSpectralRcpp
 asp     <- get.autospectral.param(cytometer = "aurora")
 # control.csv: made by create.control.file(), completed by hand,
 # checked by check.control.file()
@@ -488,12 +488,23 @@ Then run cyRAVEN with `--dir unmixed/`.
   `autofluorescence_spill.csv` and `autofluorescence_index.csv`.
 - Keep `include.raw = FALSE`, the default. Raw detector channels in the same
   file would be read as markers.
+- Complete the `marker` column of `control.csv`. AutoSpectral writes it into the
+  unmixed files, and cyRAVEN's configuration refers to these names. Also check
+  the dyes `create.control.file()` read from the file names: it took PE-Fire 700
+  for PE in the test below.
+- `get.af.spectra()` needs the Bioconductor package FlowSOM or the package
+  AutoSpectralRcpp, and stops without either.
 - Use one unstained sample per kind of tissue, and repeat `get.af.spectra()` for
   each.
 - AutoSpectral's README states that it does not correct for controls recorded at
   other detector voltages than the samples, which is common on the Sony ID7000.
-- This route has not been tested on real data here. cyRAVEN's handling of the two
-  channels is tested on files with AutoSpectral's channel names.
+- Tested with this code on three public samples of human bone-marrow organoids
+  (Cytek Aurora, 14 dyes, 350,000 events each; Zenodo 22783306) with their own
+  bead controls and unstained cells. AutoSpectral's values were compared with
+  the instrument's own unmixing of the same events in two of the samples: the
+  rank correlation was 0.89 or higher for 12 of the 14 dyes, and 0.56 to 0.77
+  for Pacific Blue and Zombie Aqua. The comparison does not say which unmixing
+  is closer to the truth.
 
 ## Using cyRAVEN with CATALYST and Spectre
 
@@ -536,8 +547,21 @@ sce   <- cluster(sce, features = "type")
 
 For Python, convert the object with a package of your own R installation:
 `zellkonverter::writeH5AD(sce, "cells.h5ad")`, or
-`anndataR::write_h5ad(sce, "cells.h5ad")` with R 4.5 or later. Scanpy reads the
-result. The image has neither.
+`anndataR::write_h5ad(sce, "cells.h5ad")` with R 4.5 or later. The image has
+neither. Then, in Python:
+
+```python
+import anndata, scanpy as sc
+cells   = anndata.read_h5ad("cells.h5ad")
+cells.X = cells.layers["exprs"]     # the run's transformed values
+sc.pl.embedding(cells, "UMAP", color="population")
+```
+
+- Set `X` first. anndataR leaves it empty and zellkonverter fills it with the
+  linear values.
+- `sc.pl.umap()` looks for `X_umap` and does not find the run's UMAP, which is
+  named `UMAP`.
+- The gated labels are in `obs["population"]`.
 
 ### Spectre
 

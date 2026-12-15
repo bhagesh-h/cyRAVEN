@@ -9,6 +9,13 @@
   them in `--ignore-channels` can therefore change: fewer panels, and cofactors
   and cuts shared by more files. A configuration that names one of these
   channels still gets it as a marker.
+  - On a spectral PBMC cohort, the previous version without
+    `--ignore-channels` split the files into five panels. Against the correctly
+    configured run, 72 of 456 population frequencies differed by more than 1
+    percentage point, and the largest difference was 15.9. This version gives
+    the configured run's cuts and frequencies without the option.
+  - `AF-A` is recognised in files that carry no marker names. `AF 700-A` and
+    `AF-647-A`, with a wavelength, are Alexa Fluor stains and stay markers.
 - `autofluorescence_qc.csv` gives each channel's median and 95th percentile per
   sample, in all CD45+ cells and in each population.
 - `autofluorescence_spill.csv` names the markers that rise or fall with
@@ -22,7 +29,14 @@
 - On a spectral PBMC cohort, 26 samples carried such channels. No marker
   shifted with a channel that more than one sample has. One sample carried a
   further channel, and 14 of its markers shifted with that one.
-- The manual describes unmixing with AutoSpectral before cyRAVEN.
+- The manual describes unmixing with AutoSpectral before cyRAVEN. The code was
+  run on three public Cytek Aurora samples with their controls.
+- `compensation_status.csv` calls files with AutoSpectral's keyword
+  `UNMIXINGMETHOD` `declared unmixed`. SpectroFlo's placeholder matrix, whose
+  only coefficient is 1e-06, no longer counts as an applied one.
+- **A run in which no population can be scored stops with the reason** and the
+  files' channel names. It used to stop with `invalid 'y' type in 'x && y'`.
+  Files that name their dyes and not their markers cause it.
 
 ## Output for cyCONDOR
 
@@ -102,7 +116,12 @@
     `population_frequencies.csv` for every declared population.
 - SingleCellExperiment is a new suggested package and is in the Docker image.
   The FCS files and tables need no new package.
-- The manual shows how to convert the object to `.h5ad` for Scanpy.
+- `colData` holds the gated labels by name, in `population`, because converters
+  do not carry CATALYST's `cluster_codes` along with `cluster_id`.
+- The manual shows how to convert the object to `.h5ad` for Scanpy. The
+  whole-blood object was converted with anndataR and with zellkonverter: both
+  files have its 86,119 cells, 14 markers and values, and Scanpy clustered and
+  plotted the one from anndataR.
 
 ## The events left after each step, as FCS files (`--export-filtered-fcs`)
 
