@@ -24,6 +24,33 @@
   further channel, and 14 of its markers shifted with that one.
 - The manual describes unmixing with AutoSpectral before cyRAVEN.
 
+## A second opinion on supplied labels
+
+- **`--external-labels` also writes `label_disagreement.csv`**: per label, the
+  share of cells that a model trained on the other donors' cells calls something
+  else with a probability above 0.8. The model is a k-nearest-neighbour
+  classifier on all markers. It labels nothing in the results.
+  - Read it per label and per donor: which label it was mistaken for, in which
+    donor, with sensitivity and positive predictive value. Overall accuracy is
+    not given, because it says nothing about a rare population.
+  - `label_disagreement_donors.csv` has one row per donor and label. A donor
+    whose positive predictive value for a label falls below the other donors'
+    has cells that look like that label but are called something else.
+  - Donors are whole persons where the sample map has a `patient_id`. The gate
+    test in `gate_transferability.csv` now leaves out whole persons too.
+- **cyRAVEN's own labels can be checked this way.** Write them with
+  `--export-cell-labels` and pass `cell_labels.csv.gz` to `--external-labels`.
+- On a conventional whole-blood cohort checked against its own labels, the main
+  lineages disagreed in under 0.3% of cells. NK cells disagreed in 17% and
+  dendritic cells in 11%.
+- Tested there by moving the cut of B cells, CD4 T cells or CD8 T cells in one
+  sample at a time (21 or 22 samples), so that 10, 25 or 50% of the population
+  lost its label. Between 91% and 99.5% of the cells that lost it were counted
+  as disagreeing. At 50% the changed sample always had the lowest positive
+  predictive value of all. At 10 and 25% that held for CD4 T cells, but in only
+  5 to 29% of the samples for B and CD8 T cells.
+- FNN is now imported. uwot already installs it.
+
 ## Fixed: drift over time without study groups
 
 - **`drift_over_time.csv` and its figure were missing from runs without

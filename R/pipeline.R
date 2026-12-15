@@ -4935,8 +4935,38 @@ run_cyraven_impl <- function(opt) {
         # labelled ones only, since an unlabelled cell's type is unknown.
         .ec <- join_external_labels(all_cells[[pn]] %||% embeddings[[pn]]$cells, .lab)
         if (is.null(.ec)) next
+        # The person, where the sample map names one: with several samples per
+        # person, leaving out one sample keeps the same person in training.
+        .ec$.donor <- as.character(.ec$sample_id)
+        if (!is.null(smap) && all(c("sample_id", "patient_id") %in% names(smap))) {
+          .who <- as.character(smap$patient_id)[match(.ec$.donor, as.character(smap$sample_id))]
+          .ec$.donor[!is.na(.who)] <- .who[!is.na(.who)]
+        }
+        .ld <- label_disagreement(
+          .ec, embeddings[[pn]]$features, .ec$.donor,
+          max_cells = opt$transfer_max_cells %||% 20000L,
+          cores = {
+            .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
+            if (is.na(.t) || .t < 1L)
+              max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
+          },
+          seed = opt$seed %||% 42L)
+        if (!is.null(.ld)) {
+          write.csv(.ld$summary, file.path(opt$outdir,
+                    paste0("label_disagreement", sfx3, ".csv")), row.names = FALSE)
+          write.csv(.ld$per_donor, file.path(opt$outdir,
+                    paste0("label_disagreement_donors", sfx3, ".csv")), row.names = FALSE)
+          .top <- .ld$summary[is.finite(.ld$summary$share_disagree_worst) &
+                                .ld$summary$share_disagree_worst > 0.1, , drop = FALSE]
+          log_msg("  wrote label_disagreement", sfx3, ".csv (", nrow(.ld$summary),
+                  " label(s))",
+                  if (nrow(.top)) paste0("; more than 10% of a donor's cells look like ",
+                    "another label in the other donors: ",
+                    paste(.top$label, collapse = ", ")))
+        }
         .xl <- explain_external_labels(
-          .ec, embeddings[[pn]]$features, seed = opt$seed %||% 42L,
+          .ec, embeddings[[pn]]$features, donor_col = ".donor",
+          seed = opt$seed %||% 42L,
           max_labels = opt$external_max_labels %||% 6L,
           max_donors = opt$transfer_max_donors %||% 8L,
           transfer_max_cells = opt$transfer_max_cells %||% 20000L,

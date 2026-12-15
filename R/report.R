@@ -225,6 +225,8 @@ report_table_note <- function(file) {
     # ---- external labels ----
     "external_label_gates.csv" = "Per supplied external label, the learned gating strategy and its held-out metrics at each depth.",
     "external_label_polygons.csv" = "Polygon vertices of the learned strategies, on the analysis scale.",
+    "label_disagreement.csv" = "Per supplied label, the share of cells that a model trained on the other donors calls something else with probability above 0.8, the label it gives them instead, and the donor with the largest share.",
+    "label_disagreement_donors.csv" = "The same per donor and label, with sensitivity and positive predictive value.",
     "gate_transferability.csv" = "Precision, recall and F1 on each donor, from a strategy refitted with that donor withheld.",
     "gate_transferability_summary.csv" = "Minimum, median, maximum and IQR of F1 across donors.",
     # ---- explore ----
