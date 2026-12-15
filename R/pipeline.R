@@ -2729,6 +2729,39 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- what the unmixing left unexplained, where the raw files are given ------
+  if (!is.null(opt[["raw_files", exact = TRUE]])) tryCatch({
+    .ur <- run_unmixing_residual(
+      vapply(reads, function(r) as.character(r$path %||% NA_character_), ""), opt$raw_files)
+    .mk <- reads[[1]]
+    .mk <- stats::setNames(names(.mk$marker_cols), .mk$channel_names[unname(.mk$marker_cols)])
+    .mk_of <- function(ch) unname(.mk[make.names(ch)])
+    write.csv(.ur$samples, file.path(opt$outdir, "unmixing_residual.csv"), row.names = FALSE)
+    .ok <- .ur$samples$status == "computed"
+    log_msg("wrote unmixing_residual.csv (", sum(.ok), " of ", nrow(.ur$samples),
+            " sample(s) computed)")
+    for (.w in unique(.ur$samples$status[!.ok]))
+      log_msg("  NOTE ", sum(.ur$samples$status == .w), " sample(s): ", .w)
+    if (length(unique(stats::na.omit(.ur$samples$matrix_id))) > 1L)
+      log_msg("  NOTE the samples were unmixed with ",
+              length(unique(stats::na.omit(.ur$samples$matrix_id))),
+              " different sets of spectra (matrix_id)")
+    if (!is.null(.ur$dyes)) {
+      .ur$dyes <- cbind(.ur$dyes[, 1:2], marker = .mk_of(.ur$dyes$channel), .ur$dyes[, -(1:2)])
+      write.csv(.ur$dyes, file.path(opt$outdir, "unmixing_residual_dyes.csv"), row.names = FALSE)
+      .chs <- unique(.ur$dyes$channel)
+      fig_unmixing_residual(.ur, file.path(opt$outdir, "unmixing_residual.png"),
+                            labels = stats::setNames(.mk_of(.chs), .chs))
+      .rd <- .ur$dyes[.ur$dyes$readable %in% TRUE, , drop = FALSE]
+      .sh <- sort(tapply(.rd$residual_share, .rd$channel, stats::median), decreasing = TRUE)
+      log_msg("wrote unmixing_residual_dyes.csv", if (length(.sh)) paste0(
+        ". Largest misfit against the reference spectrum: ",
+        paste(sprintf("%s %.1f%%", names(.sh), 100 * .sh)[seq_len(min(3L, length(.sh)))],
+              collapse = ", ")))
+    }
+  }, error = function(e)
+    log_msg("  WARNING unmixing residual failed: ", conditionMessage(e)))
+
   # ---- extracted autofluorescence --------------------------------------------
   # Files unmixed with autofluorescence extraction carry it as channels no gate
   # reads. See R/autofluorescence-qc.R for what they can and cannot show.
