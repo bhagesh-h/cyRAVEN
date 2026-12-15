@@ -316,10 +316,37 @@ tables give each cell one label.
 | `external_label_gates.csv`, `external_label_polygons.csv`, `external_label_strategy_<label>.png` | `--external-labels` |
 | `gate_transferability.csv`, `gate_transferability_summary.csv` | F1 per held-out donor; read `f1_min` |
 | `*.gatingml.xml`, `*_polygons_linear.csv` | `--export-gates`: Gating-ML 2.0 on the analysis scale (`fasinh` or `logicle` declared); vertices in linear units, edges subdivided |
-| `declared_gates/<sample>.gatingml.xml` | `--export-gates`: per sample, the gates its declared populations were counted through, with its own cuts: scatter (FSC-A, SSC-A), singlet (FSC-H / FSC-A as a `fratio` dimension), live, CD45, then each population under CD45+ (one-marker conditions as a `RectangleGate`, a `pair:` line as a `PolygonGate`, a `contour:` as an `EllipsoidGate`, `any_of` as a `BooleanGate`). Events removed before gating (margin events, PeacoQC, subsampling) are not regions and are not in it, and the capping `--keep-margin-events` applies is not either |
+| `declared_gates/<sample>.gatingml.xml` | `--export-gates`: per sample, the gates its declared populations were counted through, with its own cuts: scatter (FSC-A, SSC-A), singlet (FSC-H / FSC-A as a `fratio` dimension), live, CD45, then each population under CD45+ (one-marker conditions as a `RectangleGate`, a `pair:` line as a `PolygonGate`, a `contour:` as an `EllipsoidGate`, `any_of` as a `BooleanGate`). Events removed before gating (margin events, PeacoQC, subsampling) are not regions and are not in it, and the capping `--keep-margin-events` applies is not either. `--export-filtered-fcs` writes the cells themselves, with those removals applied |
 
 To apply a Gating-ML file that references the files' own compensation with
 flowCore and flowUtils, use flowCore 2.25 or later, or the cyRAVEN image.
+
+### Filtered FCS files (`--export-filtered-fcs`)
+
+`filtered_fcs/` holds one folder per step, each with one file per sample under
+the same name, so a folder opens as a data set on its own.
+
+| Folder or file | Events |
+|---|---|
+| `01_margins/` | after removal of events saturated at the top of a channel's range |
+| `02_acquisition_qc/` | after `--drop-unstable-events` or `--peacoqc`; absent when neither was given |
+| `03_leukocytes/`, `04_singlets/`, `05_live/`, `06_cd45/` | after each gate of the hierarchy. The counts equal `gate_counts.csv` |
+| `pop_<population>/` | `populations`: the CD45+ cells of one declared population. Populations can overlap |
+| `filtered_fcs_index.csv` | per sample and step: events before and after, the file, or why none was written. Every step is counted, also those not requested |
+| `event_filter.csv.gz` | per event read: its position in the original file (from 1) and the first step that removed it, `kept` for CD45+ cells |
+
+- The rows are copied from the original file. Nothing is transformed.
+- `--filtered-values stored` (default) keeps the stored values and the
+  spillover matrix. Use it for FlowJo and other programs that compensate.
+- `--filtered-values compensated` writes linear compensated values without the
+  matrix. Use it for programs that read the values as they are, such as
+  CATALYST's `prepData()` and Spectre's `read.files()`.
+- The keywords `CYRAVEN_STEP`, `CYRAVEN_PARENT_FILE`, `CYRAVEN_PARENT_EVENTS`,
+  `CYRAVEN_VALUES` and `CYRAVEN_COMPENSATION` record where a file came from.
+- With `--max-events-per-file` the files hold the events the run read. Leave it
+  out to filter the whole files.
+- Integer channels stored on a log scale are written linear, because FCS allows
+  no log amplification for floating-point data.
 
 ### Counts
 

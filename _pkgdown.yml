@@ -323,6 +323,7 @@ reference:
 - title: Metadata and export
   contents:
   - export_flowjo_fcs
+  - export_filtered_fcs
 
 - title: Appearance and session state
   contents:

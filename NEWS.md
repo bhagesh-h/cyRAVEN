@@ -1,5 +1,25 @@
 # cyRAVEN (development)
 
+## The events left after each step, as FCS files (`--export-filtered-fcs`)
+
+- **`--export-filtered-fcs` writes one folder per step under `filtered_fcs/`**,
+  each with one file per sample: after saturated events are removed, after
+  unstable intervals or PeacoQC, after the leukocyte, singlet, live and CD45
+  gates, and per declared population. Name the steps wanted, or `all`.
+  - The rows are copied from the original file. Nothing is transformed.
+  - `--filtered-values stored` (default) keeps the stored values and the
+    spillover matrix. `compensated` writes linear compensated values without
+    the matrix, for programs that do not compensate when they read a file.
+  - `event_filter.csv.gz` gives each event's position in the original file and
+    the first step that removed it. `filtered_fcs_index.csv` gives the events
+    before and after each step.
+  - A step that leaves no events is recorded in the index and not written,
+    because flowCore cannot read an FCS file without events.
+- On a conventional whole-blood cohort, the rows of all 379 files equalled the
+  original files', and the events per gate and population equalled
+  `gate_counts.csv` and `population_frequencies.csv`. The run's other tables
+  did not change.
+
 ## Samples with their own compensation or unmixing error
 
 - **`unmixing_qc.csv` and `unmixing_qc.png`** name the samples whose residual
