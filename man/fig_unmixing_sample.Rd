@@ -18,7 +18,7 @@ fig_unmixing_sample(
 )
 }
 \arguments{
-\item{v}{result of \code{\link[=sample_unmixing_verdict]{sample_unmixing_verdict()}}}
+\item{v}{result of \code{sample_unmixing_verdict()}}
 
 \item{sample}{sample id}
 
@@ -64,7 +64,7 @@ steps of source brightness (CompensAID; Olsman and others, 2026, Cytometry A
 109:124) and a reference line for perfect compensation (AutoSpill; Roca and
 others, 2021, Nature Communications 12:2890).
 
-The pairs are the sample-specific ones of \code{\link[=sample_unmixing_verdict]{sample_unmixing_verdict()}},
+The pairs are the sample-specific ones of \code{sample_unmixing_verdict()},
 furthest first. A sample without any, drawn because its matrix was flagged,
 shows the pairs that deviate most.
 }

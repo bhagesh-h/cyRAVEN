@@ -30,7 +30,7 @@ a file without it is either unmixed or compensated already, or conventional
 data nobody compensated. The keyword cannot tell those apart, and the result
 says the status is unknown rather than guessing the reassuring answer. FCS 3.2
 files can say it per parameter in \verb{$PnTYPE} ("Unmixed_Fluorescence"), and
-that is read where it is written.
+AutoSpectral writes the keyword \code{UNMIXINGMETHOD}. Both are read.
 
 A MATRIX FROM ELSEWHERE. \code{external}, from \code{--spillover}, replaces the file's
 own matrix: a matrix recomputed from single-stain controls, in AutoSpill or in
