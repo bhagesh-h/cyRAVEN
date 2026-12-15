@@ -1,5 +1,24 @@
 # cyRAVEN (development)
 
+## Unmixing checked against the raw files
+
+- **`--raw-files <directory>`** pairs each unmixed spectral file with its raw
+  file, recovers the matrix that was used, and reports the signal it left
+  unexplained: per sample in `unmixing_residual.csv`, per dye in
+  `unmixing_residual_dyes.csv` and `unmixing_residual.png`.
+  - Files are paired by their events, not by name.
+  - Weighted unmixing and autofluorescence chosen per cell are refused, because
+    no single matrix exists.
+  - A dye with too little signal is marked as not readable.
+- Tested on 23 public Cytek Aurora pairs from two studies (Zenodo 22783306,
+  Mendeley ch5dnspd79):
+  - Every raw file was found, also among three samples with the same number of
+    events. One matrix returned the unmixed values within 6e-06.
+  - In three samples of one study the same misfit appeared in each: 9.6% of the
+    reference spectrum for Alexa Fluor 700 and 6.7% for FITC. Their references
+    were beads.
+  - The same samples unmixed with AutoSpectral were refused, as intended.
+
 ## Extracted autofluorescence as quality control
 
 - **Autofluorescence channels are set aside without `--ignore-channels`.**

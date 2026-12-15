@@ -108,6 +108,8 @@ reference:
   - sample_unmixing_verdict
   - fig_unmixing_qc
   - fig_unmixing_sample
+  - unmixing_residual
+  - run_unmixing_residual
   - autofluorescence_spill
   - autofluorescence_levels
   - autofluorescence_index
