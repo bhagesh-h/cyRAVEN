@@ -203,7 +203,8 @@ drift_over_time <- function(dates, thr = NULL, freq = NULL, mfi = NULL,
   if (!is.null(group_of)) oth <- oth[!is.na(group_of[oth])]
   outside <- oth[dates[oth] < rng[1] | dates[oth] > rng[2]]
   out_df <- data.frame(sample_id = outside,
-                       group = if (is.null(group_of)) NA_character_ else unname(group_of[outside]),
+                       group = if (is.null(group_of)) rep(NA_character_, length(outside))
+                               else unname(group_of[outside]),
                        acquisition_date = format(dates[outside]),
                        stringsAsFactors = FALSE)
   list(table = tab, samples = ref, outside = out_df, rule = sel$rule,

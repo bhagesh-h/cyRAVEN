@@ -80,3 +80,11 @@ test_that("on a longitudinal sheet only the first visit is used", {
   expect_equal(sel2$ids, ids[tp == "d0"])
   expect_false(grepl("first visit", sel2$rule))
 })
+
+test_that("a run without groups is described over all its samples", {
+  f <- drift_fixture()
+  r <- drift_over_time(f$dates, thr = f$thr, n_boot = 20)
+  expect_match(r$rule, "no groups")
+  expect_gt(nrow(r$table), 0)
+  expect_equal(nrow(r$outside), 0)
+})

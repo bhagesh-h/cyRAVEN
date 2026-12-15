@@ -24,6 +24,12 @@
   further channel, and 14 of its markers shifted with that one.
 - The manual describes unmixing with AutoSpectral before cyRAVEN.
 
+## Fixed: drift over time without study groups
+
+- **`drift_over_time.csv` and its figure were missing from runs without
+  groups** when no sample lay outside the reference dates. The log said
+  "drift over time failed". Both are now written.
+
 ## Output for CATALYST, diffcyt and Spectre
 
 - **`--export-catalyst`** writes the CD45+ cells of each panel under
