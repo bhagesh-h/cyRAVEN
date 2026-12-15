@@ -753,7 +753,8 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
 
 #' The cells no definition describes, and whether they look like granulocytes
 #'
-#' A PBMC preparation from some patients carries low-density granulocytes;
+#' A PBMC preparation can carry low-density granulocytes, which stay with the
+#' mononuclear cells on a density gradient;
 #' a specification without a granulocyte definition leaves them in the
 #' remainder ("Other CD45+") or lets them into a definition that does not
 #' exclude them, and they stay in the CD45+ denominator of every percentage.
