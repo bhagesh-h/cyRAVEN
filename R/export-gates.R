@@ -412,13 +412,17 @@ polygons_linear_table <- function(polygons, transform, id_col = "label",
 #' "supplied" where the files were compensated with the `--spillover` matrix,
 #' which the document must then carry ([gating_ml_spillover()]); "FCS" where
 #' they were compensated with their own `$SPILLOVER`; "uncompensated" where none
-#' had a matrix and the stored values were gated as they are.
+#' had a matrix and the stored values were gated as they are. Counts corrected by
+#' non-negative least squares are "uncompensated" too: Gating-ML has no term for
+#' that correction, so those gates apply to files that hold the corrected counts.
 #' @param reads the run's reads, each carrying `compensation`.
 #' @return "supplied", "FCS" or "uncompensated".
 #' @keywords internal
 gating_ml_compensation <- function(reads) {
   st <- vapply(reads, function(r) as.character(r$compensation %||% NA_character_)[1], "")
-  if (any(grepl("^compensated.*--spillover", st))) "supplied"
+  # Gating-ML inverts a matrix; it cannot say non-negative least squares
+  if (any(grepl("non-negative least squares", st))) "uncompensated"
+  else if (any(grepl("^compensated.*--spillover", st))) "supplied"
   else if (any(grepl("^compensated", st))) "FCS" else "uncompensated"
 }
 

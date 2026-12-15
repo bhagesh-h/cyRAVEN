@@ -4,13 +4,17 @@
 \alias{resolve_mass_channels}
 \title{Which channels of a mass cytometry file are markers, and which are technical}
 \usage{
-resolve_mass_channels(nm, desc, keep = character(0))
+resolve_mass_channels(nm, desc, keep = character(0), ignore = character(0))
 }
 \arguments{
 \item{nm, desc}{\verb{$PnN} and \verb{$PnS} values.}
 
 \item{keep}{names to keep although the panel gives them no target, written
 as isotope (\code{Pt195}), channel or label: the viability metal, most often.}
+
+\item{ignore}{names of channels that are no markers here, see
+\code{\link[=ignore_channel_match]{ignore_channel_match()}}. Applied before two metals of one antigen are told
+apart, so ignoring one of them leaves the other its plain name.}
 }
 \value{
 list(markers = named integer, technical = named integer with any of

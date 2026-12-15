@@ -126,7 +126,7 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   feat_kw <- vapply(seq_along(nm), function(i)
     as.character(kw[[paste0("$P", i, "FEATURE")]] %||% NA_character_)[1], "")
   if (!mass) stop_if_mass_cytometry(nm, desc, kw, basename(path))
-  rc <- if (mass) resolve_mass_channels(nm, desc, keep = keep_af) else
+  rc <- if (mass) resolve_mass_channels(nm, desc, keep = keep_af, ignore = ignore_channels) else
     resolve_channels(nm, desc, features = feat_kw)
   if (mass && !length(rc$markers))
     stop(basename(path), ": no channel names a marker. --list-channels --platform mass ",

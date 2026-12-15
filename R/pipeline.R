@@ -351,13 +351,14 @@ run_cyraven_impl <- function(opt) {
   }
   # A spillover matrix supplied on the command line replaces every file's own.
   # Read once, before any file, so a malformed matrix stops the run here.
-  .ext_spill <- read_spillover_file(opt[["spillover", exact = TRUE]])
+  .ext_spill <- read_spillover_file(opt[["spillover", exact = TRUE]],
+                                    opt$platform %||% "fluorescence")
   if (!is.null(.ext_spill))
     log_msg("compensating every file with the supplied spillover matrix (",
             ncol(.ext_spill), " detectors) in place of its own $SPILLOVER")
   .named_markers <- unique(c(spec_marker_names(spec),
                              unlist(lapply(blocks, `[[`, "markers"), use.names = FALSE)))
-  .read_one <- function(f) {
+  .read_one <- function(f, external = .ext_spill) {
     rd <- read_fcs_resolved(f, sample_id = .sid_for(f),
                             max_events = opt$max_events_per_file %||% 0L,
                             ignore_channels = ignore_ch,
@@ -365,7 +366,7 @@ run_cyraven_impl <- function(opt) {
                             keep_af = c(.named_markers, if (is_mass_run(opt)) opt$viability_marker),
                             margins = if (isTRUE(opt$keep_margin_events)) "cap" else "remove",
                             platform = opt$platform %||% "fluorescence")
-    rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = .ext_spill,
+    rd$exprs <- maybe_compensate(rd$exprs, rd$keywords, external = external,
                                  platform = rd$platform)
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
     rd$spillover <- attr(rd$exprs, "spillover")
@@ -2605,6 +2606,46 @@ run_cyraven_impl <- function(opt) {
                      "spread_positive_check.csv not written")
     } else log_msg("NOTE --single-stains: no control gave a usable positive and ",
                    "negative population; no spreading matrix written")
+  }
+
+  # ---- mass cytometry: positive cells that metal spillover could explain -----
+  if (is_mass_run(opt)) {
+    .ms <- tryCatch(lapply(stats::setNames(nm = names(pops)), function(s) {
+      P <- pops[[s]]
+      if (is.null(P$tmat)) return(NULL)
+      # Every metal channel as measured, read again: spillover comes from
+      # channels without a marker too.
+      .r <- suppressMessages(.read_one(reads[[s]]$path, external = NULL))
+      .i <- match(reads[[s]]$file_event, .r$file_event)
+      .iso <- mass_isotope(.r$channel_names)
+      .k <- which(!is.na(.iso) & !duplicated(.iso))
+      .x <- .r$exprs[.i, .k, drop = FALSE]
+      .co <- if (startsWith(reads[[s]]$compensation %||% "", "compensated"))
+        compensate_mass(.r$exprs, .ext_spill)$exprs[.i, .k, drop = FALSE]
+      colnames(.x) <- .iso[.k]
+      if (!is.null(.co)) colnames(.co) <- .iso[.k]
+      .mk <- stats::setNames(names(.r$marker_cols), .iso[unname(.r$marker_cols)])
+      .mk <- .mk[!is.na(names(.mk))]
+      .tr <- transforms[[fpr$assignment[[s]]]]
+      .ct <- vapply(.mk[.mk %in% names(P$thresholds)], function(m)
+        as.numeric(.tr$inv(P$thresholds[[m]], m)), numeric(1))
+      mass_spillover_check(.x, .ct, .mk, gates[[s]]$masks$cd45_pos, P$scored$masks, spec, .co)
+    }), error = function(e) {
+      log_msg("  WARNING mass spillover screen failed: ", conditionMessage(e),
+              ", every other output is unaffected"); NULL })
+    .mt <- mass_spillover_tables(.ms)
+    if (!is.null(.mt$positive)) {
+      write.csv(.mt$pairs, file.path(opt$outdir, "mass_spillover_pairs.csv"), row.names = FALSE)
+      write.csv(.mt$positive, file.path(opt$outdir, "mass_spillover_positive.csv"), row.names = FALSE)
+      .w <- .mt$positive[.mt$positive$population == "CD45+", , drop = FALSE]
+      .w <- sort(tapply(.w$pct_explained, .w$marker, stats::median), decreasing = TRUE)
+      log_msg("wrote mass_spillover_pairs.csv and mass_spillover_positive.csv. Positive cells ",
+              if (is.null(.ext_spill)) "that metal spillover could explain at most" else
+                "that the supplied matrix put below the cut",
+              ", median of samples: ",
+              paste(sprintf("%s %.0f%%", names(.w), .w)[seq_len(min(5L, length(.w)))],
+                    collapse = ", "))
+    } else log_msg("  NOTE no metal pair could be screened; mass_spillover_positive.csv not written")
   }
 
   # ---- expected spreading from the panel's reference spectra ----------------

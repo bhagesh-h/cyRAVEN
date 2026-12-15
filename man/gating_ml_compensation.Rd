@@ -16,6 +16,8 @@ gating_ml_compensation(reads)
 "supplied" where the files were compensated with the \code{--spillover} matrix,
 which the document must then carry (\code{\link[=gating_ml_spillover]{gating_ml_spillover()}}); "FCS" where
 they were compensated with their own \verb{$SPILLOVER}; "uncompensated" where none
-had a matrix and the stored values were gated as they are.
+had a matrix and the stored values were gated as they are. Counts corrected by
+non-negative least squares are "uncompensated" too: Gating-ML has no term for
+that correction, so those gates apply to files that hold the corrected counts.
 }
 \keyword{internal}

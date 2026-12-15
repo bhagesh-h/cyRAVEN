@@ -8,9 +8,14 @@
   - `mass_events.csv` and `mass_cuts.csv` hold the counts and every cut.
   - Gating-ML, filtered FCS, the single-cell exports, `--check` and
     `--list-channels` work as for fluorescence.
+  - **`mass_spillover_positive.csv`** counts the positive cells that spillover
+    between metals could explain at most, and names the source. Only pairs one
+    mass apart, 16 apart or of one element are considered.
+  - `--spillover` takes a matrix measured on single-stained beads and corrects
+    the counts by non-negative least squares.
   - Options that describe fluorescence stop the run. So does a mass cytometry
     file without `--platform mass`.
-- Tested on three public datasets:
+- Gating was tested on three public datasets:
   - Bone marrow of two donors with published manual labels (Levine and others,
     2015, 32 markers). F1 was 0.997 and 0.998 for CD4 and for CD8 T cells, 0.98
     and 0.99 for B cells, 0.99 and 1.00 for NK cells, 0.94 and 0.99 for
@@ -22,6 +27,16 @@
     CD3 from 13.4% to 4.2%.
   - Whole blood, four files (Figshare 25351981): beads were 1.6 to 4.4% of the
     events, with a drift of at most 1.05.
+- Spillover was tested on single-stained beads and PBMC of one experiment
+  (Chevrier and others, 2018):
+  - The limit held 341 of 342 shares measured on the beads, and the last within
+    0.0002. For all 66 marker and sample pairs it was at least the effect of the
+    measured matrix. The two ranked the markers alike (Spearman 0.92).
+  - In one sample CD16 on 167Er leaked into CD14 on 168Er. CD14+CD3- cells were
+    34.9% without and 9.5% with the matrix. The cells that lost CD14 were bright
+    for CD16 and had no CD36, CD64 or HLA-DR. Without the matrix the screen had
+    named CD16 as the source of up to 53% of the CD14+ cells.
+  - The correction equals CATALYST's within 1e-06 counts.
 
 ## Unmixing checked against the raw files
 

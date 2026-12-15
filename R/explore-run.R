@@ -125,7 +125,8 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
         return(NULL)
       }
       re$exprs <- maybe_compensate(re$exprs, re$keywords,
-                                   external = read_spillover_file(opt[["spillover", exact = TRUE]]),
+                                   external = read_spillover_file(opt[["spillover", exact = TRUE]],
+                                                                  opt$platform %||% "fluorescence"),
                                    platform = opt$platform %||% "fluorescence")
       attr(re$exprs, "compensation") <- attr(re$exprs, "spillover") <- NULL
       re
