@@ -532,7 +532,7 @@ a result.
 | `--reference-date` | today | date for age from date of birth |
 | `--sample-map`, `--patient-table`, `--absolute-counts` | none | three-file input |
 | `--total-counts` | none | total yield per draw |
-| `--spillover` | none | spillover CSV for every file |
+| `--spillover` | none | spillover CSV for every file; with `--platform mass`, one measured on single-stained beads |
 | `--single-stains` | none | single-stain folder for the spreading matrix |
 | `--reference-spectra` | installed AutoSpectral, if any | library spectra for the expected spreading |
 | `--calibration-beads`, `--calibration-values`, `--calibration-min-r2` | none, none, 0.98 | bead calibration |

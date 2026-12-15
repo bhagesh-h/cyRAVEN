@@ -50,6 +50,11 @@ test_that("only isotopes with a target are markers", {
   expect_equal(names(resolve_mass_channels(nm, ds, keep = "Pt195")$markers), c("CD3", "Pt195"))
   # an antibody on 140Ce: no bead channel
   expect_false("bead" %in% names(resolve_mass_channels(nm, replace(ds, 3, "140Ce_CD8"))$technical))
+  # one antigen on two metals: both are named, or the one left has the plain name
+  two <- list(nm = c("Gd160Di", "Yb176Di"), ds = c("160Gd_CD45", "176Yb_CD45"))
+  expect_equal(names(resolve_mass_channels(two$nm, two$ds)$markers), c("CD45_Gd160", "CD45_Yb176"))
+  for (g in c("Gd160Di", "Gd160", "160Gd"))
+    expect_equal(resolve_mass_channels(two$nm, two$ds, ignore = g)$markers, c(CD45 = 2L))
   # files that carry marker names only
   expect_equal(names(resolve_mass_channels(c("Time", "Cell_length", "DNA1", "CD4", "HLA.DR", "label"),
                                            rep(" ", 6))$markers), c("CD4", "HLA-DR"))

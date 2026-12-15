@@ -212,8 +212,11 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
             paste0("Mixed: ", n_comp, " of ", length(comp), " files were ",
                    "compensated and the rest analysed as stored. This is worth ",
                    "resolving before the results are used.")
-          else if (is_mass_run(opt))
+          else if (is_mass_run(opt) && !n_comp)
             "Mass cytometry: no compensation matrix was applied; ion counts as measured."
+          else if (is_mass_run(opt))
+            paste("Mass cytometry: a spillover matrix supplied with `--spillover` was applied by",
+                  "non-negative least squares (Chevrier et al. 2018, Cell Syst 6:612).")
           else if (any(grepl("^unknown", comp)))
             paste("A file without a `$SPILLOVER` keyword was analysed as stored.",
                   "That is right for data the acquisition software already",

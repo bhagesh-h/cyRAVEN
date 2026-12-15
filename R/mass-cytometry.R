@@ -142,11 +142,14 @@ mass_target <- function(desc) {
 #' @param nm,desc `$PnN` and `$PnS` values.
 #' @param keep names to keep although the panel gives them no target, written
 #'   as isotope (`Pt195`), channel or label: the viability metal, most often.
+#' @param ignore names of channels that are no markers here, see
+#'   [ignore_channel_match()]. Applied before two metals of one antigen are told
+#'   apart, so ignoring one of them leaves the other its plain name.
 #' @return list(markers = named integer, technical = named integer with any of
 #'   `dna`, `bead`, `event_length`, `center`, `offset`, `width`, `residual`,
 #'   `time`; unused = names of isotope channels left out).
 #' @keywords internal
-resolve_mass_channels <- function(nm, desc, keep = character(0)) {
+resolve_mass_channels <- function(nm, desc, keep = character(0), ignore = character(0)) {
   nm <- as.character(nm); desc <- as.character(desc)
   desc[is.na(desc) | !nzchar(trimws(desc))] <- NA_character_
   iso <- mass_isotope(nm)
@@ -181,6 +184,9 @@ resolve_mass_channels <- function(nm, desc, keep = character(0)) {
     }
   }
   i <- which(ok | asked)
+  if (length(ignore) && length(i))
+    i <- i[!ignore_channel_match(lab[i], ignore) & !ignore_channel_match(nm[i], ignore) &
+             !(iso[i] %in% mass_isotope(ignore[!is.na(mass_isotope(ignore))]))]
   mk <- stats::setNames(i, lab[i])
   # two clones of one antigen stay apart rather than one being dropped
   dup <- names(mk) %in% names(mk)[duplicated(names(mk))]
@@ -399,8 +405,7 @@ mass_event_tables <- function(reads, gates) {
 #' @keywords internal
 check_mass_options <- function(opt) {
   bad <- c(single_stains = "--single-stains", raw_files = "--raw-files",
-           calibration_beads = "--calibration-beads", reference_spectra = "--reference-spectra",
-           spillover = "--spillover")
+           calibration_beads = "--calibration-beads", reference_spectra = "--reference-spectra")
   bad <- bad[vapply(names(bad), function(k) !is.null(opt[[k, exact = TRUE]]), logical(1))]
   if (isTRUE(opt$per_marker_cofactor)) bad <- c(bad, "--per-marker-cofactor")
   if (isTRUE(opt$peacoqc)) bad <- c(bad, "--peacoqc")

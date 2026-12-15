@@ -46,7 +46,8 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
     s <- vapply(seq_len(np), function(i) kw_value(kw, i, "S"), character(1))
     n <- vapply(seq_len(np), function(i) kw_value(kw, i, "N"), character(1))
     if (is_mass_run(opt))
-      return(names(resolve_mass_channels(n, s, keep = opt$viability_marker %||% character(0))$markers))
+      return(names(resolve_mass_channels(n, s, keep = opt$viability_marker %||% character(0),
+                                          ignore = .split_opt(opt[["ignore_channels", exact = TRUE]]))$markers))
     s <- marker_symbol(s, n)
     s[nzchar(s)]
   })
@@ -366,7 +367,7 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluor
     f <- get_kw("FEATURE")
     sym <- marker_symbol(s, n)
     if (mass) {
-      mk <- resolve_mass_channels(n, s, keep)$markers
+      mk <- resolve_mass_channels(n, s, keep, ignore)$markers
       sym[unname(mk)] <- names(mk)
     }
     data.frame(idx = seq_len(np), name = n, desc = s, feature = f, symbol = sym,
@@ -379,8 +380,10 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluor
   # because it is used for gating rather than as a marker.
   role_of <- function(nm, ds, feat = NULL) {
     if (mass) {
-      rc <- resolve_mass_channels(nm, ds, keep)
+      rc <- resolve_mass_channels(nm, ds, keep, ignore)
       out <- rep("ignored, no target named", length(nm))
+      out[resolve_mass_channels(nm, ds, keep)$markers] <- "ignored, --ignore-channels"
+      out[mass_isotope(nm) %in% c("Ir191", "Ir193")] <- "ignored, DNA, the other isotope is used"
       out[rc$markers] <- "marker"
       t <- rc$technical
       out[unname(t)] <- c(dna = "DNA, finds cells and doublets", bead = "bead metal, finds beads",
