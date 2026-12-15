@@ -108,6 +108,7 @@ reference:
   - sample_unmixing_verdict
   - fig_unmixing_qc
   - fig_unmixing_sample
+  - spread_positive_check
   - unmixing_residual
   - run_unmixing_residual
   - autofluorescence_spill
