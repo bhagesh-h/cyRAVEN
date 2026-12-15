@@ -18,6 +18,11 @@ test_that("a matrix with no off-diagonal value is not reported as compensation",
   expect_match(r$compensation, "^no effect")
   st <- compensation_status(list(s1 = r))
   expect_identical(st$status, "no effect")
+  # SpectroFlo's placeholder, one coefficient of 1e-06, beside its declaration
+  expect_identical(compensation_status(list(s1 = comp_read(spill3(1e-6, 0))))$status, "no effect")
+  u <- compensation_status(list(s1 = comp_read(spill3(1e-6, 0),
+                                               keywords = list(`$P1TYPE` = "Unmixed_Fluorescence"))))
+  expect_identical(u$status, "declared unmixed"); expect_identical(u$flags, "")
   expect_match(st$flags, "no off-diagonal values")
   # such a file was gated as stored, which is what its Gating-ML must say
   expect_identical(cyRAVEN:::gating_ml_compensation(list(s1 = r)), "uncompensated")
@@ -28,11 +33,12 @@ test_that("each way a file can arrive has its own status", {
   reads <- list(applied = comp_read(spill3()), none = comp_read(),
                 unmixed = comp_read(keywords = list(`$P1TYPE` = "Unmixed_Fluorescence")),
                 singular = comp_read(sing),
-                supplied = comp_read(spill3(0, 0), external = spill3(0.3)))
+                supplied = comp_read(spill3(0, 0), external = spill3(0.3)),
+                autospectral = comp_read(keywords = list(UNMIXINGMETHOD = "AutoSpectral")))
   st <- compensation_status(reads)
   expect_identical(st$sample_id, names(reads))
   expect_identical(st$status, c("applied", "unknown", "declared unmixed",
-                                "not applied", "applied"))
+                                "not applied", "applied", "declared unmixed"))
   expect_equal(st$max_off_diagonal[c(1, 5)], c(0.1, 0.3))
   expect_identical(st$max_pair[1], "A -> B")
   expect_true(all(is.na(st$n_detectors[2:4])))

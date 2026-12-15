@@ -267,6 +267,18 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
             events = if (isTRUE(cells)) "scatter-gated single cells" else "all events")
 }
 
+#' Which keyword declares a file's data unmixed
+#'
+#' @param keywords FCS keyword list
+#' @return a short text naming the keyword, or NULL when none does
+#' @keywords internal
+declared_unmixed <- function(keywords) {
+  types <- unlist(keywords[grepl("^\\$P[0-9]+TYPE$", names(keywords))])
+  if (any(grepl("unmixed", types, ignore.case = TRUE))) return("$PnTYPE")
+  method <- trimws(as.character(keywords[["UNMIXINGMETHOD"]] %||% ""))[1]
+  if (nzchar(method)) paste0("UNMIXINGMETHOD (", method, ")")
+}
+
 #' Apply the spillover matrix if one is present
 #'
 #' WHY: spectral instruments (e.g. Sony ID7000) write already-unmixed data and
@@ -279,7 +291,7 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
 #' data nobody compensated. The keyword cannot tell those apart, and the result
 #' says the status is unknown rather than guessing the reassuring answer. FCS 3.2
 #' files can say it per parameter in `$PnTYPE` ("Unmixed_Fluorescence"), and
-#' that is read where it is written.
+#' AutoSpectral writes the keyword `UNMIXINGMETHOD`. Both are read.
 #'
 #' A MATRIX FROM ELSEWHERE. `external`, from `--spillover`, replaces the file's
 #' own matrix: a matrix recomputed from single-stain controls, in AutoSpill or in
@@ -301,10 +313,10 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
     sp <- external
     src <- "supplied matrix (--spillover)"
   } else if (!length(key)) {
-    types <- unlist(keywords[grepl("^\\$P[0-9]+TYPE$", names(keywords))])
-    if (any(grepl("unmixed", types, ignore.case = TRUE))) {
-      log_msg("  no spillover matrix; $PnTYPE declares the data unmixed")
-      return(done(ff_exprs, "unmixed, declared by $PnTYPE"))
+    by <- declared_unmixed(keywords)
+    if (!is.null(by)) {
+      log_msg("  no spillover matrix; ", by, " declares the data unmixed")
+      return(done(ff_exprs, paste0("unmixed, declared by ", by)))
     }
     log_msg("  no spillover matrix in the keywords: compensation status UNKNOWN. ",
             "Treated as already compensated or unmixed, which is what spectral ",
@@ -374,8 +386,14 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL) {
   dimnames(m) <- list(cn, cn)
   # A matrix with nothing off its diagonal compensates nothing. Acquisition
   # software writes one when no compensation was set, so calling the file
-  # compensated would be wrong.
-  if (all(m[row(m) != col(m)] == 0)) {
+  # compensated would be wrong. SpectroFlo writes a single 1e-06 into an
+  # otherwise empty matrix; below 1e-4, 10,000 units spill less than 1.
+  if (all(abs(m[row(m) != col(m)]) < 1e-4)) {
+    by <- if (is.null(external)) declared_unmixed(keywords)
+    if (!is.null(by)) {
+      log_msg("  spillover matrix empty; ", by, " declares the data unmixed")
+      return(done(ff_exprs, paste0("unmixed, declared by ", by), m))
+    }
     log_msg("  ", src, " has no off-diagonal values: no compensation in effect")
     return(done(ff_exprs, paste0("no effect: ", src, " has no off-diagonal values"), m))
   }

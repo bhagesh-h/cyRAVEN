@@ -7,7 +7,7 @@
 fig_unmixing_qc(v, outfile, max_pairs = 45L, dpi = 200, colors = fcs_colors())
 }
 \arguments{
-\item{v}{result of \code{\link[=sample_unmixing_verdict]{sample_unmixing_verdict()}}}
+\item{v}{result of \code{sample_unmixing_verdict()}}
 
 \item{outfile}{PNG to write}
 
@@ -24,5 +24,5 @@ the plot, invisibly, or NULL when no pair is sample-specific
 One row per sample, the most deviating first, and one column per marker pair
 that is sample-specific somewhere. Colour is the slope's distance from the
 pair's median in scaled MAD, clipped at 10; a dot marks the pairs that are
-sample-specific by \code{\link[=sample_unmixing_verdict]{sample_unmixing_verdict()}}.
+sample-specific by \code{sample_unmixing_verdict()}.
 }

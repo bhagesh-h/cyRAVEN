@@ -97,9 +97,9 @@ sample_unmixing_verdict <- function(per_sample, min_samples = 5L, z = 3.5,
 #' One row per sample, the most deviating first, and one column per marker pair
 #' that is sample-specific somewhere. Colour is the slope's distance from the
 #' pair's median in scaled MAD, clipped at 10; a dot marks the pairs that are
-#' sample-specific by [sample_unmixing_verdict()].
+#' sample-specific by `sample_unmixing_verdict()`.
 #'
-#' @param v result of [sample_unmixing_verdict()]
+#' @param v result of `sample_unmixing_verdict()`
 #' @param outfile PNG to write
 #' @param max_pairs most pairs drawn, those deviating furthest
 #' @param dpi resolution
@@ -179,11 +179,11 @@ fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
 #' 109:124) and a reference line for perfect compensation (AutoSpill; Roca and
 #' others, 2021, Nature Communications 12:2890).
 #'
-#' The pairs are the sample-specific ones of [sample_unmixing_verdict()],
+#' The pairs are the sample-specific ones of `sample_unmixing_verdict()`,
 #' furthest first. A sample without any, drawn because its matrix was flagged,
 #' shows the pairs that deviate most.
 #'
-#' @param v result of [sample_unmixing_verdict()]
+#' @param v result of `sample_unmixing_verdict()`
 #' @param sample sample id
 #' @param pops,gates per-sample scoring results and gate objects
 #' @param outfile PNG to write
