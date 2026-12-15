@@ -1,0 +1,97 @@
+# Cohorts of five markers on five detectors. Each sample is stained alike,
+# spills with one true matrix, and is compensated with the matrix given for it,
+# so a wrong matrix in one sample is a real compensation error, not an edited
+# table.
+MK <- c("M1", "M2", "M3", "M4", "M5")
+true_spill <- function() {
+  m <- diag(5)
+  m[cbind(c(1, 1, 2, 3, 4, 5), c(2, 3, 3, 4, 5, 1))] <- c(0.15, 0.05, 0.12, 0.10, 0.08, 0.05)
+  m
+}
+cohort_per_sample <- function(used, n = 12000, seed = 1, cores = 1L) {
+  s0 <- true_spill()
+  pops <- gates <- list()
+  for (i in seq_along(used)) {
+    set.seed(seed * 100 + i)
+    pos <- matrix(stats::runif(n * 5) < 0.25, n)
+    x <- matrix(stats::rlnorm(n * 5, log(20000), 0.5), n) * pos
+    raw <- x %*% s0 + stats::rnorm(n * 5, 0, 200)
+    cmp <- raw %*% solve(used[[i]])
+    id <- sprintf("S%02d", i)
+    pops[[id]] <- list(tmat = `colnames<-`(asinh(cmp / 150), MK),
+                       thresholds = stats::setNames(rep(asinh(2000 / 150), 5), MK))
+    gates[[id]] <- list(masks = list(cd45_pos = rep(TRUE, n)))
+  }
+  run_residual_spillover_report(pops, gates, list(p = list(inv = function(y, m) sinh(y) * 150)),
+                                stats::setNames(rep("p", length(used)), names(pops)), cores = cores)
+}
+
+test_that("every sample is screened unless a cap is given", {
+  r <- cohort_per_sample(rep(list(true_spill()), 9), n = 3000)
+  expect_setequal(unique(r$per_sample$sample_id), sprintf("S%02d", 1:9))
+})
+
+test_that("screening samples at once changes no value", {
+  skip_on_os("windows")
+  m <- rep(list(true_spill()), 4)
+  expect_identical(cohort_per_sample(m, n = 3000, cores = 2L), cohort_per_sample(m, n = 3000))
+})
+
+test_that("the sample compensated with a wrong matrix is named, and only that one", {
+  wrong <- true_spill()
+  # three coefficients too large: three receivers over-compensated
+  wrong[cbind(c(1, 2, 3), c(2, 3, 4))] <- c(0.25, 0.22, 0.20)
+  used <- rep(list(true_spill()), 8); used[[5]] <- wrong
+  v <- sample_unmixing_verdict(cohort_per_sample(used)$per_sample)
+  expect_identical(v$samples$sample_id[1], "S05")
+  expect_match(v$samples$verdict[1], "^check unmixing: over-compensated")
+  expect_match(v$samples$worst_over[1], "M1 -> M2", fixed = TRUE)
+  expect_true(all(v$samples$worst_over[v$samples$n_over_sample_specific == 0L] == ""))
+  expect_true(all(v$samples$worst_under[v$samples$n_under_sample_specific == 0L] == ""))
+  expect_true(all(v$samples$n_pairs_compared <= v$samples$n_pairs_measured))
+  expect_true(all(v$samples$verdict[-1] == "no sample-specific residual"))
+  hit <- v$per_sample[v$per_sample$sample_specific == "over", ]
+  expect_true(all(c("M1 M2", "M2 M3", "M3 M4") %in%
+                    paste(hit$source, hit$receiver)[hit$sample_id == "S05"]))
+})
+
+test_that("an error all samples share names no sample: it is the pair table's to find", {
+  wrong <- true_spill()
+  wrong[cbind(c(1, 2, 3), c(2, 3, 4))] <- c(0.25, 0.22, 0.20)
+  r <- cohort_per_sample(rep(list(wrong), 8))
+  expect_true(all(sample_unmixing_verdict(r$per_sample)$samples$verdict ==
+                    "no sample-specific residual"))
+  expect_true(any(r$pairs$verdict == "over-compensated"))
+})
+
+test_that("under-compensation is named apart, because co-expression looks the same", {
+  wrong <- true_spill()
+  wrong[cbind(c(1, 2, 3), c(2, 3, 4))] <- c(0.05, 0.02, 0)
+  used <- rep(list(true_spill()), 8); used[[2]] <- wrong
+  v <- sample_unmixing_verdict(cohort_per_sample(used)$per_sample)
+  expect_identical(v$samples$sample_id[1], "S02")
+  expect_match(v$samples$verdict[1], "under-compensated pairs, or co-expression")
+  expect_identical(v$samples$n_over_sample_specific[1], 0L)
+})
+
+test_that("too few samples are reported as not assessed", {
+  v <- sample_unmixing_verdict(cohort_per_sample(rep(list(true_spill()), 4), n = 3000)$per_sample)
+  expect_true(all(v$samples$verdict == "not assessed: too few samples to compare"))
+  expect_null(sample_unmixing_verdict(NULL))
+})
+
+test_that("the figure is written when a pair is sample-specific, and skipped otherwise", {
+  wrong <- true_spill()
+  wrong[cbind(c(1, 2, 3), c(2, 3, 4))] <- c(0.25, 0.22, 0.20)
+  used <- rep(list(true_spill()), 6); used[[5]] <- wrong
+  dates <- stats::setNames(as.Date("2024-03-01") + 0:5, sprintf("S%02d", 1:6))
+  v <- sample_unmixing_verdict(cohort_per_sample(used, n = 6000)$per_sample, dates = dates)
+  expect_identical(v$samples$acquisition_date[v$samples$sample_id == "S05"], "2024-03-05")
+  f <- withr::local_tempfile(fileext = ".png")
+  suppressMessages(fig_unmixing_qc(v, f))
+  expect_figure_contract(f, "unmixing_qc")
+  v$per_sample$sample_specific <- ""
+  g <- withr::local_tempfile(fileext = ".png")
+  expect_null(suppressMessages(fig_unmixing_qc(v, g)))
+  expect_false(file.exists(g))
+})
