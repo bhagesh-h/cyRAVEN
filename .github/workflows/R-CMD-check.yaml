@@ -1,17 +1,14 @@
-# Single-platform R CMD check.
+# R CMD check on one platform, within 15 minutes.
 #
-# WHY ONE RUNNER AND NOT THE USUAL THREE-OS MATRIX. The matrix version ran five
-# jobs (macOS, Windows, Ubuntu devel/release/oldrel). Every one of them had to
-# build the Bioconductor flow stack -- flowCore and its dependencies -- from
-# source on runners with no matching binaries, which took a long time and failed
-# on all five. A check that never goes green tells you nothing, and a slow one
-# that never goes green costs contributors time as well.
+# ONE PLATFORM. The three-OS matrix built the Bioconductor flow stack from source
+# on runners without binaries and failed on all five jobs. The package has no
+# compiled code, and r-universe (see release.yaml) checks it on Windows, macOS and
+# Linux on every push.
 #
-# Ubuntu release with the Posit binary repository is the configuration where the
-# dependencies actually resolve as binaries, so it is the one kept. Cross-platform
-# coverage is not lost so much as deferred: the package is pure R with no compiled
-# code, and r-universe (see release.yaml) builds and checks it on Windows, macOS
-# and Linux on every push anyway.
+# A CONTAINER. On a plain runner, R and the system libraries come from Ubuntu's
+# package mirror. On one run it sent 141 MB at 70 kB/s, which took 34 of the 45
+# minutes then allowed. Bioconductor's image holds R, the libraries and pandoc, so
+# nothing is fetched from that mirror.
 on:
   push:
     branches: [main]
@@ -22,10 +19,16 @@ name: R-CMD-check
 
 permissions: read-all
 
+# A new push to a pull request replaces the check of the old one.
+concurrency:
+  group: R-CMD-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   R-CMD-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    container: bioconductor/bioconductor_docker:RELEASE_3_24
+    timeout-minutes: 15
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -33,33 +36,25 @@ jobs:
       # suggested package rather than NOTEing, which would fail the build for a
       # dependency the package is explicitly designed to run without.
       _R_CHECK_FORCE_SUGGESTS_: false
+      # Test files run in parallel (DESCRIPTION), on every core of the runner.
+      TESTTHAT_CPUS: 4
     steps:
       - uses: actions/checkout@v6
-
-      # R CMD check builds the vignettes, which needs pandoc, and the runner image
-      # does not ship one. Two sources rather than one, because a single download
-      # from a single host is what failed a release build on a 503. See
-      # .github/actions/pandoc.
-      - uses: ./.github/actions/pandoc
-
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: release
-          use-public-rspm: true
 
       # flowCore is a Bioconductor dependency, so the Bioconductor repositories
       # have to be on the search path before anything is resolved.
       - name: Add Bioconductor repositories
         run: |
-          install.packages("BiocManager")
           cat('options(repos = BiocManager::repositories())\n',
               file = "~/.Rprofile", append = TRUE)
         shell: Rscript {0}
 
+      # cache: always keeps the installed packages when the check itself fails.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: any::rcmdcheck
           needs: check
+          cache: always
 
       - uses: r-lib/actions/check-r-package@v2
         with:
