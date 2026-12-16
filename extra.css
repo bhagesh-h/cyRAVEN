@@ -1,0 +1,224 @@
+/* cyRAVEN site styles: plain page, full width, one accent colour.
+ *
+ * Nothing is downloaded for them: the reader's own system fonts, no images and
+ * no animation. Two rules keep the pages readable on a phone: commands are set
+ * in a smaller face and written one flag per line, and a table wider than the
+ * screen scrolls inside its own box instead of pushing the page sideways.
+ */
+
+/* ---- colours ------------------------------------------------------------- */
+:root {
+  --cy-bg: #ffffff;
+  --cy-soft: #f6f7f8;
+  --cy-ink: #1c1f23;
+  --cy-muted: #5d6570;
+  --cy-line: #e3e6ea;
+  --cy-link: #0b5ea8;
+  --cy-link-rgb: 11, 94, 168;
+  color-scheme: light;
+}
+[data-bs-theme="dark"] {
+  --cy-bg: #14161a;
+  --cy-soft: #1c1f24;
+  --cy-ink: #e4e7eb;
+  --cy-muted: #9aa3ae;
+  --cy-line: #2c3138;
+  --cy-link: #7ab8f0;
+  --cy-link-rgb: 122, 184, 240;
+  color-scheme: dark;
+}
+/* Bootstrap's own variables, so its menus, search box and tables follow. */
+:root, [data-bs-theme="dark"] {
+  --bs-body-bg: var(--cy-bg);
+  --bs-body-color: var(--cy-ink);
+  --bs-emphasis-color: var(--cy-ink);
+  --bs-secondary-color: var(--cy-muted);
+  --bs-tertiary-color: var(--cy-muted);
+  --bs-border-color: var(--cy-line);
+  --bs-secondary-bg: var(--cy-soft);
+  --bs-tertiary-bg: var(--cy-soft);
+  --bs-link-color: var(--cy-link);
+  --bs-link-color-rgb: var(--cy-link-rgb);
+  --bs-link-hover-color: var(--cy-link);
+  --bs-link-hover-color-rgb: var(--cy-link-rgb);
+  --bs-code-color: var(--cy-ink);
+}
+
+/* ---- layout: the page is as wide as the window --------------------------- */
+.container {
+  max-width: none;
+  padding-inline: clamp(1rem, 3vw, 3rem);
+}
+body { font-size: 1rem; line-height: 1.6; }
+/* The theme holds the text to 50rem and leaves the rest of the window empty. */
+.row > main { max-width: none; }
+@media (min-width: 768px) {
+  .container > .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 14rem;
+    column-gap: clamp(1.5rem, 3vw, 3.5rem);
+    margin-inline: 0;
+  }
+  .container > .row > main, .container > .row > aside { width: auto; padding-inline: 0; }
+  .container > .row > main:only-child { grid-column: 1 / -1; }
+  .container > .row > aside {
+    margin-left: 0;
+    border-left: 1px solid var(--cy-line);
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* ---- navbar -------------------------------------------------------------- */
+.navbar {
+  background: var(--cy-bg) !important;
+  border-bottom: 1px solid var(--cy-line);
+  padding-block: 0.35rem;
+  font-size: 0.9rem;
+}
+.navbar .navbar-brand { font-size: 1.05rem; font-weight: 600; color: var(--cy-ink) !important; }
+.navbar .nav-text.text-muted { font-size: 0.75rem; }
+.navbar .nav-link { color: var(--cy-muted) !important; white-space: nowrap; }
+.navbar .nav-link:hover { color: var(--cy-ink) !important; }
+.navbar .nav-item.active > .nav-link {
+  background: none;
+  color: var(--cy-ink) !important;
+  font-weight: 600;
+}
+.navbar .form-control {
+  border: 1px solid var(--cy-line);
+  background: var(--cy-bg);
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+.dropdown-menu { --bs-dropdown-bg: var(--cy-bg); --bs-dropdown-border-color: var(--cy-line); }
+.aa-dropdown-menu { background: var(--cy-bg) !important; border: 1px solid var(--cy-line) !important; }
+
+/* ---- text ---------------------------------------------------------------- */
+/* "Source: vignettes/x.Rmd" is for the maintainer, not the reader. */
+.page-header small.dont-index { display: none; }
+/* Title left, logo right, at one size on every page; the theme sizes them apart. */
+.page-header {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 0 !important;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0;
+  border: 0;
+}
+.page-header h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.page-header img.logo { float: none; flex: none; width: 128px !important; height: auto; margin: 0; }
+main h1, main h2, main h3, main h4, main h5 { font-weight: 600; line-height: 1.3; }
+main h1 { font-size: 1.75rem; }
+main h2 {
+  font-size: 1.3rem;
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--cy-line);
+}
+main h3 { font-size: 1.08rem; margin-top: 1.6rem; margin-bottom: 0.5rem; }
+main h4, main h5 { font-size: 1rem; margin-top: 1.3rem; margin-bottom: 0.4rem; }
+main a { text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+main a.anchor { text-decoration: none; }
+main blockquote {
+  margin: 1rem 0;
+  padding-left: 1rem;
+  border-left: 2px solid var(--cy-line);
+  color: var(--cy-muted);
+}
+
+/* ---- code ---------------------------------------------------------------- */
+:root main pre {
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--cy-soft);
+  border: 0;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  overflow-x: auto;
+}
+:root main pre code { color: var(--cy-ink); background: none; }
+main div.sourceCode pre { margin: 0; }
+main div.sourceCode { margin: 0.75rem 0 1rem; }
+main :not(pre) > code {
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  background: var(--cy-soft);
+  color: inherit;
+  word-break: break-word;
+}
+/* Two syntax colours: strings in the accent, comments muted. The :root prefix
+   outranks pkgdown's dark theme, written as [data-bs-theme="dark"] pre code. */
+:root main pre code span[class] { color: inherit; font-weight: inherit; font-style: inherit; }
+:root main pre code span.st, :root main pre code span.ss, :root main pre code span.va { color: var(--cy-link); }
+:root main pre code span.co, :root main pre code span.op, :root main pre code span.dt { color: var(--cy-muted); }
+.btn-copy-ex { border: 0; background: none; color: var(--cy-muted); }
+
+/* ---- tables -------------------------------------------------------------- */
+main table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--cy-ink);
+  --bs-table-border-color: var(--cy-line);
+  display: block;            /* a wide table scrolls inside its own box */
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0.9rem 0 1.4rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+main table th, main table td {
+  padding: 0.45rem 1rem 0.45rem 0;
+  border-bottom: 1px solid var(--cy-line);
+  text-align: left;
+  vertical-align: top;
+}
+main table th { font-weight: 600; color: var(--cy-muted); }
+
+/* ---- figures ------------------------------------------------------------- */
+main img { max-width: 100%; height: auto; }
+main .figure img, main p > img { background: #fff; }
+main .figure, main p:has(> img) { margin: 1.2rem 0 1.5rem; }
+main .caption, main figcaption { color: var(--cy-muted); font-size: 0.875rem; }
+/* pkgdown darkens article images by inverting them. The illustrations keep their
+   colours: inverted, the logo's yellow turns brown. */
+[data-bs-theme="dark"] main img.r-plt[src^="images/"] { filter: none; }
+
+/* ---- right-hand column --------------------------------------------------- */
+aside h2, aside .h2, #toc > h2 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cy-muted);
+}
+aside > :first-child h2, #toc > h2 { margin-top: 0; }
+aside a { text-decoration: none; }
+aside a:hover { text-decoration: underline; }
+#toc .nav-link { font-size: 0.85rem; color: var(--cy-muted); padding-block: 0.12rem; }
+#toc .nav-link:hover { color: var(--cy-ink); }
+#toc .nav-link.active { color: var(--cy-link); background: none; }
+
+/* ---- home page ----------------------------------------------------------- */
+.readme-only { display: none; }
+
+/* ---- footer -------------------------------------------------------------- */
+footer { border-top: 1px solid var(--cy-line); color: var(--cy-muted); font-size: 0.8125rem; }
+
+/* ---- small screens ------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .page-header img.logo { width: 72px !important; }
+  .container > .row { margin-inline: 0; }
+  .container > .row > main { padding-inline: 0; }
+  .container > .row > aside { width: 100%; margin: 1.5rem 0 0; padding-inline: 0; background: none; border-top: 1px solid var(--cy-line); border-radius: 0; }
+  /* the on-this-page list lands below the article on a phone, where it is noise */
+  aside #toc { display: none; }
+}
+@media (max-width: 991.98px) {
+  .navbar .navbar-nav:last-child { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+  .navbar .navbar-nav:last-child .nav-item:has(form) { flex: 1 1 100%; }
+}
