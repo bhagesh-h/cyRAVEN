@@ -672,7 +672,7 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
              ". Blue line: p = %.3g, the smallest possible with these group sizes", fl)
            else if (nrow(fl_by))
              ". Blue line: the smallest p possible with these group sizes"
-           else "", ". Dotted lines: ",
+           else "", ".\nDotted lines: ",
            if (effect == "cliff") "medium (0.33) and large (0.47) effect"
            else "two-fold change"),
          caption = cap_wrap(paste0(
