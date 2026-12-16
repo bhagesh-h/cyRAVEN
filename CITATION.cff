@@ -3,16 +3,13 @@ message: "If you use cyRAVEN, please cite it as below."
 type: software
 title: "cyRAVEN: Per-Sample Gating and Donor-Level Statistics for Flow and Mass Cytometry"
 abstract: >
-  Identifies and compares cell populations in flow, spectral and mass cytometry
-  data (FCS files) from studies with many samples. Gating thresholds are derived
-  for each sample from its own marker distributions, to account for differences
-  in staining intensity between samples. The uncertainty of each threshold is
-  estimated and carried over to the population frequencies. Populations are
-  defined by the user in a YAML file. Cells of all samples are shown in one UMAP
-  embedding per marker panel, and can also be clustered without the population
-  definitions. Frequencies and marker expression are compared between groups
-  with one value per sample. Further functions check staining, acquisition
-  stability, compensation or unmixing, and batch effects.
+  Automated gating of flow, spectral and mass cytometry data (FCS files). Gates
+  are set in each sample from its own marker distributions, and their
+  uncertainty is carried over to the population frequencies. Populations are
+  defined in a YAML file. Frequencies and marker expression are compared between
+  groups with one value per sample. Also provides UMAP embedding, clustering,
+  batch correction, and quality control of staining, acquisition, compensation
+  and unmixing.
 authors:
   # CFF requires the ORCID as a full URL, not the bare digits. DESCRIPTION holds
   # the same identifier in the form R expects, which is digits only.

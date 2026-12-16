@@ -8,7 +8,7 @@
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-Identifies and compares cell populations in flow, spectral and mass cytometry data (FCS files) from studies with many samples. Gating thresholds are derived for each sample from its own marker distributions, to account for differences in staining intensity between samples. The uncertainty of each threshold is estimated and carried over to the population frequencies. Populations are defined by the user in a 'YAML' file. Cells of all samples are shown in one 'UMAP' embedding per marker panel, and can also be clustered without the population definitions. Frequencies and marker expression are compared between groups with one value per sample, following Weber and others (2019) \doi{10.1038/s42003-019-0415-5}. Further functions check staining, acquisition stability, compensation or unmixing, and batch effects.
+Automated gating of flow, spectral and mass cytometry data (FCS files). Gates are set in each sample from its own marker distributions, and their uncertainty is carried over to the population frequencies. Populations are defined in a 'YAML' file. Frequencies and marker expression are compared between groups with one value per sample, following Weber and others (2019) \doi{10.1038/s42003-019-0415-5}. Also provides 'UMAP' embedding, clustering, batch correction, and quality control of staining, acquisition, compensation and unmixing.
 }
 \section{Overview}{
 

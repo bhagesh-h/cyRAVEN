@@ -27,7 +27,7 @@
 CHAPTERS <- c(
   # Reading order, matching the navbar. "README" is the quick start from the
   # README (from "## Quick start" up to "## Documentation"), the site's home page.
-  # The text above "## Quick start" is the introduction, a chapter of its own.
+  # The text above "## Quick start" is the introduction and opens the chapter.
   "README"          = "Quick start",
   "cyRAVEN"         = "Inputs and options",
   "about"           = "About cyRAVEN",
@@ -199,8 +199,7 @@ for (nm in names(CHAPTERS)) {
     rd <- readLines(file.path(pkg_root, "README.md"), warn = FALSE)
     from <- match("## Quick start", rd); to <- match("## Documentation", rd)
     intro <- rd[(match("</div>", rd) + 1L):(from - 1L)]
-    body <- c(body, "", "# Introduction", "", relink(intro), "")
-    txt <- rd[from:(to - 1L)]
+    txt <- c(intro, rd[from:(to - 1L)])
     txt <- relink(demote(txt))
     body <- c(body, "", paste("#", CHAPTERS[[nm]]), "", txt, "")
     message("  chapter: ", CHAPTERS[[nm]], " (", length(txt), " lines)")
