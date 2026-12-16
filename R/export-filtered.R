@@ -30,19 +30,19 @@ SPILL_KEYWORDS <- c("$SPILLOVER", "SPILL", "$SPILL", "spillover")
 
 #' Read the value of `--export-filtered-fcs`
 #'
-#' @param x comma-separated step names, "populations" or "all"
-#' @return list(steps, populations), or NULL when `x` is empty
+#' @param x comma-separated step names, "populations", "all" or "none"
+#' @return list(steps, populations), or NULL when `x` is empty or "none"
 #' @keywords internal
 parse_filter_steps <- function(x) {
   if (is.null(x)) return(NULL)
   v <- tolower(trimws(strsplit(as.character(x), ",", fixed = TRUE)[[1]]))
   v <- v[nzchar(v)]
-  if (!length(v)) return(NULL)
+  if (!length(v) || identical(v, "none")) return(NULL)
   known <- c(names(FILTER_STEPS), "populations", "all")
   bad <- setdiff(v, known)
   if (length(bad))
     stop("--export-filtered-fcs: unknown step(s) ", paste(bad, collapse = ", "),
-         ". Use any of ", paste(known, collapse = ", "), call. = FALSE)
+         ". Use any of ", paste(known, collapse = ", "), ", or none alone", call. = FALSE)
   if ("all" %in% v) return(list(steps = names(FILTER_STEPS), populations = TRUE))
   list(steps = intersect(names(FILTER_STEPS), v), populations = "populations" %in% v)
 }
@@ -167,6 +167,9 @@ write_filtered_fcs <- function(ff, rows, path, keywords = list()) {
 #' its position in the original file and the first step that removed it (`kept`
 #' for CD45+ events).
 #'
+#' Files that an earlier index in `outdir` lists are removed first, so that a
+#' folder never mixes the samples of two runs.
+#'
 #' A step with no events is recorded in the index and not written: an FCS file
 #' without events cannot be read back by flowCore.
 #'
@@ -188,6 +191,15 @@ export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
                                 external = NULL, acquisition = FALSE, cap = FALSE) {
   values <- match.arg(values)
   dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
+  old <- file.path(outdir, "filtered_fcs_index.csv")
+  if (file.exists(old)) {
+    f <- tryCatch(utils::read.csv(old, stringsAsFactors = FALSE)$file, error = function(e) NULL)
+    f <- f[!is.na(f) & grepl("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+[.]fcs$", f) & !startsWith(f, "..")]
+    unlink(file.path(outdir, f))
+    for (d in file.path(outdir, unique(dirname(f))))
+      if (dir.exists(d) && !length(list.files(d, all.files = TRUE, no.. = TRUE)))
+        unlink(d, recursive = TRUE)
+  }
   safe <- function(x) gsub("[^A-Za-z0-9._-]+", "_", x)
   ids <- intersect(names(pops), names(gates))
   fname <- stats::setNames(paste0(make.unique(safe(ids), sep = "_"), ".fcs"), ids)

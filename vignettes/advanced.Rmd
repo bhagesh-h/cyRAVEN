@@ -365,8 +365,11 @@ flowCore and flowUtils, use flowCore 2.25 or later, or the cyRAVEN image.
 
 ### Filtered FCS files (`--export-filtered-fcs`)
 
-`filtered_fcs/` holds one folder per step, each with one file per sample under
-the same name, so a folder opens as a data set on its own.
+Every run writes the cells its results are based on: `filtered_fcs/06_cd45/` has
+one file per sample with the events that passed all gates up to CD45+. `all`
+adds the other steps and each population, `none` writes no files. Each folder
+has one file per sample under the same name, so it opens as a data set on its
+own.
 
 | Folder or file | Events |
 |---|---|
@@ -389,6 +392,12 @@ the same name, so a folder opens as a data set on its own.
   out to filter the whole files.
 - Integer channels stored on a log scale are written linear, because FCS allows
   no log amplification for floating-point data.
+- A file takes 4 bytes per event and channel: about 160 MB for a million events
+  with 40 channels. The log gives the total before writing.
+- A later run with `--recursive` skips these files when the results lie inside
+  the data folder, and says so. To analyse them, give their folder as `--dir`.
+- A second run into the same folder first removes the files of the first one.
+  With `none`, files from an earlier run stay in place.
 
 ### CATALYST, Spectre and cyCONDOR (`--export-catalyst`, `--export-spectre`, `--export-cycondor`)
 

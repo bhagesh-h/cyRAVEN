@@ -54,6 +54,9 @@ for the steps not written, and \code{event_filter.csv.gz} one row per event read
 its position in the original file and the first step that removed it (\code{kept}
 for CD45+ events).
 
+Files that an earlier index in \code{outdir} lists are removed first, so that a
+folder never mixes the samples of two runs.
+
 A step with no events is recorded in the index and not written: an FCS file
 without events cannot be read back by flowCore.
 }
