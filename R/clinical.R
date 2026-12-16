@@ -912,7 +912,7 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
   invisible(fig)
 }
 
-#' The cohort as one picture: populations, samples and every clinical variable
+#' Populations, samples and clinical variables in one figure
 #'
 #' WHAT IT IS. One column per sample, ordered along the clinical variable named in
 #' `order_by`. Below the strips, one row per population, filled by that sample's

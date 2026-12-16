@@ -2,7 +2,7 @@
 % Please edit documentation in R/unmixing-qc.R
 \name{fig_unmixing_sample}
 \alias{fig_unmixing_sample}
-\title{One figure per flagged sample: how far which markers shift}
+\title{Marker shifts of one flagged sample}
 \usage{
 fig_unmixing_sample(
   v,

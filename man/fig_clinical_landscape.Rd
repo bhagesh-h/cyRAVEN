@@ -2,7 +2,7 @@
 % Please edit documentation in R/clinical.R
 \name{fig_clinical_landscape}
 \alias{fig_clinical_landscape}
-\title{The cohort as one picture: populations, samples and every clinical variable}
+\title{Populations, samples and clinical variables in one figure}
 \usage{
 fig_clinical_landscape(
   freq,

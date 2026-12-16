@@ -205,7 +205,6 @@ aside a:hover { text-decoration: underline; }
 
 /* ---- home page ----------------------------------------------------------- */
 .readme-only { display: none; }
-.cy-intro { margin: 0; color: var(--cy-muted); font-size: 1.05rem; }
 
 /* ---- footer -------------------------------------------------------------- */
 footer { border-top: 1px solid var(--cy-line); color: var(--cy-muted); font-size: 0.8125rem; }

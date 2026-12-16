@@ -2,7 +2,7 @@
 % Please edit documentation in R/pipeline.R
 \name{run_cyraven}
 \alias{run_cyraven}
-\title{run_cyraven}
+\title{Run the complete analysis}
 \usage{
 run_cyraven(opt)
 }
@@ -11,9 +11,9 @@ run_cyraven(opt)
 default. See build_option_list() for the full set.}
 }
 \description{
-Runs the pipeline. A run that stops on an error still writes \code{report.html},
-carrying the diagnosis and every output produced before the failure, and then
-re-raises the original error unchanged so the exit status and the message a
-caller sees are what they would have been.
+Reads the FCS files, gates them, counts the populations, calculates the UMAP,
+compares the groups and writes tables, figures and \code{report.html} to
+\code{opt$outdir}. If a run stops with an error, the report is still written. It then
+shows the error and the results produced up to that point.
 }
 \keyword{internal}

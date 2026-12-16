@@ -11,8 +11,10 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-How each step works, and why it is done that way. Commands and options are in
-the Quick start and [Inputs and options](cyRAVEN.html); unfamiliar terms are in
+This page explains how cyRAVEN processes a data set, step by step, and the
+reasons for the methods it uses. To run an analysis, see the
+[Quick start](../index.html#quick-start) and
+[Inputs and options](cyRAVEN.html). Technical terms are explained in
 [Terms](flow-cytometry.html).
 
 ## Why gate each sample separately
@@ -55,15 +57,15 @@ Each step is an exported function, so one can be run or replaced on its own.
 
 Channels are named from `$PnS`, falling back to `$PnN`. The file's spillover
 matrix is applied where it has one. Without one, the data are used as stored:
-spectral instruments write unmixed data with no matrix, and compensating twice
-is as wrong as not at all. A matrix naming detectors the data lack, where those
+spectral instruments write unmixed data with no matrix, and a second correction
+would give wrong values. A matrix naming detectors the data lack, where those
 detectors spill into present ones, is refused rather than applied in part.
 
 Compensation corrects the centre of a distribution, not its width. A channel
 receiving spillover from a bright dye keeps a correctly centred but wider
 negative population, two populations can merge, and the cut then has no
 minimum to sit in. `spreading_receivers.csv` names the channels where that
-happens; no gating rule recovers such a cut. With single-stain controls
+happens. Another gating rule does not solve this. With single-stain controls
 (`--single-stains`) the spillover spreading matrix is computed as published
 (Nguyen and others, 2013).
 
@@ -196,7 +198,7 @@ cells where the rest had 7-59%.
 
 ## 5 Uncertainty and detection limits
 
-A cut's `source` says which rule placed it, not how well. Each cut is re-derived
+A cut's `source` says which rule placed it, but not how reliable it is. Each cut is re-derived
 on bootstrap resamples of its events (counting) and across the settings that
 placed it (method); the two combine in quadrature (`threshold_uncertainty.csv`).
 Larger parents are resampled m-out-of-n and rescaled: by (m/n)^(1/3) for valley
@@ -219,9 +221,9 @@ density so a population too small to form a cluster can appear.
 
 ## 7 Test
 
-**The sample is the unit, not the cell.** A longer acquisition adds events,
-not information about the study, so each sample is reduced to one value before
-testing. Two groups are compared with an exact Wilcoxon rank-sum test (ties
+**One value per sample.** Cells of one sample are not independent observations,
+and their number depends on how long the sample was measured. Each sample is
+therefore reduced to one value before testing. Two groups are compared with an exact Wilcoxon rank-sum test (ties
 included), more than two with Kruskal-Wallis (by permutation when the
 chi-squared would be conservative), with Cliff's delta and Benjamini-Hochberg. Samples
 from one donor are not independent; pairing is never guessed, because two
@@ -234,12 +236,12 @@ counts show a change in size.
 
 A covariate is a confounder only when it differs between groups and is
 associated with the outcome within them (`confounding_diagnostics.csv`).
-Clinical variables are the question itself, not confounders:
-`--clinical-columns` tests them against every population.
+Clinical variables such as severity scores are not treated as confounders:
+`--clinical-columns` tests their association with every population.
 
 **Batch correction is refused when batch and group overlap.** Above Cohen's
-large association, Cramér's *V* = 0.5/√(k − 1), removing the batch removes the
-finding. Correction applies to the embedding and clustering only; per-sample
+limit for a large association, Cramér's *V* = 0.5/√(k − 1), a correction would
+also remove differences between the groups. Correction applies to the embedding and clustering only; per-sample
 cuts are batch-local already.
 
 ## 8 Diagnose
@@ -278,13 +280,14 @@ everything produced before it.
 | Finds | what you listed | populations nobody listed |
 | Cells | CD45+ | single cells, after its own debris and dead-cell screen |
 
-The declared analysis cannot find what it was not told to look for, and one
-label can hide two phenotypes moving in opposite directions. Clustering cannot
-say what it found, and how many clusters reach significance moves with
-settings: one cyCONDOR run went from 1 significant cluster to 8 by changing
-only how many cells were drawn.
+The declared analysis reports only the populations in the config, and a
+population can contain two cell types that change in opposite directions.
+Clustering finds such cell types, but its clusters have to be named afterwards,
+and the number of significant clusters depends on the settings: one cyCONDOR run
+went from 1 significant cluster to 8 when only the number of sampled cells was
+changed.
 
-What may pass between the two:
+The two analyses exchange this information:
 
 | From → to | What | When |
 |---|---|---|
@@ -293,7 +296,7 @@ What may pass between the two:
 | explore → declared | populations spanning several clusters, clusters nothing covers (`spec_gaps.csv`) | `--maybe-learn` |
 | either way | the parent gate, the definitions, any change to a declared frequency | never |
 
-Explore may describe the declared analysis, never change it.
+Explore mode does not change any result of the declared analysis.
 
 `explore_suggested_spec.yaml` is never adopted automatically. Definitions read
 off the same cells would make the concordance checks circular, and declaring
@@ -319,7 +322,7 @@ result row carries the batch-group verdict.
 | Per-sample gate derivation | yes | none of FlowSOM, Phenograph, cyCONDOR, diffcyt, CATALYST |
 | Uncertainty carried to every frequency | yes | none |
 | Detection limits per population | yes | none |
-| Donor-level inference by construction | yes | diffcyt; possible in cyCONDOR and CATALYST |
+| Group tests on one value per sample | yes | diffcyt; possible in cyCONDOR and CATALYST |
 | Refuses batch correction when confounded | yes | none |
 | Unsupervised discovery | yes | all |
 | Clusters named from per-sample cuts | yes | none |

@@ -2,7 +2,7 @@
 % Please edit documentation in R/report.R
 \name{write_run_report}
 \alias{write_run_report}
-\title{Write a single self-contained HTML report of everything a run produced}
+\title{Write the HTML report of a run}
 \usage{
 write_run_report(
   outdir,

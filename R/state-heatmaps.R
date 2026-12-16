@@ -249,7 +249,7 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
   out[order(out$measure, out$p_value), , drop = FALSE]
 }
 
-#' Differential-state figure, drawn by the baseline's own comparison figure
+#' Marker expression per population and group
 #'
 #' WHY IT DELEGATES RATHER THAN DRAWING: fig_group_comparison() already renders
 #' exactly this shape -- one panel per unit, bar = mean, rule = median, whiskers =
@@ -752,7 +752,7 @@ fig_cohort_confusion <- function(cells, outfile, group_col = "cohort",
   invisible(d)
 }
 
-#' Markers each population's gate definition requires to be POSITIVE
+#' Markers that the definition of a population requires to be positive
 #'
 #' Feeds the heatmap's gate-audit outline. Reads the same `populations:` spec the
 #' scoring uses, so the audit cannot drift from the definitions it audits.

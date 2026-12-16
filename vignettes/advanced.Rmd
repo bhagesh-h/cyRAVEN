@@ -11,9 +11,11 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-Explore mode, the diagnostics in reading order, every output file, the
-statistics, and using cyRAVEN with CATALYST, Spectre and cyCONDOR. Why each is built the way it is:
-[About](about.html).
+This page is for readers who have completed a first analysis. It covers explore
+mode, which clusters the cells without population definitions; the order in which
+to check the diagnostics; every output file; the statistical methods; and the
+exchange of data with FlowJo, CATALYST, Spectre and cyCONDOR. The reasons for the
+methods are given in [About](about.html).
 
 ## Explore mode
 
@@ -106,7 +108,7 @@ Written on every run:
 
 ## Diagnostics, in reading order
 
-`report.html` presents them in this order. Steps 1-3 reject most bad runs.
+`report.html` presents them in this order. Most problems show up in steps 1 to 3.
 
 | # | Read | Look for | Then |
 |---|---|---|---|
@@ -124,14 +126,14 @@ Written on every run:
 | 2 | `staining_qc.csv`, `lineage_staining.csv` | failed samples; a lineage marker with no positive cells in one sample (`suspect_failed_stain`) | a failed sample is excluded; a flagged lineage stain is only reported: check its gating page and leave the sample out if the stain failed |
 | 3 | `population_marker_heatmap.png` | a population not expressing what its definition requires (outlined) | the gate behind it is wrong |
 | 4 | `threshold_drift_stats.csv`, `.png` | a marker whose cuts differ between groups | differences in its populations are partly definitional |
-| 5 | `threshold_uncertainty.csv`, `uncertainty_budget.csv`, `frequency_uncertainty.png` | low `bootstrap_valley_rate`; uncertainty bars as wide as the spread between samples | the variation is the cut moving, not biology |
+| 5 | `threshold_uncertainty.csv`, `uncertainty_budget.csv`, `frequency_uncertainty.png` | low `bootstrap_valley_rate`; uncertainty bars as wide as the spread between samples | the variation may come from the position of the cut instead of biology |
 | 5a | `detection_limits.png`, `detection` column | populations below the limit of quantification | acquire more events; do not test them |
 | 6 | `cluster_gate_agreement_*.csv` (`--cluster`) | a cluster of unlabelled cells; a label across several clusters; a label much smaller than the cluster it dominates | a missing population; a coarse definition; a misplaced cut |
-| 7 | `gate_transferability_summary.csv` (`--external-labels`) | `f1_min` | the worst donor is the gate's real performance |
+| 7 | `gate_transferability_summary.csv` (`--external-labels`) | `f1_min` | the lowest F1 of any donor, which shows how poorly the gate can perform on a new donor |
 | 7a | `label_disagreement.csv`, `label_disagreement_donors.csv` (`--external-labels`) | a label with a high `share_disagree`; a donor whose `ppv` for a label is below the others' | look at that donor's cut for the label. The model may also be seeing a shifted stain or real biology |
 | 8 | `cluster_gate_proposals.csv` (`--explain-clusters`) | held-out against resubstitution metrics | a large gap is overfitting |
 | 9 | `confounding_diagnostics.csv` | `confounder_risk` | a covariate that differs between groups and tracks the outcome within them |
-| 9a | `clinical_variables_correlation.png` | correlated clinical variables | they are one question, counted twice |
+| 9a | `clinical_variables_correlation.png` | correlated clinical variables | their results are related; do not count them as separate findings |
 | 10 | `acquisition_design_checks.csv`, `batch_group_confounding.csv`, `batch_mixing_stats.csv`, `marker_batch_drift.csv` | `shared_dates` of 0; Cramér's *V*; iLISI against its null; `emd_over_mad` and `worst_pair` | no shared day, or high *V*: batch and group cannot be separated |
 | 11 | `specification_conformance.csv` (`--baseline`) | `fail` or `not comparable` | do not pool with the baseline run until checked |
 | 12 | `run_manifest.txt`, `miflowcyt.md` | the record of the run | complete the `TO BE COMPLETED` sections of `miflowcyt.md` |

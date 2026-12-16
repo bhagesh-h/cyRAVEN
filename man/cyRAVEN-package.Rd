@@ -8,13 +8,12 @@
 \description{
 \if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
 
-Analyses batches of flow, spectral and mass cytometry files (FCS). Every sample is gated separately: each cut is derived from that sample's own marker density instead of being copied from fixed coordinates, and carries its uncertainty. Populations are scored from a declarative specification held in YAML, and one shared 'UMAP' embedding is built per marker panel. Differential abundance and differential state are tested on per-sample summaries so that donors, not cells, are the replicates, following the aggregation strategy of Weber and others (2019) \doi{10.1038/s42003-019-0415-5}. Compositional constraints on population percentages are handled with the centred log-ratio, batch structure is quantified against a permutation null rather than silently corrected, and an unsupervised self-organising map clustering provides a cross-check that can contradict the gate specification.
+Identifies and compares cell populations in flow, spectral and mass cytometry data (FCS files) from studies with many samples. Gating thresholds are derived for each sample from its own marker distributions, to account for differences in staining intensity between samples. The uncertainty of each threshold is estimated and carried over to the population frequencies. Populations are defined by the user in a 'YAML' file. Cells of all samples are shown in one 'UMAP' embedding per marker panel, and can also be clustered without the population definitions. Frequencies and marker expression are compared between groups with one value per sample, following Weber and others (2019) \doi{10.1038/s42003-019-0415-5}. Further functions check staining, acquisition stability, compensation or unmixing, and batch effects.
 }
 \section{Overview}{
 
-\code{cyRAVEN} takes a directory of FCS files and produces a gated, embedded,
-statistically tested result set. The pipeline runs in nine stages, each of
-which is also callable on its own:
+\code{\link[=run_cyraven]{run_cyraven()}} analyses a folder of FCS files in the stages below. Each stage
+can also be called on its own:
 
 \enumerate{
 \item \strong{Read} -- \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} resolves \verb{$PnN}/\verb{$PnS} to marker
@@ -22,13 +21,13 @@ symbols, one channel per detector, linearises log-amplified channels,
 removes margin events, and applies the spillover matrix when the file
 carries one.
 \item \strong{Transform} -- \code{\link[=derive_cofactor_pooled]{derive_cofactor_pooled()}} derives the arcsinh
-cofactor from the data rather than assuming one, on scatter-gated
-single cells, per panel or per marker.
+cofactor from the scatter-gated single cells, per panel or per marker.
 \item \strong{Gate} -- \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}} derives scatter, singlet,
 viability and CD45 gates per sample; \code{\link[=density_valley]{density_valley()}} places each
-marker threshold at that sample's own bimodal split.
-\item \strong{Score} -- \code{\link[=score_populations]{score_populations()}} evaluates a declarative population
-specification (see "The gating specification" in
+marker threshold in the gap between negative and positive cells of that
+sample.
+\item \strong{Score} -- \code{\link[=score_populations]{score_populations()}} counts the populations defined in the
+config (see "Config" in
 \code{vignette("cyRAVEN", package = "cyRAVEN")}).
 \item \strong{Embed} -- \code{\link[=run_umap]{run_umap()}} builds one shared embedding per marker
 panel from a size-balanced subsample.
@@ -36,21 +35,21 @@ panel from a size-balanced subsample.
 \code{\link[=stats_marker_state]{stats_marker_state()}} for marker state, both on per-sample values.
 \item \strong{Diagnose} -- \code{\link[=batch_mixing_report]{batch_mixing_report()}}, \code{\link[=stats_threshold_drift]{stats_threshold_drift()}},
 \code{\link[=stats_confounding]{stats_confounding()}} and \code{\link[=cluster_gate_agreement]{cluster_gate_agreement()}}.
-\item \strong{Explain} -- \code{\link[=explain_cluster]{explain_cluster()}} runs the gating stage backwards:
-given cells the specification does not describe, it learns a two-marker
-gating strategy that selects them. Descriptive only; it proposes gates
-and never alters a scored population.
+\item \strong{Explain} -- \code{\link[=explain_cluster]{explain_cluster()}} takes a cluster that matches no defined
+population and finds gates on pairs of markers that select its cells. It
+does not change the scored populations.
 \item \strong{Report} -- figures and CSVs, plus \code{\link[=write_run_manifest]{write_run_manifest()}}.
 }
 
-\code{\link[=run_cyraven]{run_cyraven()}} runs all of it. \code{system.file("scripts", "cyraven.R", package = "cyRAVEN")} is a command-line front end to the same function.
+\code{system.file("scripts", "cyraven.R", package = "cyRAVEN")} runs the same
+function from the command line.
 }
 
-\section{Statistical stance}{
+\section{Statistics}{
 
-Replicates are samples, never cells. Anything computed over pooled cells is
-labelled descriptive and carries no p-value, because the number of cells is a
-property of acquisition rather than of the design. See "Statistics" in
+Tests use one value per sample. Cells of one sample are not independent
+observations, so results computed on pooled cells have no p-value and are
+labelled descriptive. See "Statistics" in
 \code{vignette("advanced", package = "cyRAVEN")}.
 }
 

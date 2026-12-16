@@ -1,7 +1,7 @@
 # SECTION 5 -- DECLARATIVE POPULATION DEFINITIONS
 # =============================================================================
 
-#' Built-in population spec, derived from the supplied gating strategy
+#' Default population definitions
 #'
 #' This is DATA, not code: each population is a list of (marker, direction)
 #' requirements evaluated against the resolved thresholds, all within the CD45+
@@ -87,7 +87,7 @@ derive_intermediate_bounds <- function(tmat, thr, parent, spec) {
   as.list(out)
 }
 
-#' Functional marker blocks, transcribed from the document's four scoping rules
+#' Default functional marker blocks
 #'
 #' Scope is expressed as a RULE, not a hardcoded population list, so that adding
 #' a population to the config automatically scores it under the right blocks:
@@ -153,7 +153,7 @@ any_of_markers <- function(a) {
                 use.names = FALSE))
 }
 
-#' Evaluate the population spec against one file's thresholded markers
+#' Find the cells of each defined population in one file
 #'
 #' @param tmat matrix of transformed marker values (cells x markers, named cols)
 #' @param thr named numeric vector of thresholds

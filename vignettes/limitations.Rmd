@@ -11,7 +11,9 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-What a result can and cannot support, and what is left out on purpose.
+This page lists the known limitations of cyRAVEN, their effect on the results
+and how to handle them. The last part lists packages and methods that were
+considered but not included, with the reasons.
 
 ## When something looks wrong
 
@@ -53,7 +55,7 @@ What a result can and cannot support, and what is left out on purpose.
 | fdaNorm, gaussNorm | unsupported; fdaNorm is gone from recent flowStats |
 | flowTrans | the cofactor is already derived; long-standing biexponential bug |
 | ggcyto, flowViz | one figure system already |
-| Rtsne | UMAP only; two embeddings invite comparing things that are not comparable |
+| Rtsne | UMAP is the only embedding offered; distances in UMAP and t-SNE maps cannot be compared with each other |
 | diffcyt, CATALYST | they test clusters defined on the subsample. Their edgeR test on the gated populations' counts is available as `--edger`, limma as `--state-test limma`. `--export-catalyst` writes the gated cells for both |
 | FastPG, Rphenograph | FlowSOM is a cross-check here; Phenograph is not on CRAN or Bioconductor |
 | openCyto | applies one template uniformly, the approach per-sample cuts replace |
@@ -75,7 +77,7 @@ What a result can and cannot support, and what is left out on purpose.
 | Cell-level p-values | degrees of freedom would come from acquisition time; `subcluster_marker_shifts.csv` gives effect sizes only | |
 | Computing a compensation matrix | belongs in acquisition software; `--spillover` applies one, `--single-stains` computes the spreading matrix | |
 | Automatic event removal | impact is reported first; `--drop-unstable-events`, `--peacoqc` | |
-| A GUI | a run is one recorded command | |
+| A graphical interface | cyRAVEN runs from the command line or R, so that every setting of a run is recorded | |
 | Benchmarks on public expert-gated data | third-party FCS is not stored in this repository; needs an external harness | |
 
 ### Methods survey to August 2026
@@ -96,5 +98,5 @@ What a result can and cannot support, and what is left out on purpose.
 Unchanged in that period: MIFlowCyt, Gating-ML 2.0, FCS 3.2, the third
 edition of the Cossarizza EJI guidelines. There is no published guidance for
 statistics on cohorts under 20; the approach here (rank tests, Cliff's delta,
-BH within families, bootstrap intervals, the reachable-p floor) follows no
-standard because none exists.
+BH within families, bootstrap intervals, the smallest reachable p) therefore
+does not follow a published standard.

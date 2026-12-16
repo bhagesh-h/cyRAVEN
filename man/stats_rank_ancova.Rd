@@ -2,7 +2,7 @@
 % Please edit documentation in R/stats-compositional.R
 \name{stats_rank_ancova}
 \alias{stats_rank_ancova}
-\title{Rank ANCOVA: cohort effect after adjusting for covariates (EXPLORATORY)}
+\title{Rank ANCOVA: group effect adjusted for covariates (exploratory)}
 \usage{
 stats_rank_ancova(
   freq,
