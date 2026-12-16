@@ -84,15 +84,11 @@ fig_timepoint_trajectories <- function(freq, smap, outfile,
     ggplot2::geom_point(data = med, colour = "grey35", size = 1.6) +
     ggplot2::facet_wrap(~ population, ncol = nc, scales = "free_y") +
     ggplot2::labs(
-      title = paste0("Per-patient trajectories across timepoints (", value_col, ")"),
-      subtitle = paste("one line per patient; grey is the cohort median.",
-                       "Samples are PAIRED -- the same patients at each",
-                       "timepoint -- so read the direction of each line, not",
-                       "the spread between them"),
-      caption = paste("Descriptive only: no test is drawn. The timepoints are",
-                      "the same patients, so the test is a paired one,",
-                      "paired_comparison_stats.csv under --paired-column.",
-                      if (log_scale) "Values of 0 cannot sit on the log axis and are left out."),
+      title = paste0("Change per patient over the timepoints (", value_col, ")"),
+      subtitle = paste("One line per patient. Grey: median of all patients"),
+      caption = paste("No test is shown. Paired tests are written to",
+                          "paired_comparison_stats.csv with --paired-column.",
+                          if (log_scale) "Values of 0 cannot be shown on the log axis."),
       x = NULL, y = value_col, colour = "patient") +
     theme_cyto() + theme_panel_borders()
   if (log_scale)
@@ -161,11 +157,9 @@ fig_subset_balance <- function(freq, smap, outfile,
     # 0.5 are the same magnitude of shift in opposite directions, and only a log
     # axis places them the same distance from the dashed line of equality.
     ggplot2::scale_y_log10() +
-    ggplot2::labs(title = "Subset balance across timepoints",
-                  subtitle = paste("ratio of the two subsets within one",
-                                   "compartment; the dashed line is parity.",
-                                   "Log axis, so a doubling and a halving are",
-                                   "the same distance from it"),
+    ggplot2::labs(title = "Ratio of two subsets per timepoint",
+                  subtitle = paste("Ratio of the two subsets of one compartment, log axis.",
+                                     "Dashed line: equal numbers"),
                   x = NULL, y = "ratio (log scale)", colour = "patient") +
     theme_cyto() + theme_panel_borders()
   safe_ggsave(outfile, plot = p, width = max(8, 4.2 * length(pairs) + 1.5),
@@ -224,13 +218,11 @@ fig_marker_by_timepoint <- function(mfi, smap, outfile, max_pops = Inf,
   p <- ggplot2::ggplot(agg, ggplot2::aes(timepoint, marker, fill = median_asinh)) +
     ggplot2::geom_tile(colour = "white", linewidth = 0.25) +
     ggplot2::scale_x_discrete(labels = function(v) lab[as.character(v)]) +
-    ggplot2::facet_wrap(~ population, ncol = .nc) +
+    ggplot2::facet_wrap(~ population, ncol = .nc,
+                        labeller = ggplot2::label_wrap_gen(width = 14)) +
     ggplot2::scale_fill_viridis_c(option = "C") +
-    ggplot2::labs(title = "Marker intensity per population, by timepoint",
-                  subtitle = paste("cohort median of each sample's median",
-                                   "intensity; split by timepoint rather than",
-                                   "pooled, so a shift shared by every patient",
-                                   "is visible"),
+    ggplot2::labs(title = "Marker intensity per population and timepoint",
+                  subtitle = "Median of the sample medians at each timepoint",
                   x = NULL, y = NULL, fill = paste0("median\n", scale_label),
                   caption = paste0("n = patients sampled at that visit (",
                                    paste(sprintf("%s: %d", npt$timepoint, npt$n),
@@ -238,7 +230,7 @@ fig_marker_by_timepoint <- function(mfi, smap, outfile, max_pops = Inf,
     theme_cyto() + theme_panel_borders()
   safe_ggsave(outfile, plot = p,
               width = max(9, 1.7 * .nc + 2.5),
-              height = max(5, .nr * (0.22 * length(unique(agg$marker)) + 1.2) + 1.4),
+              height = max(5, .nr * (0.22 * length(unique(agg$marker)) + 1.35) + 1.4),
               dpi = 200, limitsize = FALSE)
   invisible(outfile)
 }

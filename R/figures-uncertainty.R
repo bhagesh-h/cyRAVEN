@@ -71,12 +71,11 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
                      fill = colors$reference_fill %||% "white",
                      colour = colors$tile_border %||% "grey20")) +
     (if (has_grp) scale_fill_manual(name = NULL, values = fills) else NULL) +
-    labs(title = "Population abundance with gate placement uncertainty",
+    labs(title = "Population abundance with gate uncertainty",
          subtitle = paste0(
-           "bar = standard uncertainty of that sample's frequency, propagated ",
-           "from its thresholds in quadrature\n",
-           n_swamped, " of ", nrow(agg), " population(s): median uncertainty at ",
-           "least the between-sample SD (robust, IQR / 1.349)"),
+           "Bar: standard uncertainty of the percentage, calculated from the cuts\n",
+           n_swamped, " of ", nrow(agg), " population(s): the uncertainty is as large ",
+           "as the spread between samples, or larger"),
          x = "% of CD45+", y = NULL) +
     theme_cyto(9, colors = colors) +
     theme(panel.grid.major.y = element_blank())
@@ -149,12 +148,11 @@ fig_detection_limits <- function(ufreq, outfile, dpi = 200,
              linewidth = 0.2) +
     scale_fill_viridis_d(name = NULL, option = colors$count_viridis %||% "D",
                          direction = -1, drop = FALSE) +
-    labs(title = "Populations measurable at this acquisition depth",
+    labs(title = "Populations with enough events",
          subtitle = paste0(
-           "events behind each frequency, against the limits of detection and ",
-           "quantification set by that sample's parent gate\n",
-           n_never, " of ", n_pop, " population(s) are quantifiable in no ",
-           "sample; ", n_samp, " QC-passing sample(s)"),
+           "Number of samples with enough events to detect (LOD) or quantify (LOQ) the population\n",
+           n_never, " of ", n_pop, " population(s) cannot be quantified in any ",
+           "sample; ", n_samp, " sample(s) passed QC"),
          x = "samples", y = NULL) +
     theme_cyto(9, colors = colors) +
     theme(panel.grid.major.y = element_blank())
@@ -208,11 +206,10 @@ fig_uncertainty_budget <- function(budget, outfile, dpi = 200,
              linewidth = 0.2) +
     scale_fill_viridis_d(name = NULL, option = colors$count_viridis %||% "D",
                          direction = -1) +
-    labs(title = "Uncertainty budget per population",
-         subtitle = paste("median contribution of each threshold to the",
-                          "population's standard uncertainty, in percentage points;",
-                          "\nterms combine in quadrature, so the bar is longer",
-                          "than the total it sums to"),
+    labs(title = "Contribution of each cut to the uncertainty",
+         subtitle = paste("Median over the samples, in percentage points.",
+                          "\nThe contributions are combined as the root of the sum of squares,",
+                          "so the total is smaller than the bar"),
          x = "contribution (percentage points)", y = NULL) +
     theme_cyto(9, colors = colors) +
     theme(panel.grid.major.y = element_blank())

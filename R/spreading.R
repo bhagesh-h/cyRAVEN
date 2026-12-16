@@ -193,7 +193,7 @@ run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
   agg$trend_unresolved <- trend & agg$median_trend_rho < 0 &
     is.finite(agg$median_ratio_given_source) &
     agg$median_ratio_given_source >= flag_ratio
-  agg$possible_compensation_error <- trend & !agg$trend_unresolved
+  agg$possible_subtraction_error <- trend & !agg$trend_unresolved
   agg <- agg[order(-replace(agg$median_ratio, !is.finite(agg$median_ratio), -1)), ]
 
   # Per receiver: how much it takes in total, from whom, and whether its own
@@ -207,7 +207,7 @@ run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
                worst_ratio = w$median_ratio,
                total_spreading = round(sum(pmax(d$median_spreading, 0), na.rm = TRUE), 4),
                n_substantial_sources = sum(d$substantial, na.rm = TRUE),
-               n_trend_flags = sum(d$possible_compensation_error, na.rm = TRUE),
+               n_trend_flags = sum(d$possible_subtraction_error, na.rm = TRUE),
                n_trend_unresolved = sum(d$trend_unresolved, na.rm = TRUE),
                stringsAsFactors = FALSE)
   }))

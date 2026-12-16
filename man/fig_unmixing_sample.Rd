@@ -14,7 +14,8 @@ fig_unmixing_sample(
   max_detail = 3L,
   reason = NULL,
   dpi = 200,
-  colors = fcs_colors()
+  colors = fcs_colors(),
+  sep = separation_word(NULL)
 )
 }
 \arguments{
@@ -35,6 +36,9 @@ fig_unmixing_sample(
 \item{dpi}{resolution}
 
 \item{colors}{palette from \code{\link[=fcs_colors]{fcs_colors()}}}
+
+\item{sep}{the word for what was done to the data: "unmixing",
+"compensation" or "compensation or unmixing"}
 }
 \value{
 the plot, invisibly, or NULL when no pair can be compared

@@ -217,8 +217,7 @@ emit_timepoint_figures <- function(ctx, dir, label) {
       emit("clinical_association.png",
            fig_clinical_heatmap(ca$populations, "population",
              file.path(dir, "clinical_association.png"),
-             title = paste0("Clinical variables against population abundance, ",
-                            label)))
+             title = paste0("Clinical variables and population abundance, ", label)))
       for (cv in names(ctx$clin)) {
         sfx <- gsub("[^A-Za-z0-9]+", "_", cv)
         emit(paste0("clinical_", sfx, ".png"),

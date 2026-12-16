@@ -388,8 +388,8 @@ fig_contour_gates <- function(pops, gates, rows, outdir, max_points = 2000L, dpi
     fig <- fig + ggplot2::facet_wrap(~ sample_id) +
       ggplot2::labs(x = r$marker_x[1], y = r$marker_y[1],
                     title = paste0(k, ", fitted within ", r$within[1]),
-                    subtitle = sprintf(paste("each sample's t-mixture cluster nearest the declared",
-                                             "side, gated at its %g contour"), r$level[1])) +
+                    subtitle = sprintf(paste("Cluster fitted per sample (mixture of t distributions);",
+                                "the line is the %g contour"), r$level[1])) +
       theme_cyto(9)
     ns <- length(unique(pts$sample_id)); nc <- ceiling(sqrt(ns))
     f <- file.path(outdir, paste0("contour_gates_", gsub("^_+|_+$", "",

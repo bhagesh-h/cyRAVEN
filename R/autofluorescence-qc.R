@@ -103,8 +103,8 @@ autofluorescence_spill <- function(reads, gates, pops, transforms, panel_of, cof
   verdict <- function(ssi, cover, z) {
     v <- residual_spillover_verdict(ssi, cover, z)
     out <- rep("no shift", length(v))
-    out[v == "over-compensated"] <- "falls with autofluorescence: subtracted in excess"
-    out[grepl("under-compensation|not identifiable", v)] <-
+    out[v == "too much subtracted"] <- "falls with autofluorescence: subtracted in excess"
+    out[grepl("too little|not identifiable", v)] <-
       "rises with autofluorescence: left in the marker, or expressed by these cells"
     out[grepl("without a trend", v)] <- "differs in high-autofluorescence cells without a trend: cell type"
     out[v == "not measurable"] <- "not measurable"

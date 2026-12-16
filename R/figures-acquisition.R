@@ -45,12 +45,11 @@ fig_acquisition_qc <- function(bins, outfile, summary = NULL, dpi = 200,
     geom_point(data = d[d$flagged, , drop = FALSE], size = 1.1,
                colour = colors$threshold_review %||% "firebrick") +
     facet_wrap(~ sample_id, scales = "free", ncol = 4) +
-    labs(title = "Event rate across each acquisition",
+    labs(title = "Event rate during the acquisition",
          subtitle = paste0(
-           "events per equal-width slice of the Time channel; marked slices ",
-           "departed from the rest of that file\n",
-           n_bad, " of ", n_s, " sample(s) carry at least one flagged slice. ",
-           "Nothing is removed: see pct_delta_if_cleaned for what it would cost"),
+           "Events per time interval. Marked intervals differ from the rest of the file\n",
+           n_bad, " of ", n_s, " sample(s) have at least one marked interval. ",
+           "Their effect on the percentages is in acquisition_qc_impact.csv"),
          x = "acquisition time (file units)", y = "events in slice") +
     theme_cyto(8, colors = colors)
   safe_ggsave(outfile, plot = fig,

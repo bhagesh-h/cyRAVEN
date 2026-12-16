@@ -382,8 +382,8 @@ fig_pair_gates <- function(pops, gates, rows, outdir, max_points = 2000L, dpi = 
       ggplot2::facet_wrap(~ sample_id) +
       ggplot2::labs(x = r$marker_x[1], y = r$marker_y[1],
                     title = paste0(k, ", cut within ", r$within[1]),
-                    subtitle = paste("each sample's line, placed at the deepest density valley",
-                                     "across the directions tried; red = no valley, fallback cut")) +
+                    subtitle = paste("One line per sample, placed in the density valley.",
+                       "Red: no valley found, fallback cut")) +
       theme_cyto(9)
     nc <- ceiling(sqrt(length(unique(pts$sample_id))))
     f <- file.path(outdir, paste0("pair_gates_", gsub("^_+|_+$", "", gsub("[^A-Za-z0-9]+", "_", k)), ".png"))
