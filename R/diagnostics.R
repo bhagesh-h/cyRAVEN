@@ -338,8 +338,8 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
       report$confounding$group_column, report$confounding$cramers_v,
       report$confounding$verdict), collapse = "\n"))
   cap <- paste0(cap,
-    "\nDIAGNOSTIC ONLY: no batch correction is applied by this pipeline. ",
-    "Computed on the 2-D embedding, so it measures batch structure as PLOTTED.")
+    "\nMeasured on the 2-D embedding as plotted; this figure corrects nothing. If a ",
+    "correction was asked for, batch_correction.csv says whether it was applied.")
 
   # The embedding takes the extra width the facets need; the histogram beside it
   # is one panel however many facets there are and must not be stretched to

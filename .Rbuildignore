@@ -39,9 +39,6 @@
 # installed package for documentation nobody reads from an R session.
 ^vignettes/gallery\.Rmd$
 ^vignettes/figures$
-# Claude Code skill. Documentation for humans and agents, published through the
-# pkgdown article rather than shipped in the tarball.
-^\.claude$
 # Maintainer working files (backlog, release procedure, draft commit messages)
 # and the demonstration cohort from the README quick start, which is regenerated
 # by inst/scripts/demo_data.R.

@@ -1306,6 +1306,9 @@ fig_populations_by_batch <- function(freq, batch_of, outfile, value_col = NULL,
           strip.text = element_text(size = 7),
           legend.position = "right", legend.justification = "top",
           legend.direction = "vertical",
+          # Past six batches the names overlap when written side by side.
+          axis.text.x = if (nb > 6L) element_text(angle = 90, hjust = 1, vjust = 0.5)
+                        else element_text(),
           plot.caption = element_text(size = 7, hjust = 0,
                                       colour = colors$caption_text))
   nr <- ceiling(npop / ncol)

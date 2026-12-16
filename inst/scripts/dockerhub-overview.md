@@ -23,7 +23,7 @@ first one said.
 
 ## Short description
 
-Supervised flow-cytometry immunophenotyping: per-sample gates, uncertainty, donor-level statistics.
+Flow, spectral and mass cytometry: per-sample gates, uncertainty, donor-level statistics.
 
 ## Full description
 
@@ -45,7 +45,8 @@ carries the uncertainty of its cuts and of its event count.
 | `1.0.0` | cyRAVEN 1.0.0. Pin this for anything you publish |
 | `latest` | the most recent release |
 
-`linux/amd64`. R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20.
+`linux/amd64`, 513 MB unpacked. R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20.
+A run needs no network and nothing but your files.
 
 **Pulled `1.0.0` before the tag was republished?** The earlier image could use
 a stained sample as the unstained reference when the sheet had no `is_control`
@@ -103,6 +104,23 @@ https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html
 
 Paths in flags are inside the container; `--outdir` must be in a mounted
 folder. PowerShell: `${PWD}`. Git Bash: prefix `MSYS_NO_PATHCONV=1`.
+
+## Singularity or Apptainer
+
+```bash
+apptainer pull cyraven.sif docker://bhagesh/cyraven:1.0.0
+```
+
+```bash
+mkdir -p results
+```
+
+```bash
+apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif --dir /data/fcs --recursive --samples /data/samples.csv --config /data/analysis.yaml --group-column cohort --reference-group "Healthy controls" --outdir /results
+```
+
+Every `docker run` above works this way: `--bind` for `-v`, `cyraven.sif` for the
+image name.
 
 ## Version check
 

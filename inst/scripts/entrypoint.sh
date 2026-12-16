@@ -32,6 +32,15 @@
 # front end is invoked identically either way.
 set -e
 
+# Singularity and Apptainer pass on the user's variables and home folder. A
+# package in ~/R, or a path in R_LIBS, would be loaded in place of the pinned
+# one, so the user's own R set-up is turned off here.
+if [ -n "${APPTAINER_CONTAINER}${SINGULARITY_CONTAINER}" ]; then
+  export R_HOME=/usr/local/lib/R R_LIBS=/usr/local/lib/R/site-library
+  export R_LIBS_SITE=/usr/local/lib/R/site-library R_LIBS_USER=/nonexistent
+  export R_PROFILE_USER=/dev/null R_ENVIRON_USER=/dev/null LC_ALL=C.UTF-8
+fi
+
 if [ -n "${CYRAVEN_SOURCE}" ]; then
   # pkgload::load_all() gives the mounted tree the same namespace semantics as an
   # installed package -- internal functions resolve, system.file() finds inst/ --

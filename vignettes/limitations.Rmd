@@ -41,7 +41,7 @@ What a result can and cannot support, and what is left out on purpose.
 | Dim metals on mass cytometry | a marker whose positive cells hold few ion counts has no minimum, and cells under the background are missed (CD14 on one public bone marrow set: precision 1.00, recall 0.65 to 0.74) | define the population with the markers that stained well |
 | Batch correction fits its maps on the data | batch-specific biology is partly absorbed; per-sample cuts are not corrected (they are batch-local) | read `batch_group_confounding.csv` first |
 | Anchor maps hold only for cells like the anchors | maps learned on resting cells brought stimulated cells only 10 to 25% closer and made up to 13 of 25 markers worse | anchors treated like the samples, and a second `anchor_set` to test them |
-| The worked examples use one demonstration cohort | larger panels, spectral data and three-group designs are covered by tests, not by a worked example | |
+| The worked examples are small | the [Gallery](gallery.html) has two groups of five donors on conventional flow cytometry, and spectral data for batches and unmixing. Designs with three groups or repeated visits are covered by tests, not by a worked example | |
 
 ## Not included
 

@@ -743,7 +743,7 @@ fig_cohort_confusion <- function(cells, outfile, group_col = "cohort",
           # Titles anchored to the FIGURE edge, not the panel edge: the y-axis
           # labels here are population names and eat well over an inch, all of
           # which was width the subtitle could not use.
-          plot.title.position = "plot",
+          plot.title.position = "plot", plot.caption.position = "plot",
           plot.subtitle = element_text(lineheight = 1.15),
           plot.caption = element_text(size = 7, hjust = 0, lineheight = 1.2,
                                       colour = colors$caption_text))

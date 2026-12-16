@@ -872,6 +872,10 @@ is_catch_all_label <- function(x) {
 #' This applies the rule the CD45+ cuts use (`resolve`) to the population's
 #' events, as [derive_scoped_cuts()] does for `parent:` definitions.
 #'
+#' A population that is mostly positive has no negative cells to cut from. When
+#' no minimum is found in it and its median lies above the CD45+ cut, it keeps
+#' the CD45+ cut as well.
+#'
 #' A population's own defining markers keep the CD45+ cut: a cut derived on
 #' events already selected by that marker describes nothing. So does a
 #' population with fewer than `min_events` events. `scope` says which applied.
@@ -899,6 +903,14 @@ within_population_cut <- function(x, cd45_cut, defining = FALSE, resolve,
   rr <- tryCatch(resolve(x), error = function(e) NULL)
   if (is.null(rr) || !is.finite(rr$threshold))
     return(cd45("CD45+ (no cut within population)"))
+  # A cut placed on the upper tail of the main mode reads that mode as negative.
+  # Where half the population lies above the CD45+ cut the mode is positive, and
+  # the tail cut would call almost every cell negative (CD127 on CD4 T cells).
+  md <- stats::median(x)
+  if (is.finite(cd45_cut) && md > cd45_cut && rr$threshold > md &&
+      (startsWith(as.character(rr$source), "tailgate") ||
+         identical(as.character(rr$source), "quantile_fallback")))
+    return(cd45("CD45+ (most of the population is positive)"))
   list(threshold = rr$threshold, scope = "within population",
        source = as.character(rr$source), needs_review = isTRUE(rr$needs_review))
 }
