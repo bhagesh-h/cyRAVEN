@@ -437,7 +437,10 @@ embedding and cuts, with no tests drawn. The paired views
 | `config_derived.yaml` | `--write-config` |
 
 `report.html`: search with `/` or Ctrl+K; tables sort, filter and export to
-CSV as shown; figures zoom and download at full size. Tables over 8 MB are
+CSV as shown; figures zoom and download at full size. Under each table, "What
+the columns mean" explains every column; the same text appears when the mouse is
+over a column heading. The report says "unmixing" for spectral data and
+"compensation" where a spillover matrix was applied. Tables over 8 MB are
 named, not embedded (`options(cyRAVEN.report_table_max_mb = )`).
 `--report-images link` keeps figures as files beside it.
 

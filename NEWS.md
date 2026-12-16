@@ -15,7 +15,10 @@
   - MFI heatmap by group: darker tiles are dimmer, not brighter.
   - Marker intensity by timepoint: the tiles are the median of the samples, not
     one value per patient.
-- `timepoint_marker_intensity.png` no longer cuts off long population names.
+- `timepoint_marker_intensity.png` no longer cuts off long population names, and
+  `group_differences.png` no longer cuts off its subtitle.
+- The gallery figures are redrawn with the new headers, and its text on the MFI
+  dot plot is corrected in the same way.
 
 ## Compensation or unmixing, and what every column means
 

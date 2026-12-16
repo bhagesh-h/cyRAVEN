@@ -276,14 +276,17 @@ HIV.
 
 ### population_mfi_dotplot.png
 
-Size is the percentage of positive cells, colour the median intensity.
+Size is the percentage of positive cells. Colour is the median intensity of all
+cells in the population, from dark (low) to yellow (high) within each marker.
 
 ```{r, fig.alt="Dot plot of percent positive cells as size and median intensity as colour per population and marker"}
 knitr::include_graphics("figures/hiv_population_mfi_dotplot.png")
 ```
 
-**Check:** a small bright dot is a minority of strongly positive cells; a large
-dark dot is a population that is weakly positive throughout.
+**Check:** a large yellow dot is a population in which most cells carry the marker
+strongly. A large dark dot is positive but dimmer than other populations. With a
+small dot most cells are negative, so its colour does not show how bright the few
+positive cells are.
 
 ### cohort_composition_heatmap.png
 
@@ -404,7 +407,8 @@ change no population by more than 1.5 percentage points.
 
 ### unmixing_qc.png
 
-Spillover that is left after compensation, per sample against the other samples.
+Spillover that is left after compensation or unmixing, per sample against the
+other samples. Blue: more was subtracted than in the others. Red: less.
 
 ```{r, fig.alt="Heatmap of leftover spillover per sample and channel pair against the cohort median, with unusual values marked"}
 knitr::include_graphics("figures/hiv_unmixing_qc.png")
