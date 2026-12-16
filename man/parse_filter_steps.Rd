@@ -7,10 +7,10 @@
 parse_filter_steps(x)
 }
 \arguments{
-\item{x}{comma-separated step names, "populations" or "all"}
+\item{x}{comma-separated step names, "populations", "all" or "none"}
 }
 \value{
-list(steps, populations), or NULL when \code{x} is empty
+list(steps, populations), or NULL when \code{x} is empty or "none"
 }
 \description{
 Read the value of \code{--export-filtered-fcs}

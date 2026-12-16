@@ -275,7 +275,7 @@ Add these to the command above.
 | Compare with your FlowJo gates, cell by cell | `--manual-membership /data/manual --manual-map /data/map.csv` ([how](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html#comparing-with-a-flowjo-workspace-cell-by-cell)) |
 | Cluster without a population list, beside the gates | `--cluster --explore` |
 | Use the gated cells elsewhere | `--export-catalyst`, `--export-spectre`, `--export-cycondor`, `--flowjo-export`, `--export-gates` |
-| Write the events left after each gate as FCS files | `--export-filtered-fcs all` |
+| Write the events left after every step as FCS files, not only the final cells | `--export-filtered-fcs all` |
 | Repeat visits of one patient | `--paired-column patient_id --condition-column timepoint --mixed-model` |
 
 ## Adjust the gating
@@ -337,6 +337,7 @@ where these cuts are marked `manual` and `config`. Overrides are also listed in
 | `staining_qc.csv` | samples that failed QC, and why |
 | `population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
 | `group_comparison_stats.csv` | group tests, one value per sample |
+| `filtered_fcs/06_cd45/` | the cells every result is based on, one FCS file per sample |
 
 A `tailgate` or `quantile_fallback` cut found no gap between negative and
 positive cells. Check that population before you report it.

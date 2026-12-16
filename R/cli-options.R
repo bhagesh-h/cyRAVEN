@@ -517,13 +517,14 @@ build_option_list <- function() list(
               help = paste("write cell_labels.csv.gz: every CD45+ event with its",
                            "number in the FCS file, its exclusive label and a 0/1",
                            "column per population, without embedding it")),
-  optparse::make_option("--export-filtered-fcs", type = "character", default = NULL,
+  optparse::make_option("--export-filtered-fcs", type = "character", default = "cd45",
               dest = "export_filtered_fcs",
               help = paste("write the events left after each step as FCS files",
                            "under filtered_fcs/, one folder per step and one file",
                            "per sample, with a table of the step that removed each",
                            "event. Comma-separated: margins, acquisition,",
-                           "leukocytes, singlets, live, cd45, populations, or all")),
+                           "leukocytes, singlets, live, cd45, populations, or all;",
+                           "none writes no files [%default]")),
   optparse::make_option("--filtered-values", type = "character", default = "stored",
               dest = "filtered_values",
               help = paste("values in those files: 'stored', as the original holds",
@@ -1111,6 +1112,30 @@ script_dir <- function() {
   p %||% getwd()
 }
 
+#' Which files an earlier run wrote, found below the input folder
+#'
+#' Results often lie inside the data folder, and every run writes FCS files. With
+#' `--recursive` the next run would read them as further samples. A file counts
+#' as an export when it lies in `filtered_fcs/`, `catalyst/` or `flowjo/` beside
+#' a `run_manifest.txt`. Only folders below `dir` are looked at, so an export
+#' folder given as `--dir` itself is read.
+#' @param files paths of the files found
+#' @param dir the `--dir` folder
+#' @return logical vector, one per file
+#' @keywords internal
+is_cyraven_export <- function(files, dir) {
+  root <- paste0(sub("/+$", "", dir), "/")
+  vapply(files, function(f) {
+    if (!startsWith(f, root)) return(FALSE)
+    up <- strsplit(dirname(substring(f, nchar(root) + 1L)), "/", fixed = TRUE)[[1]]
+    up <- up[nzchar(up)]
+    for (i in which(up %in% c("filtered_fcs", "catalyst", "flowjo")))
+      if (file.exists(paste0(root, paste(c(up[seq_len(i - 1L)], "run_manifest.txt"),
+                                         collapse = "/")))) return(TRUE)
+    FALSE
+  }, logical(1), USE.NAMES = FALSE)
+}
+
 #' Resolve the input file list, and REPORT what was skipped
 #'
 #' WHY the near-miss warning: real archives contain files whose names end in
@@ -1149,6 +1174,16 @@ resolve_input_files <- function(opt) {
               "subdirectories, pass --recursive to search them")
   }
   fs <- unique(fs[file.exists(fs)])
+  if (!is.null(opt$dir)) {
+    own <- is_cyraven_export(fs, opt$dir)
+    if (any(own)) {
+      log_msg("skipped ", sum(own), " FCS file(s) that an earlier cyRAVEN run wrote, in ",
+              paste(utils::head(unique(dirname(fs[own])), 3), collapse = ", "),
+              if (length(unique(dirname(fs[own]))) > 3) ", ...",
+              ". To analyse them, give their folder as --dir")
+      fs <- fs[!own]
+    }
+  }
 
   # Drop instrument setup acquisitions.
   #

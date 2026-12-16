@@ -39,7 +39,12 @@ run_state <- function(f, max_events = 0L) {
 
 test_that("the steps requested are parsed and an unknown one stops", {
   p <- cyRAVEN:::parse_filter_steps
-  expect_null(p(NULL)); expect_null(p(" "))
+  expect_null(p(NULL)); expect_null(p(" ")); expect_null(p("none"))
+  expect_error(p("none,cd45"), "unknown step")
+  opt <- optparse::parse_args(optparse::OptionParser(option_list = cyRAVEN:::build_option_list()),
+                              args = character(0))
+  expect_identical(p(opt$export_filtered_fcs)$steps, "cd45")
+  expect_false(p(opt$export_filtered_fcs)$populations)
   expect_identical(p("cd45, margins")$steps, c("margins", "cd45"))
   expect_false(p("cd45")$populations)
   expect_true(p("all")$populations)
@@ -170,4 +175,35 @@ test_that("integer channels on a log scale are written linear", {
   expect_true(all(unlist(k[grepl("^\\$P[0-9]+E$", names(k))]) == "0,0"))
   # and cyRAVEN reads it as linear, not as log declared on floats
   expect_false(any(grepl("log", read_fcs_resolved(file.path(d, "x.fcs"))$channel_scale$stored)))
+})
+
+test_that("a second run removes the files of the first and nothing else", {
+  d <- withr::local_tempdir(); o <- file.path(d, "o")
+  f <- fcs_fixture(file.path(d, "a.fcs")); s <- run_state(f)
+  go <- function(steps) suppressMessages(export_filtered_fcs(
+    s$reads, s$gates, s$pops, c(`S 1` = f), o, cyRAVEN:::parse_filter_steps(steps)))
+  go("all")
+  writeLines("mine", file.path(o, "03_leukocytes", "notes.txt"))
+  go("cd45")
+  expect_identical(list.files(o, "[.]fcs$", recursive = TRUE), "06_cd45/S_1.fcs")
+  expect_false(dir.exists(file.path(o, "01_margins")))
+  expect_true(file.exists(file.path(o, "03_leukocytes", "notes.txt")))
+})
+
+test_that("the files of an earlier run are not read as further samples", {
+  d <- withr::local_tempdir()
+  put <- function(...) { p <- file.path(d, ...); dir.create(dirname(p), FALSE, TRUE); file.create(p); p }
+  put("raw", "a.fcs"); put("filtered_fcs", "kept.fcs")   # the user's own folder: no manifest beside it
+  put("results", "run_manifest.txt")
+  put("results", "filtered_fcs", "06_cd45", "a.fcs")
+  put("results", "catalyst", "panel_1", "fcs", "a.fcs"); put("results", "flowjo", "_ALL_SAMPLES.fcs")
+  found <- function(dir) suppressMessages(cyRAVEN:::resolve_input_files(list(dir = dir, recursive = TRUE)))
+  for (x in c(d, paste0(d, "/")))
+    expect_setequal(basename(found(x)), c("a.fcs", "kept.fcs"))
+  expect_length(found(d), 2L)
+  # the folder given on purpose is read
+  expect_length(found(file.path(d, "results", "filtered_fcs", "06_cd45")), 1L)
+  # results written into the data folder itself
+  put("run_manifest.txt")
+  expect_length(found(d), 1L)
 })
