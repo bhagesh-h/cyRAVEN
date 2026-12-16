@@ -86,7 +86,7 @@ parse_fmo_map <- function(smap) {
   out
 }
 
-#' Place a cut on a control channel, and refuse a control that cannot be one
+#' Check a control and derive a cut from it
 #'
 #' Two things go wrong with a control-anchored cut, and both were observed on
 #' real minus-multiple data before this existed.

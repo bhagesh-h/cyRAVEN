@@ -2,7 +2,7 @@
 % Please edit documentation in R/populations.R
 \name{default_population_spec}
 \alias{default_population_spec}
-\title{Built-in population spec, derived from the supplied gating strategy}
+\title{Default population definitions}
 \usage{
 default_population_spec()
 }

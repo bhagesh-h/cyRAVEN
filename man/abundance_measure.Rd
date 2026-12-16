@@ -2,7 +2,7 @@
 % Please edit documentation in R/stats-abundance.R
 \name{abundance_measure}
 \alias{abundance_measure}
-\title{Pick the best available abundance measure, and say what it means}
+\title{Choose the abundance measure for the group tests}
 \usage{
 abundance_measure(freq, prefer = c("auto", "absolute", "frequency"))
 }

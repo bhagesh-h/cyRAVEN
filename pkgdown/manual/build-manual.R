@@ -27,6 +27,7 @@
 CHAPTERS <- c(
   # Reading order, matching the navbar. "README" is the quick start from the
   # README (from "## Quick start" up to "## Documentation"), the site's home page.
+  # The text above "## Quick start" is the introduction, a chapter of its own.
   "README"          = "Quick start",
   "cyRAVEN"         = "Inputs and options",
   "about"           = "About cyRAVEN",
@@ -197,6 +198,8 @@ for (nm in names(CHAPTERS)) {
   if (nm == "README") {
     rd <- readLines(file.path(pkg_root, "README.md"), warn = FALSE)
     from <- match("## Quick start", rd); to <- match("## Documentation", rd)
+    intro <- rd[(match("</div>", rd) + 1L):(from - 1L)]
+    body <- c(body, "", "# Introduction", "", relink(intro), "")
     txt <- rd[from:(to - 1L)]
     txt <- relink(demote(txt))
     body <- c(body, "", paste("#", CHAPTERS[[nm]]), "", txt, "")
@@ -237,7 +240,7 @@ version <- as.character(read.dcf(file.path(pkg_root, "DESCRIPTION"))[1, "Version
 header <- c(
   "---",
   'title: "cyRAVEN"',
-  'subtitle: "Supervised immunophenotyping of multi-sample flow cytometry data"',
+  'subtitle: "Per-sample gating and donor-level statistics for flow, spectral and mass cytometry"',
   sprintf('author: "Version %s"', version),
   sprintf('date: "%s"', format(Sys.Date(), "%d %B %Y")),
   "output:",
@@ -269,7 +272,7 @@ header <- c(
   "")
 
 # The title page follows the website's home page: the logo, the name in the
-# display cut, one line in charcoal saying what it is, one muted sentence, and the
+# display cut, one line in charcoal saying what it is, "User manual", and the
 # version. Written per build because the version and date change.
 writeLines(c(
   "\\makeatletter",
@@ -278,11 +281,10 @@ writeLines(c(
   "  \\IfFileExists{logo.png}{\\includegraphics[width=32mm]{logo.png}\\par\\vspace{10mm}}{}",
   "  {\\cydisplay\\fontsize{46}{46}\\selectfont cyRAVEN\\par}",
   "  \\vspace{6mm}",
-  "  {\\fontsize{15}{19}\\selectfont\\color{RavenCharcoal} Flow cytometry files in, population",
-  "   frequencies, a UMAP and statistics out.\\par}",
+  "  {\\fontsize{15}{19}\\selectfont\\color{RavenCharcoal} Per-sample gating and donor-level statistics",
+  "   for flow, spectral and mass cytometry\\par}",
   "  \\vspace{3mm}",
-  "  {\\fontsize{10.5}{14}\\selectfont\\color{RavenMuted} Every sample is gated separately,",
-  "   and the report is one file.\\par}",
+  "  {\\fontsize{10.5}{14}\\selectfont\\color{RavenMuted} User manual\\par}",
   "  \\vfill",
   sprintf("  {\\fontsize{9}{12}\\selectfont\\color{RavenMuted} Version %s \\textperiodcentered\\ %s\\par", version,
           format(Sys.Date(), "%d %B %Y")),

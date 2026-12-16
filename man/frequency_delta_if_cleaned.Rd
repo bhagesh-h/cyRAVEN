@@ -2,7 +2,7 @@
 % Please edit documentation in R/acquisition-qc.R
 \name{frequency_delta_if_cleaned}
 \alias{frequency_delta_if_cleaned}
-\title{How far each population moves if the flagged windows are excluded}
+\title{Change of each frequency when flagged intervals are excluded}
 \usage{
 frequency_delta_if_cleaned(tmat, thr, parent, spec, keep, scoped = NULL)
 }

@@ -12,9 +12,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", echo = FALSE,
                       out.width = "100%")
 ```
 
-The figures a run writes, with what to check in each and what it shows on public
-patient data. Figures are reduced in size; the two very large ones are cropped,
-and the text says so.
+This page shows the main figures of a cyRAVEN analysis, made from public data.
+For each figure it explains what to check and what the example shows. Figures are
+reduced in size. Two very large ones are cropped, which is noted in the text.
 
 ## The data and the command
 

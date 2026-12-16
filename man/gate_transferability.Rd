@@ -2,7 +2,7 @@
 % Please edit documentation in R/external-labels.R
 \name{gate_transferability}
 \alias{gate_transferability}
-\title{Does the gate work on a donor it was not fitted to}
+\title{Test a learned gate on donors it was not fitted to}
 \usage{
 gate_transferability(
   X,

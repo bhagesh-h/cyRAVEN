@@ -3,7 +3,7 @@
 \name{reference_group}
 \alias{reference_group}
 \alias{set_reference_group}
-\title{The cohort every comparison is drawn against}
+\title{Reference group of all comparisons}
 \usage{
 reference_group()
 

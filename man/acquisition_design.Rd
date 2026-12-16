@@ -2,7 +2,7 @@
 % Please edit documentation in R/acquisition-design.R
 \name{acquisition_design}
 \alias{acquisition_design}
-\title{Which samples were acquired on which day, and what that does to the design}
+\title{Samples per acquisition day, and the overlap of days and groups}
 \usage{
 acquisition_design(
   date_raw,

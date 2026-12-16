@@ -36,16 +36,16 @@ home:
 reference:
 - title: Run the pipeline
   desc: >
-    One call does everything. The stage functions below are the same code, split
-    so a step can be run, inspected or replaced on its own.
+    Runs the complete analysis. The functions in the sections below are its
+    single steps and can also be called separately.
   contents:
   - run_cyraven
 
 - title: Reading and transformation
   desc: >
-    Getting FCS files into a matrix on a sensible scale. The transform is
-    selectable, and its parameters are derived once per panel so every sample
-    stays on one ruler.
+    Read FCS files, apply the compensation and transform the values. The
+    parameters of the transformation are estimated once per panel, so that all
+    samples of a panel are on the same scale.
   contents:
   - read_fcs_resolved
   - fingerprint_panels
@@ -59,10 +59,10 @@ reference:
 
 - title: Gating
   desc: >
-    Thresholds derived from each sample's own density rather than transferred
-    from fixed coordinates. The reference for a marker that resolves no minimum
-    can be an unstained tube or a fluorescence-minus-one control, and a single
-    sample's cut can be corrected by hand with the correction recorded.
+    Derive the thresholds of each sample from its marker densities. Where a
+    density has no minimum, an unstained or fluorescence-minus-one control can be
+    the reference. The cut of a single sample can be corrected by hand, and the
+    correction is recorded.
   contents:
   - density_valley
   - resolve_threshold
@@ -76,9 +76,9 @@ reference:
 
 - title: Acquisition and panel quality
   desc: >
-    Two questions the gating stage cannot answer on its own: whether the
-    instrument was doing the same thing throughout the acquisition, and whether a
-    marker that resolves no density minimum is failing because of the panel.
+    Check whether the measurement was stable over time, whether the compensation
+    or unmixing is correct, and how much spillover spreading each channel
+    receives.
   contents:
   - find_time_column
   - detect_time_anomalies
@@ -104,8 +104,8 @@ reference:
 
 - title: Calibration
   desc: >
-    Channel units are comparable within an instrument and never between two.
-    Beads of assigned fluorophore equivalence convert them to units that are.
+    Convert intensities to standard units with calibration beads, so that values
+    from different instruments can be compared.
   contents:
   - bead_peaks
   - fit_bead_calibration
@@ -113,13 +113,10 @@ reference:
 
 - title: Uncertainty
   desc: >
-    How far a threshold can move, how many cells were behind the frequency it
-    produced, and what each of those costs. Every cut is resampled and re-derived
-    over the settings that placed it, and the resulting spread is propagated to
-    the populations that read it; the counting term is reported beside it,
-    because a well-placed cut and a sufficient number of events are different
-    guarantees. None of this changes a reported number; it puts a second number
-    next to it.
+    Estimate the uncertainty of each threshold by repeating the gating on
+    resampled cells and with different settings, and carry it over to the
+    population frequencies. The uncertainty from the number of counted cells is
+    reported separately. The frequencies themselves do not change.
   contents:
   - threshold_uncertainty
   - counting_uncertainty
@@ -129,7 +126,7 @@ reference:
   - valley_setting_grid
 
 - title: Populations
-  desc: Scoring a declarative population specification.
+  desc: Define populations and count their cells.
   contents:
   - score_populations
   - resolve_population_parents
@@ -142,17 +139,15 @@ reference:
 
 - title: Absolute cell counts
   desc: >
-    An externally measured cell yield per acquisition, joined on patient and
-    timepoint, turns a share into a number of cells. That is the one thing a
-    frequency table cannot express, because shares are constrained to sum to
-    100 and so cannot separate one population expanding from every other
-    contracting.
+    Calculate cell numbers from the frequencies and a total cell count measured
+    separately. Frequencies add up to 100%, so a frequency can also rise because
+    other populations have become smaller. Cell numbers show which is the case.
   contents:
   - load_total_counts
   - attach_absolute_cells
 
 - title: Embedding
-  desc: One shared UMAP per marker panel, plus model persistence for later batches.
+  desc: Calculate one UMAP per marker panel, save it, and place later samples on it.
   contents:
   - select_umap_features
   - plan_subsample
@@ -165,8 +160,8 @@ reference:
 
 - title: Clustering
   desc: >
-    Unsupervised clustering as a cross-check on the gate specification, and
-    reference-defined subclustering.
+    Cluster cells without the population definitions, compare the clusters with
+    the gated populations, and find subclusters within a population.
   contents:
   - run_unsupervised_clusters
   - cluster_gate_agreement
@@ -176,10 +171,9 @@ reference:
 
 - title: Learned gates
   desc: >
-    The inverse of the gating stage: given a set of labelled cells, learn a
-    two-marker gating strategy that selects them. This is what turns "this
-    cluster matches no described population" into a gate someone can draw.
-    Descriptive throughout -- it proposes gates and never changes a scored one.
+    Find gates on pairs of markers that select a given set of cells, for example
+    a cluster that matches no defined population. The gates are suggestions and
+    do not change the scored populations.
   contents:
   - learn_convex_gate
   - explain_cluster
@@ -189,11 +183,9 @@ reference:
 
 - title: Labels from another tool
   desc: >
-    Take a cell labelling this package did not produce, a cyCONDOR clustering for
-    instance, learn a gate that selects it, and find out whether that gate holds
-    on a donor it was not fitted to. Held-out cells come from the same donors as
-    the training cells and overstate transferability; refitting with one donor
-    withheld does not.
+    Read cell labels from another tool, for example cyCONDOR clusters, find gates
+    that select them, and test these gates on donors that were not used to fit
+    them.
   contents:
   - read_external_labels
   - join_external_labels
@@ -204,9 +196,8 @@ reference:
 
 - title: Gate export
   desc: >
-    A gate that stays in R cannot be sorted on. These write learned gates, and
-    each sample's declared-population gates, in the units the FCS file stores,
-    as ISAC Gating-ML 2.0 and as a plain table of vertices.
+    Write the gates as ISAC Gating-ML 2.0 and as a table of vertices, for use in
+    other software or on a cell sorter.
   contents:
   - write_gating_ml
   - write_declared_gating_ml
@@ -215,8 +206,8 @@ reference:
 
 - title: Statistics
   desc: >
-    Every test below uses per-sample values, so the replicates are donors rather
-    than cells.
+    Compare groups, paired samples and repeated visits. All tests use one value
+    per sample.
   contents:
   - abundance_measure
   - stats_group_comparison
@@ -233,19 +224,11 @@ reference:
 
 - title: Clinical variables
   desc: >
-    A severity score, a laboratory value or an outcome flag is neither the study
-    group nor a confounder: a confounder is screened to decide whether a group
-    difference can be believed, a clinical variable is the question. The test
-    follows the variable's type -- Spearman for numeric, Wilcoxon with Cliff's
-    delta for two levels, Kruskal-Wallis for more -- and multiplicity is
-    corrected within each variable rather than across all of them. Association
-    only: a 28-day flag is a two-group comparison, and no time-to-event model is
-    fitted because the sheet carries no follow-up time.
-    The figures are in reading order: the variables against each other, then the
-    association across all of them, then the cohort as one annotated matrix, then
-    per variable the effects with their bootstrap intervals. Every signed effect
-    carries a percentile bootstrap interval, because on ten patients the interval
-    usually spans zero and that is the finding.
+    Test the association of populations and markers with clinical variables, such
+    as severity scores, laboratory values or outcomes. Numeric variables are
+    tested with Spearman's correlation, variables with two levels with the
+    Wilcoxon test, and variables with more levels with the Kruskal-Wallis test.
+    p values are adjusted within each variable. Survival times are not modelled.
   contents:
   - stats_clinical_association
   - fig_clinical_correlogram
@@ -255,9 +238,9 @@ reference:
 
 - title: Batch structure
   desc: >
-    Measure the batch effect first, then decide. Correction is opt-in and is
-    refused when batch and study group overlap far enough that removing one
-    removes the other.
+    Measure differences between batches and correct them on request. The
+    correction is refused when batch and study group overlap so much that it
+    would also remove differences between the groups.
   contents:
   - acquisition_design
   - drift_over_time
@@ -270,8 +253,8 @@ reference:
 
 - title: Diagnostics
   desc: >
-    Questions about the data and the gating that the analysis itself cannot
-    answer.
+    Test whether thresholds differ between groups, and write the run record and
+    the report.
   contents:
   - stats_threshold_drift
   - write_run_manifest
@@ -280,10 +263,8 @@ reference:
 
 - title: Conformance across runs
   desc: >
-    The within-run check in thresholds_used.csv compares each sample against its
-    peers and catches one bad tube. It cannot catch a cohort that moved as a
-    whole, because the peer median moves with it. A baseline written from an
-    accepted run is the fixed reference that can.
+    Compare a run with an earlier, accepted run. This shows shifts that affect
+    all samples of a run, which a comparison within the run cannot show.
   contents:
   - write_spec_baseline
   - read_spec_baseline
@@ -299,10 +280,10 @@ reference:
 
 - title: Inputs
   desc: >
-    The sample sheet is one row per FCS file, carrying its identity, its
-    subject's attributes, its study variables and any externally measured
-    counts. It is read into the same structures the three separate loaders
-    below produce, by calling the same code, so the two routes cannot diverge.
+    Write the demo data and the config template, and read the sample sheet. The
+    sheet has one row per FCS file with its sample name, donor, study variables
+    and measured cell counts. The same information can also be given in three
+    separate files.
   contents:
   - write_demo_cohort
   - write_config_template
@@ -334,8 +315,8 @@ articles:
 - title: The manual
   navbar: ~
   desc: >
-    Inputs and options, how each step works, explore mode and every output, the
-    figures, the limitations, and the terms used.
+    Input files and options, the methods, the output files, example figures,
+    known limitations and an explanation of the terms.
   contents:
   - cyRAVEN
   - about

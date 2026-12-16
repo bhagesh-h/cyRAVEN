@@ -2,7 +2,7 @@
 % Please edit documentation in R/populations.R
 \name{score_populations}
 \alias{score_populations}
-\title{Evaluate the population spec against one file's thresholded markers}
+\title{Find the cells of each defined population in one file}
 \usage{
 score_populations(
   tmat,
@@ -62,5 +62,5 @@ masks (the uncertainty bootstrap, scoped cuts) pass \code{FALSE}.}
 list(masks, labels, unavailable, overlaps, overlap_resolution).
 }
 \description{
-Evaluate the population spec against one file's thresholded markers
+Find the cells of each defined population in one file
 }

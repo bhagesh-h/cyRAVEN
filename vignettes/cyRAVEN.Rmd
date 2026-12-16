@@ -11,9 +11,10 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-Every input file, config section and option. The commands for the demo and a
-first cohort are in the Quick start on the home page. Why each step works the
-way it does is in [About](about.html).
+This page describes the input files, the sections of the config file and all
+command-line options. For a first analysis, follow the
+[Quick start](../index.html#quick-start). How each step works is explained in
+[About](about.html).
 
 Every command below assumes this layout and these two mounts:
 

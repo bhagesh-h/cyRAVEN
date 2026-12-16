@@ -12,8 +12,46 @@
 
 </div>
 
-cyRAVEN gates every FCS file separately and writes population frequencies,
-marker expression, a UMAP and group statistics into one `report.html`.
+cyRAVEN is an R package for immunophenotyping with flow, spectral and mass
+cytometry. It is made for studies with many samples, for example blood from
+patients and healthy controls stained with the same antibody panel. It finds the
+cell populations you define, such as CD4 T cells or classical monocytes, measures
+their frequency and marker expression in every sample, and tests whether they
+differ between groups.
+
+Staining intensity varies between samples, for example with the antibody lot or
+the day of measurement. A gate drawn on one sample can therefore be in the wrong
+place in another. Adjusting gates by hand takes time, and the result depends on
+the person who does it. cyRAVEN uses the same gating rules for all samples and
+places each gate according to the marker distribution of the sample itself. It
+also estimates how much each frequency depends on the exact position of the
+gates, and marks the gates that you should check by eye.
+
+An analysis has five steps:
+
+1. **Preparation.** The spillover matrix stored in each file is applied, and the
+   values are transformed for gating. Unmixed spectral files need no matrix.
+2. **Cell selection.** Debris, doublets and dead cells are removed. If the panel
+   contains CD45, only CD45+ cells are kept.
+3. **Gating.** Every marker gets a threshold in every sample. Cells are then
+   assigned to populations by your definitions, for example CD3+ CD4+ CD8- for
+   CD4 T cells.
+4. **UMAP and clustering.** A UMAP shows cells of all samples together. Optional
+   clustering can find populations that your definitions do not cover.
+5. **Group comparison.** Frequencies and marker expression are compared between
+   groups with one value per sample, because cells from the same sample are not
+   independent observations.
+
+cyRAVEN also checks the staining, the stability of the measurement, the
+compensation or unmixing, and differences between batches.
+
+You provide the FCS files, a table that describes the samples and a text file
+with the population definitions. Spectral files must be unmixed, and mass
+cytometry files normalised, before the analysis. cyRAVEN runs on the command line
+in a Docker or Singularity container, or from R. The results are tables, figures,
+the selected cells of each sample as FCS files, and an HTML report. The
+[Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.html) shows example results from public
+data.
 
 ## Quick start
 
@@ -103,7 +141,7 @@ data/
   fcs/            FCS files, subfolders allowed
   samples.csv     one row per FCS file
   analysis.yaml   the populations to score
-  spillover.csv   only if the files carry no usable spillover matrix
+  spillover.csv   only if the files have no matrix
 ```
 
 | File | Needed | Made by |
@@ -267,9 +305,9 @@ Add these to the command above.
 | Mass cytometry, bead-normalised | `--platform mass` | `mass_events.csv`, `mass_spillover_positive.csv` |
 | Mass cytometry, spillover measured on beads | `--platform mass --spillover /data/spill.csv` | `mass_spillover_positive.csv` |
 
-## More than one run needs
+## Options for common tasks
 
-| To | Add |
+| Task | Add |
 |---|---|
 | Correct batches with one donor measured in each | `anchor` column in `samples.csv`, then `--batch-column batch --correct-batch --batch-method anchor` |
 | Compare with your FlowJo gates, cell by cell | `--manual-membership /data/manual --manual-map /data/map.csv` ([how](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html#comparing-with-a-flowjo-workspace-cell-by-cell)) |
@@ -331,8 +369,8 @@ where these cuts are marked `manual` and `config`. Overrides are also listed in
 
 | Open | For |
 |---|---|
-| `report.html` | everything, numbered and searchable |
-| `gating_qc.png` | every cut, per sample; read it first |
+| `report.html` | all figures and tables |
+| `gating_qc.png` | every cut in every sample; check this first |
 | `thresholds_used.csv` | each cut and how it was placed (`source`) |
 | `staining_qc.csv` | samples that failed QC, and why |
 | `population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
@@ -347,11 +385,11 @@ positive cells. Check that population before you report it.
 | Page | Contents |
 |---|---|
 | [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html) | every input column, config section and option |
-| [About](https://bhagesh-h.github.io/cyRAVEN/articles/about.html) | how each step works, and why |
+| [About](https://bhagesh-h.github.io/cyRAVEN/articles/about.html) | how each step works and the reasons for the methods |
 | [Terms](https://bhagesh-h.github.io/cyRAVEN/articles/flow-cytometry.html) | flow cytometry terms used here |
 | [Advanced](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html) | explore mode, diagnostics, every output file, statistics |
 | [Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.html) | every figure, and what to check in it |
-| [Limitations](https://bhagesh-h.github.io/cyRAVEN/articles/limitations.html) | what a result can and cannot support |
+| [Limitations](https://bhagesh-h.github.io/cyRAVEN/articles/limitations.html) | known limitations and how to handle them |
 | [Reference](https://bhagesh-h.github.io/cyRAVEN/reference/index.html) | every exported R function |
 
 All of it as one PDF:

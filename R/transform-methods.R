@@ -162,7 +162,7 @@ derive_logicle_pooled <- function(reads, sids, markers = NULL, m = 4.5, a = 0,
 }
 
 
-#' Build the intensity transform the whole run uses
+#' Build the intensity transform of a run
 #'
 #' WHAT IT RETURNS: an object with `fn(x, marker)`, so every call site applies
 #' the transform the same way and none of them needs to know which method is in

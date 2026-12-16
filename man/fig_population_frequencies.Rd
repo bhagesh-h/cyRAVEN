@@ -2,7 +2,7 @@
 % Please edit documentation in R/stats-abundance.R
 \name{fig_population_frequencies}
 \alias{fig_population_frequencies}
-\title{Population frequency figure -- one lettered panel per population}
+\title{Population frequencies, one panel per population}
 \usage{
 fig_population_frequencies(
   freq,

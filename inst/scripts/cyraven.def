@@ -148,13 +148,13 @@ Stage: final
 
 %labels
     org.opencontainers.image.title cyRAVEN
-    org.opencontainers.image.description Gated flow-cytometry UMAP pipeline (FCS to gates, shared UMAP, figures and tables)
+    org.opencontainers.image.description Per-sample gating and donor-level statistics for flow, spectral and mass cytometry
     org.opencontainers.image.source https://github.com/bhagesh-h/cyRAVEN
     org.opencontainers.image.licenses GPL-3.0-or-later
 
 %help
-    cyRAVEN: from FCS files to gates, population frequencies, a shared UMAP and
-    statistics.
+    cyRAVEN finds the cell populations you define in flow, spectral and mass
+    cytometry files, and compares them between groups of samples.
 
       apptainer run cyraven.sif --help                 every option
       apptainer run cyraven.sif --demo "$PWD/demo"     write the demo data

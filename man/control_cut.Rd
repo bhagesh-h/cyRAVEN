@@ -2,7 +2,7 @@
 % Please edit documentation in R/fmo.R
 \name{control_cut}
 \alias{control_cut}
-\title{Place a cut on a control channel, and refuse a control that cannot be one}
+\title{Check a control and derive a cut from it}
 \usage{
 control_cut(control_x, sample_x = NULL, q = 0.995, k = 3.5, max_mode_shift = 1)
 }

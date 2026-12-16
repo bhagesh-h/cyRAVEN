@@ -2,7 +2,7 @@
 % Please edit documentation in R/figures.R
 \name{stats_subcluster_shifts}
 \alias{stats_subcluster_shifts}
-\title{Per (cluster, subcluster, marker, study): how far is this study from reference}
+\title{Marker shifts of each group against the reference, per subcluster}
 \usage{
 stats_subcluster_shifts(
   cells,
