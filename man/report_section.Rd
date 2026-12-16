@@ -22,7 +22,8 @@ report_section(
 
 \item{title}{section heading, stated as what the section reports.}
 
-\item{description}{what the figures and tables below show and how to read them.}
+\item{description}{what the figures and tables below show and how to read
+them; each element becomes one paragraph.}
 
 \item{figures}{figure filenames, embedded when present.}
 

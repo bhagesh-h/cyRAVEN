@@ -1,5 +1,45 @@
 # cyRAVEN (development)
 
+## Plainer text in the reports and figures
+
+- The section texts and file notes of `report.html` and `explore_report.html`,
+  and the titles, subtitles and captions of the figures, are rewritten in short
+  sentences. Calculations, tables and file names are unchanged.
+- The section "Threshold provenance and spillover spreading" is now "Cut
+  sources, spillover spreading and compensation" (or "and unmixing" for spectral
+  data). It explains each of the three in its own paragraph.
+- Three statements were wrong and are corrected:
+  - MFI dot plot: the colour is the median of all cells of a population, from
+    dark (low) to yellow (high). A small dark dot was described as a few bright
+    cells.
+  - MFI heatmap by group: darker tiles are dimmer, not brighter.
+  - Marker intensity by timepoint: the tiles are the median of the samples, not
+    one value per patient.
+- `timepoint_marker_intensity.png` no longer cuts off long population names.
+
+## Compensation or unmixing, and what every column means
+
+- The report and the figures now say "unmixing" for spectral data and
+  "compensation" for data corrected with a spillover matrix. Runs with both, or
+  without this information, say "compensation or unmixing". Before, spectral data
+  were described with the words for conventional data.
+- `compensation_status.csv` has a new column `method`, taken from the instrument
+  name and the file's matrix.
+- Results that apply to both use neutral words:
+
+  | Before | Now |
+  |---|---|
+  | `over-compensated` | `too much subtracted` |
+  | `possible under-compensation or co-expression` | `too little subtracted, or co-expression` |
+  | `cell type, not compensation` | `cell type, not an error` |
+  | `check unmixing: ...` | `check: too much subtracted in several pairs`, and so on |
+  | column `n_over_compensated` | `n_over_subtracted` |
+  | column `possible_compensation_error` | `possible_subtraction_error` |
+
+  The numbers behind them are unchanged.
+- Each table in the reports has a list "What the columns mean". The same text
+  appears when the mouse is over a column heading, and the search finds it.
+
 ## Fixed: markers that most of a population carries
 
 - A marker read inside a population is cut on that population's own cells. Where

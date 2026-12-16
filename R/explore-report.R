@@ -21,7 +21,8 @@ write_explore_report <- function(ex_dir, opt = NULL) {
   path <- file.path(ex_dir, "explore_report.html")
   # --report-images reaches this report too, so the two files a run writes
   # are either both self-contained or both light.
-  .op <- options(cyRAVEN.report_images = opt$report_images %||% report_image_mode())
+  .op <- options(cyRAVEN.report_images = opt$report_images %||% report_image_mode(),
+                 cyRAVEN.separation = separation_word_of(ex_dir))
   on.exit(options(.op), add = TRUE)
 
   has <- function(...) {
@@ -68,83 +69,73 @@ write_explore_report <- function(ex_dir, opt = NULL) {
 
   secs <- c(secs, list(report_section(ex_dir, "e1",
     "What this run found",
-    paste("Unsupervised clusters over every eligible channel. No population",
-          "specification was used to produce them and the parent gate was not",
-          "applied, so anything here that the declared analysis missed is",
-          "genuinely a finding rather than a restatement.",
-          if (thr_based)
-            paste("Each cluster is named from the fraction of its cells above",
-                  "THAT SAMPLE'S OWN threshold for each marker, so the",
-                  "phenotype is a measurement rather than a reading off a",
-                  "colour scale.")
-          else if (dens_based)
-            paste("No declared pipeline was read, so each sample's cut for each",
-                  "marker was placed on its own cells by the declared run's",
-                  "rule (a valley, else a tail gate above the dominant mode),",
-                  "and each cluster is named from the fraction of its cells",
-                  "above its sample's cut. A cluster is debris when most of its",
-                  "cells sit below its file's CD45 debris reference, as the",
-                  "declared gate defines CD45-negative. Run with --maybe-learn",
-                  "to use the declared run's cuts, controls and overrides.")
-          else
-            paste("No declared pipeline ran, so cluster naming falls back to",
-                  "pooled medians -- what a standalone clusterer has. Run with",
-                  "a --config to name them against per-sample thresholds.")),
+    c(paste("Cells were clustered on all suitable channels, without the",
+            "population definitions and without the parent gate. Clusters",
+            "that match no declared population can therefore point to cell",
+            "types that the definitions miss."),
+      if (thr_based)
+        paste("Clusters are named by their positive and negative markers. A",
+            "marker is positive if the cells are above the cut of their own",
+            "sample.")
+    else if (dens_based)
+      paste("No results of a declared run were used. Each sample's cuts were",
+            "placed on its own cells, in the valley or, without a valley, at",
+            "the upper edge of the main peak. Clusters are named by their",
+            "positive and negative markers. A cluster is called debris if",
+            "most of its cells are CD45-negative. Use --maybe-learn to take",
+            "the cuts, controls and overrides of the declared run.")
+    else
+      paste("No declared run was available, so clusters are named from median",
+            "intensities of all samples together. With a --config they are",
+            "named from the cuts of each sample.")),
     figures = has("explore_umap_clusters.png", "explore_cluster_heatmap.png"),
     tables = has("explore_cluster_profile.csv", "explore_findings.csv"),
     open = TRUE)))
 
   secs <- c(secs, list(report_section(ex_dir, "e1b",
     "Composition of the embedding",
-    paste("Every cluster in its own colour on the shared embedding, with a",
-          "legend that says what each colour is: the cluster, the immune subset",
-          "its marker profile matches where one does, its measured phenotype,",
-          "and its share of the cells kept by the QC gate -- overall and within",
-          "each study group. The phenotype is a MEASUREMENT, the markers this",
-          "cluster's cells sit above or below their thresholds on, not a",
-          "definition anyone wrote. The table adds each cluster's spread of",
-          "shares across donors."),
+    c(paste("The UMAP with one colour per cluster. The table beside it",
+            "gives the matching immune subset (if there is one), the",
+            "phenotype, and the share of the cells, for all samples and per",
+            "study group."),
+      paste("The phenotype is measured: it lists the markers for which the",
+            "cells of the cluster are above or below the cut. The table",
+            "file also gives the range of the shares over the donors.")),
     figures = has_panels("explore_umap_composition"),
     tables = has_panels("explore_cluster_composition", "csv"))))
 
   secs <- c(secs, list(report_section(ex_dir, "e2",
-    "Quality control, decided from the data",
-    paste("Explore mode draws single cells from inside the scatter and",
-          "singlet gates and applies no CD45 or viability gate of its own, so",
-          "dead cells and non-leukocytes are still among them. The gate works",
-          "on whole clusters rather than events: cluster coarsely, then judge",
-          "each cluster by its marker profile. Read the `call` and `basis`",
-          "columns before anything else -- a run whose gate went wrong produces",
-          "internally consistent numbers that are unusable."),
+    "Quality control by clustering",
+    c(paste("Explore mode uses single cells from the scatter gate. It has",
+            "no CD45 or viability gate, so dead cells and other",
+            "non-leukocytes are still present at this point. They are",
+            "removed as whole clusters: the cells are clustered, and each",
+            "cluster is kept or removed according to its markers."),
+      paste("Check the columns call and basis first. If cells were wrongly",
+            "kept or removed here, all later results are affected.")),
     tables = has("explore_qc_clusters.csv"))))
 
   if (length(has_stem("explore_cluster_median_heatmap.png")))
     secs <- c(secs, list(report_section(ex_dir, "e2b",
-      "The same clusters as scaled median expression",
-      paste("The heatmap above asks what share of each cluster is above its",
-            "own sample's threshold. This one asks how bright each cluster is",
-            "for each marker relative to the other clusters, which needs no",
-            "threshold at all. That matters when the thresholds are weak: a",
-            "cluster can read uniformly negative on the first figure and still",
-            "be clearly separated on this one, and the difference is a",
-            "statement about the gate rather than about the cells. It is also",
-            "the view an unsupervised tool with no gating step shows, so it is",
-            "the figure to compare against FlowSOM star plots or cyCONDOR's",
-            "cluster_marker_heatmap.png. Rows and columns are ordered by",
-            "hierarchical clustering, so adjacency means resemblance."),
+      "Scaled median intensity per cluster",
+      c(paste("The heatmap in the first section shows the percent of cells",
+              "above the cut. This one shows how bright each cluster is",
+              "compared with the other clusters, and does not use cuts. If",
+              "a cut is unreliable, clusters can look alike in the first",
+              "heatmap and still differ here."),
+        "Similar clusters and markers are placed next to each other."),
       figures = has_stem("explore_cluster_median_heatmap.png"))))
 
   secs <- c(secs, list(report_section(ex_dir, "e2c",
     "Marker intensity per cluster (MFI)",
-    paste("Median fluorescence intensity per cluster and marker in instrument",
-          "units: each sample's median within the cluster first, then the median",
-          "over samples, so the donor with the most events does not set it. The",
-          "heatmap prints the value in every tile and colours it on the analysis",
-          "scale rescaled per marker, rows ordered by similarity, with each",
-          "cluster's share of the cells beside it. In the dot plot, size is the",
-          "percent positive and colour the scaled intensity. Percent positive is",
-          "against each sample's own threshold where the declared run supplied",
-          "one, and otherwise the cluster's pooled call."),
+    c(paste("Median fluorescence intensity (MFI) per cluster and marker, in",
+            "instrument units. The median is calculated per sample first,",
+            "and then over the samples, so every sample has the same",
+            "weight."),
+      paste("<b>Heatmap:</b> the number is the MFI, the colour is scaled per",
+            "marker, and the bar shows the share of the cells. Dot plot:",
+            "the size is the percent of positive cells and the colour is",
+            "the scaled intensity.")),
     figures = c(has_panels("explore_cluster_mfi_heatmap"),
                 has_panels("explore_cluster_mfi_dotplot"),
                 has_panels("explore_cluster_mfi_heatmap_by_group")),
@@ -152,20 +143,21 @@ write_explore_report <- function(ex_dir, opt = NULL) {
 
   secs <- c(secs, list(report_section(ex_dir, "e3",
     "Abundance per donor",
-    paste("One value per sample, never one per cell. Cluster frequencies carry",
-          "the counting uncertainty of the events behind them and are",
-          "classified against the limits of detection and quantification, on",
-          "the same basis as the declared populations."),
+    paste("Each sample gives one value per cluster. The table includes the",
+          "counting uncertainty and shows whether there are enough cells to",
+          "detect (LOD) and to quantify (LOQ) the cluster."),
     tables = has("explore_cluster_abundance.csv"))))
 
   secs <- c(secs, list(report_section(ex_dir, "e4",
     "Between-group differences",
-    paste("Kruskal-Wallis across groups and Wilcoxon rank-sum against the",
-          "reference, on per-donor frequencies, with Cliff's delta and",
-          "Benjamini-Hochberg across every cluster tested. Where the run",
-          "measured batch and group to be confounded, that verdict is carried",
-          "in this table as its own columns: a q-value here means nothing if",
-          "the groups were acquired on separate days."),
+    c(paste("The share of each cluster is compared between the groups, with",
+            "one value per donor: Kruskal-Wallis test over all groups and",
+            "Wilcoxon test against the reference group. The effect size is",
+            "Cliff's delta. p-values are adjusted over all clusters",
+            "(Benjamini-Hochberg)."),
+      paste("The table also shows whether batch and group are confounded.",
+            "If the groups were measured on different days, a difference",
+            "can come from the day, whatever the p-value.")),
     tables = has("explore_cluster_stats.csv"),
     figures = has("explore_umap_by_group.png"))))
 
@@ -176,25 +168,24 @@ write_explore_report <- function(ex_dir, opt = NULL) {
                       "explore_total_counts_qc.png")))
     secs <- c(secs, list(report_section(ex_dir, "e4b",
       "Absolute cell numbers",
-      paste("Everything above this section is compositional: a share of the",
-            "events acquired, and shares are constrained to sum to 100. That",
-            "constraint means no frequency table can separate one cluster",
-            "expanding from every other cluster contracting -- the composition",
-            "is identical either way, and the centred log-ratio does not fix",
-            "it either. Multiplying each share by that acquisition's own",
-            "externally measured total lifts the constraint, because cell",
-            "numbers are free to all move the same way.",
-            "READ THE QC FIGURE FIRST: everything here inherits the errors of",
-            "those external totals, and a yield entered in the wrong unit is",
-            "obvious there and invisible in the derived table.",
-            "The concordance table is the point of the pair -- a cluster",
-            "significant on cell number but not on share is a compartment that",
-            "changed size; the reverse is a redistribution at constant size.",
-            "These are DUAL-PLATFORM numbers, one measurement from this run",
-            "multiplied by one from an instrument it never saw, and the",
-            "published interlaboratory CVs for that route are roughly 20-33%",
-            "against 10-16% for single-platform bead counting. Treat a",
-            "difference smaller than that as unresolved."),
+      c(paste("Shares add up to 100 percent. If one cluster grows, the",
+              "shares of the others fall even if their cell numbers stay",
+              "the same. Cell numbers do not have this limit. Here, each",
+              "share is multiplied by the total cell count supplied for",
+              "that sample."),
+        paste("Check the figure of the supplied counts first. A wrong unit",
+              "is easy to see there, but not in the tables calculated from",
+              "it."),
+        paste("explore_cluster_count_concordance.csv compares both results.",
+              "A change in cell number without a change in share means that",
+              "the cells increased or decreased together with the others. A",
+              "change in share without a change in cell number means that",
+              "the balance between clusters changed."),
+        paste("The values combine two instruments, so their error is larger",
+              "than for counts from one instrument. Published variation",
+              "between laboratories is about 20 to 33 percent, compared",
+              "with 10 to 16 percent for bead counting on one instrument.",
+              "Do not interpret smaller differences.")),
       tables = c(has_stem("explore_cluster_stats_absolute.csv"),
                  has_stem("explore_cluster_count_concordance.csv")),
       figures = c(has_stem("explore_total_counts_qc.png"),
@@ -203,27 +194,23 @@ write_explore_report <- function(ex_dir, opt = NULL) {
   if (length(bg))
     secs <- c(secs, list(report_section(ex_dir, "e5",
       "Each marker, split by group",
-      paste("One panel per group per marker, on the shared embedding. This",
-            "answers whether a marker is expressed in a DIFFERENT PLACE",
-            "between groups, as opposed to more or less of it. Cells were",
-            "equalised per sample before embedding, so panel density is",
-            "comparable and not an artefact of group size."),
+      c(paste("The UMAP per marker and study group. The same number of",
+              "cells was taken from each sample, so cell density can be",
+              "compared between the panels."),
+        paste("Look at where on the map a marker is expressed in each",
+              "group, and how strongly.")),
       figures = bg)))
 
   secs <- c(secs, list(report_section(ex_dir, "e6",
-    "Against the declared specification",
-    paste("Where the two views agree and where they do not. The identity",
-          "figure is the one to read first: rows are clusters, grouped by the",
-          "declared population each best matches, so it answers 'this cluster",
-          "is what?' directly. The match is scored by F1 -- high only when the",
-          "cluster is mostly that population AND that population is mostly in",
-          "this cluster -- because the largest-overlap label alone names a",
-          "cluster after a population that barely overlaps it. A cluster",
-          "mostly made of the catch-all is what the specification MISSED, and",
-          "is shown as undescribed rather than being given a name. A declared",
-          "population spanning several clusters is what it lumped together --",
-          "the abundance of the whole may be flat while a subset inside it",
-          "moves."),
+    "Comparison with the declared populations",
+    c(paste("The identity figure shows which declared population each",
+            "cluster matches best. The match is scored by F1. F1 is high",
+            "only if most cells of the cluster belong to the population and",
+            "most cells of the population are in the cluster."),
+      paste("Undescribed clusters consist mostly of cells that match no",
+            "definition. A population that is spread over several clusters",
+            "probably contains several subsets. One subset can change while",
+            "the total stays the same.")),
     figures = has_stem("explore_cluster_identity.png"),
     # explore_findings.csv is NOT named here: section 2 already names it, and a
     # file named by two sections is embedded twice, at full size, in a report
@@ -234,29 +221,23 @@ write_explore_report <- function(ex_dir, opt = NULL) {
 
   secs <- c(secs, list(report_section(ex_dir, "e7",
     "Marker expression over the embedding",
-    paste("The sanity check that the map is organised by biology. Islands",
-          "should light up for the markers that define them; if no marker",
-          "structures the map, the clustering below it means little."),
+    paste("The UMAP coloured by each marker. Separate areas of the map",
+          "should differ in their markers. If no marker shows a pattern,",
+          "the clusters should not be trusted."),
     figures = has("explore_umap_markers.png"))))
 
   secs <- c(secs, list(report_section(ex_dir, "e8",
     "How this run was produced",
-    paste("Every choice explore mode made, and on what basis. Where the",
-          "declared pipeline supplied something -- the estimated transform,",
-          "per-sample thresholds, the confounding verdict -- this table says",
-          "so; where it fell back to what a standalone clusterer would do, it",
-          "says that instead."),
+    paste("The settings of explore mode and the reason for each. The table",
+          "also says which values came from the declared run, such as the",
+          "transformation and the cuts, and which were chosen without it."),
     tables = has("explore_provenance.csv"),
     body = paste0(
-      "<p>A draft population specification is written alongside this report as ",
-      "<span class='mono'>explore_suggested_spec.yaml</span>. It is a starting ",
-      "point, not a result: merge the clusters that are one population, drop ",
-      "the debris and the doublets, give them real names, then run the ",
-      "supervised path with <span class='mono'>--config</span>, which is where ",
-      "they acquire per-sample thresholds, propagated uncertainty and the six ",
-      "specification checks.</p>",
-      "<p>This report is self-contained. It references no other file and needs ",
-      "no network.</p>"))))
+      "<p><span class='mono'>explore_suggested_spec.yaml</span> is a draft of ",
+      "population definitions made from the clusters. Edit it before use: merge ",
+      "clusters that are the same population, remove debris and doublets, and ",
+      "give the populations names. Then run cyRAVEN with ",
+      "<span class='mono'>--config</span>.</p>"))))
 
   secs <- report_number(secs)
   if (!length(secs)) return(invisible(NULL))
@@ -277,20 +258,19 @@ write_explore_report <- function(ex_dir, opt = NULL) {
     sprintf("<div class='banner %s'>%s</div>",
             if (thr_based) "ok" else "warn",
             if (thr_based)
-              paste("Unsupervised discovery, with clusters named against each",
-                    "sample's own marker thresholds. Nothing here was used to",
-                    "produce the declared results in the parent directory.")
+              paste("Unsupervised clusters, named with the cuts of each sample.",
+                    "The declared results in the parent directory do not use",
+                    "them.")
             else if (dens_based)
-              paste("Blind unsupervised discovery. Nothing from the declared",
-                    "run was read; clusters are named against cuts placed on",
-                    "each sample's own cells.")
+              paste("Unsupervised clusters. No results of a declared run were",
+                    "used; the cuts were placed on each sample's own cells.")
             else
-              paste("Standalone unsupervised discovery. No declared pipeline",
-                    "ran, so clusters are named from pooled medians rather than",
-                    "per-sample thresholds.")),
-    "<div class='banner warn'>Explore mode is a HYPOTHESIS GENERATOR. A cluster",
-    " is not a population until it has been declared, thresholded per sample",
-    " and checked.</div>")
+              paste("Unsupervised clusters without a declared run. They are",
+                    "named from the median intensities of all samples",
+                    "together.")),
+    "<div class='banner warn'>Clusters are suggestions, not results. Declare a",
+    " cluster as a population in the config and check its cuts before you",
+    " report it.</div>")
   html <- report_page(secs, "cyRAVEN explore report", masthead, banner)
 
   writeLines(html, path, useBytes = TRUE)

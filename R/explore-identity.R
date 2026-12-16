@@ -206,21 +206,17 @@ fig_cluster_identity <- function(ct, ident, outfile, panel_label = "",
     ggplot2::scale_fill_gradient(low = "white", high = "#B2182B",
                                  limits = c(0, 100), name = "% of cluster") +
     ggplot2::labs(
-      title = paste0("What each unsupervised cluster corresponds to",
-                     if (nzchar(panel_label)) paste0(" - ", panel_label) else ""),
+      title = paste0("Best matching population per cluster",
+                    if (nzchar(panel_label)) paste0(" - ", panel_label) else ""),
       subtitle = cap_wrap(paste(
-        "rows are clusters, grouped by the declared population they best match;",
-        "fill is the share of the CLUSTER. The match is scored by F1 -- high",
-        "only when the cluster is mostly that population AND that population is",
-        "mostly in this cluster"), .w),
+        "One row per cluster. Colour: share of the cluster in each population.",
+        "The match is scored by F1, which is high only if most of the cluster",
+        "belongs to the population and most of the population is in the cluster"), .w),
       caption = cap_wrap(paste(
-        "Assignment is descriptive, not a gate: every cluster has a best match,",
-        "so read the call in explore_cluster_identity.csv (confident F1>=0.5,",
-        "partial, no clear match) before quoting a name. 'undescribed' means",
-        "at least 70% of the cluster is the catch-all -- cells inside the parent",
-        "gate that no declared population matched -- which is a gap in the",
-        "SPECIFICATION, not a property of the cluster. Method after Weber &",
-        "Robinson, Cytometry A 2016;89:1084-1096."), .w),
+        "Every cluster has a best match, even a poor one. Check the column call",
+        "in explore_cluster_identity.csv before using a name (confident: F1 of 0.5",
+        "or more). Undescribed: at least 70% of the cells match no declared",
+        "population. Method: Weber & Robinson, Cytometry A 2016;89:1084-1096."), .w),
       x = NULL, y = NULL) +
     theme_cyto(9, colors = colors) + theme_panel_borders() +
     ggplot2::theme(

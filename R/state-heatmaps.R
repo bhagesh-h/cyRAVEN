@@ -373,12 +373,9 @@ fig_marker_state <- function(mfi, outfile, group_of = NULL, stats = NULL,
     p_source = p_source, ncol = ncol, panel_label = panel_label, dpi = dpi,
     value_col = "pct_positive", value_label = "% positive",
     value_caveat = paste(
-      "Differential state: every marker in every population, tested on",
-      "PER-SAMPLE values (n = donors, not cells). Positivity is the fraction of",
-      "the population above that sample's own gating threshold;",
-      sprintf("populations with fewer than %d cells in a sample are omitted.", min_cells),
-      paste0("Intensity shifts (median ", scale_label, ") are tested in marker_state_stats.csv"),
-      "and drawn in population_marker_heatmap.png."),
+      "Percent of the population above the cut of the marker, one value per sample.",
+      sprintf("Samples with fewer than %d cells of a population are left out.", min_cells),
+      paste0("Tests of the median ", scale_label, " are in marker_state_stats.csv.")),
     # Panels grouped by cell type. This figure's panel name is
     # "<population>, <marker>", and ordering it by positivity alone put every
     # population's near-saturated markers in the first rows and scattered each
@@ -594,21 +591,18 @@ fig_population_marker_heatmap <- function(mfi, outfile, scale_by = c("marker", "
                          limits = if (scale_by == "marker") c(-lim, lim) else NULL,
                          name = legend_lab) +
     labs(x = NULL, y = NULL,
-         title = paste0("Population phenotype",
+         title = paste0("Marker intensity per population",
                         if (nzchar(panel_label)) paste0(", ", panel_label) else ""),
          subtitle = wrap_plot_text(paste0(
-           "Median of per-sample median ", scale_label,
-           if (scale_by == "marker")
-             ", z-scored within each marker row across populations" else "",
-           ".",
+           "Median of the sample medians (", scale_label, ")",
+           if (scale_by == "marker") ", as z-scores per marker" else "", ".",
            if (!is.null(annotate_expected) && length(annotate_expected))
-             " Outlined cells are markers the gate definition requires to be POSITIVE." else ""),
+             " Outlined tiles: markers that are positive by definition." else ""),
            w, pt = 9.5),
          caption = wrap_plot_text(paste0(
-           "Aggregated across QC-passing samples only; a population x marker cell needs ",
-           min_cells, "+ cells in a sample for that sample to contribute.\n",
-           "GATE AUDIT: a population whose defining markers are not bright here has a ",
-           "threshold problem, not a biological one, check thresholds_used.csv."),
+           "Samples that passed QC, with at least ", min_cells, " cells of the population.\n",
+           "If an outlined tile is not bright, check the cut of that marker in ",
+           "thresholds_used.csv."),
            w, pt = 7)) +
     theme_cyto(colors = colors) +
     theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
@@ -725,17 +719,15 @@ fig_cohort_confusion <- function(cells, outfile, group_col = "cohort",
     scale_fill_viridis_c(option = vopt, limits = c(0, 100),
                          name = "% of\npopulation") +
     labs(x = NULL, y = NULL,
-         title = paste0("Cohort composition of each population",
+         title = paste0("Share of each population per group",
                         if (nzchar(panel_label)) paste0(", ", panel_label) else ""),
          subtitle = wrap_plot_text(
-           paste0("Each cohort normalised to ", norm_to,
-                  " cells before the split is taken, so unequal sample ",
-                  "numbers and acquisition depth cannot drive the pattern. ",
-                  "An even split is ", sprintf("%.0f", even), "%."), w, pt = 9.5),
+           paste0("All groups scaled to ", norm_to, " cells, so group size has no ",
+                  "influence. Without a difference between the groups, each share is ",
+                  sprintf("%.0f", even), "%."), w, pt = 9.5),
          caption = wrap_plot_text(paste0(
-           "Descriptive: cells are pooled within a cohort, so this is a pattern, not a ",
-           "tested effect.\nConfirm anything that looks skewed against the sample-level ",
-           "test in group_comparison_stats.csv."), w, pt = 7)) +
+           "Descriptive, no test: the cells of all samples of a group are pooled.\n",
+           "The tests per sample are in group_comparison_stats.csv."), w, pt = 7)) +
     theme_cyto(colors = colors) +
     theme(panel.grid = element_blank(),
           axis.text.x = element_text(angle = 20, hjust = 1, size = 8),

@@ -4,7 +4,14 @@
 \alias{fig_unmixing_qc}
 \title{Heatmap of each sample's slopes against the panel's}
 \usage{
-fig_unmixing_qc(v, outfile, max_pairs = 45L, dpi = 200, colors = fcs_colors())
+fig_unmixing_qc(
+  v,
+  outfile,
+  max_pairs = 45L,
+  dpi = 200,
+  colors = fcs_colors(),
+  sep = separation_word(NULL)
+)
 }
 \arguments{
 \item{v}{result of \code{sample_unmixing_verdict()}}
@@ -16,6 +23,9 @@ fig_unmixing_qc(v, outfile, max_pairs = 45L, dpi = 200, colors = fcs_colors())
 \item{dpi}{resolution}
 
 \item{colors}{palette from \code{\link[=fcs_colors]{fcs_colors()}}}
+
+\item{sep}{the word for what was done to the data: "unmixing",
+"compensation" or "compensation or unmixing"}
 }
 \value{
 the plot, invisibly, or NULL when no pair is sample-specific

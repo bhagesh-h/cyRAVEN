@@ -45,8 +45,8 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
     ggplot2::guides(colour = ggplot2::guide_legend(
       override.aes = list(size = 2.5, alpha = 1), ncol = leg_ncol)) +
     ggplot2::labs(title = "Explore: unsupervised clusters",
-                  subtitle = paste("every eligible channel, no population",
-                                   "specification used"),
+                  subtitle = paste("All suitable channels; population definitions",
+                                   "not used"),
                   x = "UMAP1", y = "UMAP2", colour = NULL) +
     theme_cyto() + ggplot2::theme(aspect.ratio = 1)
   # Square panel plus room for the legend beside it, rather than a wide canvas
@@ -75,9 +75,9 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
       ggplot2::scale_fill_gradient2(low = "#2c7fb8", mid = "#f7f7f7",
                                     high = "#d7301f", midpoint = 0.5,
                                     limits = c(0, 1), labels = scales::percent) +
-      ggplot2::labs(title = "Explore: what each cluster is",
-                    subtitle = paste("share of the cluster above that sample's",
-                                     "own threshold for the marker"),
+      ggplot2::labs(title = "Explore: positive markers per cluster",
+                    subtitle = paste("Percent of cells above the cut of their own",
+                                     "sample"),
                     x = NULL, y = NULL, fill = "positive") +
       theme_cyto() +
       ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
@@ -141,10 +141,9 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
     p3 <- ggplot2::ggplot(cells, ggplot2::aes(umap_1, umap_2, colour = cluster)) +
       ggplot2::geom_point(size = 0.2, alpha = 0.5, show.legend = FALSE) +
       ggplot2::facet_wrap(stats::as.formula(paste("~", group_col))) +
-      ggplot2::labs(title = "Explore: clusters by group",
-                    subtitle = paste("one embedding, split by group -- equal",
-                                     "cells per sample, so panel density is",
-                                     "comparable"),
+      ggplot2::labs(title = "Explore: clusters per group",
+                    subtitle = paste("Same UMAP in every panel, with the same number",
+                                     "of cells from each sample"),
                     x = "UMAP1", y = "UMAP2") +
       theme_cyto() + theme_panel_borders() +
       ggplot2::theme(aspect.ratio = 1)
@@ -178,9 +177,9 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
         ggplot2::geom_point(size = 0.18, alpha = 0.5) +
         ggplot2::facet_wrap(~ grp, ncol = .nc) +
         ggplot2::scale_colour_viridis_c(option = "C") +
-        ggplot2::labs(title = paste(m, "by", group_col),
-                      subtitle = paste("one embedding for every group;",
-                                       "colour is expression, shared across panels"),
+        ggplot2::labs(title = paste(m, "per", group_col),
+                      subtitle = paste("Same UMAP and same colour scale",
+                                          "in every panel"),
                       x = "UMAP1", y = "UMAP2", colour = m) +
         theme_cyto() + theme_panel_borders() +
         ggplot2::theme(aspect.ratio = 1)
@@ -218,9 +217,9 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
       # why the grid looked squashed.
       ggplot2::facet_wrap(~ marker, ncol = ncol_grid) +
       ggplot2::scale_colour_viridis_c(option = "C") +
-      ggplot2::labs(title = "Explore: marker expression over the embedding",
-                    subtitle = paste("one shared embedding; every panel is the",
-                                     "same cells, coloured by a different marker"),
+      ggplot2::labs(title = "Explore: marker intensity on the UMAP",
+                    subtitle = paste("Same cells in every panel, coloured",
+                                     "by a different marker"),
                     x = "UMAP1", y = "UMAP2", colour = NULL) +
       theme_cyto() + theme_panel_borders() +
       # aspect.ratio = 1 pins each PANEL square regardless of how the canvas is
@@ -310,14 +309,12 @@ explore_mfi_composition <- function(cells, feats, prof, subs = NULL, tr = NULL,
     written <- c(written, f)
     fz <- file.path(ex_dir, sprintf("explore_umap_composition%s.png", tag))
     if (!is.null(fig_umap_composition(cells, comp, fz, label_col = "cluster",
-          title = paste0("Explore: composition of the embedding", plab),
+          title = paste0("Explore: composition of the UMAP", plab),
           subtitle = paste0(format(nrow(cells), big.mark = ","),
-                            " cells after the cluster-level QC gate; markers are ",
-                            "each cluster's measured phenotype, not a definition. ",
-                            "Every number is a percent of all embedded cells: the ",
-                            "group columns split each share by group, and on the ",
-                            "right each tile is the cells of that cluster positive ",
-                            "for the marker"),
+                            " cells after quality control. All numbers are percent ",
+                            "of these cells. Group columns: share of the cluster ",
+                            "from each group. Tiles on the right: cells of the ",
+                            "cluster positive for the marker"),
           header = "Cluster and measured phenotype")))
       written <- c(written, basename(fz))
   }
@@ -362,23 +359,23 @@ explore_mfi_composition <- function(cells, feats, prof, subs = NULL, tr = NULL,
         freq_label = "% of embedded cells", cluster_rows = TRUE,
         row_labels = row_labels,
         title = paste0("Explore: median fluorescence intensity per cluster", plab),
-        subtitle = paste0("Median over donors of each sample's cluster median, in ",
-                          "instrument units; colour scaled per marker; rows ",
-                          "ordered by similarity"))))
+        subtitle = paste0("Number: median of the sample medians, in instrument ",
+                          "units. Colour: scaled per marker. Similar clusters are ",
+                          "next to each other"))))
     written <- c(written, basename(fh))
   fd <- file.path(ex_dir, sprintf("explore_cluster_mfi_dotplot%s.png", tag))
   if (!is.null(fig_mfi_dotplot(ms, fd, label_col = "cluster", cluster_rows = TRUE,
         row_labels = row_labels,
-        title = paste0("Explore: marker positivity and intensity per cluster", plab),
-        subtitle = paste0("Dot size: median % positive; colour: median intensity ",
-                          "scaled per marker"))))
+        title = paste0("Explore: percent positive and intensity per cluster", plab),
+        subtitle = paste0("Dot size: median percent positive. Colour: median ",
+                            "intensity, scaled per marker"))))
     written <- c(written, basename(fd))
   if (!is.null(grp_of) && length(unique(grp_of)) > 1L) {
     fg <- file.path(ex_dir, sprintf("explore_cluster_mfi_heatmap_by_group%s.png", tag))
     if (!is.null(fig_mfi_heatmap(ms, fg, label_col = "cluster", by_group = TRUE,
           cluster_rows = TRUE, row_labels = row_labels,
-          title = paste0("Explore: median fluorescence intensity by group", plab),
-          subtitle = "One panel per group on one colour scale; values in instrument units")))
+          title = paste0("Explore: median fluorescence intensity per group", plab),
+          subtitle = "Same colour scale in every panel. Values in instrument units")))
       written <- c(written, basename(fg))
   }
   written

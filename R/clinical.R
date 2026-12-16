@@ -510,14 +510,12 @@ fig_clinical_heatmap <- function(assoc, key_col, outfile,
                          midpoint = 0, na.value = colors$na_fill,
                          name = "rho / delta", limits = c(-1, 1)) +
     labs(title = title,
-         subtitle = paste("signed effect per tile; * marks BH-adjusted p < 0.05",
-                          "within a variable. Grey = no signed effect",
-                          "(Kruskal-Wallis), labelled with its p-value"),
+         subtitle = paste("Colour: effect size. *: BH-adjusted p < 0.05 within the variable.",
+                          "Grey: variable with three or more levels,",
+                          "shown with its p-value"),
          x = NULL, y = NULL,
-         caption = paste("Rank tests on per-sample values, so the replicates are",
-                         "subjects and not cells. Read the effect before the",
-                         "asterisk: on a small cohort a large effect that misses",
-                         "correction is the more useful signal.")) +
+         caption = paste("Rank tests with one value per sample. With few samples, also",
+                         "look at large effects that are not significant.")) +
     theme_cyto(9, colors = colors) +
     theme(axis.text.x = element_text(angle = 30, hjust = 1),
           panel.grid = element_blank(),
@@ -575,9 +573,9 @@ fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
       geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.5,
                   colour = colors$threshold_review %||% "firebrick") +
       facet_wrap(~ population, scales = "free_y", ncol = ncol) +
-      labs(title = paste0("Population abundance against ", var_name),
-           subtitle = paste("one point per sample; line is a least-squares guide,",
-                            "the test was Spearman on ranks"),
+      labs(title = paste0("Population abundance and ", var_name),
+           subtitle = paste("One point per sample. The line is a linear fit; the test is",
+                            "Spearman's rank correlation"),
            x = var_name, y = value_col)
   } else {
     d$.x <- factor(trimws(as.character(d$cv)))
@@ -614,9 +612,8 @@ fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
                             drop = FALSE) +
         facet_wrap(~ population, scales = "free_y", ncol = ncol) +
         labs(title = paste0("Population abundance by ", var_name),
-             subtitle = paste("one point per sample; box is median and quartiles;",
-                              "colour identifies the", var_name,
-                              "category, named in the legend"),
+             subtitle = paste("One point per sample. Box: median and quartiles. Colour:",
+                              var_name),
              x = NULL, y = value_col)
     } else {
       fig <- ggplot(d, aes(.x, .y)) +
@@ -626,7 +623,7 @@ fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
                     colour = colors$accent %||% "#806600") +
         facet_wrap(~ population, scales = "free_y", ncol = ncol) +
         labs(title = paste0("Population abundance by ", var_name),
-             subtitle = "one point per sample; box is median and quartiles",
+             subtitle = "One point per sample. Box: median and quartiles",
              x = var_name, y = value_col)
     }
   }
@@ -764,29 +761,21 @@ fig_clinical_forest <- function(assoc, key_col, var_name, outfile, dpi = 200,
               colour = colors$label_text, show.legend = FALSE) +
     scale_x_continuous(expand = expansion(mult = c(0.06, 0.16))) +
     scale_colour_manual(values = key_cols, name = NULL, drop = TRUE) +
-    labs(title = paste0(tools::toTitleCase(key_col), " effects against ", var_name),
+    labs(title = paste0("Effect size per ", key_col, ": ", var_name),
          subtitle = if (sgn)
-           paste("point is the effect, bar is its 95% percentile bootstrap",
-                 "interval, dashed line is no effect")
+           "Point: effect size. Bar: 95% bootstrap interval. Dashed line: no effect"
          else
-           paste("unsigned effect: a variable with three or more levels has a",
-                 "magnitude but no direction, so no interval is drawn"),
+           paste("Size of the effect without a direction, because the variable has",
+                 "three or more levels"),
          x = eff_lab, y = NULL,
          caption = cap_wrap(if (sgn) c(
-           "Rank tests on per-sample values; the replicates are subjects.",
-           "The interval is a percentile bootstrap and is itself approximate",
-           "below about nine samples, where the effective resample is smaller",
-           "than the nominal one -- read a wide interval as 'this cohort does",
-           "not constrain the effect', which is the honest reading, rather than",
-           "as a precise range.")
+           "Rank tests with one value per sample. A wide interval means that",
+           "the size of the effect is uncertain. With fewer than about nine",
+           "samples the interval itself is only approximate.")
            else c(
-           "Rank tests on per-sample values; the replicates are subjects.",
-           "Epsilon-squared is the proportion of rank variance the grouping",
-           "accounts for: H / (n - 1), bounded 0 to 1. There is no interval",
-           "because there is no direction to put one around, and the ordering",
-           "here says which populations differ most between the levels, not",
-           "which level is higher. The box plot for this variable is where",
-           "that is visible."), 8.4)) +
+           "Rank tests with one value per sample. Epsilon-squared is the share",
+           "of the rank variance explained by the variable, from 0 to 1. It does",
+           "not show which level is higher; see the box plot of this variable."), 8.4)) +
     theme_cyto(9, colors = colors) +
     theme(legend.position = "right", legend.justification = "top",
           legend.direction = "vertical",
@@ -892,21 +881,17 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
     # 0.03 became an invisible dot, indistinguishable from a cell where the test
     # could not run. Every measured cell now shows something.
     scale_size(range = c(1.8, 11), limits = c(0, 1), guide = "none") +
-    labs(title = "The clinical variables against each other",
-         subtitle = paste("circle area is |rho|, fill is its sign; the number is",
-                          "printed where p < 0.05 unadjusted"),
+    labs(title = "Correlation between the clinical variables",
+         subtitle = paste("Circle size: strength of the correlation (|rho|). Colour: direction.",
+                          "Number: rho, shown if p < 0.05 (not adjusted)"),
          x = NULL, y = NULL,
          caption = cap_wrap(paste0(
-           "Read this BEFORE the association heatmap. p-values there are ",
-           "adjusted within each variable, which assumes the variables are ",
-           "separate questions; two variables strongly correlated here are one ",
-           "question asked twice, and a population associated with both is one ",
-           "finding, not two. A two-level variable is coded 0/1 with the level ",
-           "named in its axis label as 1, so its sign is read against that.",
+           "If two variables are strongly correlated, their results in the ",
+           "association heatmap are not independent. Variables with two levels ",
+           "are coded 0 and 1; the level named on the axis is 1.",
            if (length(dropped))
-             paste0(" Excluded, having three or more unordered levels: ",
-                    paste(dropped, collapse = ", "),
-                    " -- there is no ordering to correlate.")
+             paste0(" Left out, because they have three or more unordered levels: ",
+                    paste(dropped, collapse = ", "), ".")
            else ""), wd)) +
     theme_cyto(9, colors = colors) +
     theme(axis.text.x = element_text(angle = 30, hjust = 1),
@@ -1037,13 +1022,8 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
     scale_x_discrete(drop = FALSE) +
     labs(x = NULL, y = NULL,
          caption = cap_wrap(paste0(
-           "Descriptive. Columns are samples", if (nzchar(ord_lab))
-             paste0(" ordered by ", ord_lab) else "",
-           "; the fill is a z-score within each row, so colours compare samples ",
-           "within a population and never populations with each other. A visible ",
-           "gradient is a reason to read clinical_association.csv, not a result ",
-           "on its own -- twelve columns in a chosen order will often look like ",
-           "a trend."), wd)) +
+           "Descriptive, no test. Compare colours within a row, not between ",
+           "rows. The tests are in clinical_association.csv."), wd)) +
     theme_cyto(8, colors = colors) +
     theme(axis.text.x = element_text(angle = 60, hjust = 1, size = 6),
           panel.grid = element_blank(),
@@ -1101,11 +1081,11 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
     c(strips, list(main)), ncol = 1, guides = "collect",
     heights = c(rep(0.34, length(strips)), max(2.6, 0.2 * npop))) +
     patchwork::plot_annotation(
-      title = "The cohort in one picture: clinical variables above, populations below",
-      subtitle = paste0("one column per sample",
+      title = "Clinical variables and population abundance per sample",
+      subtitle = paste0("One column per sample",
                         if (nzchar(ord_lab)) paste0(", ordered by ", ord_lab) else "",
-                        "; strips are the clinical variables, tiles are ",
-                        "population abundance as a z-score within each row"),
+                        ". Top: clinical variables. Bottom: population abundance ",
+                        "as z-scores within each row"),
       theme = theme_cyto(9, colors = colors) +
         theme(legend.position = "right", legend.key.size = grid::unit(0.32, "cm"),
               legend.text = element_text(size = 6.5),
@@ -1215,18 +1195,14 @@ fig_clinical_trajectory <- function(freq, time_of, patient_of, outfile,
                         labels = .out_lab,
                         name = if (has_out) outcome_name else NULL) +
     facet_wrap(~ population, scales = "free_y", ncol = ncol) +
-    labs(title = "Population abundance across timepoints, one line per patient",
-         subtitle = paste0("thin lines are patients, thick line is the median at ",
-                           "each timepoint", if (has_out)
-                             paste0(" within each ", outcome_name) else ""),
+    labs(title = "Population abundance per patient and timepoint",
+         subtitle = paste0("Thin lines: patients. Thick line: median at each timepoint",
+                           if (has_out) paste0(" per ", outcome_name) else ""),
          x = NULL, y = value_col,
          caption = cap_wrap(c(
-           "Descriptive. The test for this design is the paired comparison in",
-           "paired_comparison_stats.csv, which uses only patients present at",
-           "both timepoints; a line that stops early is a patient who was not",
-           "sampled again, and reading the median at the last timepoint as the",
-           "cohort's endpoint would be reading the survivors of the sampling",
-           "rather than of the illness."), wd)) +
+           "Descriptive, no test. The paired tests are in",
+           "paired_comparison_stats.csv. Some patients were not sampled at every",
+           "timepoint, so the median can change because the patients differ."), wd)) +
     theme_cyto(8, colors = colors) +
     theme(panel.border = element_rect(colour = colors$axis_ticks, fill = NA,
                                       linewidth = 0.4),
@@ -1289,15 +1265,14 @@ fig_populations_by_batch <- function(freq, batch_of, outfile, value_col = NULL,
     scale_fill_manual(values = clin_cat_palette(levels(d$batch), colors = colors),
                       name = "Batch") +
     facet_wrap(~ population, scales = "free_y", ncol = ncol) +
-    labs(title = "Population abundance by acquisition batch",
-         subtitle = paste0(nb, " batches; one point per sample. A population that ",
-                           "steps with batch is one whose group difference may be ",
-                           "an acquisition difference"),
+    labs(title = "Population abundance per batch",
+         subtitle = paste0(nb, " batches, one point per sample. If a population ",
+                           "differs between batches, a group difference can be ",
+                           "a batch effect"),
          x = NULL, y = value_col,
          caption = cap_wrap(c(
-           "Descriptive. batch_group_confounding.csv reports whether batch and",
-           "study group can be told apart at all; where they cannot, no",
-           "correction here or elsewhere can separate them."), wd)) +
+           "Descriptive, no test. batch_group_confounding.csv shows whether",
+           "batch and study group can be separated."), wd)) +
     theme_cyto(8, colors = colors) +
     theme(panel.border = element_rect(colour = colors$axis_ticks, fill = NA,
                                       linewidth = 0.4),

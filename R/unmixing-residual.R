@@ -250,10 +250,10 @@ fig_unmixing_residual <- function(res, outfile, labels = NULL, dpi = 200) {
     ggplot2::coord_cartesian(ylim = range(d$y[d$clear %in% TRUE], -1, 1)) +
     ggplot2::scale_x_continuous(breaks = at, labels = sub("[-.]A$", "", lev[at])) +
     ggplot2::labs(x = "Detector", y = "Signal left per unit of the dye (% of its peak)", colour = NULL,
-                  title = "What the unmixing left unexplained, per dye",
-                  subtitle = paste0("Zero everywhere: the reference spectrum fits. A shape shared by the samples: ",
-                                    "the reference does not match the stain.\n",
-                                    "Percentage: size of the leftover against the reference spectrum, median of samples.")) +
+                  title = "Signal not explained by the unmixing, per dye",
+                  subtitle = paste0("Flat at zero: the reference spectrum fits. The same shape in every sample: the ",
+                           "reference does not match the stain.\n",
+                           "Percentage: unexplained signal relative to the reference spectrum, median over the samples.")) +
     ggplot2::theme_bw(base_size = 10) +
     ggplot2::theme(legend.position = if (many) "none" else "bottom", panel.grid.minor = ggplot2::element_blank(),
                    axis.text.x = ggplot2::element_text(angle = 90, vjust = 0.5, hjust = 1),

@@ -436,17 +436,16 @@ fig_unsupervised_clusters <- function(cells, cluster, outfile, agreement = NULL,
       scale_colour_manual(values = population_colours(lv2, colors = colors),
                           name = "gate label") +
       guides(colour = guide_legend(override.aes = list(size = 2.4, alpha = 1), ncol = 1)) +
-      labs(x = "UMAP 1", y = "UMAP 2", title = "Gate labels (config spec)") +
+      labs(x = "UMAP 1", y = "UMAP 2", title = "Gated populations") +
       theme_cyto(colors = colors) +
       theme(legend.position = "right", legend.key.size = unit(9, "pt"),
             legend.text = element_text(size = 7))
   } else NULL
 
   cap <- paste0(
-    "Clusters are computed on the marker matrix, not on these coordinates, UMAP is ",
-    "the display, not the input.\nA cluster with no matching gate label is a population ",
-    "the config does not describe; a gate label scattered across clusters is a label ",
-    "covering several phenotypes.")
+    "The clusters were calculated from the marker values, not from the UMAP positions.\n",
+    "A cluster without a matching population is not covered by the definitions in the config. ",
+    "A population spread over many clusters probably contains several cell types.")
   if (!is.null(agreement)) {
     sus <- agreement$per_cluster$cluster[
       grepl("^UNDESCRIBED", agreement$per_cluster$interpretation)]
@@ -462,7 +461,7 @@ fig_unsupervised_clusters <- function(cells, cluster, outfile, agreement = NULL,
   plots <- if (is.null(p2)) list(p1) else list(p1, p2)
   fig <- patchwork::wrap_plots(plots, ncol = length(plots)) +
     patchwork::plot_annotation(
-      title = paste0("Unsupervised clustering vs. the gate spec",
+      title = paste0("Unsupervised clusters and gated populations",
                      if (nzchar(panel_label)) paste0(", ", panel_label) else ""),
       caption = cap,
       theme = ggplot2::theme(
