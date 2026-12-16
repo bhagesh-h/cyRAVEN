@@ -48,7 +48,7 @@ test_that("the sample compensated with a wrong matrix is named, and only that on
   used <- rep(list(true_spill()), 8); used[[5]] <- wrong
   v <- sample_unmixing_verdict(cohort_per_sample(used)$per_sample)
   expect_identical(v$samples$sample_id[1], "S05")
-  expect_match(v$samples$verdict[1], "^check unmixing: over-compensated")
+  expect_match(v$samples$verdict[1], "^check: too much subtracted")
   expect_match(v$samples$worst_over[1], "M1 -> M2", fixed = TRUE)
   expect_true(all(v$samples$worst_over[v$samples$n_over_sample_specific == 0L] == ""))
   expect_true(all(v$samples$worst_under[v$samples$n_under_sample_specific == 0L] == ""))
@@ -65,7 +65,7 @@ test_that("an error all samples share names no sample: it is the pair table's to
   r <- cohort_per_sample(rep(list(wrong), 8))
   expect_true(all(sample_unmixing_verdict(r$per_sample)$samples$verdict ==
                     "no sample-specific residual"))
-  expect_true(any(r$pairs$verdict == "over-compensated"))
+  expect_true(any(r$pairs$verdict == "too much subtracted"))
 })
 
 test_that("under-compensation is named apart, because co-expression looks the same", {
@@ -74,7 +74,7 @@ test_that("under-compensation is named apart, because co-expression looks the sa
   used <- rep(list(true_spill()), 8); used[[2]] <- wrong
   v <- sample_unmixing_verdict(cohort_per_sample(used)$per_sample)
   expect_identical(v$samples$sample_id[1], "S02")
-  expect_match(v$samples$verdict[1], "under-compensated pairs, or co-expression")
+  expect_match(v$samples$verdict[1], "too little subtracted in several pairs, or co-expression")
   expect_identical(v$samples$n_over_sample_specific[1], 0L)
 })
 

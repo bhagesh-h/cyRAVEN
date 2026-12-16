@@ -814,9 +814,9 @@ fig_gate_strategy <- function(X, y, strategy, outfile, label = "cluster",
         x = pretty_label(pr[1L]), y = pretty_label(pr[2L]),
         title = paste0("Gate ", g$depth, ": ", pr[1L], " / ", pr[2L]),
         subtitle = wrap_plot_text(sprintf(
-          "held-out precision %.2f, recall %.2f, F1 %.2f (in-sample F1 %.2f)",
-          m[["precision"]], m[["recall"]], m[["f1"]],
-          g$metrics_insample[["f1"]]), width_in = 5)) +
+        "Precision %.2f, recall %.2f, F1 %.2f on test cells (F1 %.2f on the cells used for the fit)",
+        m[["precision"]], m[["recall"]], m[["f1"]], g$metrics_insample[["f1"]]),
+        width_in = 5)) +
       theme_cyto(colors = colors) +
       ggplot2::guides(colour = ggplot2::guide_legend(
         override.aes = list(size = 2.5, alpha = 1)))
@@ -829,15 +829,13 @@ fig_gate_strategy <- function(X, y, strategy, outfile, label = "cluster",
   ncol_use <- min(length(panels), 3L)
   fig <- patchwork::wrap_plots(panels, ncol = ncol_use) +
     patchwork::plot_annotation(
-      title = paste0("Proposed gating strategy for ", label),
+      title = paste0("Proposed gates for ", label),
       subtitle = wrap_plot_text(paste0(
-        "Learned from the data, not from the population spec. Each panel gates ",
-        "the cells that survived the previous one. Metrics are computed on cells ",
-        "held out of the fit; the in-sample value is shown alongside so the gap ",
-        "is visible. This is a DESCRIPTION of where these cells sit in marker ",
-        "space and a proposal for how to select them -- it is not evidence that ",
-        "the population is real, and it carries no p-value."),
-        width_in = 5.2 * ncol_use),
+        "Gates learned from the data, not from the config. Each panel shows ",
+        "the cells left by the previous gate. Precision, recall and F1 are ",
+        "measured on cells that were not used for the fit. The figure suggests ",
+        "how to gate these cells; it does not prove that they are a separate ",
+        "population."), width_in = 5.2 * ncol_use),
       theme = ggplot2::theme(
         plot.title = ggplot2::element_text(face = "bold", size = 13),
         plot.subtitle = ggplot2::element_text(

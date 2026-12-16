@@ -507,6 +507,7 @@ run_cyraven_impl <- function(opt) {
   }
   # ---- what compensation each file had ----------------------------------------
   .cst <- compensation_status(reads)
+  .sepw <- separation_word(.cst$method)   # the word the figures use
   if (!is.null(.cst)) {
     write.csv(.cst, file.path(opt$outdir, "compensation_status.csv"), row.names = FALSE)
     .cst_n <- table(.cst$status)
@@ -2173,14 +2174,11 @@ run_cyraven_impl <- function(opt) {
         fig_umap_composition(.ac, .comp,
           file.path(opt$outdir, paste0("umap_composition", sfx, ".png")),
           title = paste0("Composition of the shared CD45+ UMAP", .plab),
-          subtitle = paste0(format(nrow(.ac), big.mark = ","), " embedded cells, ",
-                            "each under its most specific population, so the ",
-                            "shares sum to 100%; defining markers from the ",
-                            "population specification. Every number is a percent ",
-                            "of all embedded cells: the group columns split each ",
-                            "share by group, and on the right each tile is the ",
-                            "cells of that type above their own sample's ",
-                            "threshold for the marker"))
+          subtitle = paste0(format(nrow(.ac), big.mark = ","),
+                              " CD45+ cells, each counted once. All numbers are percent ",
+                              "of these cells. Group columns: share of the population ",
+                              "from each group. Tiles on the right: cells of the ",
+                              "population above the cut of their own sample"))
         if ("timepoint" %in% names(.ac)) {
           .tps <- sort(unique(stats::na.omit(as.character(.ac$timepoint))))
           .tps <- .tps[nzchar(.tps)]
@@ -2205,9 +2203,8 @@ run_cyraven_impl <- function(opt) {
                                              gsub("[^A-Za-z0-9]+", "_", .tp), ".png")),
                 title = paste0("Composition of the shared CD45+ UMAP at ", .tp, .plab),
                 subtitle = paste0(format(nrow(.sub), big.mark = ","),
-                                  " embedded cells from this visit, on the pooled ",
-                                  "map's axes and in its row order; a population ",
-                                  "absent at this visit reads 0%"),
+                                  " cells of this timepoint, at the same positions and ",
+                                  "in the same order as in the figure for all samples"),
                 xlim = .xl, ylim = .yl)
             }
             # Filled, not rbind(): a visit with one study group has no
@@ -2817,13 +2814,13 @@ run_cyraven_impl <- function(opt) {
                 nrow(.uq_bad), " to check)")
         for (.i in seq_len(nrow(.uq_bad)))
           log_msg("  WARNING ", .uq_bad$sample_id[.i], ": ", .uq_bad$verdict[.i], " (",
-                  .uq_bad$n_over_sample_specific[.i], " over, ",
-                  .uq_bad$n_under_sample_specific[.i], " under-compensated pair(s) the other ",
+                  .uq_bad$n_over_sample_specific[.i], " with too much and ",
+                  .uq_bad$n_under_sample_specific[.i], " with too little subtracted that the other ",
                   "samples do not share: ", paste(Filter(nzchar,
                     c(.uq_bad$worst_over[.i], .uq_bad$worst_under[.i])), collapse = "; "),
                   "). Compare its matrix or reference controls with the other samples'; ",
                   "the sample is kept")
-        tryCatch(fig_unmixing_qc(.uq, file.path(opt$outdir, "unmixing_qc.png")),
+        tryCatch(fig_unmixing_qc(.uq, file.path(opt$outdir, "unmixing_qc.png"), sep = .sepw),
                  error = function(e)
                    log_msg("  WARNING unmixing_qc.png not drawn: ", conditionMessage(e)))
         # One figure per sample named here, or whose matrix was flagged on
@@ -2842,20 +2839,20 @@ run_cyraven_impl <- function(opt) {
         if (length(.uq_why)) dir.create(.uq_dir, showWarnings = FALSE)
         for (s in names(.uq_why)) tryCatch(
           fig_unmixing_sample(.uq, s, pops, gates, file.path(.uq_dir,
-            paste0(gsub("[^A-Za-z0-9._-]+", "_", s), ".png")), reason = .uq_why[[s]]),
+            paste0(gsub("[^A-Za-z0-9._-]+", "_", s), ".png")), reason = .uq_why[[s]], sep = .sepw),
           error = function(e)
             log_msg("  WARNING unmixing_qc/ figure for ", s, " not drawn: ", conditionMessage(e)))
       }
-      .vt <- table(factor(.rs$pairs$verdict, levels = c("over-compensated",
-        "lower background without a trend: cell type, not compensation",
-        "possible under-compensation or co-expression", "not identifiable: co-expression",
-        "higher background without a trend: cell type, not compensation")))
+      .vt <- table(factor(.rs$pairs$verdict, levels = c("too much subtracted",
+        "lower background without a trend: cell type, not an error",
+        "too little subtracted, or co-expression", "not identifiable: co-expression",
+        "higher background without a trend: cell type, not an error")))
       log_msg("wrote residual_spillover_pairs.csv (", nrow(.rs$pairs), " pair(s): ",
-              .vt[[1]], " over-compensated (median SSI < -1 with a trend), ", .vt[[3]],
-              " possible under-compensation or co-expression, ", .vt[[4]],
+              .vt[[1]], " with too much subtracted (median SSI < -1 with a trend), ", .vt[[3]],
+              " too little subtracted, or co-expression, ", .vt[[4]],
               " not identifiable, ", .vt[[2]] + .vt[[5]],
               " background offsets without a trend)")
-      .oc <- .rs$pairs[.rs$pairs$verdict == "over-compensated", , drop = FALSE]
+      .oc <- .rs$pairs[.rs$pairs$verdict == "too much subtracted", , drop = FALSE]
       for (.i in seq_len(min(5L, nrow(.oc))))
         log_msg("  NOTE ", .oc$source[.i], " -> ", .oc$receiver[.i], ": median SSI ",
                 .oc$median_ssi[.i], ", slope among source-positives ",
@@ -3827,11 +3824,10 @@ run_cyraven_impl <- function(opt) {
             # Two short lines, not one long one: the long form ran off the
             # right edge of the figure.
             value_caveat = paste0(
-              "Same patients at each visit, so no test is drawn; ",
-              "per-patient lines are in timepoint_trajectories_*.png.\n",
-              "A share cannot show a change in size; ",
-              "see absolute_vs_share_by_timepoint.png."),
-            title_noun = "Cell type as a ratio of CD45+",
+              "Same patients at each timepoint, so no test is shown; ",
+              "lines per patient are in timepoint_trajectories_*.png.\n",
+              "Cell numbers are in absolute_vs_share_by_timepoint.png."),
+            title_noun = "Percent of CD45+ cells",
             group_noun = "timepoint")
         })
 
@@ -4042,9 +4038,9 @@ run_cyraven_impl <- function(opt) {
           reference = opt$reference_group, p_source = p_src,
           value_col = "cells_per_ul", value_label = "cells / \u00b5L",
           value_caveat = paste(
-            "directly measured (--absolute-counts), independent of this pipeline's",
-            "own gating, see absolute_counts_qc.png first."),
-          title_noun = "Absolute cell count (external)")
+            "Counts from --absolute-counts, not from this run.",
+            "Check absolute_counts_qc.png first."),
+          title_noun = "Absolute cell count (supplied)")
       }
     }
   }
@@ -4173,25 +4169,23 @@ run_cyraven_impl <- function(opt) {
             file.path(opt$outdir, paste0("population_mfi_heatmap", .sfx, ".png")),
             freq = .share, freq_label = "median % of CD45+",
             title = paste0("Median fluorescence intensity per population", .plab),
-            subtitle = paste0("Median over donors of each sample's median, in ",
-                              "instrument units; colour is the ", .tr_lab,
-                              " value scaled per marker between its 1st and ",
-                              "99th percentile"))
+            subtitle = paste0("Number: median of the sample medians, in instrument ",
+                            "units. Colour: ", .tr_lab, " value, scaled per ",
+                            "marker (1st to 99th percentile)"))
           fig_mfi_dotplot(.sub,
             file.path(opt$outdir, paste0("population_mfi_dotplot", .sfx, ".png")),
-            title = paste0("Marker positivity and intensity per population", .plab),
-            subtitle = paste0("Dot size: median % of the population above its ",
-                              "own sample's threshold. Colour: median intensity, ",
-                              "scaled per marker"))
+            title = paste0("Percent positive and intensity per population", .plab),
+            subtitle = paste0("Dot size: median percent of cells above the cut of ",
+                            "their own sample. Colour: median intensity, ",
+                            "scaled per marker"))
           if (grouped)
             fig_mfi_heatmap(.sub,
               file.path(opt$outdir, paste0("population_mfi_heatmap_by_group",
                                            .sfx, ".png")),
               by_group = TRUE,
-              title = paste0("Median fluorescence intensity by ", gcol, .plab),
-              subtitle = paste0("One panel per group, one colour scale for all ",
-                                "of them: a tile darker in one group is dimmer ",
-                                "there. Values in instrument units"))
+              title = paste0("Median fluorescence intensity per ", gcol, .plab),
+              subtitle = paste0("Same colour scale in every panel; darker means dimmer. ",
+                            "Values in instrument units"))
         }
       }
     }
@@ -4452,7 +4446,7 @@ run_cyraven_impl <- function(opt) {
                     " on fewer than 10 samples)")
             fig_clinical_heatmap(ca$populations, "population",
                                  file.path(opt$outdir, "clinical_association.png"),
-                                 title = "Clinical variables against population abundance")
+                                 title = "Clinical variables and population abundance")
             for (cv in have) {
               .cvsafe <- gsub("[^A-Za-z0-9]+", "_", cv)
               fig_clinical_detail(
@@ -4486,7 +4480,7 @@ run_cyraven_impl <- function(opt) {
             fig_clinical_heatmap(ca$markers, "population_marker",
                                  file.path(opt$outdir,
                                            "clinical_association_markers.png"),
-                                 title = "Clinical variables against marker intensity within populations")
+                                 title = "Clinical variables and marker intensity per population")
           }
         } else {
           log_msg("  NOTE clinical association produced no testable pair; every ",

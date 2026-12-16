@@ -25,9 +25,8 @@
 abundance_measure <- function(freq, prefer = c("auto", "absolute", "frequency")) {
   prefer <- match.arg(prefer)
   freq_m <- list(col = "pct_of_cd45_pos", label = "% of CD45+", absolute = FALSE,
-                 caveat = paste("frequencies are compositional: a fall in one",
-                                "population may reflect expansion of another, not",
-                                "its own loss."))
+                 caveat = paste("Percentages depend on each other: one population can",
+                                "fall only because another one rises."))
   abs_ok <- "cells_per_ul" %in% names(freq) && any(is.finite(freq$cells_per_ul))
   if (prefer == "frequency") return(freq_m)
   if (abs_ok)
@@ -392,12 +391,12 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
       # chart with points is ambiguous otherwise: bar height could be mean, median
       # or sum, and whiskers could be SD, SEM or CI (section 1.3, section 3.2).
       subtitle = paste0(
-        meas$label, "; bar = mean, black rule = median, whiskers = SD, ",
-        "points = individual samples",
+        meas$label, ". Bar: mean; black line: median; whiskers: SD; ",
+        "points: samples",
         if (!is.null(stats)) paste0(
-          "; brackets: Wilcoxon rank-sum vs ", reference,
-          if (p_source == "BH") " (BH-adjusted)" else " (unadjusted)") else "",
-        if (n_ctrl > 0) sprintf("; %d unstained control%s excluded", n_ctrl,
+          ". Brackets: Wilcoxon test against ", reference,
+          if (p_source == "BH") " (BH-adjusted)" else " (not adjusted)") else "",
+        if (n_ctrl > 0) sprintf(". %d unstained control%s left out", n_ctrl,
                                 if (n_ctrl > 1) "s" else "") else "",
         if (!is.null(meas$caveat)) paste0("\n", meas$caveat) else ""),
       # Newline-separated, not one long line: a single-line caption is silently
@@ -649,7 +648,7 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
               size = 2.4, colour = colors$label_text, show.legend = FALSE) +
     scale_colour_manual(values = key, name = NULL) +
     scale_x_continuous(expand = expansion(mult = 0.22)) +
-    labs(title = paste0(title_noun, ": every population, effect against evidence"),
+    labs(title = paste0(title_noun, ": effect size and p-value"),
          x = xlab,
          y = paste0("-log10(", if (p_source == "BH") "BH-adjusted p" else "p", ")"))
   # THE SIZE KEY APPEARS ONLY WHEN SIZE MEANS SOMETHING. In the usual design every
@@ -668,26 +667,19 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
                  inherit.aes = FALSE)
   if (ncomp > 1L) fig <- fig + facet_wrap(~ comparison_group, ncol = 2)
   fig <- fig +
-    labs(subtitle = paste0("dashed red line p = 0.05",
+    labs(subtitle = paste0("Dashed red line: p = 0.05",
            if (is.finite(fl)) sprintf(
-             "; dot-dash blue line p = %.3g, the smallest this design can reach", fl)
+             ". Blue line: p = %.3g, the smallest possible with these group sizes", fl)
            else if (nrow(fl_by))
-             paste0("; dot-dash blue line is the smallest p each comparison can ",
-                    "reach, which differs with its group sizes")
-           else "", "; dotted verticals are effect-size conventions"),
+             ". Blue line: the smallest p possible with these group sizes"
+           else "", ". Dotted lines: ",
+           if (effect == "cliff") "medium (0.33) and large (0.47) effect"
+           else "two-fold change"),
          caption = cap_wrap(paste0(
-           "Wilcoxon rank-sum on per-sample values, so the replicates are ",
-           "subjects. The x-axis is the effect and is the part that survives a ",
-           "small cohort; the y-axis is bounded by the group sizes",
-           if (is.finite(fl)) sprintf(
-             " and cannot exceed %.2f here, so the ceiling of this figure is a ",
-             -log10(fl))
-           else if (nrow(fl_by))
-             ", so the ceiling of each panel is a "
-           else " ",
-           if (nrow(fl_by)) "property of the design rather than of the data. " else "",
-           "Every point is in group_comparison_stats.csv with its 95% bootstrap ",
-           "interval on Cliff's delta and its uncertainty columns."), if (ncomp > 1L) 10.4 else 7.8)) +
+           "Wilcoxon test with one value per sample. With few samples, also look ",
+           "at large effects that are not significant. All values, with the 95% ",
+           "bootstrap interval of Cliff's delta, are in group_comparison_stats.csv."),
+           if (ncomp > 1L) 10.4 else 7.8)) +
     theme_cyto(9, colors = colors) +
     theme(legend.position = "right", legend.justification = "top",
           legend.direction = "vertical",
@@ -793,9 +785,9 @@ fig_functional_markers <- function(fx, outfile, group_of = NULL, stats = NULL,
     p_source = p_source, ncol = ncol, panel_label = panel_label, dpi = dpi,
     value_col = "pct_positive", value_label = "% positive",
     value_caveat = paste0(
-      "positive = above the marker's cut in that population (positive_cut in ",
-      "functional_markers.csv);\npopulations with fewer than 10 cells are left out."),
-    title_noun = "Functional marker positivity", group_noun = group_noun,
+      "Positive: above the cut of the marker in that population (positive_cut in ",
+      "functional_markers.csv).\nPopulations with fewer than 10 cells are left out."),
+    title_noun = "Functional markers, percent positive", group_noun = group_noun,
     colors = colors)
 }
 
@@ -882,11 +874,10 @@ fig_population_ratios <- function(rt, outfile, group_of = NULL, stats = NULL,
   fig_group_comparison(
     rt, outfile, group_of = group_of, stats = stats, reference = reference,
     p_source = p_source, ncol = ncol, panel_label = panel_label, dpi = dpi,
-    value_col = "value", value_label = "ratio",
+    value_col = "value", value_label = "Ratio",
     value_caveat = paste(
-      "ratio = numerator's pct_of_cd45_pos / denominator's pct_of_cd45_pos,",
-      "per sample (population_ratios.csv); samples missing either",
-      "population are dropped."),
+      "Ratio of the two percentages of CD45+ cells, per sample.",
+      "Samples without one of the populations are left out."),
     title_noun = "Population ratio", group_noun = group_noun, colors = colors)
 }
 

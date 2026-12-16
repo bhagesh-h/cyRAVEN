@@ -298,7 +298,7 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
     scale_colour_manual(values = cols, name = batch_col) +
     guides(colour = guide_legend(override.aes = list(size = 2.4, alpha = 1))) +
     labs(x = "UMAP 1", y = "UMAP 2",
-         title = paste0("Embedding by ", batch_col,
+         title = paste0("UMAP by ", batch_col,
                         if (!is.null(.fv)) paste0(", one panel per ", facet_col)
                         else "")) +
     theme_cyto(colors = colors) +
@@ -315,19 +315,18 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
     geom_vline(xintercept = s$ilisi_null_median, linewidth = 0.7, linetype = "22",
                colour = colors$gate_highlight) +
     labs(x = paste0("iLISI (k = ", s$k, ")"), y = "cells",
-         title = "Local batch mixing",
+         title = "Mixing of the batches",
          # One fact per line. On a faceted figure the embedding takes most of
          # the width, and this panel is narrow enough that a two-fact line was
          # clipped mid-number at the canvas edge.
-         subtitle = paste0("solid = observed median ", s$ilisi_observed_median,
-                           "\ndashed = permutation null ", s$ilisi_null_median,
+         subtitle = paste0("solid: observed median ", s$ilisi_observed_median,
+                           "\ndashed: random labels ", s$ilisi_null_median,
                            "\n1 = no mixing, ", s$n_batches, " = full mixing")) +
     theme_cyto(colors = colors)
 
   cap <- paste0(
-    "Empirical p = ", s$p_empirical, " over ", s$n_permutations,
-    " label permutations (one-sided: is mixing WORSE than chance?). Verdict: ",
-    s$verdict, ".")
+    "Are the batches mixed less than expected by chance? p = ", s$p_empirical,
+    " (", s$n_permutations, " permutations). Result: ", s$verdict, ".")
   if (!is.null(report$confounding))
     # EVERY ROW, not just the first. The table carries one row per design
     # variable now, and printing only one of them would hide precisely the case
@@ -338,8 +337,7 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
       report$confounding$group_column, report$confounding$cramers_v,
       report$confounding$verdict), collapse = "\n"))
   cap <- paste0(cap,
-    "\nMeasured on the 2-D embedding as plotted; this figure corrects nothing. If a ",
-    "correction was asked for, batch_correction.csv says whether it was applied.")
+    "\nMeasured on the UMAP as drawn. batch_correction.csv says whether a correction was applied.")
 
   # The embedding takes the extra width the facets need; the histogram beside it
   # is one panel however many facets there are and must not be stretched to
@@ -347,7 +345,7 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
   fig <- patchwork::wrap_plots(list(p1, p2), ncol = 2,
                                widths = c(1.35 * n_facet, 1 + 0.3 * (n_facet - 1))) +
     patchwork::plot_annotation(
-      title = paste0("Batch-effect diagnostic",
+      title = paste0("Batch effect",
                      if (nzchar(panel_label)) paste0(", ", panel_label) else ""),
       caption = cap,
       theme = ggplot2::theme(
@@ -520,18 +518,16 @@ fig_threshold_drift <- function(thr, outfile, group_of, stats = NULL,
     scale_fill_manual(values = fills, name = NULL) +
     facet_wrap(~ facet, scales = "free_y") +
     labs(x = NULL, y = y_label,
-         title = paste0("Gating-threshold drift across cohorts",
+         title = paste0("Cuts per study group",
                         if (nzchar(panel_label)) paste0(", ", panel_label) else ""),
          subtitle = paste0(
-           "Each point is one sample's own derived cut for that marker. ",
-           "Thresholds are derived PER SAMPLE by design, so some spread is expected ",
-           "and healthy."),
+           "One point per sample. Each sample has its own cut, so some variation ",
+           "is expected."),
          caption = paste0(
-           "A marker labelled [DRIFT] has thresholds that differ systematically by cohort ",
-           "(Kruskal-Wallis, BH-adjusted p < 0.05, gap exceeding within-cohort SD).\n",
-           "For such a marker, part of any abundance difference in the populations it ",
-           "defines is a difference in the DEFINITION, see threshold_drift_stats.csv ",
-           "for which populations are affected.")) +
+           "[DRIFT]: the cuts differ between the groups (Kruskal-Wallis, BH-adjusted p < 0.05, ",
+           "difference larger than the SD within groups).\nFor these markers, part of a ",
+           "difference in abundance can come from the cut. threshold_drift_stats.csv lists the ",
+           "populations concerned.")) +
     theme_cyto(colors = colors) +
     # Top-left, not right: this is a facet grid whose height grows with the
     # marker count, and a right-hand key is centred vertically in its own strip,
@@ -755,9 +751,9 @@ fig_sample_ordination <- function(ord, outfile, group_of = NULL, batch_of = NULL
               colour = colors$axis_text %||% "grey30") +
     scale_colour_manual(values = fills) +
     facet_wrap(~facet, scales = "free") +
-    labs(title = "Samples relative to one another",
-         subtitle = paste("PCA of each sample's population composition and of its marker",
-                          "medians; colour = group, shape = batch. Descriptive: no test."),
+    labs(title = "PCA of the samples",
+         subtitle = paste("One point per sample, from population composition and from",
+                          "marker medians. Colour: group. Shape: batch. No test"),
          colour = "group", shape = "batch") +
     theme_cyto(9, colors = colors)
   safe_ggsave(outfile, plot = fig, width = 11, height = 5.2, dpi = 150)

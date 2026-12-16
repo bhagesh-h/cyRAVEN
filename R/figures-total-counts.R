@@ -69,10 +69,10 @@ fig_total_counts_qc <- function(tc, outfile, group_of = NULL,
   missing_n <- if (!is.null(all_samples))
     length(setdiff(all_samples, tc$sample_id)) else 0L
 
-  sub <- paste0(nrow(d), " acquisition(s) with an external total; median ",
+  sub <- paste0(nrow(d), " sample(s) with a total cell count, median ",
                 format(med, big.mark = ",", scientific = FALSE), " cells",
-                if (missing_n) paste0("; ", missing_n, " acquisition(s) in this run have NONE",
-                                      " and are absent from every absolute figure") else "")
+                if (missing_n) paste0(". ", missing_n, " sample(s) without one are not in",
+                                      " the figures with cell numbers") else "")
 
   # Points on a stem, NOT bars. A bar encodes its value as the length from a
   # baseline, and a log axis has no meaningful baseline -- drawn as columns,
@@ -90,13 +90,11 @@ fig_total_counts_qc <- function(tc, outfile, group_of = NULL,
     ggplot2::geom_hline(yintercept = med, linetype = "dashed", linewidth = 0.4) +
     ggplot2::scale_y_log10(labels = function(x)
       format(x, big.mark = ",", scientific = FALSE, trim = TRUE)) +
-    ggplot2::labs(title = paste0("External total cell counts, as supplied",
-                                 if (nzchar(panel_label))
-                                   paste0(" - ", panel_label) else ""),
+    ggplot2::labs(title = paste0("Supplied total cell counts",
+                     if (nzchar(panel_label)) paste0(" - ", panel_label) else ""),
                   subtitle = sub,
-                  caption = paste("Read this before any cells_absolute number.",
-                                  "A yield in the wrong unit sits decades off the",
-                                  "dashed median and is invisible downstream."),
+                  caption = paste("Check this figure before using cells_absolute.",
+                      "A value in a wrong unit lies far from the dashed median."),
                   x = NULL, y = "total cells (log scale)", fill = NULL) +
     theme_cyto() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
@@ -209,28 +207,23 @@ fig_absolute_vs_share <- function(ab, outfile, group_of = NULL, max_clusters = I
       # and explore, whose rows are numbered clusters; calling the declared
       # populations clusters invites the reader to treat a curated gate as an
       # unsupervised guess, which is the one distinction the package is built on.
-      title = paste0(unit_lab, ": share against absolute cell number",
+      title = paste0(unit_lab, ": share and cell number",
                      if (nzchar(panel_label)) paste0(" - ", panel_label) else ""),
       # The sample count goes in the subtitle for the same reason the panel goes
       # in the title: on a multi-panel run these figures are otherwise identical
       # furniture, and "12 samples" versus "8 samples" is the quickest way to
       # see which cohort you are looking at.
       subtitle = paste0(if (length(keep) < length(ord))
-                          paste0("top ", length(keep), " of ", length(ord), " ")
-                        else paste0("all ", length(keep), " "),
-                        tolower(unit_lab),
-                        " by median share, ", length(unique(d$sample_id)),
-                        " sample(s), log scale. Absolute = share x that",
-                        " acquisition's external total",
+                          paste0("The ", length(keep), " largest of ", length(ord), " ")
+                        else paste0("All ", length(keep), " "),
+                        tolower(unit_lab), ", ", length(unique(d$sample_id)),
+                        " sample(s), log axis. Cell number = share x supplied total count",
                         if (n_zero) paste0(". ", n_zero,
-                          " zero value(s) omitted: a log axis cannot draw them,",
-                          " and a pseudocount would make a zero and a very",
-                          " small number look alike") else ""),
-      caption = paste("Moves on the lower row only: the compartment changed size,",
-                      "which a frequency cannot show.",
-                      "Upper row only: redistribution at constant size.",
-                      "Absolute values are dual-platform and carry the external",
-                      "instrument's error as well as this run's."),
+                          " zero value(s) cannot be shown on a log axis") else ""),
+      caption = paste("Difference in the lower row only: the number of cells changed,",
+                      "not their share.",
+                      "Upper row only: the share changed, not the number.",
+                      "Cell numbers combine two instruments and include the error of both."),
       x = NULL, y = NULL, fill = NULL) +
     theme_cyto() + theme_panel_borders() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1),

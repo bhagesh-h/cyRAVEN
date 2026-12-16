@@ -46,15 +46,15 @@ test_that("over-compensation is a trend among the source-positives, a background
 
 test_that("verdicts read the two directions differently", {
   v <- cyRAVEN:::residual_spillover_verdict
-  expect_equal(v(-1.3, 0.05, -5), "over-compensated")      # coverage never excuses it
+  expect_equal(v(-1.3, 0.05, -5), "too much subtracted")      # coverage never excuses it
   expect_equal(v(-1.3, 0.8, 0.4),
-               "lower background without a trend: cell type, not compensation")
+               "lower background without a trend: cell type, not an error")
   expect_equal(v(-1.3, 0.8, NA),
-               "lower background without a trend: cell type, not compensation")
+               "lower background without a trend: cell type, not an error")
   expect_equal(v(1.3, 0.05, 6), "not identifiable: co-expression")
-  expect_equal(v(1.3, 0.8, 6), "possible under-compensation or co-expression")
+  expect_equal(v(1.3, 0.8, 6), "too little subtracted, or co-expression")
   expect_equal(v(1.3, 0.8, -0.7),
-               "higher background without a trend: cell type, not compensation")
+               "higher background without a trend: cell type, not an error")
   expect_equal(v(0.4, 0.8), "no residual")
   expect_equal(v(NA, 0.8), "not measurable")
 })

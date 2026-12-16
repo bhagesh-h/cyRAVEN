@@ -55,9 +55,9 @@ sample_unmixing_verdict <- function(per_sample, min_samples = 5L, z = 3.5,
   })
   far <- is.finite(d$slope_deviation) & abs(d$slope_deviation) > z
   d$sample_specific <- ""
-  d$sample_specific[far & d$slope_deviation < 0 & d$verdict == "over-compensated"] <- "over"
+  d$sample_specific[far & d$slope_deviation < 0 & d$verdict == "too much subtracted"] <- "over"
   d$sample_specific[far & d$slope_deviation > 0 &
-                      d$verdict == "possible under-compensation or co-expression"] <- "under"
+                      d$verdict == "too little subtracted, or co-expression"] <- "under"
   d$slope_deviation <- round(d$slope_deviation, 2)
 
   worst <- function(x, what) {
@@ -70,7 +70,7 @@ sample_unmixing_verdict <- function(per_sample, min_samples = 5L, z = 3.5,
     sample_id = x$sample_id[1], panel = x$panel[1],
     n_pairs_measured = sum(is.finite(x$ssi_last_segment) | is.finite(x$slope_within_positives)),
     n_pairs_compared = sum(is.finite(x$slope_deviation)),
-    n_over_compensated = sum(x$verdict == "over-compensated"),
+    n_over_subtracted = sum(x$verdict == "too much subtracted"),
     n_over_sample_specific = sum(x$sample_specific == "over"),
     n_under_sample_specific = sum(x$sample_specific == "under"),
     worst_over = worst(x, "over"), worst_under = worst(x, "under"),
@@ -81,9 +81,9 @@ sample_unmixing_verdict <- function(per_sample, min_samples = 5L, z = 3.5,
   over <- outlying(s$n_over_sample_specific)
   under <- outlying(s$n_under_sample_specific)
   s$verdict <- ifelse(s$n_pairs_compared == 0L, "not assessed: too few samples to compare",
-               ifelse(over & under, "check unmixing: over- and under-compensated pairs",
-               ifelse(over, "check unmixing: over-compensated pairs",
-               ifelse(under, "check unmixing: under-compensated pairs, or co-expression",
+               ifelse(over & under, "check: too much and too little subtracted in several pairs",
+               ifelse(over, "check: too much subtracted in several pairs",
+               ifelse(under, "check: too little subtracted in several pairs, or co-expression",
                       "no sample-specific residual"))))
   if (!is.null(dates)) s$acquisition_date <- format(dates[s$sample_id])
   s <- s[order(!(over | under), -(s$n_over_sample_specific + s$n_under_sample_specific)), ,
@@ -104,10 +104,12 @@ sample_unmixing_verdict <- function(per_sample, min_samples = 5L, z = 3.5,
 #' @param max_pairs most pairs drawn, those deviating furthest
 #' @param dpi resolution
 #' @param colors palette from [fcs_colors()]
+#' @param sep the word for what was done to the data: "unmixing",
+#'   "compensation" or "compensation or unmixing"
 #' @return the plot, invisibly, or NULL when no pair is sample-specific
 #' @export
 fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
-                            colors = fcs_colors()) {
+                            colors = fcs_colors(), sep = separation_word(NULL)) {
   if (is.null(v)) return(invisible(NULL))
   d <- v$per_sample
   d$pair <- paste(d$source, "->", d$receiver)
@@ -127,17 +129,17 @@ fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
                colour = "black") +
     scale_fill_gradient2(low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
                          limits = c(-10, 10), breaks = c(-10, 0, 10),
-                         labels = c("below (over-compensated)", "cohort median", "above"),
-                         name = "slope, scaled MAD") +
+                         labels = c("more subtracted", "as the others", "less subtracted"),
+                         name = "difference from\nthe other samples") +
     scale_y_discrete(drop = FALSE) +
-    labs(x = "source -> receiver", y = NULL,
-         title = "Residual spillover of each sample against the cohort",
+    labs(x = "bright dye -> affected channel", y = NULL,
+         title = paste0("Check of the ", sep, ": remaining spillover per sample"),
          subtitle = wrap_to(paste0(
-           "Dots: residuals the other samples do not share. Grey: not measured. ",
+           "Dots: remaining spillover that the other samples do not show. Grey: not measured. ",
            if (length(named)) paste0("To check: ", paste(named, collapse = ", "), ".")
            else "No sample stands out.",
            if (n_all > length(keep)) paste0(" The ", length(keep), " furthest of ", n_all,
-                                            " pairs are drawn.")), 9)) +
+                                            " pairs are shown.")), 9)) +
     theme_cyto(colors = colors) +
     theme(axis.text.x = element_text(angle = 60, hjust = 1, size = 7),
           axis.text.y = element_text(size = 7),
@@ -192,11 +194,13 @@ fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
 #' @param reason text for the subtitle, such as the sample's verdict
 #' @param dpi resolution
 #' @param colors palette from [fcs_colors()]
+#' @param sep the word for what was done to the data: "unmixing",
+#'   "compensation" or "compensation or unmixing"
 #' @return the plot, invisibly, or NULL when no pair can be compared
 #' @export
 fig_unmixing_sample <- function(v, sample, pops, gates, outfile, max_pairs = 8L,
                                 max_detail = 3L, reason = NULL, dpi = 200,
-                                colors = fcs_colors()) {
+                                colors = fcs_colors(), sep = separation_word(NULL)) {
   d <- v$per_sample
   own <- d[d$sample_id == sample & is.finite(d$slope_deviation) &
              is.finite(d$ssi_last_segment), , drop = FALSE]
@@ -305,14 +309,14 @@ fig_unmixing_sample <- function(v, sample, pops, gates, outfile, max_pairs = 8L,
   fig <- patchwork::wrap_plots(c(list(p1), ps), ncol = 1,
                                heights = c(h1 - 0.9, rep(1.75, length(ps)))) +
     patchwork::plot_annotation(
-      title = paste0(sample, ": compensation and unmixing"),
+      title = paste0(sample, ": check of the ", sep),
       subtitle = wrap_to(paste0(
         if (!is.null(reason) && nzchar(reason))
           paste0(toupper(substr(reason, 1, 1)), substring(reason, 2), ". "),
         if (n_all > nrow(own)) paste0("The ", nrow(own), " furthest of ", n_all, " pairs. "),
-        "Below: black ticks are medians of the cells under the cut (dotted). When compensation ",
-        "is right, all ticks stand on the vertical line. An empty row has too few cells. A ",
-        "separate second hump is usually a cell type that carries both markers, not an error."), 8),
+        "Lower panels: black ticks are the medians of the cells below the cut (dotted). If the ",
+        sep, " is right, all ticks are on the vertical line. Empty rows have too few ",
+        "cells. A second peak is usually a cell type that carries both markers, not an error."), 8),
       theme = theme(plot.title = element_text(size = 13, face = "bold"),
                     plot.subtitle = element_text(size = 9.5)))
   safe_ggsave(outfile, plot = fig, width = 8, height = h1 + 2.6 * length(ps) + 1, dpi = dpi)

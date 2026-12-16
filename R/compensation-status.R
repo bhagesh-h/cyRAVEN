@@ -140,6 +140,7 @@ compensation_status <- function(reads) {
     peers <- has & !is.na(day) & day %in% day[i] & dets %in% dets[i]
     data.frame(
       sample_id = ids[i], file = basename(as.character(r$file %||% NA_character_)),
+      method = separation_method(cat_i, r$keywords[["$CYT"]] %||% NA_character_),
       status = cat_i, detail = as.character(r$compensation %||% NA_character_),
       n_detectors = if (has[i]) ncol(m) else NA_integer_,
       max_off_diagonal = signif(s$max_off_diagonal, 4), max_pair = s$max_pair,
