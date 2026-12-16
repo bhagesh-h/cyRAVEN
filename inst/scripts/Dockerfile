@@ -169,18 +169,23 @@ RUN { find /usr/local/lib/R -name '*.so*' -type f; echo /usr/local/lib/R/bin/exe
 FROM ubuntu:24.04
 
 LABEL org.opencontainers.image.title="cyRAVEN" \
-      org.opencontainers.image.description="Gated flow-cytometry UMAP pipeline (FCS -> gates -> shared UMAP -> figures/tables)" \
+      org.opencontainers.image.description="Per-sample gating and donor-level statistics for flow, spectral and mass cytometry" \
       org.opencontainers.image.source="https://github.com/bhagesh-h/cyRAVEN" \
       org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 # uwot/data.table are OpenMP-threaded. Left unset they grab every core on the
-# host. Override at run time with `-e OMP_NUM_THREADS=8` or the pipeline's own
+# host. The three R_*_USER variables matter when the image is converted for
+# Singularity, which shows the user's home to the container (see entrypoint.sh).
+# Override at run time with `-e OMP_NUM_THREADS=8` or the pipeline's own
 # --threads. LANG avoids missing-locale warnings that look like data problems.
 ENV BIOC_VERSION=3.20 \
     OMP_NUM_THREADS=4 \
     LANG=C.UTF-8 \
     TZ=UTC \
-    CYRAVEN_REFERENCE_SPECTRA=/opt/cyraven/reference-spectra
+    CYRAVEN_REFERENCE_SPECTRA=/opt/cyraven/reference-spectra \
+    R_LIBS_USER=/nonexistent \
+    R_PROFILE_USER=/dev/null \
+    R_ENVIRON_USER=/dev/null
 
 ARG WITH_PANDOC=0
 
@@ -215,6 +220,8 @@ RUN Rscript "$(Rscript -e "cat(system.file('scripts','cyraven.R',package='cyRAVE
                 u <- uwot::umap(matrix(rnorm(3000), ncol = 3), n_neighbors = 10); cat('runtime self-check ok\n')"
 
 # Results are written here by default; mount over it to get them on the host.
+# /data is there to bind to when the image is converted for Singularity.
+RUN mkdir -p /data /results
 VOLUME ["/results"]
 WORKDIR /work
 

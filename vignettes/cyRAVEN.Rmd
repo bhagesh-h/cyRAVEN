@@ -34,18 +34,43 @@ docker run --rm \
   --outdir /results
 ```
 
+The same with Singularity or Apptainer (write `singularity` for `apptainer` if
+that is what your system has):
+
+```bash
+mkdir -p results
+apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --outdir /results
+```
+
+Every other command on these pages is written for Docker. To run it with
+Singularity, change only its start:
+
+| Docker | Singularity or Apptainer |
+|---|---|
+| `docker run --rm` | `apptainer run` |
+| `-v "$PWD/data:/data"`, once per folder | `--bind "$PWD/data:/data"`, more folders after a comma |
+| `cyraven:1.0.0` | `cyraven.sif` |
+| `docker run --rm --entrypoint Rscript ... cyraven:1.0.0 -e '...'` | `apptainer exec ... cyraven.sif Rscript -e '...'` |
+| `-e NAME=value` | `--env NAME=value` |
+
 Paths in flags are paths inside the container. `--outdir` must be inside a
 mounted folder. In PowerShell write `${PWD}` and end continued lines with a
 backtick.
 
 ## Setup
 
+### Docker
+
 ```bash
 docker pull bhagesh/cyraven:1.0.0
 docker tag bhagesh/cyraven:1.0.0 cyraven:1.0.0
 ```
 
-To build the image from source (tens of minutes the first time):
+To build the image from source (15 to 30 minutes):
 
 ```bash
 git clone https://github.com/bhagesh-h/cyRAVEN
@@ -53,14 +78,16 @@ cd cyRAVEN
 docker build -t cyraven:1.0.0 -f inst/scripts/Dockerfile .
 ```
 
-The image fixes R 4.4.3, a dated CRAN snapshot and Bioconductor 3.20. A run
-reads only the files you give it: everything else is in the image, and it needs
-no network.
-
 ### Singularity or Apptainer
 
-For clusters without Docker. Both programs take the same commands. Build the
-container from its definition file:
+For clusters without Docker. Convert the Docker image:
+
+```bash
+apptainer pull cyraven.sif docker://bhagesh/cyraven:1.0.0
+```
+
+Or build the container from its definition file, without the Docker image
+(15 to 30 minutes, about 10 GB of temporary space):
 
 ```bash
 git clone https://github.com/bhagesh-h/cyRAVEN
@@ -68,28 +95,20 @@ cd cyRAVEN
 apptainer build cyraven.sif inst/scripts/cyraven.def
 ```
 
-Or convert the Docker image, which is faster:
-
-```bash
-apptainer build cyraven.sif docker://bhagesh/cyraven:1.0.0
-```
-
-Run it with the paths of your own system:
-
-```bash
-apptainer run cyraven.sif \
-  --dir "$PWD/data/fcs" --recursive \
-  --samples "$PWD/data/samples.csv" \
-  --config "$PWD/data/analysis.yaml" \
-  --outdir "$PWD/results"
-```
-
-- Your home and the current folder are visible to the container. Add
-  `--bind /path` for any other folder.
-- A container built from the definition file ignores the R packages, `.Rprofile`
-  and `.Renviron` in your home. For one converted from the Docker image, add
-  `--cleanenv --no-home` and bind the data folder.
+- You run as yourself. Your home and the current folder are visible without
+  `--bind`, so paths of your own system work too:
+  `--dir "$PWD/data/fcs" --outdir "$PWD/results"`.
+- The results folder has to exist before it can be bound.
+- R packages, `.Rprofile` and `.Renviron` in your home are ignored.
 - It uses 4 threads unless you set `OMP_NUM_THREADS` or `--threads`.
+- In a batch job, ask for the memory the run needs: a run stopped for memory
+  writes no report.
+
+### What is in it
+
+Both hold R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20 and the reference
+spectra for spectral panels. A run reads only the files you give it and needs no
+network.
 
 ## FCS files
 
@@ -493,6 +512,10 @@ Each is the base command above plus these flags.
 | Correct the batch (embedding only) | `--batch-column acquisition_date --correct-batch` |
 | The same with one donor measured in every batch | `--batch-column acquisition_date --correct-batch --batch-method anchor` |
 | Every figure per visit | `--split-by-timepoint` |
+| Donors with missing visits | `--paired-column patient_id --condition-column timepoint --mixed-model` |
+| Mass cytometry | `--platform mass`, with `--spillover /data/spill.csv` for a matrix measured on beads |
+| Check the unmixing against the raw files | `--raw-files /data/raw` |
+| Compare with FlowJo gates cell by cell | `--manual-membership /data/manual --manual-map /data/map.csv` |
 | Populations the config does not list | `--cluster --explain-clusters` |
 | Unsupervised analysis beside the declared one | `--cluster --explore` (output in `results/explore/`) |
 | Let the two inform each other | `--cluster --explore --maybe-learn` |
@@ -572,6 +595,7 @@ a result.
 | `--sample-map`, `--patient-table`, `--absolute-counts` | none | three-file input |
 | `--total-counts` | none | total yield per draw |
 | `--spillover` | none | spillover CSV for every file; with `--platform mass`, one measured on single-stained beads |
+| `--raw-files` | none | folder with the raw files of unmixed spectral data; writes `unmixing_residual.png`, see [Checking the unmixing](advanced.html#checking-the-unmixing-against-the-raw-files) |
 | `--single-stains` | none | single-stain folder for the spreading matrix |
 | `--reference-spectra` | installed AutoSpectral, or the container's copy | library spectra for the expected spreading |
 | `--calibration-beads`, `--calibration-values`, `--calibration-min-r2` | none, none, 0.98 | bead calibration |
@@ -670,6 +694,9 @@ See [Adjust the gating](#adjust-the-gating).
 | `--rank-ancova` | off | covariate-adjusted rank ANCOVA |
 | `--clinical-columns` | none | sheet columns tested against every population |
 | `--paired-column`, `--condition-column` | none | paired design |
+| `--mixed-model` | off | mixed-effects abundance model for repeated measures; donors with missing visits stay in. Needs `--paired-column` and `--condition-column` |
+| `--mixed-random` | none | one more random effect, for example the acquisition day |
+| `--mixed-bootstrap` | 199 | bootstrap samples for its p-value; the smallest p is 1/(n+1) |
 | `--state-test` | `rank` | marker state test: `rank` or `limma` |
 | `--edger` | off | edgeR abundance test |
 | `--edger-test`, `--edger-norm`, `--edger-nested` | `lrt`, `none`, off | `ql` test, `TMM` normalisation, patient block |

@@ -16,6 +16,25 @@ test_that("positivity inside a population uses the population's own negative edg
   expect_match(within_population_cut(t_cells[1:100], 2.2, resolve = res)$scope, "fewer than 200")
 })
 
+test_that("a population that is mostly positive keeps the CD45+ cut", {
+  # CD127 on CD4 T cells: one mode, positive, no negative cells. The tail cut
+  # above that mode called 0% of them positive.
+  set.seed(8)
+  x <- stats::rnorm(4000, 1.2, 0.4)
+  res <- function(z) resolve_threshold("CD127", z, adaptive = TRUE, floor = 0)
+  expect_gt(res(x)$threshold, stats::median(x))
+  w <- within_population_cut(x, cd45_cut = 0.8, resolve = res)
+  expect_identical(w$threshold, 0.8)
+  expect_match(w$scope, "most of the population is positive")
+  # the same cells below the CD45+ cut are a negative mode: own tail cut
+  w <- within_population_cut(x, cd45_cut = 2.5, resolve = res)
+  expect_identical(w$scope, "within population")
+  # a cut under the main mode (tail: lower) already reads it as positive
+  low <- function(z) resolve_threshold("CD127", z, tail = "lower", floor = 0)
+  if (low(x)$threshold < stats::median(x))
+    expect_identical(within_population_cut(x, 0.8, resolve = low)$scope, "within population")
+})
+
 test_that("the positivity cut records its rule and review flag", {
   # C2.
   set.seed(8)
