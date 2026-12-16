@@ -2,7 +2,7 @@ citHeader("To cite cyRAVEN in publications, use:")
 
 bibentry(
   bibtype  = "Manual",
-  title    = "cyRAVEN: Gated Multi-Sample Flow Cytometry Embedding and Differential Analysis",
+  title    = "cyRAVEN: Per-Sample Gating and Donor-Level Statistics for Flow and Mass Cytometry",
   author   = person("Bhagesh", "Hunakunti",
                     comment = c(ORCID = "0000-0002-5957-8005")),
   year     = "2026",

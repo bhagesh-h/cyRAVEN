@@ -1,15 +1,16 @@
 Package: cyRAVEN
 Type: Package
-Title: Gated Multi-Sample Flow Cytometry Embedding and Differential Analysis
+Title: Per-Sample Gating and Donor-Level Statistics for Flow and Mass Cytometry
 Version: 1.0.0
 Authors@R: c(
     person(given = "Bhagesh", family = "Hunakunti",
            email = "bhunakun@uni-bonn.de", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0002-5957-8005")))
-Description: An end-to-end workflow for batches of flow cytometry standard (FCS)
-    files. Gating thresholds are derived from each sample's own marker density
-    rather than transferred from fixed coordinates, populations are scored from a
-    declarative specification held in YAML, and one shared 'UMAP' embedding is
+Description: Analyses batches of flow, spectral and mass cytometry files
+    (FCS). Every sample is gated separately: each cut is derived from that
+    sample's own marker density instead of being copied from fixed coordinates,
+    and carries its uncertainty. Populations are scored from a declarative
+    specification held in YAML, and one shared 'UMAP' embedding is
     built per marker panel. Differential abundance and differential state are
     tested on per-sample summaries so that donors, not cells, are the replicates,
     following the aggregation strategy of Weber and others (2019)

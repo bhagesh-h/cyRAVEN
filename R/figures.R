@@ -559,6 +559,11 @@ fig_umap_populations <- function(cells, outfile, panel_label = "", width = 11,
     # few points apart. Each label is moved down, in median order, until it
     # clears every label already placed.
     xr <- diff(range(cells$umap_1)); yr <- diff(range(cells$umap_2))
+    # A name wider than the room beside its median is moved in, or the panel
+    # edge cuts it off. A character takes about 1.1% of the panel's width.
+    hw <- pmin(0.0055 * nchar(ctr$lab), 0.5) * xr
+    lim <- range(cells$umap_1)
+    ctr$umap_1 <- pmin(pmax(ctr$umap_1, lim[1] + hw), lim[2] - hw)
     ctr <- ctr[order(-ctr$umap_2), , drop = FALSE]
     for (i in seq_len(nrow(ctr))[-1]) for (j in seq_len(i - 1L)) {
       while (abs(ctr$umap_1[i] - ctr$umap_1[j]) < 0.16 * xr &&
@@ -1216,6 +1221,10 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
   # panels up to max_col -- otherwise its few real panels would bleed into
   # what should be the next row's cells.
   n <- length(recon)
+  # Without CD45 in any sample the middle row holds nothing, so it is left out.
+  has_cd45 <- any(vapply(recon, function(r) length(r$cd45) > 0L, logical(1)))
+  if (!has_cd45) row2 <- list()
+  n_row <- if (has_cd45) 3L else 2L
   max_col <- 20L
   n_bands <- ceiling(n / max_col)
   if (n_bands <= 1L) {
@@ -1230,30 +1239,33 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
     pad_to <- n_bands * max_col
     pad_row <- function(lst) c(lst, if (pad_to > length(lst))
       replicate(pad_to - length(lst), patchwork::plot_spacer(), simplify = FALSE))
-    row1 <- pad_row(row1); row2 <- pad_row(row2); row3 <- pad_row(row3)
+    row1 <- pad_row(row1); row3 <- pad_row(row3)
+    if (has_cd45) row2 <- pad_row(row2)
     panels_ordered <- do.call(c, lapply(seq_len(n_bands), function(b) {
       idx <- ((b - 1L) * max_col + 1L):(b * max_col)
-      c(row1[idx], row2[idx], row3[idx])
+      c(row1[idx], if (has_cd45) row2[idx], row3[idx])
     }))
   }
-  fig <- patchwork::wrap_plots(panels_ordered, ncol = ncol_grid, nrow = 3 * n_bands,
+  fig <- patchwork::wrap_plots(panels_ordered, ncol = ncol_grid, nrow = n_row * n_bands,
                                byrow = TRUE) +
     patchwork::plot_annotation(
       title = "Initial QC diagnostics, inspect before trusting any downstream result",
       subtitle = paste(if (is.null(recon[[1]]$axis_labels))
                          "Row 1: scatter occupancy with the derived leukocyte gate (outlined)."
                        else "Row 1: DNA against event length; outlined, cells up to the doublets.",
-                       if (is.null(recon[[1]]$axis_labels))
+                       if (!has_cd45) NULL
+                       else if (is.null(recon[[1]]$axis_labels))
                          "Row 2: CD45 vs SSC-A with the derived cutoff (dashed)."
                        else "Row 2: CD45 against event length with the derived cutoff (dashed).",
-                       "Row 3: lineage-marker densities within CD45+.",
+                       if (has_cd45) "Row 3: lineage-marker densities within CD45+."
+                       else "Row 2: lineage-marker densities. CD45 is not in the panel.",
                        if (n_bands > 1)
                          paste0("\n", n, " samples wrapped into ", n_bands,
                                " bands of up to ", max_col, ".") else NULL),
       theme = theme(plot.title = element_text(face = "bold", size = 14),
                     plot.subtitle = element_text(size = 9, colour = colors$subtitle_text)))
   safe_ggsave(outfile, plot = fig, width = max(9, 4.2 * ncol_grid),
-             height = 11.5 * n_bands, dpi = dpi, limitsize = FALSE)
+             height = (if (has_cd45) 11.5 else 8) * n_bands, dpi = dpi, limitsize = FALSE)
   message("[fig] wrote ", outfile, " (", n, " sample(s)",
           if (n_bands > 1) paste0(" in ", n_bands, " band(s)") else "", ")")
   invisible(fig)

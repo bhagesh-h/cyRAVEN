@@ -625,6 +625,10 @@ fig_umap_composition <- function(cells, comp, outfile,
                numeric(1))
   x_g <- x_pct + 7.5 + c(0, cumsum(gw))[seq_along(gcols)]
   W <- x_pct + 7.5 + sum(gw) + 0.5
+  # The line above the group columns needs its own width: with two groups it ran
+  # into the angled marker names beside it.
+  gtitle <- c("of which, by group", "(% of all embedded cells)")
+  if (length(gcols)) W <- max(W, min(x_g) + 0.75 * max(nchar(gtitle)) + 0.5)
   rows <- data.frame(y = rev(seq_len(nr)) + 1L, line1 = line1, ph = ph,
                      pct = comp$pct_of_embedded, col = unname(pal[comp[[label_col]]]),
                      stringsAsFactors = FALSE)
@@ -652,9 +656,9 @@ fig_umap_composition <- function(cells, comp, outfile,
              hjust = 0, size = 3, fontface = "bold", colour = "grey10")
   if (length(gcols))
     pl <- pl + annotate("text", x = min(x_g), y = nr + 0.7 + 0.62,
-                        label = "of which, by group (% of all embedded cells)",
+                        label = paste(gtitle, collapse = "\n"),
                         hjust = 0, vjust = 0, size = 2.8, fontface = "italic",
-                        colour = "grey35")
+                        colour = "grey35", lineheight = 0.9)
   for (k in seq_along(gcols)) {
     gv <- comp[[gcols[k]]]
     pl <- pl +
@@ -670,7 +674,7 @@ fig_umap_composition <- function(cells, comp, outfile,
   # Drawn in the same panel as the legend so each row lines up exactly with
   # its cell type. Marker names are set at an angle above their columns, and
   # the header area grows with the longest name.
-  hdr <- 1.05
+  hdr <- if (length(gcols)) 1.5 else 1.05
   if (length(mcols)) {
     mk <- sub("^pct_pos_", "", mcols)
     cw <- 4.6
@@ -689,7 +693,7 @@ fig_umap_composition <- function(cells, comp, outfile,
     hm$ink <- ifelse(is.finite(hm$v) & hm$v > 0.55 * vmax, "white", "grey15")
     tot_m <- vapply(mcols, function(k) sum(comp$pct_of_embedded * comp[[k]] / 100,
                                            na.rm = TRUE), numeric(1))
-    hdr <- max(1.05, 0.16 * max(nchar(mk)) + 0.75)
+    hdr <- max(hdr, 0.16 * max(nchar(mk)) + 0.75)
     mtitle <- "% of all embedded cells that are the cell type and positive for the marker"
     pl <- pl +
       geom_tile(data = hm, aes(x = x, y = y, fill = v), width = cw * 0.94,
@@ -711,7 +715,7 @@ fig_umap_composition <- function(cells, comp, outfile,
     # Wide enough for the last angled name and for the block's own title: with
     # three or four markers the grid is narrower than its title, which was cut
     # off at the edge of the image.
-    W <- max(max(x_m) + cw * 0.5 + 0.8 + 0.12 * nchar(mk[length(mk)]),
+    W <- max(max(x_m) + cw * 0.5 + 0.8, max(x_m - cw * 0.3 + 0.55 * nchar(mk)) + 0.5,
              min(x_m) - cw * 0.5 + 0.95 * nchar(mtitle) + 1)
     hdr <- hdr + 0.55
   }

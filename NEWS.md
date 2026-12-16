@@ -1,5 +1,42 @@
 # cyRAVEN (development)
 
+## Fixed: markers that most of a population carries
+
+- A marker read inside a population is cut on that population's own cells. Where
+  nearly all of them were positive there was no gap, and the cut was placed above
+  the positive peak: CD127 on CD4 T cells, HLA-DR on B cells and CD45RA on NK
+  cells came out near 0% positive. When no gap is found and the population's
+  median lies above the CD45+ cut, the CD45+ cut is now used. `cut_scope` says so.
+  - This changes `pct_positive` in `functional_markers.csv` and
+    `population_marker_mfi.csv`, the tests that read them and the dot plot.
+    Cuts that define populations, and all frequencies, are unchanged.
+
+## Gallery on public patient data
+
+- The gallery now shows PBMC of five people living with HIV and five controls
+  (27 markers), a batch correction over 18 spectral batches, and an unmixing
+  check against raw detector files. All three datasets are public, and the
+  article gives the commands and the population definitions.
+- `--demo` still writes the small dataset for a first run without a download.
+- Figures:
+  - `recon_diagnostics.png` leaves out the CD45 row when the panel has no CD45.
+  - `umap_populations.png`, `umap_composition.png`, `functional_markers.png` and
+    `cohort_composition_heatmap.png` no longer cut off long names and captions.
+  - `batch_diagnostic.png` no longer says that no correction is ever applied.
+
+## Singularity and Apptainer
+
+- README, the guide and the Docker Hub page give the Singularity command beside
+  the Docker command, and the guide has a table to translate one to the other.
+- A container converted from the Docker image now ignores the R libraries and
+  start-up files of the user's home folder, as one built from
+  `inst/scripts/cyraven.def` already did.
+
+## Title
+
+- The package title is now "Per-Sample Gating and Donor-Level Statistics for Flow
+  and Mass Cytometry", in DESCRIPTION, `citation("cyRAVEN")` and CITATION.cff.
+
 ## Mass cytometry
 
 - **`--platform mass`** runs bead-normalised CyTOF files. Beads are removed by
@@ -150,7 +187,8 @@
 - **The Docker image is smaller**: 513 MB unpacked, 715 MB before. pandoc is no
   longer in it, because no run uses it. `--build-arg WITH_PANDOC=1` adds it.
 - The reference spectra in the images are used without `--reference-spectra`.
-  Runs on spectral files then also write `panel_spectral_complexity.csv`.
+  Runs on spectral files then also write `panel_spectral_complexity.csv`, and
+  `spreading_pairs.csv` gains the column `expected_hotspot`.
 
 ## Documentation site
 

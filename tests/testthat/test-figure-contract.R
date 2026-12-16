@@ -200,6 +200,13 @@ test_that("the gate reconstruction figures render", {
   suppressMessages(fig_recon_diagnostics(recon_fixture(), f))
   expect_figure_contract(f, "fig_recon_diagnostics")
 
+  # A panel without CD45 has no middle row to draw, rather than an empty one.
+  no45 <- lapply(recon_fixture(), function(r) { r$cd45 <- NULL; r })
+  f1 <- file.path(out, "recon_no_cd45.png")
+  p <- suppressMessages(fig_recon_diagnostics(no45, f1))
+  expect_figure_contract(f1, "fig_recon_diagnostics (no CD45)")
+  expect_match(p$patches$annotation$subtitle, "CD45 is not in the panel")
+
   f2 <- file.path(out, "gating_qc.png")
   suppressMessages(fig_gating_qc(qc_recon_fixture(), f2))
   expect_figure_contract(f2, "fig_gating_qc")

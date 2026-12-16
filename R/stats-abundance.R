@@ -792,10 +792,9 @@ fig_functional_markers <- function(fx, outfile, group_of = NULL, stats = NULL,
     d, outfile, group_of = group_of, stats = stats, reference = reference,
     p_source = p_source, ncol = ncol, panel_label = panel_label, dpi = dpi,
     value_col = "pct_positive", value_label = "% positive",
-    value_caveat = paste(
-      "positivity = fraction of cells above the per-sample gating threshold",
-      "for that marker (thresholds_used.csv); population x marker",
-      "combinations with fewer than 10 cells are omitted."),
+    value_caveat = paste0(
+      "positive = above the marker's cut in that population (positive_cut in ",
+      "functional_markers.csv);\npopulations with fewer than 10 cells are left out."),
     title_noun = "Functional marker positivity", group_noun = group_noun,
     colors = colors)
 }

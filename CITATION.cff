@@ -1,13 +1,14 @@
 cff-version: 1.2.0
 message: "If you use cyRAVEN, please cite it as below."
 type: software
-title: "cyRAVEN: Gated Multi-Sample Flow Cytometry Embedding and Differential Analysis"
+title: "cyRAVEN: Per-Sample Gating and Donor-Level Statistics for Flow and Mass Cytometry"
 abstract: >
-  An end-to-end workflow for batches of flow cytometry standard (FCS) files.
-  Gating thresholds are derived from each sample's own marker density rather than
-  transferred from fixed coordinates, populations are scored from a declarative
-  specification held in YAML, and one shared UMAP embedding is built per marker
-  panel. Differential abundance and differential state are tested on per-sample
+  Analyses batches of flow, spectral and mass cytometry files (FCS). Every sample
+  is gated separately: each cut is derived from that sample's own marker density
+  instead of being copied from fixed coordinates, and carries its uncertainty.
+  Populations are scored from a declarative specification held in YAML, and one
+  shared UMAP embedding is built per marker panel. Differential abundance and
+  differential state are tested on per-sample
   summaries so that donors, not cells, are the replicates. Compositional
   constraints on population percentages are handled with the centred log-ratio,
   batch structure is quantified against a permutation null before any correction
@@ -28,6 +29,8 @@ repository-code: "https://github.com/bhagesh-h/cyRAVEN"
 url: "https://bhagesh-h.github.io/cyRAVEN/"
 keywords:
   - flow cytometry
+  - spectral flow cytometry
+  - mass cytometry
   - immunophenotyping
   - gating
   - UMAP
