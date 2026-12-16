@@ -6,19 +6,18 @@ Authors@R: c(
     person(given = "Bhagesh", family = "Hunakunti",
            email = "bhunakun@uni-bonn.de", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0002-5957-8005")))
-Description: Analyses batches of flow, spectral and mass cytometry files
-    (FCS). Every sample is gated separately: each cut is derived from that
-    sample's own marker density instead of being copied from fixed coordinates,
-    and carries its uncertainty. Populations are scored from a declarative
-    specification held in YAML, and one shared 'UMAP' embedding is
-    built per marker panel. Differential abundance and differential state are
-    tested on per-sample summaries so that donors, not cells, are the replicates,
-    following the aggregation strategy of Weber and others (2019)
-    <doi:10.1038/s42003-019-0415-5>. Compositional constraints on population
-    percentages are handled with the centred log-ratio, batch structure is
-    quantified against a permutation null rather than silently corrected, and an
-    unsupervised self-organising map clustering provides a cross-check that can
-    contradict the gate specification.
+Description: Identifies and compares cell populations in flow, spectral and
+    mass cytometry data (FCS files) from studies with many samples. Gating
+    thresholds are derived for each sample from its own marker
+    distributions, to account for differences in staining intensity between
+    samples. The uncertainty of each threshold is estimated and carried over
+    to the population frequencies. Populations are defined by the user in a
+    'YAML' file. Cells of all samples are shown in one 'UMAP' embedding per
+    marker panel, and can also be clustered without the population
+    definitions. Frequencies and marker expression are compared between
+    groups with one value per sample, following Weber and others (2019)
+    <doi:10.1038/s42003-019-0415-5>. Further functions check staining,
+    acquisition stability, compensation or unmixing, and batch effects.
 License: GPL (>= 3)
 Encoding: UTF-8
 URL: https://bhagesh-h.github.io/cyRAVEN/, https://github.com/bhagesh-h/cyRAVEN

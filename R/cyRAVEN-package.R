@@ -2,9 +2,8 @@
 "_PACKAGE"
 
 #' @section Overview:
-#' `cyRAVEN` takes a directory of FCS files and produces a gated, embedded,
-#' statistically tested result set. The pipeline runs in nine stages, each of
-#' which is also callable on its own:
+#' [run_cyraven()] analyses a folder of FCS files in the stages below. Each stage
+#' can also be called on its own:
 #'
 #' \enumerate{
 #'   \item **Read** -- [read_fcs_resolved()] resolves `$PnN`/`$PnS` to marker
@@ -12,13 +11,13 @@
 #'     removes margin events, and applies the spillover matrix when the file
 #'     carries one.
 #'   \item **Transform** -- [derive_cofactor_pooled()] derives the arcsinh
-#'     cofactor from the data rather than assuming one, on scatter-gated
-#'     single cells, per panel or per marker.
+#'     cofactor from the scatter-gated single cells, per panel or per marker.
 #'   \item **Gate** -- [apply_gate_hierarchy()] derives scatter, singlet,
 #'     viability and CD45 gates per sample; [density_valley()] places each
-#'     marker threshold at that sample's own bimodal split.
-#'   \item **Score** -- [score_populations()] evaluates a declarative population
-#'     specification (see "The gating specification" in
+#'     marker threshold in the gap between negative and positive cells of that
+#'     sample.
+#'   \item **Score** -- [score_populations()] counts the populations defined in the
+#'     config (see "Config" in
 #'     `vignette("cyRAVEN", package = "cyRAVEN")`).
 #'   \item **Embed** -- [run_umap()] builds one shared embedding per marker
 #'     panel from a size-balanced subsample.
@@ -26,20 +25,19 @@
 #'     [stats_marker_state()] for marker state, both on per-sample values.
 #'   \item **Diagnose** -- [batch_mixing_report()], [stats_threshold_drift()],
 #'     [stats_confounding()] and [cluster_gate_agreement()].
-#'   \item **Explain** -- [explain_cluster()] runs the gating stage backwards:
-#'     given cells the specification does not describe, it learns a two-marker
-#'     gating strategy that selects them. Descriptive only; it proposes gates
-#'     and never alters a scored population.
+#'   \item **Explain** -- [explain_cluster()] takes a cluster that matches no defined
+#'     population and finds gates on pairs of markers that select its cells. It
+#'     does not change the scored populations.
 #'   \item **Report** -- figures and CSVs, plus [write_run_manifest()].
 #' }
 #'
-#' [run_cyraven()] runs all of it. `system.file("scripts", "cyraven.R", package
-#' = "cyRAVEN")` is a command-line front end to the same function.
+#' `system.file("scripts", "cyraven.R", package = "cyRAVEN")` runs the same
+#' function from the command line.
 #'
-#' @section Statistical stance:
-#' Replicates are samples, never cells. Anything computed over pooled cells is
-#' labelled descriptive and carries no p-value, because the number of cells is a
-#' property of acquisition rather than of the design. See "Statistics" in
+#' @section Statistics:
+#' Tests use one value per sample. Cells of one sample are not independent
+#' observations, so results computed on pooled cells have no p-value and are
+#' labelled descriptive. See "Statistics" in
 #' `vignette("advanced", package = "cyRAVEN")`.
 #'
 #' @section Options:

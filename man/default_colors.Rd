@@ -2,7 +2,7 @@
 % Please edit documentation in R/figures.R
 \name{default_colors}
 \alias{default_colors}
-\title{Every colour this script draws with, in one place}
+\title{Default colours of the figures}
 \usage{
 default_colors()
 }

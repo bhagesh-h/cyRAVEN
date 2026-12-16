@@ -42,7 +42,7 @@
 # putting the stream back changes which cells are embedded and silently redraws
 # every UMAP figure in the run.
 
-#' The settings sweep that produces the method component
+#' Gating settings used to estimate the method uncertainty
 #'
 #' Three factors, each at the package default and one step either side. Bins and
 #' smoothing set how much structure the histogram retains; `min_rel_depth` sets
@@ -545,7 +545,7 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
        budget = if (length(budget)) do.call(rbind, budget) else NULL)
 }
 
-#' Run the whole uncertainty analysis over a scored cohort
+#' Run the uncertainty analysis for all samples
 #'
 #' Driver called by [run_cyraven()] after populations are scored. It touches
 #' nothing the pipeline has already computed.

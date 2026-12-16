@@ -2,7 +2,7 @@
 % Please edit documentation in R/populations.R
 \name{default_functional_blocks}
 \alias{default_functional_blocks}
-\title{Functional marker blocks, transcribed from the document's four scoping rules}
+\title{Default functional marker blocks}
 \usage{
 default_functional_blocks()
 }

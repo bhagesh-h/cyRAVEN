@@ -35,10 +35,10 @@ suppressPackageStartupMessages({
 opt <- parse_args(
   OptionParser(option_list = cyRAVEN:::build_option_list(),
                description = paste(
-                 "Gated multi-sample flow cytometry UMAP.",
-                 "Reads FCS files, derives gates from each sample's own marker",
-                 "densities, scores populations from a declarative spec, embeds,",
-                 "and tests differences between cohorts on per-sample values.")),
+                 "Finds the cell populations defined in the config in flow,",
+                 "spectral and mass cytometry files, with gates placed in each",
+                 "sample. Writes frequencies, marker expression, a UMAP, group",
+                 "comparisons and an HTML report.")),
   args = commandArgs(trailingOnly = TRUE))
 
 # A non-zero exit status matters here: this is run from shell scripts, Makefiles,

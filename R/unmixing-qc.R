@@ -156,7 +156,7 @@ fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
   invisible(p)
 }
 
-#' One figure per flagged sample: how far which markers shift
+#' Marker shifts of one flagged sample
 #'
 #' Top: one row per marker pair. The large dot is this sample, the small grey
 #' dots are the panel's other samples. The position is the median of the

@@ -2,7 +2,7 @@
 % Please edit documentation in R/diagnostics.R
 \name{stats_threshold_drift}
 \alias{stats_threshold_drift}
-\title{Test each marker's per-sample threshold for a cohort difference}
+\title{Test whether thresholds differ between groups}
 \usage{
 stats_threshold_drift(thr, group_of, spec = NULL, min_n = 3L)
 }
@@ -17,5 +17,5 @@ marker feeds into}
 \item{min_n}{Minimum samples per group before a test is attempted. Default \code{3L}.}
 }
 \description{
-Test each marker's per-sample threshold for a cohort difference
+Test whether thresholds differ between groups
 }

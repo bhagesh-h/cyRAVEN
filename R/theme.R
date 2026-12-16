@@ -3,9 +3,8 @@
 # =============================================================================
 
 # --- shared plot theme -------------------------------------------------------
-#' Publication-oriented minimal theme
-#' WHY: consistent, legible defaults across every emitted figure; outward ticks
-#' and frameless legends read better in print than ggplot2 defaults.
+#' Minimal theme of the figures
+#'
 #' @param base_size Base font size in points. Default `11`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
 #' @export
@@ -51,7 +50,7 @@ theme_panel_borders <- function(colors = fcs_colors(), spacing = 0.7) {
         strip.background = element_rect(fill = colors$grid_major, colour = NA))
 }
 
-#' Order cluster labels k1, k2, ... k30 rather than k1, k10, k11, ... k2
+#' Order cluster labels by their number
 #'
 #' Cluster ids are "k" plus an integer, and sorting them as text puts k10 before
 #' k2. In a 30-cluster legend that is not a cosmetic problem: the reader looks

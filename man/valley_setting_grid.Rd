@@ -2,7 +2,7 @@
 % Please edit documentation in R/uncertainty.R
 \name{valley_setting_grid}
 \alias{valley_setting_grid}
-\title{The settings sweep that produces the method component}
+\title{Gating settings used to estimate the method uncertainty}
 \usage{
 valley_setting_grid()
 }

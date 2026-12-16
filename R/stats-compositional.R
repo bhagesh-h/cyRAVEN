@@ -286,7 +286,7 @@ rank_f_within <- function(y, f, g) {
   if (inherits(r, "try-error") || !length(r)) NA_real_ else as.numeric(r)
 }
 
-#' Is a covariate confounded with cohort, and does it track the outcome?
+#' Test covariates for confounding with the study group
 #'
 #' WHY RANK TESTS AND FISHER: the same reasoning as everywhere else here --
 #' small n, no free normality assumption. A Fisher exact test asks whether a
@@ -444,7 +444,7 @@ stats_confounding <- function(freq, patients, smap, group_of,
   out[order(out$comparison, out$covariate, out$p_value), , drop = FALSE]
 }
 
-#' Rank ANCOVA: cohort effect after adjusting for covariates (EXPLORATORY)
+#' Rank ANCOVA: group effect adjusted for covariates (exploratory)
 #'
 #' WHAT: fits lm(rank(y) ~ covariates + group) per population and reports the
 #' partial F test for `group`. Ranking the response first is the Conover-Iman

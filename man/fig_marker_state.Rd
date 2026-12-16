@@ -2,7 +2,7 @@
 % Please edit documentation in R/state-heatmaps.R
 \name{fig_marker_state}
 \alias{fig_marker_state}
-\title{Differential-state figure, drawn by the baseline's own comparison figure}
+\title{Marker expression per population and group}
 \usage{
 fig_marker_state(
   mfi,

@@ -2,7 +2,7 @@
 % Please edit documentation in R/figures.R
 \name{fig_recon_diagnostics}
 \alias{fig_recon_diagnostics}
-\title{Initial reconnaissance / QC diagnostic figure -- run on EVERY batch}
+\title{Scatter gate and main marker densities of every sample}
 \usage{
 fig_recon_diagnostics(
   recon,

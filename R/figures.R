@@ -1,7 +1,7 @@
 # 4. FIGURES
 # =============================================================================
 
-#' Every colour this script draws with, in one place
+#' Default colours of the figures
 #'
 #' WHY A CONFIG-DRIVEN DEFAULTS LIST RATHER THAN LITERALS SCATTERED THROUGH
 #' EACH FIGURE FUNCTION: re-theming used to mean editing R code at a dozen
@@ -1083,7 +1083,7 @@ fig_density_by_sample <- function(cells, outfile, panel_label = "",
   invisible(fig)
 }
 
-#' Initial reconnaissance / QC diagnostic figure -- run on EVERY batch
+#' Scatter gate and main marker densities of every sample
 #'
 #' WHAT: a three-row diagnostic across all input files:
 #'   row 1  log10 FSC-A vs log10 SSC-A occupancy with the derived leukocyte gate
@@ -1432,7 +1432,7 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
   invisible(fig)
 }
 
-#' Split each cluster into subclusters DEFINED ON THE REFERENCE GROUP
+#' Split clusters into subclusters defined on the reference group
 #'
 #' WHY THE REFERENCE DEFINES THE SUBCLUSTERS, AND NOT ALL CELLS POOLED: the
 #' question is "what inside this cluster differs from healthy". Clustering the
@@ -1547,7 +1547,7 @@ weighted_cliff <- function(a, b, wa, wb) {
   sum(wb * (below - above)) / (W * sum(wb))
 }
 
-#' Per (cluster, subcluster, marker, study): how far is this study from reference
+#' Marker shifts of each group against the reference, per subcluster
 #'
 #' The figure shows the shift; this makes it sortable. Reports BOTH deviation
 #' modes named above -- the occupancy of the subcluster and the intensity of the

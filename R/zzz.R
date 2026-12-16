@@ -69,7 +69,7 @@ set_fcs_colors <- function(colors) {
   invisible(old)
 }
 
-#' The cohort every comparison is drawn against
+#' Reference group of all comparisons
 #'
 #' @description
 #' The reference group is figure-wide state: it decides which cohort is plotted

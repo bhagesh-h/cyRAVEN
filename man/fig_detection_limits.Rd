@@ -2,7 +2,7 @@
 % Please edit documentation in R/figures-uncertainty.R
 \name{fig_detection_limits}
 \alias{fig_detection_limits}
-\title{How many samples each population is actually measurable in}
+\title{Number of samples in which each population can be measured}
 \usage{
 fig_detection_limits(ufreq, outfile, dpi = 200, colors = fcs_colors())
 }

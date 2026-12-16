@@ -229,7 +229,7 @@ run_acquisition_qc <- function(reads, pops = NULL, n_bins = 40L, mad_k = 5) {
        flagged = flags)
 }
 
-#' How far each population moves if the flagged windows are excluded
+#' Change of each frequency when flagged intervals are excluded
 #'
 #' The quantity that turns a QC flag into a decision. A file with a visible
 #' anomaly that moves no population by more than its own gate uncertainty does

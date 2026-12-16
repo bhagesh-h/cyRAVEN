@@ -2,7 +2,7 @@
 % Please edit documentation in R/theme.R
 \name{natural_cluster_factor}
 \alias{natural_cluster_factor}
-\title{Order cluster labels k1, k2, ... k30 rather than k1, k10, k11, ... k2}
+\title{Order cluster labels by their number}
 \usage{
 natural_cluster_factor(x)
 }

@@ -152,7 +152,7 @@ apply_gate_strategy <- function(X, strategy, depth = NULL) {
   alive
 }
 
-#' Does the gate work on a donor it was not fitted to
+#' Test a learned gate on donors it was not fitted to
 #'
 #' Refits the whole strategy with one donor withheld and scores it on that donor,
 #' once per donor. Returns the per-donor scores and their spread.
