@@ -1,5 +1,18 @@
 # cyRAVEN (development)
 
+## Filtered FCS files are written by default
+
+- Every run now writes the cells its results are based on as FCS files, one per
+  sample, in `filtered_fcs/06_cd45/`, with `filtered_fcs_index.csv` and
+  `event_filter.csv.gz`. Values are those of the original file.
+  - `--export-filtered-fcs all` writes every step and each population, as before.
+  - `--export-filtered-fcs none` writes no files.
+- With `--recursive`, FCS files that an earlier run wrote inside the data folder
+  are skipped instead of read as further samples. The log names the folders.
+- A second run into the same results folder first removes the filtered files of
+  the first, so that a folder never mixes the samples of two runs. With `none`,
+  existing files are left in place.
+
 ## Plainer text in the reports and figures
 
 - The section texts and file notes of `report.html` and `explore_report.html`,

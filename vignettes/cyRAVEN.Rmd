@@ -522,12 +522,12 @@ Each is the base command above plus these flags.
 | No config yet | `--explore-only`, no `--samples` or `--config` |
 | Rare populations in the UMAP | `--subsample rare` |
 | Gates for FlowJo or the instrument | `--export-gates --flowjo-export` |
-| The cells left after each step, as FCS files | `--export-filtered-fcs all`, or only some: `singlets,live,cd45` |
+| The cells left after each step, as FCS files | `--export-filtered-fcs all`, or only some: `singlets,live,cd45`. The final CD45+ cells are written without the option |
 | The gated cells in CATALYST, Spectre or cyCONDOR | `--export-catalyst`, `--export-spectre`, `--export-cycondor` |
 | Labels from another tool | `--external-labels /data/labels.csv --export-gates` |
 | Count-model test beside the rank tests | `--edger` |
-| Less memory | `--max-events-per-file 300000 --cells-per-sample 6000 --max-cells 150000 --no-session` |
-| Faster | `--threads 8 --read-threads 4 --no-session --umap-fast` |
+| Less memory | `--max-events-per-file 300000 --cells-per-sample 6000 --max-cells 150000 --no-session --export-filtered-fcs none` |
+| Faster | `--threads 8 --read-threads 4 --no-session --umap-fast --export-filtered-fcs none` |
 | Record a reference run | `--write-baseline /results/baseline.rds` |
 | Test a later run against it | `--baseline /prev/baseline.rds --fail-on-drift` (mount the earlier results at `/prev`) |
 | Work on the source | `-v "$PWD:/src:ro" -e CYRAVEN_SOURCE=/src` before the image name |
@@ -674,7 +674,7 @@ See [Adjust the gating](#adjust-the-gating).
 | `--transfer-max-donors`, `--transfer-max-cells` | 8, 20000 | leave-one-donor-out folds, cells per fold |
 | `--export-gates` | off | Gating-ML 2.0 and vertex tables for learned gates; per sample, the declared populations' gates (`declared_gates/`) |
 | `--export-cell-labels` | off | every gated event's labels, `cell_labels.csv.gz` |
-| `--export-filtered-fcs` | none | the events left after each step as FCS files, in `filtered_fcs/`: any of `margins`, `acquisition`, `leukocytes`, `singlets`, `live`, `cd45`, `populations`, or `all` |
+| `--export-filtered-fcs` | `cd45` | the events left after a step as FCS files, in `filtered_fcs/`: any of `margins`, `acquisition`, `leukocytes`, `singlets`, `live`, `cd45`, `populations`, or `all`; `none` writes no files |
 | `--filtered-values` | `stored` | values in those files: `stored` (as in the original, with its spillover matrix) or `compensated` (linear, the matrix removed) |
 | `--export-catalyst` | off | CD45+ cells for CATALYST, in `catalyst/<panel>/`: compensated FCS files, `panel.csv`, `md.csv`, and `cyraven_sce.rds` |
 | `--export-spectre` | off | CD45+ cells for Spectre, in `spectre/<panel>/`: one CSV per sample and `sample_table.csv` |

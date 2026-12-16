@@ -3551,8 +3551,9 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(.fst) && length(pops)) .ext_ok("filtered FCS export", {
     .fdir <- file.path(opt$outdir, "filtered_fcs")
     .mb <- filtered_fcs_size(reads, gates, pops, .fst, !is.null(.removal))
-    log_msg("--export-filtered-fcs: writing about ", format(round(.mb), big.mark = ","),
-            " MB to filtered_fcs/")
+    log_msg("--export-filtered-fcs ", opt[["export_filtered_fcs", exact = TRUE]],
+            ": writing about ", format(round(.mb), big.mark = ","),
+            " MB to filtered_fcs/ (none: write no files)")
     if (any(vapply(reads[names(pops)], function(r) isTRUE(r$subsampled), logical(1))))
       log_msg("  NOTE --max-events-per-file was given: the files hold the events this ",
               "run read, not every event of the originals")
