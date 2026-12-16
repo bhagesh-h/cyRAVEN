@@ -712,12 +712,11 @@ fig_umap_overview_by_group <- function(cells, outfile, group_col,
   n_by_group <- table(dd[[group_col]])
   fig <- patchwork::wrap_plots(row_plots, ncol = 1) +
     patchwork::plot_annotation(
-      title = paste0("Shared CD45+ UMAP: combined vs per-group",
+      title = paste0("Shared CD45+ UMAP: all samples and per group",
                      if (nzchar(panel_label)) paste0(", ", panel_label) else ""),
       subtitle = paste(
-        "First facet in every row pools all groups; the rest are the SAME",
-        "shared embedding restricted to one group's cells, a cluster's",
-        "position is directly comparable across every facet."),
+        "First column: all groups. Other columns: the cells of one group, at the",
+        "same positions."),
       caption = paste0("n = ", paste(sprintf("%s: %s", names(n_by_group),
                        format(as.integer(n_by_group), big.mark = ",")),
                        collapse = ", "), " cells"),
@@ -788,12 +787,10 @@ fig_marker_grid <- function(cells, markers, outfile, panel_label = "",
   })
   fig <- patchwork::wrap_plots(plots, ncol = ncol) +
     patchwork::plot_annotation(
-      title = paste0("Marker expression on the shared embedding",
+      title = paste0("Marker intensity on the shared UMAP",
                      if (nzchar(panel_label)) paste0(", ", panel_label) else ""),
-      subtitle = paste0(scale_label, "; each panel has its OWN ",
-                       "colour scale, clipped to its 1st-99th percentile.",
-                       "\nBar labels give that marker's low/high value, ",
-                       "colours are NOT comparable between panels."),
+      subtitle = paste0(scale_label, ". Each panel has its own colour scale (1st to 99th ",
+                       "percentile of the marker).\nDo not compare colours between panels."),
       theme = theme(plot.title = element_text(face = "bold", size = 13),
                     plot.subtitle = element_text(size = 9)))
   safe_ggsave(outfile, plot = fig, width = ncol * panel_size + 0.5,
@@ -1200,7 +1197,7 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
              # any apparent bimodality here is the cut, not real staining. Say so
              # on the panel rather than letting the reader infer staining.
              caption = if (identical(r$cd45_source, "quantile_fallback"))
-               "parent = top-N% fallback slice, not a real CD45+ gate" else NULL) +
+               "no CD45 valley: brightest cells used instead of a CD45+ gate" else NULL) +
         theme_cyto(10, colors = colors) +
         theme(legend.text = element_text(size = 6.5),
               legend.key.size = unit(0.6, "lines"),
@@ -1249,19 +1246,19 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
   fig <- patchwork::wrap_plots(panels_ordered, ncol = ncol_grid, nrow = n_row * n_bands,
                                byrow = TRUE) +
     patchwork::plot_annotation(
-      title = "Initial QC diagnostics, inspect before trusting any downstream result",
+      title = "Initial quality control",
       subtitle = paste(if (is.null(recon[[1]]$axis_labels))
-                         "Row 1: scatter occupancy with the derived leukocyte gate (outlined)."
-                       else "Row 1: DNA against event length; outlined, cells up to the doublets.",
+                         "Row 1: FSC and SSC with the leukocyte gate (outline)."
+                       else "Row 1: DNA and event length with the cell gate (outline).",
                        if (!has_cd45) NULL
                        else if (is.null(recon[[1]]$axis_labels))
-                         "Row 2: CD45 vs SSC-A with the derived cutoff (dashed)."
-                       else "Row 2: CD45 against event length with the derived cutoff (dashed).",
-                       if (has_cd45) "Row 3: lineage-marker densities within CD45+."
-                       else "Row 2: lineage-marker densities. CD45 is not in the panel.",
+                         "Row 2: CD45 and SSC-A with the CD45 cut (dashed)."
+                       else "Row 2: CD45 and event length with the CD45 cut (dashed).",
+                       if (has_cd45) "Row 3: lineage markers in CD45+ cells."
+                       else "Row 2: lineage markers. CD45 is not in the panel.",
                        if (n_bands > 1)
-                         paste0("\n", n, " samples wrapped into ", n_bands,
-                               " bands of up to ", max_col, ".") else NULL),
+                         paste0("\n", n, " samples in ", n_bands,
+                               " blocks of up to ", max_col, ".") else NULL),
       theme = theme(plot.title = element_text(face = "bold", size = 14),
                     plot.subtitle = element_text(size = 9, colour = colors$subtitle_text)))
   safe_ggsave(outfile, plot = fig, width = max(9, 4.2 * ncol_grid),
@@ -1392,10 +1389,10 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
 
   fig <- ggplot(d, aes(value, density)) + layers(d, label_side(lab, d), 2.6) +
     facet_grid(sample_id ~ marker, scales = "free_x") +
-    labs(title = "Gating QC, every applied threshold on its own distribution",
-         subtitle = paste("dashed line = applied cut, labelled with its source;",
-                          "red = needs review (no density minimum: a tail gate or a quantile fallback).",
-                          "One readable page per sample is in gating_qc/")) +
+    labs(title = "Cut of each marker per sample",
+         subtitle = paste("Dashed line: applied cut, with the way it was placed.",
+                          "Red: no density minimum, please check.",
+                          "gating_qc/ has one page per sample")) +
     theme_cyto(10, colors = colors) + theme(legend.position = "none",
                           strip.text.y = element_text(angle = 0, size = 8),
                           strip.text.x = element_text(size = 9, face = "bold"),
@@ -1421,8 +1418,8 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
       ll$tag <- sprintf("%s\n%.2f", ll$tag, ll$threshold)
       pg <- ggplot(dd, aes(value, density)) + layers(dd, label_side(ll, dd), 3.1) +
         facet_wrap(~marker, scales = "free_x", ncol = ncol) +
-        labs(title = paste0("Gating QC: ", sid),
-             subtitle = "dashed line = applied cut, with its source and value; red = needs review") +
+        labs(title = paste0("Cuts of sample ", sid),
+             subtitle = "Dashed line: applied cut, with the way it was placed and its value. Red: please check") +
         theme_cyto(11, colors = colors) + theme(legend.position = "none",
                                                 strip.text = element_text(face = "bold"))
       safe_ggsave(file.path(page_dir, paste0(split_dir_name(sid), ".png")), plot = pg,
@@ -1842,10 +1839,9 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
       guide = guide_legend(override.aes = list(size = 2.5, alpha = 1),
                            ncol = lg_ncol)) +
     facet_wrap(~ .panel, nrow = 1) +
-    labs(title = "Shared CD45+ embedding, pooled, then one panel per study",
-         subtitle = paste("labels are cluster+subcluster (4a, 4b, ...) and key the peak panels",
-                          "below; they sit at the same position in every panel, nudged apart",
-                          "only where they would overprint"),
+    labs(title = "Shared CD45+ UMAP: all samples, then per group",
+         subtitle = paste("Labels: cluster and subcluster (4a, 4b, ...), at the same",
+                          "position in every panel. The curves below use the same labels"),
          x = "UMAP 1", y = "UMAP 2") +
     theme_cyto(9, colors = colors) +
     # On the right and justified to the top of the panel row. Centred vertically,
@@ -1912,11 +1908,10 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
     geom_line(linewidth = 0.5) +
     facet_wrap(~ lab, ncol = nmk, scales = "free_x") +
     scale_colour_manual(values = pal, name = "Study") +
-    labs(title = "Multigraph overlay, one peak per study, for every cluster x marker",
-         subtitle = paste("each curve is one study's distribution of that marker inside that",
-                          "cluster, scaled to its own mode (FlowJo \"Count (%)\");",
-                          "read peak POSITION and SHAPE, not height, abundance is in",
-                          "group_comparison.png"),
+    labs(title = "Marker distribution per cluster and group",
+         subtitle = paste("One curve per group, each scaled to the same height (FlowJo \"Count (%)\").",
+                          "Compare the position and shape of the curves, not their height.",
+                          "Abundance is in group_comparison.png"),
          x = scale_label, y = "% of mode") +
     theme_cyto(9, colors = colors) +
     theme(legend.position = "right", legend.justification = "top",
@@ -1938,12 +1933,12 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
   # Same raster ceiling safe_ggsave enforces, applied here since we drive the
   # device directly.
   dpi_use <- max(36L, min(as.integer(dpi), floor(getOption("cyRAVEN.max_raster_px", 30000L) / max(W, H))))
-  ttl <- paste0("Clusters and their marker profiles",
+  ttl <- paste0("Marker distribution per cluster",
                 if (nzchar(panel_label)) paste0(", ", panel_label) else "")
-  cap <- paste0("panels are cluster-subcluster-marker; subclusters are lettered and were fitted on the ",
-                "reference group only, then every study's cells assigned to the nearest reference centroid. ",
-                "Cluster numbers match population_codes.csv and the Population channel of the FlowJo export. ",
-                "Curves omitted where a study had fewer than ", min_cells, " cells in the compartment.")
+  cap <- paste0("Panels: cluster, subcluster (letter) and marker. Subclusters were fitted on the ",
+                "reference group; cells of the other groups were assigned to the nearest one. ",
+                "Cluster numbers are those of population_codes.csv and of the FlowJo export. ",
+                "Curves with fewer than ", min_cells, " cells are not shown.")
 
   # bg = "white" for the reason given in safe_ggsave(): this figure is drawn on
   # a raw device rather than through ggsave(), and the cairo default leaves the

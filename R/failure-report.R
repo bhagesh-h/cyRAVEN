@@ -185,9 +185,8 @@ failure_block <- function(err, outdir, opt = NULL) {
 
   paste0(
     "<div class='banner stop'><b>This run did not complete.</b> ",
-    "Nothing below it is a result: the outputs that survive are those written ",
-    "before the failure, and every stage after it is missing. They are embedded ",
-    "anyway, because the evidence for what went wrong is usually in them.</div>",
+    "Do not use the numbers below as results. The report shows only what was ",
+    "written before the failure, to help find the cause.</div>",
 
     "<section class='sec' id='fail'><details open><summary>",
     "<span class='chev' aria-hidden='true'></span>",
@@ -203,27 +202,24 @@ failure_block <- function(err, outdir, opt = NULL) {
     "<h3>Where</h3><p>",
     if (is.na(stage))
       "Before the first stage, while reading options and inputs."
-    else paste0("During <b>", html_escape(stage), "</b>. Every stage before it ",
-                "completed; every stage after it did not run."),
+    else paste0("During <b>", html_escape(stage), "</b>. The steps before it ",
+                "were completed; the steps after it did not run."),
     " ", n_fig, " figure(s) and ", n_tab,
     " table(s) had been written at that point.</p>",
 
     "<h3>What it means</h3><p>",
     if (!is.null(d)) html_escape(d$meaning)
-    else paste0("This message is not one of the failure modes cyRAVEN recognises, ",
-                "so it carries no interpretation beyond the text above. The log ",
-                "below shows what the run was doing when it stopped."),
+    else paste0("cyRAVEN has no explanation for this message. The log below shows ",
+                "what the run was doing when it stopped."),
     "</p>",
 
     "<h3>What to do</h3><p>",
     if (!is.null(d)) html_escape(d$action)
-    else paste0("Read the log below from the bottom up: the last line before the ",
-                "failure names the file or the stage in question. Re-run with ",
-                "<span class='mono'>--check</span>, which validates the inputs ",
-                "from the FCS headers alone in seconds and reports marker, sheet ",
-                "and group-column problems without analysing anything. If the ",
-                "cause is still not evident, the log, run_manifest.txt and this ",
-                "file together are what an issue report needs."),
+    else paste0("Start at the last lines of the log; they name the file or the step. ",
+                "Then run the command again with <span class='mono'>--check</span>. ",
+                "It tests the files, the markers and the sample sheet in seconds, ",
+                "without an analysis. To report the problem, send the log, ",
+                "run_manifest.txt and this file."),
     "</p>",
 
     "<h3>Evidence: the run log up to the failure</h3>",

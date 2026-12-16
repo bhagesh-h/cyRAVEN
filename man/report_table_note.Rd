@@ -16,9 +16,9 @@ A single string, or "" when the table is not known.
 WHY IT IS A LOOKUP AND NOT DERIVED. A column list is not a description: a
 reader who meets \code{compositional_concordance.csv} needs to be told that it
 classifies each result against both parameterisations, and no amount of
-inspecting its headers says that. The lines below are the same one-liners the
-output tables in the Advanced article carry, so the report and the
-documentation cannot drift into saying different things about the same file.
+inspecting its headers says that. The lines below say what the file holds and,
+where it is not obvious, how to read it, in words a reader without the
+documentation understands. Keep them short: one fact per sentence.
 }
 \details{
 A run with several marker panels writes \verb{group_comparison_stats_<panel>.csv},

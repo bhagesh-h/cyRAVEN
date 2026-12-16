@@ -43,7 +43,7 @@
 # files' own matrix, CD19 -> CD56 and CD19 -> CD3 sit at SSI -1.8 and -1.3 in
 # the dimmest segment as in the brightest, with no slope among the B cells:
 # an offset, not an error. A compensation error grows with source intensity
-# (Roederer 2001), so "over-compensated" also needs a slope among the
+# (Roederer 2001), so "too much subtracted" also needs a slope among the
 # receiver-negative source-positives whose 95% interval excludes zero
 # (`median_trend_z` < -1.96). Raising the CD4 -> CD19 coefficient by 10% and
 # 20% produced exactly that: SSI -0.45 -> -1.41 across segments, slope among
@@ -308,12 +308,12 @@ residual_spillover_verdict <- function(ssi, coverage, trend_z = NA_real_, flag =
   trend_neg <- is.finite(trend_z) & trend_z < -z
   trend_pos <- is.finite(trend_z) & trend_z > z
   ifelse(!is.finite(ssi), "not measurable",
-  ifelse(ssi < -flag & trend_neg, "over-compensated",
-  ifelse(ssi < -flag, "lower background without a trend: cell type, not compensation",
+  ifelse(ssi < -flag & trend_neg, "too much subtracted",
+  ifelse(ssi < -flag, "lower background without a trend: cell type, not an error",
   ifelse(ssi > flag & is.finite(coverage) & coverage < min_coverage,
          "not identifiable: co-expression",
-  ifelse(ssi > flag & trend_pos, "possible under-compensation or co-expression",
-  ifelse(ssi > flag, "higher background without a trend: cell type, not compensation",
+  ifelse(ssi > flag & trend_pos, "too little subtracted, or co-expression",
+  ifelse(ssi > flag, "higher background without a trend: cell type, not an error",
          "no residual"))))))
 }
 

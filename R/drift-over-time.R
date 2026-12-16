@@ -260,12 +260,12 @@ fig_drift_over_time <- function(thr, dates, ref, outfile, stats = NULL, rule = "
     scale_shape_manual(values = c(reference = 16, other = 1), name = NULL) +
     facet_wrap(~ facet, scales = "free_y") +
     labs(x = "acquisition date", y = y_label,
-         title = "Cuts against acquisition date",
-         subtitle = paste0("Filled: ", rule, "; line: their mean, dashed: +/- 2 SD. ",
-                           "Open: every other sample."),
-         caption = paste("A trend in the filled points is the instrument, the reagents or",
-                         "the handling, not the comparison. Open points outside the filled",
-                         "points' dates cannot be judged against it.")) +
+         title = "Cuts by acquisition date",
+         subtitle = paste0("Filled points: ", rule, ". Line: their mean; dashed: +/- 2 SD. ",
+                           "Open points: all other samples"),
+         caption = paste("A trend in the filled points comes from the instrument, the",
+                         "reagents or the sample handling. Open points outside the dates of",
+                         "the filled points cannot be compared with them.")) +
     theme_cyto(colors = colors) +
     theme(strip.text = element_text(size = 7, face = "bold"),
           axis.text.x = element_text(size = 6, angle = 30, hjust = 1),
