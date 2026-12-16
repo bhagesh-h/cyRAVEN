@@ -11,11 +11,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This page explains how cyRAVEN processes a data set, step by step, and the
-reasons for the methods it uses. To run an analysis, see the
-[Quick start](../index.html#quick-start) and
-[Inputs and options](cyRAVEN.html). Technical terms are explained in
-[Terms](flow-cytometry.html).
+How cyRAVEN processes a data set, and the reasons for each method. Terms are
+explained in [Terms](flow-cytometry.html).
 
 ## Why gate each sample separately
 
