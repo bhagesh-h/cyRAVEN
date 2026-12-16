@@ -30,10 +30,8 @@
     one value per patient.
 - `timepoint_marker_intensity.png` no longer cuts off long population names, and
   `group_differences.png` no longer cuts off its subtitle.
-- The README, the website and the manual begin with an introduction that says what
-  cyRAVEN is for and what an analysis does. The package description, the first
-  paragraph of every article and the texts of the function index are rewritten
-  in the same way.
+- The README, the website and the manual have a new introduction, and the texts of
+  the function index are rewritten.
 - The gallery figures are redrawn with the new headers, and its text on the MFI
   dot plot is corrected in the same way.
 

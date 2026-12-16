@@ -11,9 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This page lists the known limitations of cyRAVEN, their effect on the results
-and how to handle them. The last part lists packages and methods that were
-considered but not included, with the reasons.
+Known limitations, and packages and methods that are not included.
 
 ## When something looks wrong
 

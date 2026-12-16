@@ -12,9 +12,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", echo = FALSE,
                       out.width = "100%")
 ```
 
-This page shows the main figures of a cyRAVEN analysis, made from public data.
-For each figure it explains what to check and what the example shows. Figures are
-reduced in size. Two very large ones are cropped, which is noted in the text.
+The main figures of an analysis of public data, with what to check in each.
+Figures are reduced in size; the two largest are cropped.
 
 ## The data and the command
 
