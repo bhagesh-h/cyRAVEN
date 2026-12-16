@@ -1,7 +1,7 @@
 # SECTION 9b -- BETWEEN-GROUP ABUNDANCE COMPARISON
 # =============================================================================
 
-#' Pick the best available abundance measure, and say what it means
+#' Choose the abundance measure for the group tests
 #'
 #' WHY THIS IS A FUNCTION AND NOT A HARDCODED COLUMN: three quantities in the
 #' frequency table look interchangeable and are not.
@@ -696,7 +696,7 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
   invisible(fig)
 }
 
-#' Population frequency figure -- one lettered panel per population
+#' Population frequencies, one panel per population
 #'
 #' Delegates to fig_group_comparison() so the frequency overview and the
 #' between-group comparison are THE SAME LAYOUT. The previous version was one
@@ -845,8 +845,7 @@ compute_population_ratios <- function(freq, ratios) {
   out
 }
 
-#' Population-ratio figure -- same layout as fig_group_comparison(), one panel
-#' per ratio defined in the config's `ratios:` block
+#' Population ratios per group
 #' @param rt The rt.
 #' @param outfile Path to write the figure to.
 #' @param group_of Named character vector mapping sample_id to group label.

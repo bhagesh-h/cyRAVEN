@@ -2,7 +2,7 @@
 % Please edit documentation in R/spreading.R
 \name{run_spreading_report}
 \alias{run_spreading_report}
-\title{Spreading across a cohort, and which markers it is costing}
+\title{Spillover spreading across a cohort}
 \usage{
 run_spreading_report(
   pops,

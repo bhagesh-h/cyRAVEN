@@ -384,7 +384,7 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
 # population whose definition uses it is named, so a reader knows exactly which
 # results to treat as provisional.
 
-#' Test each marker's per-sample threshold for a cohort difference
+#' Test whether thresholds differ between groups
 #'
 #' @param thr thresholds_used table (sample_id, marker, threshold, source)
 #' @param group_of named vector sample_id -> cohort

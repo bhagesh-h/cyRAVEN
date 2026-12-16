@@ -2,7 +2,7 @@
 % Please edit documentation in R/uncertainty.R
 \name{run_gate_uncertainty}
 \alias{run_gate_uncertainty}
-\title{Run the whole uncertainty analysis over a scored cohort}
+\title{Run the uncertainty analysis for all samples}
 \usage{
 run_gate_uncertainty(
   pops,

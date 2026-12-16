@@ -1499,7 +1499,7 @@ window.addEventListener('beforeprint',function(){cyImgs(true);});
   "cyInit();cySideInit();cyTopSync();});\n")
 }
 
-#' Write a single self-contained HTML report of everything a run produced
+#' Write the HTML report of a run
 #'
 #' Presents the outputs in the order the documentation says they must be read,
 #' because each stage can invalidate the ones after it. Sections whose files are

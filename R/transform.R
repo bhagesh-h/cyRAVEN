@@ -185,8 +185,7 @@ declared_controls <- function(smap = NULL) {
   as.character(smap$sample_id[vapply(smap$is_control, isTRUE, logical(1))])
 }
 
-#' Derive the panel cofactor from SEVERAL samples, not from whichever file was
-#' read first
+#' Derive the arcsinh cofactor of a panel from several samples
 #'
 #' WHY THIS EXISTS. The original call site derived the cofactor from
 #' `reads[[sids[1]]]` alone -- one sample sets the arcsinh transform for the whole

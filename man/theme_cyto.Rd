@@ -2,9 +2,7 @@
 % Please edit documentation in R/theme.R
 \name{theme_cyto}
 \alias{theme_cyto}
-\title{Publication-oriented minimal theme
-WHY: consistent, legible defaults across every emitted figure; outward ticks
-and frameless legends read better in print than ggplot2 defaults.}
+\title{Minimal theme of the figures}
 \usage{
 theme_cyto(base_size = 11, colors = fcs_colors())
 }
@@ -14,7 +12,5 @@ theme_cyto(base_size = 11, colors = fcs_colors())
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \description{
-Publication-oriented minimal theme
-WHY: consistent, legible defaults across every emitted figure; outward ticks
-and frameless legends read better in print than ggplot2 defaults.
+Minimal theme of the figures
 }

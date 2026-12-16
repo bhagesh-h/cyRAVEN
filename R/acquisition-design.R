@@ -60,7 +60,7 @@ acquisition_dates <- function(reads) {
   }, character(1))
 }
 
-#' Which samples were acquired on which day, and what that does to the design
+#' Samples per acquisition day, and the overlap of days and groups
 #'
 #' One row per acquisition date: samples and controls acquired that day, the
 #' samples of each group and timepoint, and the declared batch levels present.

@@ -111,7 +111,7 @@ spreading_pairs <- function(tmat, thr, parent = NULL, min_cells = 200L) {
   do.call(rbind, rows)
 }
 
-#' Spreading across a cohort, and which markers it is costing
+#' Spillover spreading across a cohort
 #'
 #' Aggregates [spreading_pairs()] over samples and joins the result to how each
 #' receiver's threshold was obtained. A marker that receives a great deal of

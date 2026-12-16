@@ -2,7 +2,7 @@
 % Please edit documentation in R/stats-compositional.R
 \name{stats_confounding}
 \alias{stats_confounding}
-\title{Is a covariate confounded with cohort, and does it track the outcome?}
+\title{Test covariates for confounding with the study group}
 \usage{
 stats_confounding(
   freq,

@@ -11,8 +11,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-The terms the rest of the documentation uses. Nothing here is specific to
-cyRAVEN.
+This page explains the flow cytometry and statistics terms used in the
+documentation, for readers who are new to either field.
 
 ## Events and markers
 

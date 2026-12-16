@@ -2,8 +2,7 @@
 % Please edit documentation in R/transform.R
 \name{derive_cofactor_pooled}
 \alias{derive_cofactor_pooled}
-\title{Derive the panel cofactor from SEVERAL samples, not from whichever file was
-read first}
+\title{Derive the arcsinh cofactor of a panel from several samples}
 \usage{
 derive_cofactor_pooled(
   reads,

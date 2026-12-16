@@ -2,7 +2,7 @@
 % Please edit documentation in R/state-heatmaps.R
 \name{expected_positive_markers}
 \alias{expected_positive_markers}
-\title{Markers each population's gate definition requires to be POSITIVE}
+\title{Markers that the definition of a population requires to be positive}
 \usage{
 expected_positive_markers(spec)
 }

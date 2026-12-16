@@ -2,8 +2,7 @@
 % Please edit documentation in R/stats-abundance.R
 \name{fig_population_ratios}
 \alias{fig_population_ratios}
-\title{Population-ratio figure -- same layout as fig_group_comparison(), one panel
-per ratio defined in the config's \verb{ratios:} block}
+\title{Population ratios per group}
 \usage{
 fig_population_ratios(
   rt,
@@ -44,6 +43,5 @@ fig_population_ratios(
 \code{\link[=fig_group_comparison]{fig_group_comparison()}}.}
 }
 \description{
-Population-ratio figure -- same layout as fig_group_comparison(), one panel
-per ratio defined in the config's \verb{ratios:} block
+Population ratios per group
 }

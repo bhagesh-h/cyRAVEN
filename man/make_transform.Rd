@@ -2,7 +2,7 @@
 % Please edit documentation in R/transform-methods.R
 \name{make_transform}
 \alias{make_transform}
-\title{Build the intensity transform the whole run uses}
+\title{Build the intensity transform of a run}
 \usage{
 make_transform(
   method = c("arcsinh", "logicle", "none"),

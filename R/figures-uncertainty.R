@@ -86,7 +86,7 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
   invisible(fig)
 }
 
-#' How many samples each population is actually measurable in
+#' Number of samples in which each population can be measured
 #'
 #' One bar per population, split by whether that population's event count in each
 #' sample was enough to quantify it, enough to detect it, or neither.

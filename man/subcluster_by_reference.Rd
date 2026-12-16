@@ -2,7 +2,7 @@
 % Please edit documentation in R/figures.R
 \name{subcluster_by_reference}
 \alias{subcluster_by_reference}
-\title{Split each cluster into subclusters DEFINED ON THE REFERENCE GROUP}
+\title{Split clusters into subclusters defined on the reference group}
 \usage{
 subcluster_by_reference(
   cells,
