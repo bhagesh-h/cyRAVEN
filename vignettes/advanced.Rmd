@@ -11,11 +11,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
-This page is for readers who have completed a first analysis. It covers explore
-mode, which clusters the cells without population definitions; the order in which
-to check the diagnostics; every output file; the statistical methods; and the
-exchange of data with FlowJo, CATALYST, Spectre and cyCONDOR. The reasons for the
-methods are given in [About](about.html).
+Explore mode, quality checks, all output files, the statistical tests, and data
+exchange with FlowJo, CATALYST, Spectre and cyCONDOR.
 
 ## Explore mode
 

@@ -12,46 +12,10 @@
 
 </div>
 
-cyRAVEN is an R package for immunophenotyping with flow, spectral and mass
-cytometry. It is made for studies with many samples, for example blood from
-patients and healthy controls stained with the same antibody panel. It finds the
-cell populations you define, such as CD4 T cells or classical monocytes, measures
-their frequency and marker expression in every sample, and tests whether they
-differ between groups.
-
-Staining intensity varies between samples, for example with the antibody lot or
-the day of measurement. A gate drawn on one sample can therefore be in the wrong
-place in another. Adjusting gates by hand takes time, and the result depends on
-the person who does it. cyRAVEN uses the same gating rules for all samples and
-places each gate according to the marker distribution of the sample itself. It
-also estimates how much each frequency depends on the exact position of the
-gates, and marks the gates that you should check by eye.
-
-An analysis has five steps:
-
-1. **Preparation.** The spillover matrix stored in each file is applied, and the
-   values are transformed for gating. Unmixed spectral files need no matrix.
-2. **Cell selection.** Debris, doublets and dead cells are removed. If the panel
-   contains CD45, only CD45+ cells are kept.
-3. **Gating.** Every marker gets a threshold in every sample. Cells are then
-   assigned to populations by your definitions, for example CD3+ CD4+ CD8- for
-   CD4 T cells.
-4. **UMAP and clustering.** A UMAP shows cells of all samples together. Optional
-   clustering can find populations that your definitions do not cover.
-5. **Group comparison.** Frequencies and marker expression are compared between
-   groups with one value per sample, because cells from the same sample are not
-   independent observations.
-
-cyRAVEN also checks the staining, the stability of the measurement, the
-compensation or unmixing, and differences between batches.
-
-You provide the FCS files, a table that describes the samples and a text file
-with the population definitions. Spectral files must be unmixed, and mass
-cytometry files normalised, before the analysis. cyRAVEN runs on the command line
-in a Docker or Singularity container, or from R. The results are tables, figures,
-the selected cells of each sample as FCS files, and an HTML report. The
-[Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.html) shows example results from public
-data.
+cyRAVEN is an R package for automated gating of flow, spectral and mass cytometry
+data. It sets the gates of each sample from that sample's marker distributions,
+counts the cell populations defined in a config file, and compares them between
+groups of samples. It writes tables, figures and an HTML report.
 
 ## Quick start
 
