@@ -15,7 +15,7 @@
 cyRAVEN is an R package for automated gating of flow, spectral and mass cytometry
 data. It sets the gates of each sample from that sample's marker distributions,
 counts the cell populations defined in a config file, and compares them between
-groups of samples. It writes tables, figures and an HTML report.
+groups of samples.
 
 ## Quick start
 
