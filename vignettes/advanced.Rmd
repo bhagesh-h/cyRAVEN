@@ -40,6 +40,14 @@ docker run --rm \
   --outdir /results
 ```
 
+```bash
+apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
+  --dir /data/fcs --samples /data/samples.csv --config /data/analysis.yaml \
+  --group-column cohort --reference-group "Healthy controls" \
+  --cluster --explore \
+  --outdir /results
+```
+
 | Variant | Add |
 |---|---|
 | Name clusters from the declared per-sample cuts, and get `spec_gaps.csv` back | `--maybe-learn` |
@@ -555,7 +563,7 @@ from different cells, and a percentage does not show where they part. With the
 workspace both can be read:
 
 ```bash
-# once, needs Docker; the script is in the package under scripts/
+# once, on a computer with Docker; inst/scripts/ in the source
 manual_from_flowjo.sh lab.wsp manual/ fcs/*.fcs
 ```
 
@@ -928,31 +936,3 @@ References: Lee and others, 2018 (DAFi); Weber and Robinson, 2016 (*Cytometry
 A* 89:1084); Becht and others, 2018 (Hypergate, *Bioinformatics* 35:301);
 Spidlen and others, 2015 (Gating-ML 2.0, *Cytometry A* 87:683); Kalina and
 others, 2012 (EuroFlow, *Leukemia* 26:1986).
-
-## Assistant skill
-
-The repository ships an assistant skill at `.claude/skills/cyraven/`: the
-Docker commands, gate hierarchy, specification syntax and the order to read
-outputs. It changes nothing in the pipeline.
-
-```bash
-cp -r .claude/skills/cyraven ~/.claude/skills/
-```
-
-A session started inside a checkout finds it without copying. Invoke it with
-`/cyraven`.
-
-| File | Content |
-|---|---|
-| `SKILL.md` | commands, inputs, main flags, constraints |
-| `references/docker.md` | build, run, mounts, Windows, resources |
-| `references/gating.md` | hierarchy, thresholds, YAML, transforms, compensation |
-| `references/interpretation.md` | every output and the order to read it |
-| `references/troubleshooting.md` | failures and causes |
-
-When adding a flag or output, update `SKILL.md` and the matching reference
-file. Output names in the code:
-
-```bash
-grep -rohE '"[a-z0-9_]+\.(csv|png|txt|rds)"' R/pipeline.R | sort -u
-```

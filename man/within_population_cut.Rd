@@ -43,6 +43,10 @@ This applies the rule the CD45+ cuts use (\code{resolve}) to the population's
 events, as \code{\link[=derive_scoped_cuts]{derive_scoped_cuts()}} does for \verb{parent:} definitions.
 }
 \details{
+A population that is mostly positive has no negative cells to cut from. When
+no minimum is found in it and its median lies above the CD45+ cut, it keeps
+the CD45+ cut as well.
+
 A population's own defining markers keep the CD45+ cut: a cut derived on
 events already selected by that marker describes nothing. So does a
 population with fewer than \code{min_events} events. \code{scope} says which applied.

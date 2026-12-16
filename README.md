@@ -17,24 +17,42 @@ marker expression, a UMAP and group statistics into one `report.html`.
 
 ## Quick start
 
-You need [Docker](https://docs.docker.com/get-docker/). On Windows, use Git
-Bash or WSL and put `MSYS_NO_PATHCONV=1` in front of each command.
+You need [Docker](https://docs.docker.com/get-docker/), or Singularity or
+[Apptainer](https://apptainer.org/docs/admin/main/installation.html), which many
+computing clusters have. With Singularity write `singularity` for `apptainer`.
+On Windows, use Docker from Git Bash or WSL and put `MSYS_NO_PATHCONV=1` in
+front of each command.
 
-### 1. Get the image
+### 1. Get the container
+
+Docker:
 
 ```bash
 docker pull bhagesh/cyraven:1.0.0
 docker tag bhagesh/cyraven:1.0.0 cyraven:1.0.0
 ```
 
+Singularity or Apptainer:
+
+```bash
+apptainer pull cyraven.sif docker://bhagesh/cyraven:1.0.0
+```
+
+The container holds everything except your files, and a run needs no network.
+
 ### 2. Run the demo
 
-Writes 35 FCS files, a sample sheet and a config into `demo/`, then analyses
-them.
+Write 35 small FCS files, a sample sheet and a config into `demo/`:
 
 ```bash
 docker run --rm -v "$PWD:/w" cyraven:1.0.0 --demo /w/demo
 ```
+
+```bash
+apptainer run cyraven.sif --demo "$PWD/demo"
+```
+
+Analyse them. With Docker:
 
 ```bash
 docker run --rm \
@@ -48,7 +66,33 @@ docker run --rm \
   --outdir /results
 ```
 
+With Singularity or Apptainer:
+
+```bash
+mkdir -p results
+apptainer run --bind "$PWD/demo:/data:ro,$PWD/results:/results" cyraven.sif \
+  --dir /data/fcs \
+  --samples /data/samples.csv \
+  --config /data/panel.yaml \
+  --group-column cohort \
+  --reference-group "GvHD grade 1" \
+  --outdir /results
+```
+
 Open `results/report.html`.
+
+### Docker and Singularity side by side
+
+Only the start of a command differs. Everything after the container's name is
+the same.
+
+| | Docker | Singularity or Apptainer |
+|---|---|---|
+| Start | `docker run --rm` | `apptainer run` |
+| Show a folder to the container | `-v "$PWD/data:/data"` | `--bind "$PWD/data:/data"` |
+| Container | `cyraven:1.0.0` | `cyraven.sif` |
+| Run R in it | `docker run --rm --entrypoint Rscript cyraven:1.0.0` | `apptainer exec cyraven.sif Rscript` |
+| Results folder | made for you | make it first: `mkdir -p results` |
 
 ## Your data
 
@@ -74,7 +118,7 @@ data/
 **FCS files.** Export FCS 3.0 or 3.1 with uncompensated channel values. The
 spillover matrix stays in the file (`$SPILLOVER`) and cyRAVEN applies it.
 Spectral data: export the unmixed values. Mass cytometry: use bead-normalised
-files and add `--platform mass`. Name each marker in the stain
+files and add `--platform mass` (see [Spectral and mass cytometry](#spectral-and-mass-cytometry)). Name each marker in the stain
 description (`$PnS`), for example `CD3`. Files whose path contains
 `compensation`, `single stain` or `comp control` are skipped
 (`--exclude ''` keeps them).
@@ -88,11 +132,22 @@ docker run --rm -v "$PWD/data:/data:ro" \
   cyraven:1.0.0 --dir /data/fcs --recursive --list-channels
 ```
 
+```bash
+apptainer run --bind "$PWD/data:/data:ro" \
+  cyraven.sif --dir /data/fcs --recursive --list-channels
+```
+
 ### 2. Make the sample sheet
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
   cyraven:1.0.0 --dir /data/fcs --recursive \
+  --write-samples /data/samples.csv
+```
+
+```bash
+apptainer run --bind "$PWD/data:/data" \
+  cyraven.sif --dir /data/fcs --recursive \
   --write-samples /data/samples.csv
 ```
 
@@ -106,6 +161,11 @@ don't have it.
 ```bash
 docker run --rm -v "$PWD/data:/data" \
   cyraven:1.0.0 --write-template /data/analysis.yaml
+```
+
+```bash
+apptainer run --bind "$PWD/data:/data" \
+  cyraven.sif --write-template /data/analysis.yaml
 ```
 
 Replace the `populations:` section with your panel's populations, using the
@@ -141,6 +201,9 @@ sp <- Filter(Negate(is.null), flowCore::spillover(ff))[[1]]
 write.csv(sp, "/data/spillover.csv", row.names = FALSE)'
 ```
 
+With Singularity or Apptainer, replace the first line with
+`apptainer exec --bind "$PWD/data:/data" cyraven.sif Rscript -e '`.
+
 The CSV has one column per detector and ones on the diagonal (the layout
 FlowJo and AutoSpill export). Add `--spillover /data/spillover.csv` to the run
 to apply it to every file.
@@ -151,6 +214,16 @@ to apply it to every file.
 docker run --rm \
   -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
   cyraven:1.0.0 \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --outdir /results \
+  --check
+```
+
+```bash
+mkdir -p results
+apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
   --dir /data/fcs --recursive \
   --samples /data/samples.csv \
   --config /data/analysis.yaml \
@@ -172,6 +245,38 @@ docker run --rm \
   --reference-group "Healthy controls" \
   --outdir /results
 ```
+
+```bash
+apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --group-column cohort \
+  --reference-group "Healthy controls" \
+  --outdir /results
+```
+
+## Spectral and mass cytometry
+
+Add these to the command above.
+
+| Data | Add | Then read |
+|---|---|---|
+| Spectral, unmixed files | nothing; dye spectra are in the container | `unmixing_qc.csv`, `residual_spillover_pairs.csv` |
+| Spectral, with the raw files | `--raw-files /data/raw` | `unmixing_residual.png`: what the unmixing left unexplained |
+| Mass cytometry, bead-normalised | `--platform mass` | `mass_events.csv`, `mass_spillover_positive.csv` |
+| Mass cytometry, spillover measured on beads | `--platform mass --spillover /data/spill.csv` | `mass_spillover_positive.csv` |
+
+## More than one run needs
+
+| To | Add |
+|---|---|
+| Correct batches with one donor measured in each | `anchor` column in `samples.csv`, then `--batch-column batch --correct-batch --batch-method anchor` |
+| Compare with your FlowJo gates, cell by cell | `--manual-membership /data/manual --manual-map /data/map.csv` ([how](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html#comparing-with-a-flowjo-workspace-cell-by-cell)) |
+| Cluster without a population list, beside the gates | `--cluster --explore` |
+| Use the gated cells elsewhere | `--export-catalyst`, `--export-spectre`, `--export-cycondor`, `--flowjo-export`, `--export-gates` |
+| Write the events left after each gate as FCS files | `--export-filtered-fcs all` |
+| Repeat visits of one patient | `--paired-column patient_id --condition-column timepoint --mixed-model` |
 
 ## Adjust the gating
 
@@ -251,14 +356,18 @@ positive cells. Check that population before you report it.
 All of it as one PDF:
 [cyRAVEN-manual.pdf](https://bhagesh-h.github.io/cyRAVEN/cyRAVEN-manual.pdf).
 
-## Singularity or Apptainer
+## Build the container yourself
+
+From a copy of the source (`git clone https://github.com/bhagesh-h/cyRAVEN`),
+in its top folder. Takes 15 to 30 minutes.
+
+```bash
+docker build -t cyraven:1.0.0 -f inst/scripts/Dockerfile .
+```
 
 ```bash
 apptainer build cyraven.sif inst/scripts/cyraven.def
-apptainer run cyraven.sif --demo "$PWD/demo"
 ```
-
-See [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html#singularity-or-apptainer).
 
 ## Without a container
 
@@ -294,12 +403,9 @@ differential state tests. With `--edger`, also cite edgeR (Robinson et al.,
 2010, *Bioinformatics* 26:139); with `--peacoqc`, PeacoQC (Emmaneel et al.,
 2022, *Cytometry A* 101:325).
 
-## How parts of this were written
+## Questions and errors
 
-Commit messages and parts of the documentation were drafted with Anthropic's
-Claude through [Claude Code](https://claude.com/claude-code). The code and
-its results are the author's, and every number in the documentation comes
-from a run. If the documentation and the package disagree, please
+If the documentation and the package disagree, or a run fails, please
 [open an issue](https://github.com/bhagesh-h/cyRAVEN/issues).
 
 ## Licence

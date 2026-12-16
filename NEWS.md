@@ -1,5 +1,42 @@
 # cyRAVEN (development)
 
+## Fixed: markers that most of a population carries
+
+- A marker read inside a population is cut on that population's own cells. Where
+  nearly all of them were positive there was no gap, and the cut was placed above
+  the positive peak: CD127 on CD4 T cells, HLA-DR on B cells and CD45RA on NK
+  cells came out near 0% positive. When no gap is found and the population's
+  median lies above the CD45+ cut, the CD45+ cut is now used. `cut_scope` says so.
+  - This changes `pct_positive` in `functional_markers.csv` and
+    `population_marker_mfi.csv`, the tests that read them and the dot plot.
+    Cuts that define populations, and all frequencies, are unchanged.
+
+## Gallery on public patient data
+
+- The gallery now shows PBMC of five people living with HIV and five controls
+  (27 markers), a batch correction over 18 spectral batches, and an unmixing
+  check against raw detector files. All three datasets are public, and the
+  article gives the commands and the population definitions.
+- `--demo` still writes the small dataset for a first run without a download.
+- Figures:
+  - `recon_diagnostics.png` leaves out the CD45 row when the panel has no CD45.
+  - `umap_populations.png`, `umap_composition.png`, `functional_markers.png` and
+    `cohort_composition_heatmap.png` no longer cut off long names and captions.
+  - `batch_diagnostic.png` no longer says that no correction is ever applied.
+
+## Singularity and Apptainer
+
+- README, the guide and the Docker Hub page give the Singularity command beside
+  the Docker command, and the guide has a table to translate one to the other.
+- A container converted from the Docker image now ignores the R libraries and
+  start-up files of the user's home folder, as one built from
+  `inst/scripts/cyraven.def` already did.
+
+## Title
+
+- The package title is now "Per-Sample Gating and Donor-Level Statistics for Flow
+  and Mass Cytometry", in DESCRIPTION, `citation("cyRAVEN")` and CITATION.cff.
+
 ## Mass cytometry
 
 - **`--platform mass`** runs bead-normalised CyTOF files. Beads are removed by
@@ -150,7 +187,8 @@
 - **The Docker image is smaller**: 513 MB unpacked, 715 MB before. pandoc is no
   longer in it, because no run uses it. `--build-arg WITH_PANDOC=1` adds it.
 - The reference spectra in the images are used without `--reference-spectra`.
-  Runs on spectral files then also write `panel_spectral_complexity.csv`.
+  Runs on spectral files then also write `panel_spectral_complexity.csv`, and
+  `spreading_pairs.csv` gains the column `expected_hotspot`.
 
 ## Documentation site
 
@@ -2009,7 +2047,7 @@ meant to be read rather than grouping them into two dropdown menus.
 | About cyRAVEN | the ten stages, and why explore mode is built the way it is |
 | About flow cytometry | the background article, unchanged |
 | Get started | the first run, the inputs, the gating specification, every option |
-| Advanced | explore mode, the diagnostics, every output file, the statistics, cyCONDOR, the Claude skill |
+| Advanced | explore mode, the diagnostics, every output file, the statistics, cyCONDOR |
 | Gallery | the worked example |
 | Limitations | the caveats and the excluded methods |
 
@@ -2922,7 +2960,7 @@ and nothing is removed.
   fit in memory, comparing against an accepted baseline, and driving it from R.
 * The diagnostics article opens with `--check`, since every other check in it
   applies to a run that has already happened.
-* README, the options reference, the output article and the Claude skill all
+* README, the options reference and the output article all
   document the new flags, the report's behaviour and the failure report.
 # cyRAVEN 0.4.0
 
@@ -2982,7 +3020,7 @@ differs is `miflowcyt.md`, differing only in its own generation timestamp.
   the worked example says why and documents the measurement they need instead of
   filling the gap with invented counts.
 * `functional_blocks:` and `ratios:` had no syntax reference. Both are now
-  documented in the Gating article and in the skill, including the requirement
+  documented in the Gating article, including the requirement
   that decides whether a block is meaningful: a marker must not be read inside a
   gate its own threshold helped draw, because a percent positive pinned at 100 in
   every sample has zero variance and measures the definition rather than the
@@ -2994,7 +3032,7 @@ differs is `miflowcyt.md`, differing only in its own generation timestamp.
   measures and what this cohort shows, and each with alt text.
 * New `options.Rmd`, a reference for all 83 command-line options with their
   defaults and consequences. An audit found 26 of them documented nowhere in the
-  README, the articles or the skill. It also states the convention that decides
+  README or the articles. It also states the convention that decides
   which options are on by default: analyses that only add output are, and the
   five that change numbers a previous run reported are not.
 * Maintainer working files moved to `dev/`, which is excluded from the build, the

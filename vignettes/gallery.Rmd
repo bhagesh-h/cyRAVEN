@@ -12,341 +12,590 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", echo = FALSE,
                       out.width = "100%")
 ```
 
-Every figure a run writes, unmodified, with what to check and what the demo
-run shows.
+The figures a run writes, with what to check in each and what it shows on public
+patient data. Figures are reduced in size; the two very large ones are cropped,
+and the text says so.
 
 ## The data and the command
 
-The GvHD dataset shipped with flowCore (Brinkman and others, 2007, *Biol Blood
-Marrow Transplant* 13:691): 35 samples from 5 transplant recipients at up to 7
-visits, panel CD15, CD45, CD14, CD33 with scatter and Time, 2,205 to 66,105
-events per file. GvHD grade 1 (7 samples) against grade 3 (28); there is no
-healthy arm, and grade is confounded with donor. The files record pulse height
-only, so the singlet gate is skipped. Eight samples fail staining QC.
+Sections 1 to 6 use blood cells (PBMC) of **five people living with HIV and five
+controls**, stained with 27 markers and measured on one day on a BD LSRFortessa.
+The files hold 9,049 to 412,286 events.
 
-`--demo` writes the files with `$PnS` shortened to the marker (`CD15 FITC` →
-`CD15`) and the single area channel `FL2-A` dropped.
+- Files: [Figshare 25351981](https://doi.org/10.6084/m9.figshare.25351981),
+  folder `cyCONDOR_reproducibility/Figure 6 - Data Projection/data_and_envs`,
+  subfolders `fcs_train` and `fcs_test`
+- First published in Knoll and others, 2023, *Front Immunol*
+  [14:1275136](https://doi.org/10.3389/fimmu.2023.1275136). Files released with
+  Kröger and others, 2024, *Nat Commun*
+  [15](https://doi.org/10.1038/s41467-024-55179-w)
+
+The authors had already removed debris, doublets and dead cells and applied the
+compensation. The panel has no CD45, so "CD45+" in the figures means every cell
+that passed the gates.
+
+Save the sample sheet as `samples.csv`:
+
+```
+file,sample_id,patient_id,cohort
+ID1.fcs,ID1,ID1,Control
+ID2.fcs,ID2,ID2,HIV
+ID3.fcs,ID3,ID3,Control
+ID4.fcs,ID4,ID4,HIV
+ID5.fcs,ID5,ID5,Control
+ID6.fcs,ID6,ID6,HIV
+ID7.fcs,ID7,ID7,Control
+ID8.fcs,ID8,ID8,HIV
+ID9.fcs,ID9,ID9,Control
+ID10.fcs,ID10,ID10,HIV
+```
+
+<details>
+<summary>The population definitions (<code>panel.yaml</code>)</summary>
+
+```yaml
+# PBMC of people living with HIV and controls, 27 markers, LSRFortessa.
+# Standard definitions.
+populations:
+  T cells:
+    CD3: above
+    CD19: below
+    CD14: below
+  CD4 T cells:
+    parent: T cells
+    CD4: above
+    CD8: below
+  CD8 T cells:
+    parent: T cells
+    CD8: above
+    CD4: below
+  Naive CD4 T cells:
+    parent: CD4 T cells
+    CD45RA: above
+    CD27: above
+  Memory CD4 T cells:
+    parent: CD4 T cells
+    CD45RA: below
+  # Written out in full rather than with parent:, so that CD27 is cut on all
+  # cells, where it has a clear gap in every donor. Inside CD8 T cells it does not.
+  CD27+ CD8 T cells:
+    CD3: above
+    CD19: below
+    CD14: below
+    CD8: above
+    CD4: below
+    CD27: above
+  CD27- CD8 T cells:
+    CD3: above
+    CD19: below
+    CD14: below
+    CD8: above
+    CD4: below
+    CD27: below
+  B cells:
+    CD3: below
+    CD19: above
+    CD14: below
+  Naive B cells:
+    CD3: below
+    CD19: above
+    CD14: below
+    IgD: above
+    CD27: below
+  Memory B cells:
+    CD3: below
+    CD19: above
+    CD14: below
+    CD27: above
+  NK cells:
+    CD3: below
+    CD19: below
+    CD14: below
+    CD56: above
+  Classical monocytes:
+    CD3: below
+    CD19: below
+    CD14: above
+  Non-classical monocytes:
+    CD3: below
+    CD19: below
+    CD14: below
+    CD56: below
+    CD16: above
+    HLA-DR: above
+  Plasmacytoid dendritic cells:
+    CD3: below
+    CD19: below
+    CD14: below
+    CD11c: below
+    "CD123 (IL3RA)": above
+    HLA-DR: above
+
+functional_blocks:
+  T cell activation:
+    markers: [CD38, HLA-DR]
+    populations: [CD4 T cells, CD8 T cells]
+  T cell ageing and exhaustion:
+    markers: [CD57, PD-1, "CD127 (IL7RA)"]
+    populations: [CD4 T cells, CD8 T cells]
+
+ratios:
+  cd4_cd8:
+    label: "CD4:CD8 ratio"
+    numerator: CD4 T cells
+    denominator: CD8 T cells
+```
+
+</details>
+
+Put both files into the folder that holds `fcs_train` and `fcs_test`, open a
+terminal there and run one of these:
 
 ```bash
-docker run --rm -v "$PWD:/w" cyraven:1.0.0 --demo /w/demo
+# Docker
 docker run --rm \
-  -v "$PWD/demo:/data:ro" -v "$PWD/results:/results" \
-  cyraven:1.0.0 \
-  --dir /data/fcs --samples /data/samples.csv --config /data/panel.yaml \
-  --group-column cohort --reference-group "GvHD grade 1" \
-  --batch-column visit --cluster \
+  -v "$PWD:/data:ro" -v "$PWD/results:/results" \
+  bhagesh/cyraven:1.0.0 \
+  --dir /data --recursive --samples /data/samples.csv --config /data/panel.yaml \
+  --group-column cohort --reference-group Control \
+  --adaptive-gates --auto-fix-gates --cluster \
   --outdir /results
 ```
 
-The image pins R 4.4.3, a dated CRAN snapshot and Bioconductor 3.20, and the
-run is seeded (42), so the figures reproduce. Groups are coloured green
-(reference), red, purple, amber, blue, pink, the same in every figure.
+```bash
+# Singularity or Apptainer
+mkdir -p results
+apptainer run --bind "$PWD:/data:ro,$PWD/results:/results" cyraven.sif \
+  --dir /data --recursive --samples /data/samples.csv --config /data/panel.yaml \
+  --group-column cohort --reference-group Control \
+  --adaptive-gates --auto-fix-gates --cluster \
+  --outdir /results
+```
+
+`--auto-fix-gates` matters here: the debris is already gone, so the scatter gate
+finds no gap, and the option skips that gate instead of cutting into the cells.
+Runs use a fixed seed (42), so the figures can be reproduced.
+
+To try cyRAVEN without a download, use `--demo` as in the
+[Quick start](../index.html#quick-start).
 
 ## 1. Gates
 
 ### recon_diagnostics.png
 
-Scatter gate per sample.
+The scatter gate and the main marker densities of each sample. Cropped here to
+the first four samples.
 
-```{r, fig.alt="Forward-scatter density per sample with the derived scatter gate boundary marked"}
-knitr::include_graphics("figures/demo_recon_diagnostics.png")
+```{r, fig.alt="Forward against side scatter with the gate outlined, above the marker densities, for four samples"}
+knitr::include_graphics("figures/hiv_recon_diagnostics.png")
 ```
 
-**Check:** the boundary sits in the trough between debris and cells.
-**Demo:** no FSC-A minimum (`using the 60th percentile` in the log), so the
-lower edge is a percentile.
+**Check:** the outline holds the cells and leaves debris out.
+**Here:** lymphocytes and monocytes are both inside, and no debris is left to
+remove.
 
-### gating_qc.png
+### gating_qc/, gating_qc.png
 
-Every cut on the density it came from; red cuts need review.
+Every cut on the cells it was derived from. `gating_qc.png` has all samples in
+one image; the folder has one page per sample, as shown here for ID4.
 
-```{r, fig.alt="Per-sample marker densities with each derived threshold drawn on the distribution it came from"}
-knitr::include_graphics("figures/demo_gating_qc.png")
+```{r, fig.alt="Densities of 17 markers in one sample, each with its cut as a dashed line and the way it was derived"}
+knitr::include_graphics("figures/hiv_gating_qc_ID4.png")
 ```
 
-**Check:** cuts in troughs, not on the side of a single peak.
-**Demo:** 103 of 175 cuts found a minimum, 72 fell back; see spreading below.
+**Check:** cuts lie in the gaps. A red cut found no gap and needs a look.
+**Here:** 131 of 170 cuts needed no review (116 in a gap, 15 by Otsu's method). The other 39 are
+mostly CD123, PD-1 and CD127, which have no clear gap. CD4 shows three peaks:
+negative cells, monocytes with a little CD4, and CD4 T cells.
 
 ## 2. Precision and counts
 
 ### frequency_uncertainty.png
 
-Each sample's frequency with the uncertainty from its cuts.
+Each sample's frequency with the uncertainty that comes from its cuts.
 
-```{r, fig.alt="Population frequency per sample with gate placement uncertainty as an interval"}
-knitr::include_graphics("figures/demo_frequency_uncertainty.png")
+```{r, fig.alt="Population frequency per sample, coloured by group, with a bar for the uncertainty from the cuts"}
+knitr::include_graphics("figures/hiv_frequency_uncertainty.png")
 ```
 
-**Check:** bars narrower than the spread between samples.
-**Demo:** true for all five populations.
+**Check:** bars are shorter than the spread between samples.
+**Here:** true for all 14 populations; most bars are hidden by their point.
 
 ### uncertainty_budget.png
 
-Which cut each population's uncertainty comes from.
+Which cut causes each population's uncertainty.
 
-```{r, fig.alt="Stacked contribution of each marker threshold to every population's uncertainty"}
-knitr::include_graphics("figures/demo_uncertainty_budget.png")
+```{r, fig.alt="Stacked contribution of each marker cut to the uncertainty of every population"}
+knitr::include_graphics("figures/hiv_uncertainty_budget.png")
 ```
 
-**Check:** a population dominated by one marker: that cut is the one to inspect.
+**Check:** one long bar names the cut to inspect first.
+**Here:** CD45RA, for naive and memory CD4 T cells. It adds about 0.3 percentage
+points, against group differences of several points.
 
 ### detection_limits.png
 
 Samples per population above the limits of detection and quantification.
 
-```{r, fig.alt="Populations counted by whether their event count clears the limits of detection and quantification"}
-knitr::include_graphics("figures/demo_detection_limits.png")
+```{r, fig.alt="Number of samples per population whose count is quantifiable, only detected, or below detection"}
+knitr::include_graphics("figures/hiv_detection_limits.png")
 ```
 
-**Check:** populations mostly below the limit of quantification cannot be
-fixed by gating.
-**Demo:** of 135 values, 104 quantified, 5 detected only, 26 below detection,
-mostly small populations in the smallest files.
+**Check:** a population below the limit needs more events, not another gate.
+**Here:** 138 of 140 values are quantifiable. The other two are memory B cells
+(29 cells) and plasmacytoid dendritic cells (49) of ID6, the smallest file.
 
 ## 3. Populations
 
 ### population_marker_heatmap.png
 
-Marker intensity per population, z-scored; required markers outlined.
+Marker intensity per population as a z-score. Outlined: markers the definition
+requires.
 
-```{r, fig.alt="Heatmap of z-scored marker intensity across the declared populations"}
-knitr::include_graphics("figures/demo_population_marker_heatmap.png")
+```{r, fig.alt="Heatmap of z-scored marker intensity across 14 populations, with required markers outlined"}
+knitr::include_graphics("figures/hiv_population_marker_heatmap.png")
 ```
 
-**Check:** each population shows the markers its definition requires.
+**Check:** outlined tiles are red. Markers that are *not* outlined are the real
+test, because the definition did not force them.
+**Here:** NK cells carry CD16 and CD57, and monocytes carry CD11c, without being
+defined by them.
 
-### population_mfi_heatmap.png
+### population_mfi_heatmap_by_group.png
 
-Median intensity in instrument units (median over samples of each sample's
-median); colour scaled per marker; bar = share of CD45+.
+Median intensity in instrument units, one panel per group on one colour scale.
+`population_mfi_heatmap.png` is the same over all samples.
 
-```{r, fig.alt="Heatmap of median fluorescence intensity per population and marker, with the value printed in each tile and a bar of each population's share"}
-knitr::include_graphics("figures/demo_population_mfi_heatmap.png")
+```{r, fig.alt="Median fluorescence intensity per population and marker, side by side for controls and people with HIV"}
+knitr::include_graphics("figures/hiv_population_mfi_heatmap_by_group.png")
 ```
 
-**Check:** compare values between runs only at the same instrument settings.
-**Demo:** lymphocytes CD45 696, CD14/CD33/CD15 ≤ 3; granulocytes highest SSC
-(315 vs 81). CD45 reads 1.0k for every myeloid population because more than
-half their events sit at the top of the files' 0-1,023 range.
+**Check:** compare values only between runs with the same instrument settings.
+**Here:** the CD57 median of CD27- CD8 T cells is 456 in controls and 29,000 in
+HIV.
 
 ### population_mfi_dotplot.png
 
-Size = percent positive, colour = scaled median.
+Size is the percentage of positive cells, colour the median intensity.
 
-```{r, fig.alt="Dot plot of percent positive as dot size and scaled median intensity as colour, per population and marker"}
-knitr::include_graphics("figures/demo_population_mfi_dotplot.png")
+```{r, fig.alt="Dot plot of percent positive cells as size and median intensity as colour per population and marker"}
+knitr::include_graphics("figures/hiv_population_mfi_dotplot.png")
 ```
 
-**Check:** a large pale dot is uniformly dim; a small dark dot is a bright
-minority.
-**Demo:** monocytes 100% CD14+, 0% CD15+; CD33-positive myeloid cells about
-50% CD14+ (half are monocytes, which its definition allows).
-
-### population_frequencies.png
-
-Pooled composition across samples.
-
-```{r, fig.alt="Pooled population composition across all samples"}
-knitr::include_graphics("figures/demo_population_frequencies.png")
-```
+**Check:** a small bright dot is a minority of strongly positive cells; a large
+dark dot is a population that is weakly positive throughout.
 
 ### cohort_composition_heatmap.png
 
-Each group's share of every population, after equalising group sizes.
+Each group's share of every population, after giving both groups the same number
+of cells.
 
-```{r, fig.alt="Heatmap of each group's share of every population after normalising to a common cell count"}
-knitr::include_graphics("figures/demo_cohort_composition_heatmap.png")
+```{r, fig.alt="Heatmap of the share of each population that comes from controls and from people with HIV"}
+knitr::include_graphics("figures/hiv_cohort_composition_heatmap.png")
 ```
 
-**Check:** an even split is 50%.
+**Check:** 50% is an even split. Cells are pooled, so one donor can cause a
+difference; confirm it in `group_comparison.png`.
+**Here:** 75% of the CD27- CD8 T cells come from people with HIV. The row
+"CD4 T cells" holds only the few cells that are neither naive nor memory.
 
 ## 4. Embedding
 
+### umap_populations.png
+
+The UMAP by population, with the names on the map.
+
+```{r, fig.alt="UMAP of 178,730 cells coloured by population with the population names written on the map"}
+knitr::include_graphics("figures/hiv_umap_populations.png")
+```
+
+**Check:** each population sits in one place. UMAP does not use the gates, so
+this is an independent check of them.
+**Here:** T cells, NK cells, B cells and monocytes form separate islands. 5.4% of
+the cells fit no definition and are left out of the figure (`--other` draws
+them).
+
 ### umap_composition.png
 
-UMAP by population, with each population's definition, share of embedded cells
-and share per group, and percent positive per marker. One label per cell, so
-shares sum to 100 (unlike `population_frequencies.csv`).
+The same map with each population's definition, its share, its share per group
+and the percentage of positive cells per marker.
 
-```{r, fig.alt="Shared UMAP coloured by population beside a legend of each population's defining markers, share of embedded cells and share per GvHD grade"}
-knitr::include_graphics("figures/demo_umap_composition.png")
+```{r, fig.alt="UMAP beside a table of each population's defining markers, share of cells, share per group and percent positive per marker"}
+knitr::include_graphics("figures/hiv_umap_composition.png")
 ```
-
-**Demo:** 83% of embedded cells are `Other CD45+` (five populations on a
-four-colour panel). Lymphocytes are 24.9% of grade 1 cells and 3.9% of grade 3,
-but only 5 of 22 samples hold any: read `pct_median_per_sample` and the
-per-donor test before the pooled share.
-
-### umap_overview.png
-
-```{r, fig.alt="Shared UMAP embedding coloured by population, sample and group"}
-knitr::include_graphics("figures/demo_umap_overview.png")
-```
-
-**Demo:** fewer than two lineage markers, so all four markers are used.
 
 ### umap_overview_by_group.png
 
-```{r, fig.alt="Shared UMAP embedding split into one panel per GvHD grade"}
-knitr::include_graphics("figures/demo_umap_overview_by_group.png")
+By population, sample and donor, for all samples and per group.
+`umap_overview.png` has the same without the split.
+
+```{r, fig.alt="UMAP split into all samples, controls and HIV, coloured by population, sample and donor"}
+knitr::include_graphics("figures/hiv_umap_overview_by_group.png")
 ```
 
-### umap_markers.png
+**Check:** no island belongs to a single sample. If one does, look for a staining
+problem first.
 
-```{r, fig.alt="Shared UMAP embedding coloured by each marker's intensity in turn"}
-knitr::include_graphics("figures/demo_umap_markers.png")
+### umap_density_by_group.png
+
+Where the cells of each group lie. `umap_density.png` pools the groups.
+
+```{r, fig.alt="Cell density on the UMAP for controls and for people with HIV"}
+knitr::include_graphics("figures/hiv_umap_density_by_group.png")
 ```
 
-### marker_umaps_by_group/
+**Here:** people with HIV have more cells at the top of the CD8 island (CD27-
+cells) and fewer in the NK island.
 
-One full-size UMAP per marker (`umap_CD3.png`, all samples) and one per
-category in the sheet (`umap_CD3_by_<category>.png`), for every category, not
-only `--group-column`. Colour scale shared within a file, clipped to the 1st-99th
-percentile. Numeric, identifier and single-level columns are not split; past
-four categories the rest are named in the log. `--no-marker-group-umaps` skips
-the folder.
+### umap_markers.png, marker_umaps_by_group/
 
-### umap_density.png, umap_density_by_group.png
+Each marker's intensity on the map.
 
-```{r, fig.alt="Cell density across the shared UMAP embedding"}
-knitr::include_graphics("figures/demo_umap_density.png")
+```{r, fig.alt="UMAP coloured by the intensity of nine markers, one panel per marker"}
+knitr::include_graphics("figures/hiv_umap_markers.png")
 ```
 
-```{r, fig.alt="Cell density across the shared UMAP embedding, split by GvHD grade"}
-knitr::include_graphics("figures/demo_umap_density_by_group.png")
-```
+**Check:** colour scales differ between panels.
+
+The folder holds one large map per marker (`umap_CD3.png`) and one per category
+of the sample sheet (`umap_CD3_by_cohort.png`). `--no-marker-group-umaps` skips
+it.
 
 ### umap_multigraph_overlay.png
 
-Subclusters within each population on the shared map.
+Subclusters inside each population, and the marker curves of each. Cropped here
+to the maps; the full image has a curve for every subcluster and marker.
 
-```{r, fig.alt="Subclusters within each declared population drawn on the shared embedding"}
-knitr::include_graphics("figures/demo_umap_multigraph_overlay.png")
+```{r, fig.alt="Numbered subclusters inside each population on the UMAP, for all samples and per group"}
+knitr::include_graphics("figures/hiv_umap_multigraph_overlay.png")
 ```
 
 ### unsupervised_clusters.png
 
-FlowSOM clusters (`--cluster`), made without the population list.
+Clusters found without the population list (`--cluster`), beside the gated
+populations.
 
-```{r, fig.alt="Self-organising map metaclusters on the shared embedding, with their declared-label composition"}
-knitr::include_graphics("figures/demo_unsupervised_clusters.png")
+```{r, fig.alt="FlowSOM clusters on the UMAP beside the gated populations on the same map"}
+knitr::include_graphics("figures/hiv_unsupervised_clusters.png")
 ```
 
-**Check:** a cluster of unlabelled cells (missing population); a population
-much smaller than the cluster it dominates (misplaced cut).
-**Demo:** 12 clusters over 22,702 cells, none undescribed. Lymphocytes and
-Myeloid marker negative share cluster 1 (36.9% and 35.8% of its 11,724 cells):
-the two definitions select largely the same cells. Granulocytes, CD33 positive
-myeloid and Monocytes span 6.13, 5.91 and 3.39 effective clusters.
+**Check:** a cluster of unlabelled cells is a population that the list misses. A
+population much smaller than its cluster can be a misplaced cut.
+**Here:** 12 clusters over 188,888 cells. Classical monocytes match one cluster
+to 99.7%. Clusters 7 and 10 (6% of the cells) are mostly unlabelled: the
+list has no definition for them. Naive and memory CD4 T cells share cluster 1,
+because their one difference, CD45RA, has no gap.
 
-## 5. Why a cut did not resolve
+## 5. Checks on the files
 
 ### acquisition_qc.png
 
-Event rate over each acquisition; flagged intervals marked.
+Event rate during each measurement. Marked: slices that depart from the rest of
+the file.
 
-```{r, fig.alt="Event rate across each acquisition with the flagged intervals marked"}
-knitr::include_graphics("figures/demo_acquisition_qc.png")
+```{r, fig.alt="Events per time slice for ten files with the unusual slices marked in red"}
+knitr::include_graphics("figures/hiv_acquisition_qc.png")
 ```
 
-**Check:** troughs (clogs), spikes (bubbles), steps (settings changes).
-**Demo:** 14 of 35 stable, 11 minor, 10 unstable. Removing the flagged
-intervals would move the largest population by 5.749 points, an order of
-magnitude more than its gate uncertainty.
+**Check:** gaps (clogs), spikes (bubbles) and steps. Nothing is removed; the
+tables say what removing the slices would change.
+**Here:** every tube ran low at the end. Leaving the marked slices out would
+change no population by more than 1.5 percentage points.
 
-### Spillover spreading (tables)
+### unmixing_qc.png
 
-| Receiver | Worst source | Widening | Fallback rate |
+Spillover that is left after compensation, per sample against the other samples.
+
+```{r, fig.alt="Heatmap of leftover spillover per sample and channel pair against the cohort median, with unusual values marked"}
+knitr::include_graphics("figures/hiv_unmixing_qc.png")
+```
+
+**Check:** a row with several marks is a sample whose compensation or unmixing
+differs from the rest. This works on conventional and spectral files.
+**Here:** ID8 is named. Its four pairs are markers that monocytes carry together,
+so real co-expression is the other explanation, and the verdict says so.
+
+### spreading_receivers.csv
+
+Channels that a bright neighbour makes wider. A gap can close this way, and no
+gating method gets it back.
+
+| Channel | Worst source | Widening | Samples without a gap |
 |---|---|---|---|
-| CD15 | CD33 | 3.06x | 0.40 |
-| CD45 | CD15 | 1.51x | 0.40 |
-| SSC-A | CD15 | 1.38x | 0.26 |
-| CD14 | CD45 | 1.10x | 0.57 |
-| CD33 | CD14 | 0.99x | 0.43 |
+| PD-1 | HLA-DR | 1.4x | 10 of 10 |
+| CD123 | CD4 | 2.0x | 9 of 10 |
+| CD127 | CD4 | 2.5x | 5 of 10 |
+| CD11c | CD16 | 3.3x | 0 of 10 |
 
-CD15's fallbacks follow from spreading by CD33; CD14 has the most fallbacks
-with almost no spreading, so its cause is something else.
+**Here:** PD-1 and CD123 are named as a problem of the panel, not of the gating.
+CD11c spreads more but is bright enough to keep its gap.
+
+### threshold_drift.png
+
+Each sample's cut per marker, by group.
+
+```{r, fig.alt="Cuts per marker and sample, split into controls and people with HIV"}
+knitr::include_graphics("figures/hiv_threshold_drift.png")
+```
+
+**Check:** a marker whose cuts differ between groups can create a difference in
+frequency.
+**Here:** none of 17 markers is flagged.
 
 ## 6. Results
 
 ### group_comparison.png
 
-Abundance per population between groups, one point per sample.
+Frequency per population and group, one point per donor.
 
-```{r, fig.alt="Per-population abundance between GvHD grades as per-sample distributions"}
-knitr::include_graphics("figures/demo_group_comparison.png")
+```{r, fig.alt="Bar charts with one point per donor for 14 populations in controls and people with HIV"}
+knitr::include_graphics("figures/hiv_group_comparison.png")
 ```
 
-**Read:** adjusted p, Cliff's delta, `difference_over_gate_u`,
-`difference_over_total_u`.
-**Demo:** none of five populations reaches p < 0.05. Myeloid marker negative:
-delta -0.254, p = 0.37, `difference_over_gate_u` 11.29: far larger than the
-gate's movement, and still not significant across five donors.
+**Read with it:** `group_comparison_stats.csv` has the adjusted p value, the
+effect size (Cliff's delta) and the difference relative to the uncertainty of
+the gates.
 
-### marker_state.png
+| Population | Control (median) | HIV (median) | Cliff's delta | p | Adjusted p |
+|---|---|---|---|---|---|
+| Memory CD4 T cells | 20.7% | 14.8% | -0.84 | 0.032 | 0.44 |
+| CD8 T cells | 14.3% | 26.3% | 0.68 | 0.095 | 0.44 |
+| CD27- CD8 T cells | 2.1% | 12.5% | 0.68 | 0.095 | 0.44 |
+| CD4:CD8 ratio | 2.46 | 1.14 | -0.68 | 0.095 | 0.095 |
 
-```{r, fig.alt="Percent positive per population and marker, compared between GvHD grades"}
-knitr::include_graphics("figures/demo_marker_state.png")
+**Here:** fewer CD4 and more CD8 T cells, the known pattern of chronic HIV. None
+of it is significant after correction for 14 populations: with five donors per
+group the smallest possible p is 0.008.
+
+### group_differences.png
+
+Effect size against p for every population.
+
+```{r, fig.alt="Cliff's delta against minus log10 p for 14 populations, with the smallest p this design can reach as a line"}
+knitr::include_graphics("figures/hiv_group_differences.png")
 ```
 
-**Demo:** 50 tests, none at p < 0.05.
-
-### functional_markers.png
-
-Markers measured inside populations (`functional_blocks:`).
-
-```{r, fig.alt="Marker intensity within scoped populations, compared between GvHD grades"}
-knitr::include_graphics("figures/demo_functional_markers.png")
-```
-
-**Check:** no marker is read inside a population it defines.
-**Demo:** CD33 on granulocytes delta -0.333, p = 0.24; CD14 and CD15 in CD33+
-cells delta 0.000, p = 1.0, with values spread widely and the groups
-interleaved.
+**Check:** the blue line is the smallest p the group sizes allow.
 
 ### population_ratios.png
 
-```{r, fig.alt="Declared population ratios compared between GvHD grades"}
-knitr::include_graphics("figures/demo_population_ratios.png")
+Ratios declared under `ratios:`.
+
+```{r, fig.alt="CD4 to CD8 ratio per donor in controls and people with HIV"}
+knitr::include_graphics("figures/hiv_population_ratios.png")
 ```
 
-**Demo:** granulocyte to lymphocyte, delta 0.271, p = 0.39.
+### functional_markers.png
 
-## 7. Confounding
+Markers read inside a population, declared under `functional_blocks:`.
 
-### threshold_drift.png
-
-```{r, fig.alt="Per-sample thresholds per marker, checked for separation by study group"}
-knitr::include_graphics("figures/demo_threshold_drift.png")
+```{r, fig.alt="Percent positive for activation and ageing markers on CD4 and CD8 T cells in both groups"}
+knitr::include_graphics("figures/hiv_functional_markers.png")
 ```
 
-**Demo:** five markers, none flagged.
+**Check:** no marker is read inside a population that it defines.
+**Here:** fewer CD8 T cells carry CD127 in HIV (median 42% against 74%) and more
+carry CD57 (52% against 32%), as expected for long-lasting infection. No marker
+is significant after correction for ten tests.
+
+`marker_state.png` draws every marker in every population, 169 panels here, so it
+is not shown. Its table, `marker_state_stats.csv`, is easier to search.
+
+### sample_ordination.png
+
+Samples placed by their populations and by their marker intensities.
+
+```{r, fig.alt="Two principal component plots of ten samples coloured by group"}
+knitr::include_graphics("figures/hiv_sample_ordination.png")
+```
+
+**Check:** a sample far from all others. This figure has no test.
+**Here:** four of five controls lie close together; the people with HIV differ
+more from one another.
+
+## 7. Batches
+
+Control cells measured in each of **18 batches** on a Cytek Aurora
+([Zenodo 15388817](https://doi.org/10.5281/zenodo.15388817), CC BY 4.0). Two
+unstimulated controls per batch serve as anchors: the correction is learned from
+one (`anchor_set` A) and tested on the other (B). The samples to correct are
+stimulated cells.
+
+```bash
+--batch-column batch --correct-batch --batch-method anchor
+```
+
+Add these options to either command above. The sample sheet needs the columns
+`batch`, `anchor` and `anchor_set`; see
+[Advanced](advanced.html) for the format.
+
+### anchor_qc.csv
+
+Distance between batches on the anchors that the correction never saw (mean
+Earth Mover's distance).
+
+| Marker | Before | After | Change |
+|---|---|---|---|
+| CD3 | 0.52 | 0.32 | -38% |
+| CD4 | 0.76 | 0.48 | -36% |
+| CD8 | 0.57 | 0.40 | -29% |
+| CD19 | 0.44 | 0.26 | -40% |
+| CD25 | 0.30 | 0.17 | -43% |
+| CD56 | 0.59 | 0.38 | -36% |
+
+**Check:** the held-out set, not the set used for the fit, which always looks
+nearly perfect (99% here).
+**Here:** batches are closer for all six markers, and a part of the difference
+remains. In 12 of the 18 batches the two anchors look like tubes of the same
+cells, so this is mostly a test on the same donor.
 
 ### batch_diagnostic.png
 
-```{r, fig.alt="Batch mixing in the shared embedding against a permutation null"}
-knitr::include_graphics("figures/demo_batch_diagnostic.png")
+How well the batches mix on the UMAP, after the correction.
+
+```{r, fig.alt="UMAP coloured by 18 batches beside the distribution of the local mixing score and its expected value"}
+knitr::include_graphics("figures/batch_diagnostic_after.png")
 ```
 
-**Demo:** iLISI 3.982 against a null of 5.625, p = 0.048: cells cluster by
-visit. All four markers differ between visits by at least 1.1 MAD (worst CD14,
-1.24, visit 4 against 7). Cramér's *V* between visit and grade is 0.26, so
-correction would be allowed.
+**Check:** the solid line (observed) against the dashed line (what chance gives).
+**Here:** 9.6 against 11.8, and 9.2 against 11.5 before. The map improves little,
+and the verdict stays "substantial batch structure". The samples are stimulated and the
+anchors are not, which is a [known limit](limitations.html) of anchors.
 
-## Figures this cohort cannot produce
+## 8. Unmixing
+
+Bone marrow organoids on a Cytek Aurora, with both the raw detector files and the
+unmixed files ([Zenodo 22783306](https://zenodo.org/records/22783306), CC0;
+Barrachina and others, 2026, *Stem Cell Reports*
+[21(8):103014](https://doi.org/10.1016/j.stemcr.2026.103014)). Three samples,
+14 dyes, 48 detectors.
+
+```bash
+--dir /data/unmixed/samples --raw-files /data/raw \
+--single-stains /data/unmixed/reference_controls
+```
+
+### unmixing_residual.png
+
+What each dye's reference spectrum leaves unexplained, per detector.
+
+```{r, fig.alt="Leftover signal per detector for 14 dyes and autofluorescence, with one line per sample"}
+knitr::include_graphics("figures/unmixing_residual.png")
+```
+
+**Check:** a flat line fits. A shape that all samples share means that the
+reference control does not match the stain in the samples.
+**Here:** PerCP (10.1%), Alexa Fluor 700 (9.6%) and FITC (6.7%) fit worst. Four
+dyes are too dim in these samples to judge, and the figure says so.
+
+The run also reports that FITC, BV711, PE and Alexa Fluor 700 fall below zero as
+autofluorescence rises: too much autofluorescence was probably subtracted.
+
+## Figures these datasets cannot produce
 
 | Figure | Needs |
 |---|---|
 | `absolute_counts.png`, `absolute_counts_qc.png` | measured cells/uL (`count.<Population>` or `--absolute-counts`) |
-| `clinical_*.png`, `population_trajectories.png` | clinical columns, paired design |
-
-Their designs follow published conventions: the cytometry volcano plot with
-Cliff's delta on x (`group_differences.png`), effects with intervals per REMARK
-(`clinical_effects_<variable>.png`), the correlogram
-(`clinical_variables_correlation.png`), the annotated immunoprofiling matrix
-(`clinical_landscape.png`) and per-patient trajectories split by outcome
-(`population_trajectories.png`). `group_differences.png` also draws the smallest
-p the design can reach.
-
-The demo shows the diagnostics on difficult data; it does not show that
-cyRAVEN detects a real biological effect.
+| `clinical_*.png` | clinical columns in the sample sheet |
+| `population_trajectories.png` | several visits per donor |
+| `mass_*` tables | mass cytometry files (`--platform mass`) |
