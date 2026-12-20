@@ -1074,6 +1074,46 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
         "reference_cut", "pct_above_reference", "cohort_median_pct", "suspect_failed_stain")]
 }
 
+#' Markers a population needs above its cut that are positive in no sample
+#'
+#' WHY. A defining marker cut above its stained cells in every sample empties
+#' every population that needs it, and per sample that only shows as a cut
+#' flagged for review. On one public mass cytometry data set the CD3 tail gate
+#' sat above every event in all eight files and the T cells came out at 0%.
+#' A marker no cell of the run carries looks the same, so the message names
+#' both readings.
+#' @param lst [lineage_staining_check()] result.
+#' @param controls control sample ids, left out.
+#' @param max_pct the share of CD45+ cells, in percent, under which a sample
+#'   counts as negative. Default 0.5.
+#' @param markers markers to judge, or NULL for all. The pipeline passes the
+#'   markers some population needs above a cut on all cells: a marker cut
+#'   only within a parent (a cytokine within CD4 T cells) is rare among all
+#'   cells by nature, and its all-cell cut is used by no population. On an
+#'   open ICS data set IL2 was flagged although its within-parent cuts agreed
+#'   with the authors' gates.
+#' @return data.frame(marker, n_samples, max_pct, sources), one row per such
+#'   marker; zero rows when there is none.
+#' @keywords internal
+markers_positive_nowhere <- function(lst, controls = character(0), max_pct = 0.5,
+                                     markers = NULL) {
+  empty <- data.frame(marker = character(0), n_samples = integer(0), max_pct = numeric(0),
+                      sources = character(0), stringsAsFactors = FALSE)
+  if (is.null(lst) || !nrow(lst)) return(empty)
+  d <- lst[!lst$sample_id %in% controls & is.finite(lst$pct_above_cut), , drop = FALSE]
+  if (!is.null(markers)) d <- d[d$marker %in% markers, , drop = FALSE]
+  if (!nrow(d)) return(empty)
+  rows <- lapply(split(d, d$marker), function(x) {
+    if (max(x$pct_above_cut) >= max_pct) return(NULL)
+    tb <- table(x$cut_source)
+    data.frame(marker = x$marker[1], n_samples = nrow(x), max_pct = max_pct,
+               sources = paste0(names(tb), " in ", as.integer(tb), collapse = ", "),
+               stringsAsFactors = FALSE)
+  })
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (!length(rows)) empty else do.call(rbind, rows)
+}
+
 #' The cells no definition describes, and whether they look like granulocytes
 #'
 #' A PBMC preparation can carry low-density granulocytes, which stay with the
