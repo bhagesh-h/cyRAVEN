@@ -630,8 +630,29 @@ test_that("peers are the samples of the same tissue", {
   sr <- transform(thr, within = "T cells", needs_review = FALSE)
   rs <- peer_scoped_replacements(sr)
   expect_equal(rs$threshold, 2.5)
-  # a tissue with too few minima of its own borrows nothing
+  # a tissue with too few minima of its own takes the panel's
   sr$source[sr$sample_id %in% c("spleen2", "spleen3")] <- "tailgate"
   expect_null(peer_scoped_replacements(sr[sr$group == "spleen", ]))
-  expect_false("spleen4" %in% (peer_scoped_replacements(sr)$sample_id %||% character(0)))
+  rp <- peer_scoped_replacements(sr)
+  expect_setequal(rp$sample_id, c("spleen2", "spleen3", "spleen4"))
+  expect_equal(unique(rp$threshold), stats::median(c(1.3, 1.25, 1.35, 1.3, 2.5)))
+  expect_true(all(grepl("panel's samples", rp$reason)))
+  # a tissue of one sample: the panel's cuts are the reference
+  one <- data.frame(sample_id = c("thymus", paste0("t", 1:5)), panel = "p", marker = "CD4",
+                    threshold = c(5, 2.9, 3, 3.1, 2.95, 3.05),
+                    source = c("tailgate", rep("valley_s4", 5)),
+                    group = c("thymus", paste0("tissue", 1:5)), stringsAsFactors = FALSE)
+  r1 <- peer_cut_replacements(one)
+  expect_identical(r1$sample_id, "thymus")
+  expect_equal(r1$threshold, 3)
+  expect_match(r1$reason, "too few samples of its tissue \\(thymus\\)")
+  # a tissue that can set its own reference keeps it, even when the panel would differ:
+  # brains without a minimum, at 0.77 like each other, are not moved to lung minima
+  br <- data.frame(sample_id = c(paste0("brain", 1:4), paste0("lung", 1:4)), panel = "p",
+                   marker = "CD11c", threshold = c(0.76, 0.77, 0.77, 0.76, 2.3, 2.4, 2.35, 2.4),
+                   source = c(rep("tailgate", 4), rep("valley_s4", 4)),
+                   group = rep(c("brain", "lung"), each = 4), stringsAsFactors = FALSE)
+  expect_null(peer_cut_replacements(br))
+  # without tissues the same brains take the pooled minima
+  expect_equal(nrow(peer_cut_replacements(br[, names(br) != "group"])), 4L)
 })
