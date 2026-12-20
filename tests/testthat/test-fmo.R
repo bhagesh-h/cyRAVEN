@@ -150,10 +150,19 @@ test_that("a clean control keeps its quantile, a tailed one is trimmed", {
   # percentile is now inside that tail rather than at the negative's edge, and
   # a cut there would call almost nothing positive in a real sample.
   tailed <- control_cut(c(rnorm(19800), rnorm(200, 8, 0.5)), rnorm(20000))
-  expect_identical(tailed$verdict, "tail trimmed")
+  expect_match(tailed$verdict, "^tail trimmed")
   expect_gt(tailed$quantile_cut, 6)
   expect_lt(tailed$threshold, 5)
   expect_equal(tailed$threshold, tailed$robust_cut)
+
+  # A broad right tail with no gap, as spreading from the other dyes makes it:
+  # the tail is the negative population the FMO measures, so the quantile stays
+  # even though the robust cut, from the mode's left half, is lower.
+  spread <- c(rnorm(14000, 0, 0.3), abs(rnorm(6000, 0, 1.2)))
+  sp <- control_cut(spread, c(spread, rnorm(2000, 4, 0.4)))
+  expect_lt(sp$robust_cut, sp$quantile_cut)
+  expect_identical(sp$verdict, "ok")
+  expect_equal(sp$threshold, sp$quantile_cut)
 })
 
 test_that("a control brighter than the sample is refused", {
