@@ -2253,7 +2253,12 @@ run_cyraven_impl <- function(opt) {
               "s)")
       # A threshold whose bootstrap rarely finds the valley at all is not
       # imprecise, it is unresolved, and that is worth a line in the log rather
-      # than a wide interval nobody reads.
+      # than a wide interval nobody reads. The 80% marks off the tail: over the
+      # final runs of the open data, of 2,145 cuts at a density minimum 1,894
+      # were found in every resample and 2,051 (96%) in at least 80%; the other
+      # 94 spread evenly from 0 to 80% (6-14 cuts per tenth below 60%), with no
+      # second group to set a limit at. population_unstable_cuts() and the
+      # population NOTE use the same rate.
       shaky <- ut[is.finite(ut$bootstrap_valley_rate) &
                     ut$bootstrap_valley_rate < 0.8, , drop = FALSE]
       if (nrow(shaky))
