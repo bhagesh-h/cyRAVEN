@@ -102,6 +102,14 @@ n_parent_events | Number of events in the parent gate.
 lod_pct | Limit of detection: the smallest percentage with enough events to be detected (20 events).
 loq_pct | Limit of quantification: the smallest percentage with enough events to be quantified (50 events).
 detection | below LOD: fewer than 20 events. detected, below LOQ: 20 to 49 events. quantified: 50 or more.
+cuts_without_minimum | Cuts in the population's definition that no density minimum placed (a tail gate or a fixed quantile), with their source. The frequency depends on where that rule puts the cut. Empty if every cut sits in a density minimum or comes from a control.
+cut_on_spread_receiver | Cuts listed in cuts_without_minimum whose channel receives substantial spillover spreading (spreading_receivers.csv), with the condition and the channel that spreads into it most. Spread negative cells fall above such a cut, so for an "above" condition the frequency is an upper bound. Empty otherwise.
+overlaps_with | Definitions of other lineages (no common ancestor) that match the same cells, with the share of this population's events they also match. Above a third, the value is not a count of one cell type: a definition probably lacks a condition.
+cut_unstable | Defining cuts found in fewer than 80% of resamples (threshold_uncertainty.csv): the data barely determine them.
+parent_is_all_live | TRUE where the CD45 gate was skipped (or the panel has no CD45): the percentages are of all live cells, not of leukocytes.
+background_sample | The unstimulated well whose 99.9th percentile set this population's functional cuts.
+pct_background | The same population in the unstimulated well, percent of CD45+.
+pct_minus_background | pct_of_cd45_pos minus pct_background. Empty in the unstimulated well itself.
 total_cells | Total cell count from --total-counts.
 cells_absolute | Number of cells: percentage times total cell count.
 batch_group_cramers_v | Association between batch and group, from 0 (none) to 1 (complete).
