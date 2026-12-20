@@ -241,6 +241,16 @@ pct_above_reference | Percent of CD45+ cells above the reference cut.
 cohort_median_pct | Median of this percentage over all samples.
 suspect_failed_stain | TRUE if the stain may have failed.
 
+[lineage_conflicts.csv]
+n_cd45 | Number of CD45+ events.
+pct_two_plus | Percent of CD45+ events above the cuts of two markers that the configuration keeps apart (one population needs A above and B below, another B above and A below).
+pct_three_plus | Percent of CD45+ events above the cuts of three or more such markers.
+top_pair | The pair of markers most often both above their cuts.
+pct_top_pair | Percent of CD45+ events above the cuts of both markers of top_pair.
+pct_two_plus_measured | As pct_two_plus, over the pairs whose two cuts lie at a density minimum or come from a control. Only this share is warned about: above a cut placed without a minimum the events can be negatives.
+cuts_not_measured | Markers of these pairs whose cut has no density minimum and no control.
+pct_scatter_saturated | Percent of the pct_two_plus events that are saturated in forward or side scatter. Empty when the files have no scatter.
+
 [scatter_core.csv]
 log10_core_area | log10 area of the smallest ellipse that holds a quarter of the events. Low values mean a tight cluster, as for beads.
 bead_like | TRUE if the file looks like beads.

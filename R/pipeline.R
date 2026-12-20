@@ -1947,6 +1947,48 @@ run_cyraven_impl <- function(opt) {
               "gating page; a thresholds: entry or a control sets the cut")
   }
 
+  # ---- events positive for lineages the configuration keeps apart -----------
+  # Conjugates, missed doublets or unresolved autofluorescent cells; they enter
+  # several definitions at once. Counted, not removed. See lineage_conflicts().
+  .lcf <- tryCatch(lineage_conflicts(pops, gates, spec,
+                                     saturated = lapply(reads, function(r) {
+                                       z <- r$scatter_saturated
+                                       if (is.null(z)) NULL else z$fsc | z$ssc
+                                     })),
+                   error = function(e) { log_msg("NOTE lineage_conflicts.csv not written: ",
+                                                 conditionMessage(e)); NULL })
+  if (!is.null(.lcf) && nrow(.lcf)) {
+    write.csv(.lcf, file.path(opt$outdir, "lineage_conflicts.csv"), row.names = FALSE)
+    .lcs <- .lcf[!.lcf$sample_id %in% declared_controls(smap), , drop = FALSE]
+    .lw <- .lcs[is.finite(.lcs$pct_two_plus_measured) & .lcs$pct_two_plus_measured > 2, ,
+                drop = FALSE]
+    .ln <- .lcs[.lcs$pct_two_plus > 2 & !.lcs$sample_id %in% .lw$sample_id &
+                  nzchar(.lcs$cuts_not_measured), , drop = FALSE]
+    if (nrow(.ln))
+      log_msg("NOTE ", nrow(.ln), " sample(s) have more than 2% of CD45+ events above the ",
+              "cuts of two markers that the configuration keeps apart, but over pairs with ",
+              "a cut placed without a density minimum (", paste(unique(unlist(strsplit(
+                .ln$cuts_not_measured, ", "))), collapse = ", "), "): such a cut can lie in ",
+              "the negatives' tail, and those events are then in no population ",
+              "(lineage_conflicts.csv)")
+    if (nrow(.lw)) {
+      log_msg("WARNING ", nrow(.lw), " sample(s) have more than 2% of CD45+ events above ",
+              "the cuts, at density minima, of two markers that the configuration keeps apart ",
+              "(lineage_conflicts.csv), so no population holds them. They are cell ",
+              "conjugates, doublets the singlet gate missed, large autofluorescent cells, ",
+              "or a cell type the configuration does not define (CD3+ NK1.1+ NKT cells, ",
+              "for instance):")
+      for (r in seq_len(nrow(.lw)))
+        log_msg("    ", .lw$sample_id[r], ": ", .lw$pct_two_plus_measured[r], "% (all pairs: ",
+                .lw$pct_two_plus[r], "%; three or more: ",
+                .lw$pct_three_plus[r], "%; most often ", .lw$top_pair[r], ", ",
+                .lw$pct_top_pair[r], "%",
+                if (is.finite(.lw$pct_scatter_saturated[r]))
+                  paste0("; ", .lw$pct_scatter_saturated[r], "% saturated in scatter") else "",
+                ")")
+    }
+  }
+
   # ---- does a population hold cells another lineage claims? ------------------
   # Descriptive: the lineage markers of competing definitions read inside each
   # population, with a density-minimum test. See population_purity().

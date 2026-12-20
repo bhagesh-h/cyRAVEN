@@ -546,3 +546,54 @@ test_that("overlapping lineages and unstable cuts are named beside the frequency
   expect_identical(population_unstable_cuts(freq, spec, ut),
                    c("CD3 (found in 55% of resamples)", "", ""))
 })
+
+test_that("events above the cuts of lineages kept apart are counted per sample", {
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above", CD19 = "below", CD66 = "below"),
+    `CD4 T cells` = list(parent = "T cells", CD4 = "above"),
+    `B cells` = list(CD19 = "above", CD3 = "below"),
+    Granulocytes = list(CD66 = "above", CD3 = "below", CD19 = "below")))
+  pr <- lineages_kept_apart(spec)
+  # B cells do not need CD66 below, so CD19 and CD66 are not kept apart
+  expect_setequal(paste(pr[, "a"], pr[, "b"]), c("CD19 CD3", "CD3 CD66"))
+  # subsets of one lineage are not kept apart
+  sub <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above"),
+    `CD4 T cells` = list(parent = "T cells", CD4 = "above", CD8 = "below"),
+    `CD8 T cells` = list(parent = "T cells", CD8 = "above", CD4 = "below")))
+  expect_equal(nrow(lineages_kept_apart(sub)), 0L)
+  # markers some population needs together are not kept apart
+  mem <- resolve_population_parents(list(
+    `naive B cells` = list(CD19 = "above", CD27 = "below", CD3 = "below"),
+    `memory B cells` = list(CD19 = "above", CD27 = "above", CD3 = "below"),
+    `CD27+ T cells` = list(CD3 = "above", CD27 = "above", CD19 = "below")))
+  expect_identical(paste(lineages_kept_apart(mem)[, "a"], lineages_kept_apart(mem)[, "b"]),
+                   "CD19 CD3")
+  withr::local_seed(7)
+  n <- 10000L
+  grp <- sample(c("T", "B", "G", "TB", "TBG"), n, TRUE, prob = c(0.4, 0.2, 0.35, 0.04, 0.01))
+  hi <- function(on) ifelse(on, stats::rnorm(n, 3, 0.3), stats::rnorm(n, 0, 0.3))
+  x <- cbind(CD3 = hi(grp %in% c("T", "TB", "TBG")), CD19 = hi(grp %in% c("B", "TB", "TBG")),
+             CD66 = hi(grp %in% c("G", "TBG")), CD4 = hi(grp == "T"))
+  sat <- grp %in% c("TB", "TBG") & stats::runif(n) < 0.5
+  pops <- list(s1 = list(tmat = x, thresholds = list(CD3 = 1.5, CD19 = 1.5, CD66 = 1.5, CD4 = 1.5)))
+  gates <- list(s1 = list(masks = list(cd45_pos = rep(TRUE, n))))
+  r <- lineage_conflicts(pops, gates, spec, saturated = list(s1 = sat))
+  expect_equal(r$pct_two_plus, 100 * mean(grp %in% c("TB", "TBG")), tolerance = 0.2)
+  expect_equal(r$pct_three_plus, 100 * mean(grp == "TBG"), tolerance = 0.2)
+  expect_identical(r$top_pair, "CD19 & CD3")
+  expect_equal(r$pct_scatter_saturated, 50, tolerance = 5)
+  # without sources no cut counts as measured
+  expect_true(is.na(r$pct_two_plus_measured))
+  # only pairs whose cuts lie at density minima are judged
+  pops$s1$details <- list(CD3 = list(source = "valley_s8"), CD19 = list(source = "valley_s8"),
+                          CD66 = list(source = "tailgate"))
+  r2 <- lineage_conflicts(pops, gates, spec)
+  expect_equal(r2$pct_two_plus_measured, 100 * mean(grp %in% c("TB", "TBG")), tolerance = 0.2)
+  expect_identical(r2$cuts_not_measured, "CD66")
+  pops$s1$details$CD19$source <- "tailgate"
+  expect_true(is.na(lineage_conflicts(pops, gates, spec)$pct_two_plus_measured))
+  # a configuration without exclusive pairs reports nothing
+  expect_null(lineage_conflicts(pops, gates,
+                                resolve_population_parents(list(`T cells` = list(CD3 = "above")))))
+})
