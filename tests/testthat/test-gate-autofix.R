@@ -184,3 +184,10 @@ test_that("the percentile stays where the events below it have no CD45", {
   # small cells a little dimmer than large ones are still cells
   expect_equal(gate(stats::rnorm(5000, ifelse(small, 4.5, 5))), "skipped_autofix")
 })
+
+test_that("forked workers are capped by memory, never below one", {
+  n <- memory_safe_cores(8)
+  expect_true(n >= 1L && n <= 8L)
+  expect_identical(memory_safe_cores(1), 1L)
+  expect_identical(memory_safe_cores(NULL), 1L)
+})

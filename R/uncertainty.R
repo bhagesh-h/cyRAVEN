@@ -791,7 +791,7 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
   }
   cores <- max(1L, as.integer(cores %||% 1L))
   res <- if (cores > 1L && .Platform$OS.type == "unix" && length(pops) > 1L)
-    parallel::mclapply(names(pops), one_sample, mc.cores = min(cores, length(pops)),
+    parallel::mclapply(names(pops), one_sample, mc.cores = memory_safe_cores(min(cores, length(pops)), "gate uncertainty"),
                        mc.preschedule = FALSE)
   else lapply(names(pops), one_sample)
   bad <- vapply(res, inherits, logical(1), "try-error")
