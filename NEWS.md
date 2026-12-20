@@ -14,7 +14,9 @@ by running that data again.
 - A declared channel range below the data no longer removes the bright cells
   above it.
 - Channel names of the first CyTOF software (`Ir(190.960)-Dual`) are read.
-- A cofactor at the edge of its search range is named in the log.
+- A cofactor at the edge of its search range is named in the log. A cofactor
+  counts as at the edge within 0.1% of it; on the open data the values at a
+  bound were exact and a real one lay 1.01% from it.
 
 ### Gates before the populations
 
