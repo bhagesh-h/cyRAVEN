@@ -284,6 +284,13 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
   prefer <- match.arg(prefer)
   tail <- match.arg(tail)
   control_kind <- match.arg(control_kind)
+  # A pair projection or contour level is not an ion count, even on a mass
+  # run: it is centred on the parent's median, and the count rules (values at
+  # or below one count dropped, the background limit) removed half its cells.
+  # On one public bone-marrow CyTOF set pair(CD4, -CD8) within T cells went
+  # from a valley with 0.996 agreement with the manual gates to a tail gate
+  # with 0.438.
+  if (isTRUE(is_derived_key(marker[1]))) withr::local_options(list(cyraven.count_scale = NULL))
   out <- function(threshold, source, needs_review,
                   reason = NA_character_, by = NA_character_,
                   derived = NA_real_, derived_source = NA_character_)
@@ -350,7 +357,7 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     if (!is.finite(ctrl)) return(NULL)
     # No density minimum: the quantile and the tail gate both stand in for a
     # cut the data did not show, and an independent control beats either.
-    blind <- b$source %in% c("quantile_fallback", "tailgate")
+    blind <- b$source %in% c("quantile_fallback", "tailgate", "count_background")
     lower <- isTRUE(fmo_sets_cut) && identical(control_kind, "fmo_q995") &&
       b$threshold > ctrl
     if (!blind && !(b$threshold < ctrl) && !lower) return(NULL)
@@ -385,6 +392,36 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
   # sensibly; see tail_gate_cut(). The quantile it used to fall through to
   # reported 10% positive whatever the sample held.
   tg <- if (!isTRUE(tail_gate)) NA_real_ else tail_gate_cut(x_parent, floor, tail)
+  # ION COUNTS HAVE A TRUE ZERO. Mass cytometry counts the metal ions of the
+  # antibody tags (Bandura et al. 2009, https://doi.org/10.1021/ac901049w): a
+  # cell without the tag reads a few counts at most, from oxide and isotope
+  # spillover, with no autofluorescence to lift it. So where a marker shows
+  # no minimum but most events are above the background limit, most cells
+  # carry the tag, and the boundary is the background limit, as for CD45 on
+  # --platform mass. The tail gate would go above the positive cells: on one
+  # public PBMC data set it put CD3 above every event in all eight files and
+  # emptied the T cells. The smoothed mode is not asked for: with two modes
+  # of similar size and no significant dip it can sit between them. The same
+  # holds where the tail gate would leave no event above it while a quarter
+  # or more are above the background limit: those are a population, not a
+  # tail. Where fewer are above it, or the negative cells themselves reach
+  # far past 10 counts (a channel with spillover), the tail gate stands.
+  # A caller that floors the cut above the background limit has said the
+  # dominant mode is negative: the viability gate floors it at the live mode,
+  # and live cells take up some intercalator. On an open bone-marrow file
+  # (rhodium viability stain) 80% of the authors' singlets were above 10
+  # counts and this rule called them dead.
+  .cs <- count_scale()
+  if (!is.null(.cs) && is.finite(.cs$background %||% NA_real_) && isTRUE(tail_gate) &&
+      identical(tail, "upper") && !(is.finite(floor) && floor >= .cs$background)) {
+    .above <- mean(x_parent > .cs$background, na.rm = TRUE)
+    if (.above > 0.5 ||
+        (.above >= 0.25 && is.finite(tg) && !any(x_parent > tg, na.rm = TRUE))) {
+      tc <- take_control(list(threshold = .cs$background, source = "count_background"))
+      if (!is.null(tc)) return(tc)
+      return(out(.cs$background, "count_background", TRUE))
+    }
+  }
   if (is.finite(tg)) {
     tc <- take_control(list(threshold = tg, source = "tailgate"))
     if (!is.null(tc)) return(tc)

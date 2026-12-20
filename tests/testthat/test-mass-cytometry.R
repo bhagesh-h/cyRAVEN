@@ -133,6 +133,29 @@ test_that("the zero spike of ion counts does not hide a positive population", {
   expect_gte(tail_threshold(neg), asinh(10 / 5) - 1e-12)
 })
 
+test_that("a mostly positive marker with no minimum is cut at the background limit", {
+  # O6. CD3 in PBMC: 73% of cells carry it, a few hundred events and no
+  # significant dip. The tail gate went above every event.
+  x <- withr::with_seed(5, asinh(c(stats::rexp(110, 1), stats::rgamma(290, 6, 0.06)) / 5))
+  withr::local_options(count_scale_option(5))
+  r <- resolve_threshold("CD3", x, floor = 0)
+  expect_identical(r$source, "count_background")
+  expect_equal(r$threshold, asinh(10 / 5), tolerance = 0.02)
+  expect_gt(mean(x > r$threshold), 0.6)
+  # a mostly negative marker keeps the tail gate above the negative cells
+  neg <- withr::with_seed(6, asinh(c(stats::rexp(3000, 1), stats::rgamma(60, 6, 0.06)) / 5))
+  expect_false(identical(resolve_threshold("CD20", neg, floor = 0)$source, "count_background"))
+  # a viability stain floored at the live mode: live cells above 10 counts are not dead
+  vx <- withr::with_seed(7, asinh(c(stats::rgamma(20000, 8, 0.25), stats::rgamma(400, 10, 0.01)) / 5))
+  vr <- resolve_threshold("103-Viability", vx, floor = live_mode(vx), prefer = "lowest",
+                          tail_gate = TRUE)
+  expect_false(identical(vr$source, "count_background"))
+  expect_gt(mean(vx < vr$threshold), 0.9)
+  # fluorescence: unchanged
+  withr::local_options(list(cyraven.count_scale = NULL))
+  expect_false(identical(resolve_threshold("CD3", x, floor = 0)$source, "count_background"))
+})
+
 test_that("whole counts are spread, values with decimals are not touched", {
   s <- asinh(1 / 5); n <- rep(1:9, 1000)
   y <- 5 * sinh(spread_counts(asinh(n / 5), s))
