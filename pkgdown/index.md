@@ -267,6 +267,7 @@ Add these to the command above.
 | Use the gated cells elsewhere | `--export-catalyst`, `--export-spectre`, `--export-cycondor`, `--flowjo-export`, `--export-gates` |
 | Write the events left after every step as FCS files, not only the final cells | `--export-filtered-fcs all` |
 | Repeat visits of one patient | `--paired-column patient_id --condition-column timepoint --mixed-model` |
+| Cytokine staining with an unstimulated well per donor | `background_sample` column in `samples.csv`: each stimulated well's row names its unstimulated well |
 
 ## Adjust the gating
 
@@ -280,6 +281,7 @@ change the config or the command and run again.
 | A subset needs its cut inside its parent (Tregs in CD4 T cells) | `parent:` in the population, below |
 | Many cuts are `tailgate` or `quantile_fallback` in `thresholds_used.csv` | `--adaptive-gates`; or `--transform logicle`; or an FMO tube |
 | Some samples cannot place a cut the others can | `--peer-cuts` |
+| Several tissues in one run | a `tissue` column in `samples.csv`: peer cuts and the live-share check then compare samples of the same tissue (peer cuts use the whole panel where a tissue has too few samples) |
 | A live or CD45 gate found no density minimum, so it keeps a fixed share | `--auto-fix-gates`: skips that gate (also turns on `--peer-cuts`) |
 | Singlet gate too tight or too loose | `--singlet-mad-k 4` (default 3) |
 | Wrong viability channel | `--viability-marker "Zombie NIR"` |
@@ -331,6 +333,10 @@ where these cuts are marked `manual` and `config`. Overrides are also listed in
 
 A `tailgate` or `quantile_fallback` cut found no gap between negative and
 positive cells. Check that population before you report it.
+`population_frequencies.csv` names such cuts beside each value
+(`cuts_without_minimum`), and also cuts the resampling barely found
+(`cut_unstable`) and other lineages' definitions that match the same cells
+(`overlaps_with`).
 
 ## Documentation
 

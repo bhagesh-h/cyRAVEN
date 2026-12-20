@@ -25,6 +25,9 @@ by running that data again.
   declared viability FMO. Fixable amine dyes are recognised by more names.
 - A CD45 cut above the main group of live cells moves to the minimum below it
   (thymus, gut).
+- The live-share check compares a sample with the samples of the same panel
+  and tissue, so tissues with different viability are not flagged against
+  each other.
 
 ### Cuts
 
@@ -42,7 +45,11 @@ by running that data again.
   positive cells.
 - Within a parent, a cut with no minimum falls back to the CD45+ cut where that
   one is a minimum. With `--peer-cuts`, the median of the minima the other
-  samples of the same tissue found is used (`--tissue-column`).
+  samples of the same tissue found is used (`--tissue-column`), or of the
+  panel's samples where the tissue has too few minima.
+- `--peer-cuts` takes a sample's peers from the samples of the same tissue
+  (`--tissue-column`), across groups and conditions, and from the whole panel
+  where the tissue has too few samples to set the cut.
 - New sample-sheet column `background_sample`: cytokine cuts are set on the
   unstimulated well of the same donor, and the frequency is reported with the
   background subtracted.
@@ -54,8 +61,10 @@ by running that data again.
   and cuts that resampling does not reproduce.
 - New `lineage_conflicts.csv`: events above the cuts of two lineages the
   configuration keeps apart.
-- A marker that a population needs and that is positive in no sample is
-  named.
+- A marker that a population needs and that has fewer than 20 events above
+  its cut (`--lod-events`) in every sample is named.
+- The log notes about populations "in most samples" count study samples, not
+  controls.
 - The scale-outlier check needs four peers, names cuts that fall into two
   groups, and names the populations that use each cut.
 - The cluster check judges a population together with the populations nested
@@ -65,6 +74,10 @@ by running that data again.
 - A rerun into the same folder removes the files the previous run wrote and
   this one did not (`run_outputs.txt`).
 - Forked steps use fewer workers when memory would not hold them.
+- Each limit added here names, in the code, the publication or the open data
+  it comes from. The ICS background rule cited Maecker and others (2005) for
+  setting the gate on the unstimulated well; the paper subtracts that well's
+  frequency and reports backgrounds of 0.1% or lower, and the text now says so.
 
 ## Filtered FCS files are written by default
 
