@@ -402,6 +402,35 @@ test_that("an FSC-A valley between two groups of cells is not taken as the debri
   expect_identical(g2$fsc_source, "valley")
 })
 
+test_that("the scale-outlier check needs four other samples", {
+  v <- c(a = 2.5, b = 2.56, c = 1.08, d = 1.2)
+  expect_false(any(cut_scale_outliers(v, rep(TRUE, 4))$scale_outlier))
+  w <- c(2.5, 2.4, 2.6, 2.55, 2.45, 6)
+  so <- cut_scale_outliers(w, rep(TRUE, 6))
+  expect_identical(so$scale_outlier, c(rep(FALSE, 5), TRUE))
+  expect_identical(so$n_peers[6], 5L)
+})
+
+test_that("cuts falling into two groups are named as such", {
+  v <- c(ID3 = 1.72, ID4 = 1.58, ID6 = 1.76, ID1 = 2.87, ID2 = 3.5, ID5 = 4.37, ID7 = 3.9)
+  tg <- cut_two_groups(v)
+  expect_setequal(tg$low, c("ID3", "ID4", "ID6"))
+  expect_gt(tg$gap, 1)
+  expect_null(cut_two_groups(c(a = 1, b = 1.2, c = 1.5, d = 1.9)))
+  expect_null(cut_two_groups(c(a = 1, b = 3, c = 3.1, d = 3.2)))   # one sample alone
+})
+
+test_that("the populations using a cut are found by scope", {
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above"),
+    `CD4 T cells` = list(parent = "T cells", CD4 = "above"),
+    `Naive CD4 T cells` = list(parent = "CD4 T cells", CD45RA = "above"),
+    Monocytes = list(CD3 = "below", CD4 = "above")))
+  expect_identical(populations_using_cut(spec, "CD45RA", "CD4 T cells"), "Naive CD4 T cells")
+  expect_identical(populations_using_cut(spec, "CD45RA"), character(0))
+  expect_identical(populations_using_cut(spec, "CD4"), "Monocytes")
+})
+
 test_that("a cofactor at the edge of the search range is named", {
   expect_match(cofactor_at_bound(structure(5000, per_marker = c(a = 5000, b = 4990, c = 800))),
                "edge of the range searched")
