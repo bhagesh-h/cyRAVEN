@@ -1260,7 +1260,11 @@ run_cyraven_impl <- function(opt) {
           # an open ICS set the cut on all cells then agreed with the manual
           # IFNg and TNFa gates within CD4 T cells at F1 0.97 and 1.00 in the
           # responding well (598 and 288 manual events), 0.75-1.00 in the two
-          # wells with 4-28.
+          # wells with 4-28. Real splits rarely fall under 1%: over the final
+          # runs of the open data, 234 of 235 within-parent cuts placed at a
+          # density minimum left at least 1% of the parent on the smaller
+          # side; the one below was IFNg+ CD8 T cells in a responding ICS well
+          # (0.76%), a minimum, which this rule does not touch.
           .fa <- mean(x > thr[[k]], na.rm = TRUE)
           rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
           rr$threshold <- thr[[k]]; rr$source <- "cd45_cut_fallback"
@@ -2249,7 +2253,12 @@ run_cyraven_impl <- function(opt) {
               "s)")
       # A threshold whose bootstrap rarely finds the valley at all is not
       # imprecise, it is unresolved, and that is worth a line in the log rather
-      # than a wide interval nobody reads.
+      # than a wide interval nobody reads. The 80% marks off the tail: over the
+      # final runs of the open data, of 2,145 cuts at a density minimum 1,894
+      # were found in every resample and 2,051 (96%) in at least 80%; the other
+      # 94 spread evenly from 0 to 80% (6-14 cuts per tenth below 60%), with no
+      # second group to set a limit at. population_unstable_cuts() and the
+      # population NOTE use the same rate.
       shaky <- ut[is.finite(ut$bootstrap_valley_rate) &
                     ut$bootstrap_valley_rate < 0.8, , drop = FALSE]
       if (nrow(shaky))

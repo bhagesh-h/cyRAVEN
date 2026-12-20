@@ -11,10 +11,20 @@ peer_scoped_replacements(sr, min_peers = 3L, min_peer_frac = 0.5)
 \code{marker}, \code{within}, \code{threshold}, \code{source}, \code{needs_review}, and
 optionally \code{group}, the sample's tissue.}
 
-\item{min_peers}{Minimum number of reference cuts.}
+\item{min_peers}{Minimum number of reference cuts. Default 3, the smallest
+set whose median one wrong cut cannot move. On the open data, hiding a
+sample's own density minimum and predicting it from the median of k other
+samples' minima (2,578 cuts in 133 panel, marker and tissue groups) gave
+a median error of 0.298 asinh units for one peer, 0.262 for three and
+0.251-0.253 for four to six: three peers take most of the gain, and more
+would leave more small tissues without a reference.}
 
 \item{min_peer_frac}{Minimum share of the panel's samples the reference must
-cover.}
+cover. Default 0.5: the minima are taken as the marker's shape only when
+at least half the samples found one. On the open data the share of
+samples with a minimum is U-shaped: of 179 panel and marker pairs with at
+least four samples, 107 lie below 0.1 or above 0.9 and 7 between 0.4 and
+0.6, so the limit sits where few markers are.}
 }
 \value{
 A data frame (\code{sample_id}, \code{panel}, \code{marker}, \code{within},
@@ -37,6 +47,8 @@ cells were 0\% in the other two lungs.
 \details{
 Pair and contour channels, cuts from a background well, a control or the
 configuration are not touched.
-Peers are the samples of the same tissue, as for \code{\link[=peer_cut_replacements]{peer_cut_replacements()}}.
+Peers are the samples of the same tissue, as for \code{\link[=peer_cut_replacements]{peer_cut_replacements()}},
+and all samples of the panel where too few of them have a minimum: that
+lung example is one tissue, where 2 of 4 minima are too few.
 }
 \keyword{internal}

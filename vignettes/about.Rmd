@@ -105,27 +105,80 @@ percentage points).
 
 1. **Scatter.** The lower FSC-A bound sits at the lowest qualifying density
    minimum, not the deepest: in whole blood the deepest can lie between two
-   groups of cells and cut out the granulocytes.
+   groups of cells and cut out the granulocytes. Without a minimum the bound
+   would be the 60th percentile. Either cut is applied only where the events
+   below it are debris. With CD45 in the panel, debris is CD45-negative;
+   without it, debris carries none of the lineage markers the config gates
+   on, so the stained share below the cut must be under 0.8 times the share
+   above. Where the events below are cells, no cut is made and only the outer
+   0.1% is trimmed (`skipped_no_debris` in `scatter_core.csv`, which gives
+   the test's numbers for every file). On pre-gated files the 60th percentile
+   had removed 60% of the cells.
 2. **Singlets.** Doublets have a low FSC-H:FSC-A ratio. Events are kept above
    median − *k*·MAD of the ratio (`--singlet-mad-k`, 3). One-sided, since a
    high ratio is not a doublet.
-3. **Live cells.** Dead cells take up amine-reactive and DNA dyes. The cut sits
-   at the minimum above the live peak, or a tail gate where there is none.
-   `--viability-dead-side lower` reverses it for live-cell dyes.
+3. **Live cells.** Dead cells take up amine-reactive and DNA dyes (Perfetto and
+   others, 2006). The cut sits at the first minimum above the live peak, not
+   the deepest: a dye can show live, damaged and dead cells, and the deepest
+   minimum often lies between the damaged and the dead, which calls the
+   damaged cells live. Without a minimum the cut is a tail gate above the live
+   peak. A declared viability FMO (`fmo_for:` the dye) sets the reference
+   instead. A cut above every event is reported as "no dead population
+   found". `--viability-dead-side lower` reverses the rule for live-cell dyes.
 4. **CD45+.** The parent of every population, so every frequency is a percent
-   of CD45+ cells.
+   of CD45+ cells. Where the cut lies above the main peak of the live cells,
+   it sits inside the leukocytes (thymocytes are dimmer than mature T cells),
+   so the minimum below that peak is used (`valley_below_mode`). A panel
+   without CD45 makes every live cell the parent; the log says so, and
+   `parent_is_all_live` in `population_frequencies.csv` marks it.
 
 A sample whose CD45+ share is under 5% of live cells fails staining QC
-(`staining_qc.csv`) and is left out of the tests.
+(`staining_qc.csv`) and is left out of the tests. `staining_qc.csv` also flags
+a live share more than 15 points from the median of the samples of the same
+panel and tissue (`live_share_outlier`): a live cut in the wrong place moved
+one well of an open ICS set from 68% to 91% live.
+
+**At reading.** Events at the top of a fluorescence channel's range are
+removed. Events saturated only in scatter are kept, since their fluorescence
+is on scale: they are large or granular cells, and removing them had taken
+85% of the alveolar macrophages of a mouse lung. Where 20 or more events are
+removed, `margin_composition.csv` compares their markers with the kept events
+and the log warns when a marker is positive more than twice as often among
+them.
 
 **Cuts.** Each marker is cut on the sample's own CD45+ cells, in this order:
 
 | Rule | When | `source` |
 |---|---|---|
 | Density minimum between the negative and positive peaks | there is one | `valley` |
+| Density minimum below a weak bright population | no minimum among peaks above 2% of the tallest, but one among peaks down to 0.5%, with at least 0.2% of events above it reaching 1.5 units beyond | `valley_low_peak` |
 | The declared unstained or FMO control's 99.5th percentile | no minimum, and a control applies | `control_q995`, `fmo_q995` |
+| 10 ion counts (mass cytometry) | no minimum, and most events are above 10 counts | `count_background` |
 | Tail gate: 3.5 robust SD above the main peak | no minimum | `tailgate` |
 | Fixed percentile | no tail gate either | `quantile_fallback` |
+
+The weak bright population is the megakaryocyte case: on an open bone-marrow
+set CD41 had a flat bright population at 0.5% of the negative peak's height,
+and the tail gate in the negatives' shoulder gave 10 to 30 times the authors'
+counts. For a lineage marker such a cut is kept only where the events above it
+hold fewer cells the config excludes than above the tail gate (a CD16 mode
+made of neutrophils is not NK cells).
+
+An FMO's cut is its 99.5th percentile. Its right tail is mostly spreading from
+the other dyes, which an FMO exists to measure (Roederer, 2001), so the tail is
+trimmed only where the FMO's density has a minimum below that percentile, a
+separate population. A density minimum below the control's cut is replaced by
+the control (`_valley_rejected`).
+
+Ion counts have a true zero (Bandura and others, 2009): a cell without the
+metal tag reads a few counts at most. So on `--platform mass` a marker with no
+minimum and most events above 10 counts is cut at 10 counts, since the tail
+gate would go above the positive cells. Where the negatives themselves reach
+past 10 counts, a no-minimum cut is raised to the 99.5th percentile of the
+marker on cells the config excludes from every population positive for it
+(`negative_reference`). The raise is kept only where it takes more negatives
+than positives out of the positive population, judged from those cells'
+share on each side.
 
 The tail gate's spread is the smaller of the MAD of the mirrored half below the
 peak and the peak's half-width at half maximum on the cut side, so a positive
@@ -138,6 +191,27 @@ cells. For a marker most cells carry, declare `tail: lower`, a fixed cut, or a
 A tail gate or fallback is flagged for review: it carries no evidence that
 the marker separated positive from negative cells.
 
+**Cuts within a parent.** A population with `parent:` has its markers cut on
+the parent's events by the same rules. A parent of a few hundred cells often
+shows no minimum where all CD45+ cells do; then the CD45+ minimum is used
+(`cd45_valley_fallback`). A within-parent tail gate that leaves more than 99%
+of the parent on one side removes nothing (CD127 within CD4 T cells: 99.2%
+below, and Tregs came out at 31% of CD4 T cells), so the CD45+ cut is used
+instead (`cd45_cut_fallback`). Both are flagged when the replacement also
+leaves the parent on one side.
+
+**Unstimulated wells (ICS).** A cytokine in mostly unresponsive cells has no
+minimum, and its tail gate is a convention: on an open ICS set it sat at 2.2
+where the manual CD107a gate started at 3.9. ICS reports the response after
+subtracting the unstimulated well of the same donor, and most such
+backgrounds are 0.1% or lower (Maecker and others, 2005). A `background_sample`
+column in the sample sheet names each stimulated well's unstimulated well.
+Every functional marker cut within a parent is then set at the 99.9th
+percentile of the same parent in that well (at least 1,000 events;
+`background_q999`), so at most 0.1% of the unstimulated cells are positive. On
+the same set this gave 3.93. `pct_background` and `pct_minus_background` are
+added to `population_frequencies.csv`.
+
 **Adaptive gates** (`--adaptive-gates`) try a ladder of smoothing widths, the
 tail rule and Otsu's split, and keep the cut in the deepest gap. On a spectral
 PBMC cohort the fixed smoothing left 65% of cuts on the fallback percentile:
@@ -145,17 +219,38 @@ the histogram was under-smoothed (the viability dye showed 32 peaks in one
 sample). The ladder brought fallbacks under 1%.
 
 **Peer cuts** (`--peer-cuts`). Where a marker has a minimum in most samples of
-a panel but not in this one, the sample takes their median. Peers are the
-samples of the same tissue (`--tissue-column`, by default a column named
-`tissue`), across groups and conditions: autofluorescence and the negative
-populations differ between tissues, while samples compared with each other
-need the same cut. Each change is a row of `gate_adjustments.csv`. A replaced cut changes the cells of every
-population it gates, so the cuts, pairs and contours within those populations
-are found again on the new parent before the sample is scored. Every cut is
-also compared with its panel's median (`peer_median`, `robust_z`,
-`scale_outlier` in `thresholds_used.csv`); that check cannot see a cohort that
-moved as a whole, which `--write-baseline` and `--baseline` compare across
-runs.
+a panel but not in this one, the sample takes their median; a tail gate far
+from the others' cuts (robust z above 3.5) does too. Within a parent the peers'
+minima within the same parent are used. Peers are the samples of the same
+tissue (`--tissue-column`, by default a column named `tissue`), across groups
+and conditions: autofluorescence differs between tissues, lung most of all
+(Chang and others, 2023; Baumann and others, 2024), while samples compared
+with each other need the same cut, or the cut absorbs the difference being
+tested (Finak and others, 2014). Where the samples of a tissue cannot set
+the cut (fewer than three other cuts, or within a parent fewer than three
+minima), all samples of the panel are the peers, and the reason in
+`gate_adjustments.csv` says so: with one thymus among six tissues, its CD4 tail
+gate counted 1.3% of CD45+ cells as CD4+ CD8+ thymocytes, and the other
+tissues' cut 85.7%. Each change is a row of
+`gate_adjustments.csv`. A replaced cut changes the cells of every population
+it gates, so the cuts, pairs and contours within those populations are found
+again on the new parent before the sample is scored.
+
+**Checks on the cuts.** Every cut is compared with the same cut in the other
+samples of its panel (`peer_median`, `robust_z`, `scale_outlier` in
+`thresholds_used.csv`). At least four other samples are needed: with two
+donors measured twice, the others' median is the other donor's cut. Where a
+marker's cuts fall into two groups (a gap of at least 1 between them, two or
+more samples on each side), the log names both groups, since no single sample
+is the outlier then. Each warning names the populations that use the cut, and
+the same checks are made on the cuts within parents. They compare all samples
+of the panel, whatever their tissue, so where several tissues are run together
+a difference between tissues shows as two groups or as outliers: in six mouse
+tissues, the spleen's F4/80 cut, at a density minimum (2.34), is flagged
+against the other tissues' median (0.98), and so are the FMO tubes stained
+from spleen. These checks cannot see a cohort that moved as a whole, which
+`--write-baseline` and `--baseline` compare across runs. A cofactor that
+stopped at the edge of its search range is named in the log.
 
 **Controls must be declared.** A control sets the cut for markers with no
 minimum. A stained sample used that way puts the cut at the top of a real
@@ -195,6 +290,33 @@ review, but its populations are still reported: a failed stain and a sample with
 almost none of those cells look the same, and the decision to exclude is the user's.
 Seen on a validation cohort: five samples with T cells at 0.007-0.26% of CD45+
 cells where the rest had 7-59%.
+
+A marker with fewer than 20 events above its cut (`--lod-events`) in every
+sample is named in the log: it is positive nowhere, so its populations are
+empty by construction. On an open CyTOF PBMC set CD3 was 0% positive in all
+eight samples, and every T-cell population was empty.
+
+Events above the cuts of two lineages the config keeps apart (one population
+needs A and not B, another B and not A, and no population needs one of them
+and allows the other) are
+counted in `lineage_conflicts.csv`, with the share saturated in scatter. Only
+pairs of cuts at a density minimum or from a control are judged; the log warns
+above 2% of CD45+. They are conjugates, missed doublets or autofluorescent
+cells, and they enter several definitions at once. Nothing is removed.
+
+Beside each value, `population_frequencies.csv` says what the number rests on:
+
+| Column | Says |
+|---|---|
+| `cuts_without_minimum` | the cuts in the definition, inherited ones included, that no density minimum placed |
+| `cut_unstable` | cuts found again in fewer than 80% of resamples |
+| `cut_on_spread_receiver` | tail-gate cuts on a channel that receives spreading, where an "above" frequency is an upper bound |
+| `overlaps_with` | other lineages' definitions that also match the population's events, with the share |
+| `parent_is_all_live` | the CD45 gate was skipped, so the percentage is of live cells |
+
+The log names the populations for which these hold in most samples, counting
+study samples only, not controls. A population sharing more than a third of
+its events with another lineage is not a count of one cell type.
 
 ## 5 Uncertainty and detection limits
 
@@ -332,3 +454,19 @@ result row carries the batch-group verdict.
 | Cluster count found from the data | no | Phenograph, cyCONDOR |
 
 What is left out, and why, is in [Limitations](limitations.html).
+
+## References
+
+- Azad A, Rajwa B, Pothen A (2016). flowVS: channel-specific variance stabilization in flow cytometry. *BMC Bioinformatics* 17:291. [doi:10.1186/s12859-016-1083-9](https://doi.org/10.1186/s12859-016-1083-9)
+- Bandura DR and others (2009). Mass cytometry: technique for real time single cell multitarget immunoassay based on inductively coupled plasma time-of-flight mass spectrometry. *Anal Chem* 81:6813-6822. [doi:10.1021/ac901049w](https://doi.org/10.1021/ac901049w)
+- Baumann Z and others (2024). Optimized full-spectrum flow cytometry panel for deep immunophenotyping of murine lungs. *Cell Rep Methods* 4:100885. [doi:10.1016/j.crmeth.2024.100885](https://doi.org/10.1016/j.crmeth.2024.100885)
+- Chang MY and others (2023). Multicompartmental analysis of the murine pulmonary immune response by spectral flow cytometry. *Am J Physiol Lung Cell Mol Physiol* 325:L518-L535. [doi:10.1152/ajplung.00317.2022](https://doi.org/10.1152/ajplung.00317.2022)
+- den Braanker H, Bongenaar M, Lubberts E (2021). How to prepare spectral flow cytometry datasets for high dimensional data analysis: a practical workflow. *Front Immunol* 12:768113. [doi:10.3389/fimmu.2021.768113](https://doi.org/10.3389/fimmu.2021.768113)
+- Finak G and others (2014). OpenCyto: an open source infrastructure for scalable, robust, reproducible, and automated, end-to-end flow cytometry data analysis. *PLoS Comput Biol* 10:e1003806. [doi:10.1371/journal.pcbi.1003806](https://doi.org/10.1371/journal.pcbi.1003806)
+- Grant R and others (2021). Quantifying operator subjectivity within flow cytometry data analysis as a source of measurement uncertainty and the impact of experience on results. *PDA J Pharm Sci Technol* 75:33-47. [doi:10.5731/pdajpst.2019.011213](https://doi.org/10.5731/pdajpst.2019.011213)
+- Maecker HT and others (2005). Standardization of cytokine flow cytometry assays. *BMC Immunol* 6:13. [doi:10.1186/1471-2172-6-13](https://doi.org/10.1186/1471-2172-6-13)
+- Nguyen R and others (2013). Quantifying spillover spreading for comparing instrument performance and aiding in multicolor panel design. *Cytometry A* 83:306-315. [doi:10.1002/cyto.a.22251](https://doi.org/10.1002/cyto.a.22251)
+- Parks DR, Roederer M, Moore WA (2006). A new "Logicle" display method avoids deceptive effects of logarithmic scaling for low signals and compensated data. *Cytometry A* 69:541-551. [doi:10.1002/cyto.a.20258](https://doi.org/10.1002/cyto.a.20258)
+- Perfetto SP and others (2006). Amine reactive dyes: an effective tool to discriminate live and dead cells in polychromatic flow cytometry. *J Immunol Methods* 313:199-208. [doi:10.1016/j.jim.2006.04.007](https://doi.org/10.1016/j.jim.2006.04.007)
+- Roederer M (2001). Spectral compensation for flow cytometry: visualization artifacts, limitations, and caveats. *Cytometry* 45:194-205. [doi:10.1002/1097-0320(20011101)45:3<194::AID-CYTO1163>3.0.CO;2-C](https://doi.org/10.1002/1097-0320(20011101)45:3%3C194::AID-CYTO1163%3E3.0.CO;2-C)
+- Santegoets SJ and others (2015). Monitoring regulatory T cells in clinical samples: consensus on an essential marker set and gating strategy for regulatory T cell analysis by flow cytometry. *Cancer Immunol Immunother* 64:1271-1286. [doi:10.1007/s00262-015-1729-x](https://doi.org/10.1007/s00262-015-1729-x)

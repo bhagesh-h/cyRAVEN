@@ -602,6 +602,18 @@ report_unused_overrides <- function(overrides, applied) {
 #' three is the other donor's cut, and the check only says that the donors
 #' differ (on an open mass cytometry set it flagged all four CD66 cuts and a
 #' MIP1b cut at robust z 18.5).
+#'
+#' The robust z is the modified z-score of Iglewicz and Hoaglin (1993, How to
+#' Detect and Handle Outliers, ASQC Quality Press): [stats::mad()] already
+#' scales the MAD by 1.4826, so |cut - median| / mad equals their
+#' 0.6745 |cut - median| / MAD, and 3.5 is the limit they recommend. The
+#' floor of 0.25 keeps peers that agree closely from flagging a cut that
+#' differs only by its own sampling error: on the final runs of the open
+#' data, the peers' MAD was under 0.25 in 63% of 193 panel-marker sets with
+#' five or more samples, and with the floor a cut is flagged only beyond
+#' 3.5 x 0.25 = 0.875 units, the 99th percentile of the standard uncertainty
+#' of a single cut (0.88; median 0.12, 3,689 cuts in
+#' `threshold_uncertainty.csv`).
 #' @param v cuts, one per sample.
 #' @param peer logical, which samples are peers (controls and samples that
 #'   failed staining QC are judged but are not peers).
@@ -637,7 +649,13 @@ cut_scale_outliers <- function(v, peer, min_peers = 4L, z_max = 3.5, mad_floor =
 #' least `min_side` samples on each side is reported as two groups, since then
 #' no single sample is the outlier. Over the open data sets the largest gap
 #' between the cuts of one marker had a median of 0.1-0.7 per set, and the
-#' splits that were real (two staining groups, as above) 1.1-1.6.
+#' splits that were real (two staining groups, as above) 1.1-1.6. Retested on
+#' the final runs of all 19 setups: of 189 panel and marker pairs with at
+#' least four samples, the largest gap with two samples on each side had a
+#' median of 0.2, and 27 reached 1. Of those, 22 separate tissues or a cut
+#' without a minimum from minima, and the other 5 separate different minima
+#' (CD45RA, CD4 with its monocyte mode, CD66 with one donor's background):
+#' each is a difference the warning should name.
 #' @param v cuts, named by sample.
 #' @param min_gap smallest gap on the analysis scale. Default 1.
 #' @param min_side fewest samples on each side. Default 2.
