@@ -1198,7 +1198,11 @@ unlabelled_cells_table <- function(pops, gates) {
 #' kept apart: double-positive thymocytes are cells. Nor are markers that
 #' split subsets: naive B cells CD19+ CD27- and CD27+ T cells CD27+ CD19-
 #' exclude each other, but memory B cells, CD19+ CD27+, are cells, and a
-#' configuration that defines them says so.
+#' configuration that defines them says so. A definition that needs one of
+#' the two above and leaves the other free says so too: on a PBMC validation
+#' cohort, CD14 and HLA-DR were taken as kept apart (HLA-DR-low monocytes
+#' against non-classical monocytes), and 2-6% of CD45+ events, classical
+#' monocytes, were reported in 23 samples as held by no population.
 #' @param spec resolved specification.
 #' @return a two-column character matrix (a, b), one row per pair; zero rows
 #'   when there is none.
@@ -1233,11 +1237,16 @@ lineages_kept_apart <- function(spec) {
   }, logical(1))
   if (!any(keep)) return(empty)
   both <- unique(pr[keep, 1:2, drop = FALSE])
-  # at any scope: memory B cells with CD27 cut within B cells still say so
-  ups <- lapply(spec, function(d) names(d)[vapply(d, function(z) identical(z, "above"),
-                                                  logical(1))])
-  together <- vapply(seq_len(nrow(both)), function(i)
-    any(vapply(ups, function(u) all(both[i, ] %in% u), logical(1))), logical(1))
+  # A definition that needs one of the two above and does not exclude the
+  # other holds events above both: classical monocytes CD14+ with HLA-DR free
+  # hold CD14+ HLA-DR+ cells, although HLA-DR-low monocytes (CD14+ HLA-DR-)
+  # and non-classical monocytes (HLA-DR+ CD14-) exclude each other. At any
+  # scope: memory B cells with CD27 cut within B cells still say so.
+  together <- vapply(seq_len(nrow(both)), function(i) any(vapply(spec, function(d) {
+    x <- d[[both[i, 1]]]; y <- d[[both[i, 2]]]
+    (identical(x, "above") || identical(y, "above")) &&
+      !identical(x, "below") && !identical(y, "below")
+  }, logical(1))), logical(1))
   both <- both[!together, , drop = FALSE]
   if (!nrow(both)) return(empty)
   colnames(both) <- c("a", "b")
