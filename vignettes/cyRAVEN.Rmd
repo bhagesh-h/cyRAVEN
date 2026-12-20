@@ -460,7 +460,8 @@ each cut was placed:
 
 | `source` | Placed by | Review |
 |---|---|---|
-| `valley`, `valley_s<k>` | density minimum between negative and positive (`s<k>`: smoothing step under `--adaptive-gates`) | no |
+| `valley`, `valley_s<k>` | density minimum between negative and positive (`s<k>`: smoothing step under `--adaptive-gates`). Where a marker that defines a population has two minima, the lower one is used only if cells the configuration excludes from that population lie above it less often than the other cells; otherwise the deepest | no |
+| `valley_low_peak` | density minimum below a weak bright population (a mode down to 0.5% of the main one's height, at least 0.2% of events, reaching 1.5 units above the minimum), found where the usual search found none | no |
 | `otsu` | Otsu's split, `--adaptive-gates` | no |
 | `tailgate`, `tailgate_upper`, `tailgate_lower` | no minimum: 3.5 robust SD above the main peak (below it with `tail: lower`) | yes |
 | `quantile_fallback` | no minimum and no tail gate: a fixed percentile | yes |

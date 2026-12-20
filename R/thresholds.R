@@ -367,9 +367,18 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
         FALSE, derived = b$threshold, derived_source = b$source)
   }
 
+  # A WEAK BRIGHT POPULATION. A mode under 2% of the negative mode's height is
+  # not a peak to density_valley(), so a rare bright population next to a
+  # shoulder got a tail gate in the shoulder: see low_peak_valley().
+  lp <- if (isTRUE(low_peak) && identical(tail, "upper")) low_peak_valley(x_parent, floor = floor, prefer = prefer,
+                                                       min_rel_depth = min_rel_depth)
+        else NA_real_
   if (isTRUE(adaptive)) {
     b <- best_threshold(x_parent, fallback_q = fallback_q, floor = floor, prefer = prefer,
                         tail = tail)
+    if (is.finite(lp) && (identical(b$source, "quantile_fallback") ||
+                          startsWith(b$source %||% "", "tailgate") || !is.finite(b$threshold)))
+      b <- list(threshold = lp, source = "valley_low_peak")
     if (is.finite(b$threshold)) {
       tc <- take_control(b)
       if (!is.null(tc)) return(tc)
@@ -387,6 +396,11 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     tc <- take_control(list(threshold = v, source = "valley"))
     if (!is.null(tc)) return(tc)
     return(out(v, "valley", FALSE))
+  }
+  if (is.finite(lp)) {
+    tc <- take_control(list(threshold = lp, source = "valley_low_peak"))
+    if (!is.null(tc)) return(tc)
+    return(out(lp, "valley_low_peak", FALSE))
   }
   # No minimum. The tail gate above the dominant mode, where it can be placed
   # sensibly; see tail_gate_cut(). The quantile it used to fall through to
@@ -574,6 +588,7 @@ report_unused_overrides <- function(overrides, applied) {
 }
 
 # =============================================================================
+
 #' The populations whose definition uses one cut
 #' @param spec resolved specification (attribute `cut_scope`).
 #' @param marker the marker.
@@ -588,4 +603,143 @@ populations_using_cut <- function(spec, marker, within = NA_character_) {
     if (is.na(within)) is.na(sc) else identical(sc, within)
   }, names(spec))
 }
+
+#' Cells the configuration places outside every population positive for a marker
+#'
+#' When every population defined with `m: above` (at the scope of all cells)
+#' requires CD3 `below`, CD3+ cells are negative for `m`. Used by
+#' [negative_reference_cut()] and [valley_by_reference()].
+#' @param m the marker.
+#' @param x matrix of the parent's events, on the analysis scale.
+#' @param thr named cuts of this sample.
+#' @param spec resolved specification.
+#' @return NULL, or list(ref, from): a logical vector over the rows of `x` and
+#'   the excluding markers.
+#' @keywords internal
+negative_reference_cells <- function(m, x, thr, spec) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  ps <- Filter(function(P) identical(spec[[P]][[m]], "above") &&
+                 is.na(cs[[P]][[m]] %||% NA_character_), names(spec))
+  if (!length(ps)) return(NULL)
+  ex <- Reduce(intersect, lapply(ps, function(P) {
+    d <- spec[[P]]
+    names(d)[vapply(names(d), function(k) identical(d[[k]], "below") &&
+                      is.na(cs[[P]][[k]] %||% NA_character_), logical(1))]
+  }))
+  ex <- setdiff(ex[!is_derived_key(ex)], m)
+  ex <- ex[ex %in% colnames(x) & ex %in% names(thr)]
+  ex <- ex[is.finite(unlist(thr[ex]))]
+  if (!length(ex) || !m %in% colnames(x)) return(NULL)
+  list(ref = Reduce(`|`, lapply(ex, function(k) is.finite(x[, k]) & x[, k] > thr[[k]])),
+       from = ex)
+}
+
+#' Choose between the lowest and the deepest density minimum
+#'
+#' A marker with a negative, an intermediate and a bright mode has two minima,
+#' and the intermediate cells may belong to either side. On an open mass
+#' cytometry data set of whole blood, CD66 had three modes in one donor: the
+#' intermediate cells (asinh 1 to 2.3) were half CD3+ T cells with low CD11b,
+#' so they were negatives with a raised background and the upper minimum was
+#' right; the lower one called 45% of the cells granulocytes instead of 35%.
+#' The data decide: cells positive for a marker that the configuration
+#' excludes from every population positive for `m` (see
+#' [negative_reference_cells()]) are negative for `m`. If they lie above the
+#' lower minimum at least as often as the other cells do, that minimum is
+#' inside the negative population and the deepest one is taken. Without
+#' enough reference cells the deepest minimum is kept, as for any cut.
+#' @param m the marker.
+#' @param x matrix of the parent's events, on the analysis scale.
+#' @param thr named cuts of this sample.
+#' @param spec resolved specification.
+#' @param low,deep the lowest and the deepest density minimum.
+#' @param min_events fewest events among the reference cells and among the
+#'   others. Default 500.
+#' @return list(choice ("lowest" or "deepest"), threshold, n_reference,
+#'   ref_above_low, other_above_low, ref_above_deep, other_above_deep, from);
+#'   the shares are NA without a reference.
+#' @keywords internal
+valley_by_reference <- function(m, x, thr, spec, low, deep, min_events = 500L) {
+  r <- negative_reference_cells(m, x, thr, spec)
+  v <- if (m %in% colnames(x)) x[, m] else numeric(0)
+  ok <- is.finite(v)
+  out <- list(choice = "deepest", threshold = deep, n_reference = 0L,
+              ref_above_low = NA_real_, other_above_low = NA_real_,
+              ref_above_deep = NA_real_, other_above_deep = NA_real_,
+              from = if (is.null(r)) character(0) else r$from)
+  if (is.null(r)) return(out)
+  ref <- r$ref & ok; oth <- !r$ref & ok
+  out$n_reference <- sum(ref)
+  if (sum(ref) < min_events || sum(oth) < min_events) return(out)
+  out$ref_above_low <- mean(v[ref] > low); out$other_above_low <- mean(v[oth] > low)
+  out$ref_above_deep <- mean(v[ref] > deep); out$other_above_deep <- mean(v[oth] > deep)
+  if (out$ref_above_low < out$other_above_low) {
+    out$choice <- "lowest"; out$threshold <- low
+  }
+  out
+}
+
+#' Share of reference cells among the events above each cut
+#'
+#' The reference cells are those the configuration excludes from every
+#' population positive for `m` ([negative_reference_cells()]). A cut that
+#' separates the marker's own positives leaves few of them above it; a cut
+#' between the negatives and a bright population of excluded cells leaves
+#' mostly them. On an open whole-blood mass cytometry file a weak bright CD16
+#' mode at asinh 4-5 was CD66+ neutrophils; the minimum below it (3.86) left
+#' 0.02% CD16+ NK cells where the other files had about 1%.
+#' @param m the marker.
+#' @param x matrix of the parent's events, on the analysis scale.
+#' @param thr named cuts of this sample.
+#' @param spec resolved specification.
+#' @param cuts numeric vector of cuts.
+#' @param min_events fewest reference events. Default 500.
+#' @return numeric vector, one share per cut (NA where no event is above), or
+#'   NULL without a reference.
+#' @keywords internal
+reference_share_above <- function(m, x, thr, spec, cuts, min_events = 500L) {
+  r <- negative_reference_cells(m, x, thr, spec)
+  if (is.null(r)) return(NULL)
+  ok <- is.finite(x[, m])
+  if (sum(r$ref & ok) < min_events) return(NULL)
+  vapply(cuts, function(z) {
+    a <- ok & x[, m] > z
+    if (!any(a)) NA_real_ else mean(r$ref[a])
+  }, numeric(1))
+}
+
+#' A density minimum below a weak bright population
+#'
+#' [density_valley()] counts a mode only above 2% of the tallest one's height.
+#' A rare bright population beside a broad shoulder of the negatives is then
+#' no peak, and the tail gate that follows lands in the shoulder: on an open
+#' spectral data set CD41 had a flat bright population from 3 to 7 at 0.5% of
+#' the negative mode's height, the tail gate (0.6-1.2) cut into the shoulder,
+#' and megakaryocytes came out 10 to 30 times the authors' counts. This
+#' searches again with modes down to 0.5% of the tallest, and accepts the
+#' minimum only when the events above it are a population: at least
+#' `min_upper` of all events, reaching at least `min_extent` units above the
+#' minimum (their 90th percentile), so a ripple at the end of the negative
+#' tail does not qualify. The noise test of [density_valley()] still applies.
+#' @param x values on the analysis scale.
+#' @param floor,prefer,min_rel_depth as [density_valley()].
+#' @param peak_frac smallest mode height, relative to the tallest. Default 0.005.
+#' @param min_upper smallest share of events above the minimum. Default 0.002.
+#' @param min_extent smallest reach of the upper population above the minimum,
+#'   in units of the analysis scale. Default 1.5.
+#' @return the cut, or `NA_real_`.
+#' @keywords internal
+low_peak_valley <- function(x, floor = -Inf, prefer = "deepest", min_rel_depth = 0.30,
+                            peak_frac = 0.005, min_upper = 0.002, min_extent = 1.5) {
+  x <- x[is.finite(x)]
+  if (length(x) < 500L) return(NA_real_)
+  v <- density_valley(x, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth,
+                      peak_frac = peak_frac)
+  if (!is.finite(v)) return(NA_real_)
+  up <- x[x > v]
+  if (length(up) < min_upper * length(x)) return(NA_real_)
+  if (as.numeric(stats::quantile(up, 0.9, names = FALSE)) - v < min_extent) return(NA_real_)
+  v
+}#' @param low_peak search for a minimum below a weak bright population when
+#'   the usual search finds none ([low_peak_valley()]). Default TRUE.
 
