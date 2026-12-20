@@ -469,16 +469,20 @@ read_spillover_file <- function(path, platform = "fluorescence") {
 #' spread put it: on an open spectral data set the panel cofactor was 5000,
 #' the upper bound, with 9 of 15 channels there and the mirrored-negative
 #' estimates between 1,070 and 14,064. The log gave "cofactor 5000" as if
-#' measured. The 40 geometric bisection steps end within far less than 1% of
-#' a bound when the answer lies beyond it, so `tol` only absorbs rounding. The
+#' measured. The 40 geometric bisection steps end within far less than 0.1%
+#' of a bound when the answer lies beyond it, so `tol` only absorbs rounding:
+#' of 818 per-marker cofactors in the saved states of the open-data runs, 134
+#' lay at a bound to within one part in a million and the nearest other was
+#' 1.01% from one (1.0101). A tolerance of 1% would nearly have taken that
+#' one for a bound; 0.1% leaves ten times the room. The
 #' panel is flagged as well when more than half its markers stopped at a
 #' bound, as there.
 #' @param cf the panel cofactor, with attribute `per_marker` where known.
 #' @param lo,hi the search bounds. Defaults 1 and 5000, as [derive_cofactor()].
-#' @param tol relative distance from a bound that counts as at it. Default 0.01.
+#' @param tol relative distance from a bound that counts as at it. Default 0.001.
 #' @return NULL, or a sentence for the log.
 #' @keywords internal
-cofactor_at_bound <- function(cf, lo = 1, hi = 5000, tol = 0.01) {
+cofactor_at_bound <- function(cf, lo = 1, hi = 5000, tol = 0.001) {
   at <- function(v) is.finite(v) & (v >= hi * (1 - tol) | v <= lo * (1 + tol))
   pm <- attr(cf, "per_marker"); pm <- pm[is.finite(pm)]
   n_at <- sum(at(pm))
