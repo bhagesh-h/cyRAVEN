@@ -41,7 +41,18 @@ populations findable -- see the note on scoring below.}
 
 \item{min_upper_frac}{the upper mode must hold at least this fraction of events,
 so a cut cannot be placed out in the extreme tail where a handful of events
-form a bump.}
+form a bump.
+
+Fewer than 500 finite values give no cut. Retested on the final runs of
+the open fluorescence sets: 92 sample-marker pairs with a minimum on at
+least 20,000 live cells were subsampled 40 times each. The minimum was
+found in 43\% of subsamples of 100 events, 60\% of 200, 69\% of 300, 77\% of
+500, 88\% of 1,000 and 94\% of 2,000; where found, the positive share
+differed from the full data's by a median 2.1, 1.0, 0.73, 0.57, 0.45 and
+0.37 points (90th percentile 23, 6.6, 4.1, 3.2, 2.5, 2.1). The curve has
+no break: at 500 events a subsample finds the minimum three times in four
+and misplaces the share by under a point in half of them, and below 300
+the 90th percentile error passes 4 points.}
 
 \item{floor}{no cut is accepted at or below this value. Callers pass the
 transformed value of zero signal, \code{transform$fn(0, marker)}: a stained
