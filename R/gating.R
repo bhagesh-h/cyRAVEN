@@ -76,15 +76,16 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   # lowest FSC-A minimum is then the one between lymphocytes and monocytes: on
   # one public PBMC set it kept 8% of the events, 82% of them CD14+, and the T
   # cells came out at 1-2%. The events below are tested as for the fallback,
-  # but on CD45 the valley is rejected only where they look like the cells
-  # above (share >= 0.25, half of what two identical distributions give), so a
-  # debris valley with some cells below it stands. On the open data the events
-  # below a debris valley gave 0.0007-0.012 and cells below a cut 0.17-0.50 (100
-  # files, six sets); cells under 0.25 go on to the stained-share test, which
-  # kept them (0.81-0.94 in four spleens). On the lineage markers both
+  # with the same limits: on CD45 a share of events below reaching the median
+  # of those above under 0.125 is debris. On the open data and a PBMC cohort
+  # the events below a debris valley gave 0.0004-0.019 (31 files) and cells
+  # below a cut 0.14-0.50 (102 files, six open sets); 0.125 lies in that gap.
+  # Smaller CD45+ cells can fall under it (two mouse spleens); they go to the
+  # stained-share test, which keeps them. The earlier limit of 0.25 gave the
+  # same outcome on every file. On the lineage markers both
   # branches use the same rule: at least 0.8 times the stained share above.
   if (is.finite(v)) {
-    dt <- scatter_debris_test(lf, v, cd45 = cd45, lineage = lineage, min_share = 0.25,
+    dt <- scatter_debris_test(lf, v, cd45 = cd45, lineage = lineage,
                               cd45_on_scale = cd45_on_scale)
     if (isFALSE(dt$debris)) {
       src <- "skipped_no_debris"; not_applied <- v; not_applied_src <- "valley"
@@ -148,7 +149,9 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
 #' @param lineage matrix of lineage-marker values of every event, or NULL,
 #'   preferably on the analysis scale (the density minima are found on it).
 #' @param min_share CD45 only: below this share the events below are debris.
-#'   Default 0.125.
+#'   Default 0.125, in the gap between debris below a valley (0.0004-0.019,
+#'   31 files) and cells below a cut (0.14-0.50, 102 files) on the open data
+#'   and a PBMC cohort.
 #' @param min_ratio lineage markers, and CD45 on the analysis scale: the events below are debris when
 #'   their stained share is below this fraction of the share above. Default
 #'   0.8. A tail-gate cut on a channel with spreading calls some debris

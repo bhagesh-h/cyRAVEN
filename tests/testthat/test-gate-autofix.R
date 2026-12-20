@@ -278,19 +278,19 @@ test_that("CD45+ cells smaller and dimmer than those above a minimum are not deb
   cd45 <- ifelse(pos, stats::rnorm(n, ifelse(big, 4.6, 3.6), 0.4), stats::rnorm(n, 0.2, 0.4))
   v <- 6.36
   # on ranks alone few of the small cells reach the median of the large ones
-  expect_true(scatter_debris_test(lf, v, cd45 = cd45, min_share = 0.25)$debris)
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45)$debris)
   # on the stained shares they are cells
-  d <- scatter_debris_test(lf, v, cd45 = cd45, min_share = 0.25, cd45_on_scale = TRUE)
+  d <- scatter_debris_test(lf, v, cd45 = cd45, cd45_on_scale = TRUE)
   expect_false(d$debris)
   expect_identical(d$signal, "CD45+")
   expect_gt(d$share, 0.85)
   # real debris below still is: CD45-negative events
   cd45d <- ifelse(big, cd45, stats::rnorm(n, 0.2, 0.4))
-  expect_true(scatter_debris_test(lf, v, cd45 = cd45d, min_share = 0.25,
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45d,
                                   cd45_on_scale = TRUE)$debris)
   # and so is debris with a fifth of cells among it
   cd45m <- ifelse(big | stats::runif(n) < 0.2, cd45, stats::rnorm(n, 0.2, 0.4))
-  expect_true(scatter_debris_test(lf, v, cd45 = cd45m, min_share = 0.25,
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45m,
                                   cd45_on_scale = TRUE)$debris)
 })
 

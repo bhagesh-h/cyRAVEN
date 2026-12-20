@@ -15,11 +15,19 @@ sample's tissue.}
 no majority of density minima.}
 
 \item{min_peers}{Minimum number of reference cuts. Default 3, the smallest
-set whose median one wrong cut cannot move.}
+set whose median one wrong cut cannot move. On the open data, hiding a
+sample's own density minimum and predicting it from the median of k other
+samples' minima (2,578 cuts in 133 panel, marker and tissue groups) gave
+a median error of 0.298 asinh units for one peer, 0.262 for three and
+0.251-0.253 for four to six: three peers take most of the gain, and more
+would leave more small tissues without a reference.}
 
 \item{min_peer_frac}{Minimum share of the panel's samples the reference must
 cover. Default 0.5: the minima are taken as the marker's shape only when
-at least half the samples found one.}
+at least half the samples found one. On the open data the share of
+samples with a minimum is U-shaped: of 179 panel and marker pairs with at
+least four samples, 107 lie below 0.1 or above 0.9 and 7 between 0.4 and
+0.6, so the limit sits where few markers are.}
 }
 \value{
 A data frame of replacements (\code{sample_id}, \code{panel}, \code{marker},
