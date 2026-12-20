@@ -497,11 +497,13 @@ test_that("the populations using a cut are found by scope", {
 })
 
 test_that("a cofactor at the edge of the search range is named", {
-  expect_match(cofactor_at_bound(structure(5000, per_marker = c(a = 5000, b = 4990, c = 800))),
+  expect_match(cofactor_at_bound(structure(5000, per_marker = c(a = 5000, b = 4999.99, c = 800))),
                "edge of the range searched")
-  expect_match(cofactor_at_bound(structure(900, per_marker = c(a = 5000, b = 4990, c = 800))),
+  expect_match(cofactor_at_bound(structure(900, per_marker = c(a = 5000, b = 4999.99, c = 800))),
                "2 of 3 marker")
   expect_null(cofactor_at_bound(structure(150, per_marker = c(a = 140, b = 160))))
+  # 1.0101, a real cofactor 1% from the lower bound in an open data set, is not at it
+  expect_null(cofactor_at_bound(structure(900, per_marker = c(a = 1.0101, b = 800, c = 900))))
   expect_null(cofactor_at_bound(150))
 })
 
