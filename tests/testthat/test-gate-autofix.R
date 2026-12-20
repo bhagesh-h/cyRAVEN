@@ -342,6 +342,26 @@ test_that("a cofactor at the edge of the search range is named", {
   expect_null(cofactor_at_bound(150))
 })
 
+test_that("a CD45 cut above the dominant mode moves to the minimum below it", {
+  # O34: thymocytes, CD45+ but dimmer than mature T cells, and a few
+  # CD45-negative events; no debris below the scatter cut to measure.
+  set.seed(12)
+  n <- 40000
+  grp <- sample(c("neg", "thy", "mature"), n, TRUE, c(0.015, 0.92, 0.065))
+  cd45 <- ifelse(grp == "neg", stats::rnorm(n, 0.1, 0.25),
+          ifelse(grp == "thy", stats::rnorm(n, 3.5, 0.3), stats::rnorm(n, 4.6, 0.2)))
+  fsc <- c(stats::rnorm(n, 80000, 8000), stats::rnorm(3000, 9000, 2000))
+  ex <- cbind(`FSC-A` = pmax(fsc, 100), `FSC-H` = 0,
+              `SSC-A` = c(stats::rnorm(n, 30000, 3000), stats::rnorm(3000, 6000, 1000)),
+              CD45 = 150 * sinh(c(cd45, stats::rnorm(3000, 3.5, 0.3))))
+  ex[, "FSC-H"] <- ex[, "FSC-A"] * stats::rnorm(nrow(ex), 0.8, 0.01)
+  rd <- list(exprs = ex, scatter_cols = c(`FSC-A` = 1L, `FSC-H` = 2L, `SSC-A` = 3L),
+             marker_cols = c(CD45 = 4L), sample_id = "thymus")
+  g <- suppressMessages(suppressWarnings(apply_gate_hierarchy(rd, cofactor = 150)))
+  expect_lt(g$cd45_threshold, 2.5)
+  expect_gt(mean(g$masks$cd45_pos[g$masks$live_cells]), 0.95)
+})
+
 test_that("forked workers are capped by memory, never below one", {
   n <- memory_safe_cores(8)
   expect_true(n >= 1L && n <= 8L)

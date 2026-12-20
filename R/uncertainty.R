@@ -139,6 +139,26 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
     out$basis <- "fixed background limit in ion counts, not resampled"
     return(out)
   }
+  if (identical(source, "valley_below_mode")) {
+    out$basis <- "CD45 minimum below the dominant mode, not resampled here"
+    return(out)
+  }
+  if (identical(source, "cd45_cut_fallback")) {
+    out$basis <- "the CD45+ cut, whose uncertainty is in its own row"
+    return(out)
+  }
+  if (identical(source, "cd45_valley_fallback")) {
+    out$basis <- "the CD45+ cut, whose uncertainty is in its own row"
+    return(out)
+  }
+  if (identical(source, "negative_reference")) {
+    out$basis <- "99.5th percentile of cells the configuration excludes, not resampled here"
+    return(out)
+  }
+  if (identical(source, "background_q999")) {
+    out$basis <- "99.9th percentile of the unstimulated well, not resampled here"
+    return(out)
+  }
   if (identical(source, "peer_median")) {
     out$basis <- "median of the other samples' density minima, not resampled here"
     return(out)
