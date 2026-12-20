@@ -26,7 +26,9 @@ scatter_debris_test(
 preferably on the analysis scale (the density minima are found on it).}
 
 \item{min_share}{CD45 only: below this share the events below are debris.
-Default 0.125.}
+Default 0.125, in the gap between debris below a valley (0.0004-0.019,
+31 files) and cells below a cut (0.14-0.50, 102 files) on the open data
+and a PBMC cohort.}
 
 \item{min_ratio}{lineage markers, and CD45 on the analysis scale: the events below are debris when
 their stained share is below this fraction of the share above. Default
