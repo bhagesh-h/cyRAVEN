@@ -93,12 +93,41 @@ is_mass_cytometry <- function(nm, kw = list()) {
 #' The isotope a channel measures, written as element and mass ("Yb176")
 #'
 #' Reads `Yb176Di`, `(Yb176)Dd`, `X.Yb176.Di` (the same after R made the name
-#' valid), `Yb176` and `176Yb`.
+#' valid), `Yb176` and `176Yb`, and the names of the first CyTOF software,
+#' `Ir(190.960)-Dual`, which give the exact mass (the nominal mass is its
+#' rounded value). A channel that software summed over several isotopes,
+#' `Cd(110,111,112,114)`, reads as `Cd110_114`. Without these, an open
+#' bone-marrow file showed no isotope at all: its DNA channels were not found
+#' and debris and doublets stayed in.
 #' @param x channel names.
-#' @param strict TRUE to accept only names with the `Di`/`Dd` suffix.
+#' @param strict TRUE to accept only names with an acquisition suffix (`Di`,
+#'   `Dd`) or in the first software's form.
 #' @return character vector, NA where the name is no isotope.
 #' @keywords internal
 mass_isotope <- function(x, strict = FALSE) {
+  x0 <- trimws(as.character(x))
+  one <- "^([A-Z][a-z]?)\\(([0-9]{2,3}(\\.[0-9]+)?)\\)(-?(Dual|Pulse|Di|Dd))?$"
+  many <- "^([A-Z][a-z]?)\\(([0-9]{2,3})((,[0-9]{2,3})+)\\)(-?(Dual|Pulse|Di|Dd))?$"
+  v1 <- grepl(one, x0); vm <- grepl(many, x0)
+  old <- rep(NA_character_, length(x0))
+  old[v1] <- paste0(sub(one, "\\1", x0[v1]),
+                    round(as.numeric(sub(one, "\\2", x0[v1]))))
+  old[vm] <- paste0(sub(many, "\\1", x0[vm]), sub(many, "\\2", x0[vm]), "_",
+                    sub(".*,", "", sub(many, "\\3", x0[vm])))
+  # The same after read.FCS(alter.names = TRUE): "Ir.190.960..Dual" and
+  # "Cd.110.111.112.114.". Two number groups are a mass and its decimals,
+  # three or more the isotopes of a summed channel.
+  alt <- "^([A-Z][a-z]?)[.]([0-9]{2,3}(?:[.][0-9]+)+)[.]*(Dual|Pulse|Di|Dd)?$"
+  va <- is.na(old) & grepl(alt, x0, perl = TRUE)
+  if (any(va)) {
+    el <- sub(alt, "\\1", x0[va], perl = TRUE)
+    g <- strsplit(sub(alt, "\\2", x0[va], perl = TRUE), ".", fixed = TRUE)
+    old[va] <- vapply(seq_along(g), function(i) {
+      n <- g[[i]]
+      if (length(n) == 2L) paste0(el[i], round(as.numeric(paste0(n[1], ".", n[2]))))
+      else paste0(el[i], n[1], "_", n[length(n)])
+    }, character(1))
+  }
   # "(Yb176)Di" reads as "X.Yb176.Di" once R has made the name valid
   x <- gsub("[^A-Za-z0-9]", "", sub("^X[.]", "", as.character(x)))
   suf <- if (strict) "(Di|Dd)$" else "(Di|Dd)?$"
@@ -108,6 +137,7 @@ mass_isotope <- function(x, strict = FALSE) {
   out <- rep(NA_character_, length(x))
   out[a] <- core[a]
   out[b & !a] <- sub("^([0-9]+)([A-Za-z]+)$", "\\2\\1", core[b & !a])
+  out[!is.na(old)] <- old[!is.na(old)]
   out
 }
 
