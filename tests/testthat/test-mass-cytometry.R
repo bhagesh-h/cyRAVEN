@@ -36,6 +36,22 @@ test_that("isotopes and targets are read however the file writes them", {
   expect_equal(mass_target(c("170Er_CD3", "CD3_170Er", "197Au_CD197_CCR7", "HLADR", "173Yb_HLA_DR",
                              "191Ir_191Ir", "103Rh", "190BCKG_BCKG", NA, "140Ce_Bead")),
                c("CD3", "CD3", "CD197", "HLA-DR", "HLA-DR", "", "", "", "", ""))
+  # the first CyTOF software: exact masses, and a channel summed over isotopes
+  expect_equal(mass_isotope(c("Ir(190.960)-Dual", "Cd(109.903)-Dual", "Cd(110,111,112,114)",
+                              "Cell_length", "Ir(192.962)-Dual"), strict = TRUE),
+               c("Ir191", "Cd110", "Cd110_114", NA, "Ir193"))
+  # the same names after read.FCS(alter.names = TRUE)
+  expect_equal(mass_isotope(make.names(c("Ir(190.960)-Dual", "Cd(110,111,112,114)", "Cd(109.903)-Dual")),
+                            strict = TRUE),
+               c("Ir191", "Cd110_114", "Cd110"))
+  r <- resolve_mass_channels(c("Cd(109.903)-Dual", "Cd(110,111,112,114)", "Ir(190.960)-Dual",
+                               "Ir(192.962)-Dual", "Cell_length", "Time"),
+                             c("110-CD3", "110_114-CD3", "191-DNA", "193-DNA", "Cell Length", NA))
+  expect_equal(r$technical[["dna"]], 4L)
+  expect_true(all(c(1L, 2L) %in% r$markers))
+  expect_false(any(c(3L, 4L) %in% r$markers))
+  # no spill route from a summed channel
+  expect_false(any(c("Cd110_114") %in% unlist(mass_spill_routes(c("Cd110", "Cd111", "Cd110_114"))[, 1:2])))
 })
 
 test_that("only isotopes with a target are markers", {

@@ -9,13 +9,19 @@ mass_isotope(x, strict = FALSE)
 \arguments{
 \item{x}{channel names.}
 
-\item{strict}{TRUE to accept only names with the \code{Di}/\code{Dd} suffix.}
+\item{strict}{TRUE to accept only names with an acquisition suffix (\code{Di},
+\code{Dd}) or in the first software's form.}
 }
 \value{
 character vector, NA where the name is no isotope.
 }
 \description{
 Reads \code{Yb176Di}, \verb{(Yb176)Dd}, \code{X.Yb176.Di} (the same after R made the name
-valid), \code{Yb176} and \verb{176Yb}.
+valid), \code{Yb176} and \verb{176Yb}, and the names of the first CyTOF software,
+\code{Ir(190.960)-Dual}, which give the exact mass (the nominal mass is its
+rounded value). A channel that software summed over several isotopes,
+\code{Cd(110,111,112,114)}, reads as \code{Cd110_114}. Without these, an open
+bone-marrow file showed no isotope at all: its DNA channels were not found
+and debris and doublets stayed in.
 }
 \keyword{internal}
