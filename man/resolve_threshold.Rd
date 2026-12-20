@@ -97,6 +97,9 @@ living cells.}
 
 \item{min_rel_depth}{passed to \code{\link[=density_valley]{density_valley()}}. Default \code{0.30}; the
 viability gate passes a lower value (see \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}}).}
+
+\item{low_peak}{search for a minimum below a weak bright population when
+the usual search finds none (\code{\link[=low_peak_valley]{low_peak_valley()}}). Default TRUE.}
 }
 \description{
 Priority (per the agreed contract):

@@ -269,6 +269,8 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 #'   needed: `"upper"` (default) takes the mode to be the negative population;
 #'   `"lower"` is the analyst's declaration that it is the positive one, read
 #'   from `thresholds: <marker>: {tail: lower}`. See [tail_gate_cut()].
+#' @param low_peak search for a minimum below a weak bright population when
+#'   the usual search finds none ([low_peak_valley()]). Default TRUE.
 #' @export
 resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
                               control_x = NULL, control_q = 0.995,
@@ -894,6 +896,5 @@ low_peak_valley <- function(x, floor = -Inf, prefer = "deepest", min_rel_depth =
   if (length(up) < min_upper * length(x)) return(NA_real_)
   if (as.numeric(stats::quantile(up, 0.9, names = FALSE)) - v < min_extent) return(NA_real_)
   v
-}#' @param low_peak search for a minimum below a weak bright population when
-#'   the usual search finds none ([low_peak_valley()]). Default TRUE.
+}
 
