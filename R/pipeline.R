@@ -5553,7 +5553,8 @@ run_cyraven_impl <- function(opt) {
                             stringsAsFactors = FALSE)
           write.csv(out, file.path(opt$outdir,
                     paste0("unsupervised_clusters", sfx2, ".csv")), row.names = FALSE)
-          ag <- cluster_gate_agreement(ec, uc$cluster)
+          ag <- cluster_gate_agreement(ec, uc$cluster, spec = spec,
+                                       cluster_markers = uc$markers)
           if (!is.null(ag)) {
             write.csv(ag$per_cluster, file.path(opt$outdir,
                       paste0("cluster_gate_agreement_clusters", sfx2, ".csv")),

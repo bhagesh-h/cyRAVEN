@@ -289,13 +289,27 @@ run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
 
 #' Cross-tabulate unsupervised clusters against gate labels
 #'
+#' A population is judged together with the populations nested in it. The
+#' single label per cell goes to the most specific population, so a parent
+#' label such as "T cells" keeps only the cells that none of its children
+#' took, and that remainder cannot hold most of any cluster. The share of a
+#' cluster a population captures is therefore counted over its whole subtree
+#' and its siblings' subtrees (populations under the same parent): a cluster
+#' shared by naive and memory B cells is not split by a gate. A population
+#' told apart by a marker the clustering did not use cannot form a cluster of
+#' its own and is reported as not testable; its nearest ancestor is judged
+#' instead, in that ancestor's own row.
 #' @param cells embedding cell table with population_label
 #' @param cluster integer vector from run_unsupervised_clusters()
 #' @param other_pattern regex identifying the catch-all label
+#' @param spec resolved population specification, or NULL. Nesting is read
+#'   from it: B is nested in A when B carries every condition of A.
+#' @param cluster_markers the markers the clustering used, or NULL.
 #' @return list(per_cluster, per_population)
 #' @export
 cluster_gate_agreement <- function(cells, cluster,
-                                   other_pattern = "^Other|unclassified") {
+                                   other_pattern = "^Other|unclassified",
+                                   spec = NULL, cluster_markers = NULL) {
   if (is.null(cluster) || !"population_label" %in% names(cells)) return(NULL)
   lab <- as.character(cells$population_label)
   ok <- !is.na(cluster) & !is.na(lab) & nzchar(trimws(lab))
@@ -344,8 +358,14 @@ cluster_gate_agreement <- function(cells, cluster,
       stringsAsFactors = FALSE)
   }))
 
+  nest <- agreement_nesting(colnames(tb), spec, cluster_markers)
   per_population <- do.call(rbind, lapply(colnames(tb), function(p) {
-    col <- tb[, p]
+    # The population with every population nested in it, and its siblings'
+    # subtrees: cells that left p for a child or a sibling did not fail a gate.
+    sub <- intersect(c(p, nest$desc[[p]]), colnames(tb))
+    fam <- intersect(c(sub, unlist(lapply(nest$sib[[p]], function(q)
+      c(q, nest$desc[[q]])))), colnames(tb))
+    col <- rowSums(tb[, sub, drop = FALSE])
     tot <- sum(col)
     o <- sort(col, decreasing = TRUE)
     # Effective number of clusters the label occupies (inverse Simpson): 1 means
@@ -354,27 +374,82 @@ cluster_gate_agreement <- function(cells, cluster,
     eff <- 1 / sum(prop^2)
     dom_cl <- as.integer(names(o)[1])
     dom_cl_size <- sum(tb[as.character(dom_cl), ])
+    cap_fam <- sum(tb[as.character(dom_cl), fam])
+    untest <- nest$untestable[[p]]
     data.frame(
       population = p, n_cells = as.integer(sum(n_raw[, p])),
+      n_nested_populations = length(sub) - 1L,
       dominant_cluster = dom_cl,
       pct_in_dominant_cluster = round(100 * as.numeric(o[1]) / tot, 1),
       effective_n_clusters = round(eff, 2),
       dominant_cluster_total_cells = as.integer(sum(n_raw[as.character(dom_cl), ])),
-      # The threshold-failure signal: the label holds a small share of a cluster
-      # it nonetheless dominates, i.e. most of that cluster's cells failed the
-      # Boolean rule while sitting in the same phenotypic neighbourhood.
+      # The threshold-failure signal: the population (with what is nested in
+      # it and its siblings) holds a small share of a cluster it nonetheless
+      # dominates, i.e. most of that cluster's cells failed the Boolean rule
+      # while sitting in the same phenotypic neighbourhood.
       pct_of_dominant_cluster_captured =
         round(100 * as.numeric(o[1]) / dom_cl_size, 1),
+      pct_captured_with_siblings = round(100 * cap_fam / dom_cl_size, 1),
       interpretation =
-        if (eff >= 3) "fragmented - this label spans several distinct phenotypes"
-        else if (100 * as.numeric(o[1]) / dom_cl_size < 40 && dom_cl_size > tot)
+        # Not definitions: the remainder and the cells two definitions claim.
+        # Their spread over clusters says nothing about a cut.
+        if (is_catch_all_label(p) || identical(p, ambiguous_label()))
+          "not a definition - the cells no definition took, or that two claim"
+        else if (length(untest))
+          paste0("not testable - told apart by ", paste(untest, collapse = ", "),
+                 ", which the clustering did not use")
+        else if (eff >= 3) "fragmented - this label spans several distinct phenotypes"
+        else if (100 * cap_fam / dom_cl_size < 40 && dom_cl_size > tot)
           "SUSPECT THRESHOLD - most cells of this cluster are phenotypically alike but fail the gate"
+        else if (length(sub) > 1L)
+          "coherent (judged with the populations nested in it; its own label holds the cells no child took)"
         else "coherent",
       stringsAsFactors = FALSE)
   }))
 
   list(per_cluster = per_cluster[order(-per_cluster$n_cells), , drop = FALSE],
        per_population = per_population[order(-per_population$n_cells), , drop = FALSE])
+}
+
+#' Nesting of populations for [cluster_gate_agreement()]
+#'
+#' B is nested in A when B carries every condition of A with the same value,
+#' and more. That covers `parent:` (whose conditions are merged into the
+#' child) and populations written out in full.
+#' @param labs population labels present among the clustered cells.
+#' @param spec resolved specification, or NULL.
+#' @param cluster_markers markers the clustering used, or NULL.
+#' @return list(desc, sib, untestable), each named by label.
+#' @keywords internal
+agreement_nesting <- function(labs, spec = NULL, cluster_markers = NULL) {
+  empty <- stats::setNames(vector("list", length(labs)), labs)
+  if (is.null(spec) || !length(spec)) return(list(desc = empty, sib = empty, untestable = empty))
+  pops <- intersect(names(spec), union(labs, names(spec)))
+  conds <- lapply(spec[pops], function(d) {
+    d <- d[setdiff(names(d), "any_of")]
+    vapply(d, function(v) paste(format(unlist(v)), collapse = ","), character(1))
+  })
+  inside <- function(b, a) {   # is b nested in a?
+    ca <- conds[[a]]; cb <- conds[[b]]
+    length(cb) > length(ca) && all(names(ca) %in% names(cb)) &&
+      identical(unname(cb[names(ca)]), unname(ca))
+  }
+  anc <- lapply(stats::setNames(pops, pops), function(b)
+    Filter(function(a) a != b && inside(b, a), pops))
+  par <- lapply(anc, function(a)   # the nearest ancestor: the one with most conditions
+    if (length(a)) a[which.max(lengths(conds[a]))] else NA_character_)
+  desc <- lapply(stats::setNames(labs, labs), function(p)
+    if (p %in% pops) Filter(function(b) p %in% anc[[b]], pops) else character(0))
+  sib <- lapply(stats::setNames(labs, labs), function(p) {
+    if (!p %in% pops || is.na(par[[p]])) return(character(0))
+    setdiff(Filter(function(b) identical(par[[b]], par[[p]]), pops), p)
+  })
+  untest <- lapply(stats::setNames(labs, labs), function(p) {
+    if (is.null(cluster_markers) || !p %in% pops) return(character(0))
+    mk <- expand_pair_markers(names(conds[[p]]), spec)
+    setdiff(mk, cluster_markers)
+  })
+  list(desc = desc, sib = sib, untestable = untest)
 }
 
 #' Unsupervised-clustering figure: the embedding by cluster, next to the same

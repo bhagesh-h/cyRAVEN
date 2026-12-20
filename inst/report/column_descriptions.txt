@@ -928,7 +928,9 @@ pct_in_dominant_cluster | Percent of the population in it.
 effective_n_clusters | Over how many clusters the population is spread. 1: all cells in one cluster.
 dominant_cluster_total_cells | Number of cells in that cluster.
 pct_of_dominant_cluster_captured | Percent of that cluster that belongs to the population.
-interpretation | SUSPECT THRESHOLD: most cells of the cluster look alike but fail the gate, so a cut may be wrong.
+n_nested_populations | Number of populations defined inside this one, counted with it.
+pct_captured_with_siblings | Percent of the dominant cluster that belongs to the population, the populations inside it, or its sibling populations under the same parent.
+interpretation | coherent: the population sits in one cluster. SUSPECT THRESHOLD: most cells of the cluster look alike but fall outside the population and its siblings, so a cut may be wrong. fragmented: the population spans several clusters. not testable: it is told apart by markers the clustering did not use. not a definition: the cells no definition took, or that two definitions claim.
 
 [subcluster_k_selection.csv]
 k | Number of subclusters tried.
