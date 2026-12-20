@@ -146,8 +146,22 @@ gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
 #'
 #' Cuts from a control, a config entry or a manual override are never touched.
 #'
+#' Peers are the samples of the same tissue when `thr` has a `group` column
+#' (the run's `--tissue-column`), and across experimental groups and
+#' conditions. Autofluorescence differs between tissues and cell types (lung
+#' and its macrophages most of all), so the upper limit of a negative
+#' population differs too: in mouse brain, lung and spleen run together, the
+#' brain cuts of CD4, CD8a and TCRgd within T cells were otherwise set from
+#' lung and spleen minima. Samples that are compared with each other, on the
+#' other hand, need the same cut, or the cut absorbs or creates the difference
+#' being tested; OpenCyto pools the stimulations and controls of one subject
+#' and visit for the cytokine gates for this reason (Finak et al. 2014,
+#' doi:10.1371/journal.pcbi.1003806). Samples without a tissue are peers of
+#' each other.
+#'
 #' @param thr Data frame with `sample_id`, `panel`, `marker`, `threshold`,
-#'   `source`, one row per sample and marker.
+#'   `source`, one row per sample and marker, and optionally `group`, the
+#'   sample's tissue.
 #' @param z_max Robust z beyond which a tail cut is replaced when the marker has
 #'   no majority of density minima.
 #' @param min_peers Minimum number of reference cuts.
@@ -164,7 +178,7 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
   measured <- (grepl("^valley", thr$source) | thr$source == "otsu") & ok
   fallback <- thr$source == "quantile_fallback"
   tail <- startsWith(thr$source, "tailgate")
-  key <- paste(thr$panel, thr$marker, sep = "\r")
+  key <- paste(thr$panel, thr$marker, peer_group(thr), sep = "\r")
   out <- list()
   for (k in unique(key)) {
     i <- which(key == k)
@@ -216,8 +230,10 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
 #'
 #' Pair and contour channels, cuts from a background well, a control or the
 #' configuration are not touched.
+#' Peers are the samples of the same tissue, as for [peer_cut_replacements()].
 #' @param sr Data frame of within-parent cuts with `sample_id`, `panel`,
-#'   `marker`, `within`, `threshold`, `source`, `needs_review`.
+#'   `marker`, `within`, `threshold`, `source`, `needs_review`, and
+#'   optionally `group`, the sample's tissue.
 #' @inheritParams peer_cut_replacements
 #' @return A data frame (`sample_id`, `panel`, `marker`, `within`,
 #'   `old_threshold`, `old_source`, `threshold`, `n_peers`, `reason`), or NULL.
@@ -230,7 +246,7 @@ peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
   measured <- (grepl("^valley", src) | src == "otsu") & ok
   unsupported <- no_minimum(src) |
     (src %in% c("cd45_valley_fallback", "cd45_cut_fallback") & sr$needs_review %in% TRUE)
-  key <- paste(sr$panel, sr$within, sr$marker, sep = "\r")
+  key <- paste(sr$panel, sr$within, sr$marker, peer_group(sr), sep = "\r")
   out <- list()
   for (k in unique(key[keep])) {
     i <- which(key == k)
@@ -248,6 +264,16 @@ peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
       stringsAsFactors = FALSE)
   }
   if (length(out)) do.call(rbind, out) else NULL
+}
+
+#' The tissue a sample's peers are taken from
+#' @param d data frame, with or without a `group` column.
+#' @return character vector, "" where there is no group.
+#' @keywords internal
+peer_group <- function(d) {
+  g <- if ("group" %in% names(d)) as.character(d$group) else rep("", nrow(d))
+  g[is.na(g)] <- ""
+  g
 }
 
 #' Position of each sample and marker in the per-sample threshold rows

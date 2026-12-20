@@ -597,3 +597,27 @@ test_that("events above the cuts of lineages kept apart are counted per sample",
   expect_null(lineage_conflicts(pops, gates,
                                 resolve_population_parents(list(`T cells` = list(CD3 = "above")))))
 })
+
+test_that("peers are the samples of the same tissue", {
+  # Lung minima at 1.3, spleen minima at 2.5; one spleen sample has no minimum.
+  thr <- data.frame(
+    sample_id = c(paste0("lung", 1:4), paste0("spleen", 1:4)),
+    panel = "p", marker = "CD4",
+    threshold = c(1.3, 1.25, 1.35, 1.3, 2.5, 2.45, 2.55, 0.4),
+    source = c(rep("valley_s4", 7), "tailgate"), stringsAsFactors = FALSE)
+  pooled <- peer_cut_replacements(thr)
+  expect_equal(pooled$threshold, stats::median(thr$threshold[1:7]))
+  thr$group <- rep(c("lung", "spleen"), each = 4)
+  own <- peer_cut_replacements(thr)
+  expect_identical(own$sample_id, "spleen4")
+  expect_equal(own$threshold, 2.5)
+  expect_equal(own$n_peers, 3L)
+  # the same rule within a parent
+  sr <- transform(thr, within = "T cells", needs_review = FALSE)
+  rs <- peer_scoped_replacements(sr)
+  expect_equal(rs$threshold, 2.5)
+  # a tissue with too few minima of its own borrows nothing
+  sr$source[sr$sample_id %in% c("spleen2", "spleen3")] <- "tailgate"
+  expect_null(peer_scoped_replacements(sr[sr$group == "spleen", ]))
+  expect_false("spleen4" %in% (peer_scoped_replacements(sr)$sample_id %||% character(0)))
+})
