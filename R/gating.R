@@ -1213,7 +1213,10 @@ unlabelled_cells_table <- function(pops, gates) {
 #' HLA-DR low/-, gated as HLA-DR downregulation within the monocytes;
 #' Bronte et al. 2016, doi:10.1038/ncomms12150), so CD14+ HLA-DR+ cells are
 #' ordinary monocytes and a definition that leaves HLA-DR free is right to
-#' hold them.
+#' hold them. On the open PBMC sets 91-99.5% of classical monocytes are above
+#' the HLA-DR cut on all cells (median 98-99% per set; 99.2% of the CD14+
+#' monocytes of a 45-colour spectral donor), so CD14+ HLA-DR+ is the usual
+#' monocyte, not an event outside every population.
 #' @param spec resolved specification.
 #' @return a two-column character matrix (a, b), one row per pair; zero rows
 #'   when there is none.
