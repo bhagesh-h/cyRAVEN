@@ -180,9 +180,94 @@ test_that("the percentile stays where the events below it have no CD45", {
     derive_scatter_gate(ex, sc, autofix = TRUE, cd45 = cd45))$fsc_source
   small <- f < stats::quantile(f, 0.6)
   expect_equal(gate(stats::rnorm(5000, ifelse(small, 0, 5))), "quantile_fallback")
-  expect_equal(gate(stats::rnorm(5000, 5)), "skipped_autofix")
+  expect_equal(gate(stats::rnorm(5000, 5)), "skipped_no_debris")
   # small cells a little dimmer than large ones are still cells
-  expect_equal(gate(stats::rnorm(5000, ifelse(small, 4.5, 5))), "skipped_autofix")
+  expect_equal(gate(stats::rnorm(5000, ifelse(small, 4.5, 5))), "skipped_no_debris")
+})
+
+test_that("without CD45 the lineage markers decide, with or without auto-fix", {
+  withr::local_seed(6)
+  n <- 6000L
+  f <- stats::rnorm(n, 5, 0.3); ex <- cbind(F = 10^f, S = 10^stats::rnorm(n, 4.5, 0.15))
+  sc <- list(`FSC-A` = 1L, `SSC-A` = 2L)
+  small <- f < stats::quantile(f, 0.6)
+  # cells on both sides: about two in three CD3+, CD4 and CD8 on the T cells
+  t_cell <- stats::runif(n) < ifelse(small, 0.61, 0.69)
+  cells <- cbind(CD3 = stats::rnorm(n, ifelse(t_cell, 3000, 0), 300),
+                 CD4 = stats::rnorm(n, ifelse(t_cell & stats::runif(n) < 0.6, 2000, 0), 300))
+  g <- derive_scatter_gate(ex, sc, lineage = cells)
+  expect_equal(g$fsc_source, "skipped_no_debris")
+  expect_gt(mean(g$mask), 0.98)
+  expect_gt(g$debris_test$share, 0.3)
+  # debris below the percentile: nothing stained there
+  debris <- cbind(CD3 = stats::rnorm(n, ifelse(small, 0, 3000), 300),
+                  CD4 = stats::rnorm(n, ifelse(small, 0, 2000), 300))
+  expect_warning(h <- derive_scatter_gate(ex, sc, lineage = debris), "60th percentile")
+  expect_equal(h$fsc_source, "quantile_fallback")
+  expect_lt(h$debris_test$share, 0.125)
+  # CD45 wins over the lineage markers when both are given
+  expect_warning(k <- derive_scatter_gate(ex, sc, cd45 = stats::rnorm(n, ifelse(small, 0, 5)),
+                                          lineage = cells), "60th percentile")
+  expect_equal(k$fsc_source, "quantile_fallback")
+})
+
+test_that("CD45+ cells smaller and dimmer than those above a minimum are not debris", {
+  withr::local_seed(8)
+  n <- 20000L
+  # a spleen-like file: the largest 8% above the minimum, the rest below it
+  big <- stats::runif(n) < 0.08
+  lf <- ifelse(big, stats::rnorm(n, 6.6, 0.08), stats::rnorm(n, 6.0, 0.12))
+  pos <- stats::runif(n) < ifelse(big, 0.95, 0.87)
+  # CD45 on the analysis scale: the small cells a step dimmer, the negatives near 0
+  cd45 <- ifelse(pos, stats::rnorm(n, ifelse(big, 4.6, 3.6), 0.4), stats::rnorm(n, 0.2, 0.4))
+  v <- 6.36
+  # on ranks alone few of the small cells reach the median of the large ones
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45, min_share = 0.25)$debris)
+  # on the stained shares they are cells
+  d <- scatter_debris_test(lf, v, cd45 = cd45, min_share = 0.25, cd45_on_scale = TRUE)
+  expect_false(d$debris)
+  expect_identical(d$signal, "CD45+")
+  expect_gt(d$share, 0.85)
+  # real debris below still is: CD45-negative events
+  cd45d <- ifelse(big, cd45, stats::rnorm(n, 0.2, 0.4))
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45d, min_share = 0.25,
+                                  cd45_on_scale = TRUE)$debris)
+  # and so is debris with a fifth of cells among it
+  cd45m <- ifelse(big | stats::runif(n) < 0.2, cd45, stats::rnorm(n, 0.2, 0.4))
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45m, min_share = 0.25,
+                                  cd45_on_scale = TRUE)$debris)
+})
+
+test_that("the scatter debris test needs events on both sides and a signal", {
+  lf <- c(rep(4, 30), rep(5, 1000))
+  expect_true(is.na(scatter_debris_test(lf, 4.5, cd45 = stats::rnorm(1030))$debris))
+  expect_true(is.na(scatter_debris_test(rep(c(4, 5), 500), 4.5)$debris))
+})
+
+test_that("an FSC-A valley between two groups of cells is not taken as the debris boundary", {
+  # O19: lymphocytes (small, CD3+) below a valley, monocytes (large, CD14+) above.
+  set.seed(12)
+  n1 <- 30000; n2 <- 3000
+  fsc <- c(10^stats::rnorm(n1, 4.9, 0.06), 10^stats::rnorm(n2, 5.4, 0.05))
+  # lymphocytes: 75% T cells (CD3+), 20% B cells (CD19+), 5% unstained
+  cd3 <- c(stats::rnorm(n1 * 0.75, 3, 0.4), stats::rnorm(n1 * 0.25, 0, 0.4), stats::rnorm(n2, 0, 0.4))
+  cd19 <- c(stats::rnorm(n1 * 0.75, 0, 0.4), stats::rnorm(n1 * 0.20, 3, 0.4),
+            stats::rnorm(n1 * 0.05, 0, 0.4), stats::rnorm(n2, 0, 0.4))
+  cd14 <- c(stats::rnorm(n1, 0, 0.4), stats::rnorm(n2, 3, 0.4))
+  lin <- cbind(CD3 = cd3, CD19 = cd19, CD14 = cd14)
+  ex <- cbind(`FSC-A` = fsc, `SSC-A` = 10^stats::rnorm(n1 + n2, 4.5, 0.1))
+  sc <- c(`FSC-A` = 1L, `SSC-A` = 2L)
+  g <- derive_scatter_gate(ex, sc, lineage = lin)
+  expect_identical(g$fsc_source, "skipped_no_debris")
+  expect_identical(g$fsc_not_applied_source, "valley")
+  expect_gt(mean(g$mask), 0.95)
+  # real debris below the valley: kept
+  deb <- c(10^stats::rnorm(n1, 4.2, 0.08), 10^stats::rnorm(n2 * 4, 4.9, 0.06))
+  lin2 <- cbind(CD3 = c(stats::rnorm(n1, -0.2, 0.3), stats::rnorm(n2 * 4, 2.5, 0.8)),
+                CD14 = c(stats::rnorm(n1, -0.2, 0.3), stats::rnorm(n2 * 4, 0.5, 1)))
+  ex2 <- cbind(`FSC-A` = deb, `SSC-A` = 10^stats::rnorm(length(deb), 4.5, 0.1))
+  g2 <- derive_scatter_gate(ex2, sc, lineage = lin2)
+  expect_identical(g2$fsc_source, "valley")
 })
 
 test_that("a cofactor at the edge of the search range is named", {

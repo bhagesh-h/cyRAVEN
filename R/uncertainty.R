@@ -932,6 +932,7 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
   lf <- sg$fsc_log10; ls <- sg$ssc_log10
   n <- length(lf)
   sing_ok <- if (isTRUE(sb$skipped) || is.null(sb$ratio)) rep(TRUE, n) else sb$ratio > sb$lo
+  if (!is.null(sb$unjudged)) sing_ok <- sing_ok | sb$unjudged
   # on the effective scale: dead cells above the cut (sign -1 for a live dye)
   vs <- g$viability_sign %||% 1
   vxe <- if (!is.null(g$viability_x)) vs * g$viability_x else NULL
@@ -939,7 +940,9 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
   live_ok <- if (is.null(vxe) || !is.finite(vte)) rep(TRUE, n) else vxe < vte
   cd45_ok <- if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_))
     rep(TRUE, n) else g$cd45_x > g$cd45_threshold
-  scat <- function(lo) lf > lo & lf < sg$fsc_hi & ls > sg$ssc_lo & ls < sg$ssc_hi
+  sat <- sg$saturated %||% rep(FALSE, n)
+  scat <- function(lo) (!sat & lf > lo & lf < sg$fsc_hi & ls > sg$ssc_lo & ls < sg$ssc_hi) |
+    (sat & lf > lo)
   # The parts must rebuild the parent the pipeline used, or the terms would
   # describe a different gate.
   if (!identical(scat(sg$fsc_lo) & sing_ok & live_ok & cd45_ok, g$masks$cd45_pos))
@@ -965,7 +968,7 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
                stringsAsFactors = FALSE)
   terms <- list(); rows <- list()
 
-  u_sc <- boot_sd(lf, function(z) density_valley(z, bins = 240L, smooth = 5,
+  u_sc <- boot_sd(lf[!sat], function(z) density_valley(z, bins = 240L, smooth = 5,
                                                  min_gap_frac = 0.10, prefer = "lowest"),
                   1 / 3, "scatter")
   nm <- "scatter gate (FSC-A lower bound)"
