@@ -465,7 +465,8 @@ each cut was placed:
 | `otsu` | Otsu's split, `--adaptive-gates` | no |
 | `tailgate`, `tailgate_upper`, `tailgate_lower` | no minimum: 3.5 robust SD above the main peak (below it with `tail: lower`) | yes |
 | `quantile_fallback` | no minimum and no tail gate: a fixed percentile | yes |
-| `count_background` | 10 ion counts, the CD45 cut of `--platform mass` without a usable minimum | yes |
+| `count_background` | 10 ion counts, on `--platform mass`: the CD45 cut without a usable minimum, and the cut of any marker with no minimum whose main peak lies above 10 counts with most events above them | yes |
+| `negative_reference` | `--platform mass`, no minimum: 99.5th percentile of the marker on cells the configuration excludes from every population positive for it (e.g. CD3+ cells, when each such population requires CD3 `below`), where that is higher than the cut the sample gave and leaves fewer such cells among the events above it (otherwise the top of the reference is cell conjugates) | no |
 | `control_q995`, `fmo_q995` | 99.5th percentile of the declared control | no |
 | `peer_median` | median of the other samples' cuts, `--peer-cuts` | yes |
 | `config` | `thresholds:` in the config | no |

@@ -1509,6 +1509,67 @@ run_cyraven_impl <- function(opt) {
         thr_rows[[.k]]$needs_review <- .alt$needs_review %||% FALSE
       }
     }
+    # ION COUNTS: a cut with no density minimum is raised to the negative
+    # limit that cells the configuration excludes from the positive
+    # population show; see negative_reference_cut().
+    if (identical(rd$platform, "mass")) {
+      .xc <- tmat[g$masks$cd45_pos, , drop = FALSE]
+      for (m in intersect(names(thr), colnames(.xc))) {
+        .src <- as.character(tdet[[m]]$source %||% "")
+        # Not a count_background cut: that rule found most of the parent above
+        # the background limit, i.e. most cells carry the tag, and conjugates at
+        # the top of a reference then decide the quantile (on an open marrow
+        # file CD3 went from 10 counts to 6.51 and the T cells from 48% to 0.7%).
+        if (is_derived_key(m) || !no_minimum(.src) || .src == "count_background") next
+        .nr <- negative_reference_cut(m, .xc, thr, spec, current = thr[[m]])
+        if (is.null(.nr) || !is.finite(.nr$threshold) || .nr$threshold <= thr[[m]]) next
+        .pc <- function(z) paste0(round(100 * z), "%")
+        if (!isTRUE(.nr$accepted)) {
+          if (!(is.finite(.nr$ref_share_raised) && is.finite(.nr$ref_share_current) &&
+                .nr$ref_share_raised < .nr$ref_share_current)) {
+            log_msg("  ", s, " / ", m, ": no density minimum; cut kept at ", round(thr[[m]], 2),
+                    " (", .src, "), not raised to ", round(.nr$threshold, 2), ", the 99.5th ",
+                    "percentile of ", .nr$n, " cells positive for ",
+                    paste(.nr$from, collapse = " or "), ": ", .pc(.nr$ref_share_raised),
+                    " of the events above that would be such cells, against ",
+                    .pc(.nr$ref_share_current), " above the current cut, so the top of ",
+                    "the reference is cell conjugates carrying ", m, ", not negative cells")
+          } else {
+            log_msg("  ", s, " / ", m, ": no density minimum; cut kept at ", round(thr[[m]], 2),
+                    " (", .src, "), not raised to ", round(.nr$threshold, 2), ", the 99.5th ",
+                    "percentile of ", .nr$n, " cells positive for ",
+                    paste(.nr$from, collapse = " or "), ": the events between the two cuts ",
+                    "are ", .pc(.nr$ref_share_band), " such cells, against ",
+                    .pc(.nr$ref_share_below), " below the current cut and ",
+                    .pc(.nr$ref_share_raised), " above the raised one, so an estimated ",
+                    .pc(if (is.finite(.nr$negative_frac_band)) .nr$negative_frac_band else 0), " of them are negatives and the ",
+                    "raise would remove more positive cells than negative ones")
+          }
+          next
+        }
+        log_msg("  ", s, " / ", m, ": no density minimum; cut raised from ",
+                round(thr[[m]], 2), " (", .src, ") to ", round(.nr$threshold, 2),
+                ", the 99.5th percentile of ", .nr$n, " cells positive for ",
+                paste(.nr$from, collapse = " or "), ", which the configuration excludes ",
+                "from every population positive for ", m, " (", .pc(.nr$ref_share_raised),
+                " of the events above it are such cells, against ",
+                .pc(.nr$ref_share_current), " above the old cut; an estimated ",
+                .pc(.nr$negative_frac_band), " of the events between the cuts are negatives)")
+        .k <- which(vapply(thr_rows, function(r) identical(as.character(r$sample_id), s) &&
+                             identical(as.character(r$marker), m), logical(1)))
+        if (!length(.k)) next
+        .k <- max(.k)
+        thr_rows[[.k]]$derived_threshold <- thr[[m]]
+        thr_rows[[.k]]$derived_source <- .src
+        thr_rows[[.k]]$threshold <- .nr$threshold
+        thr_rows[[.k]]$source <- "negative_reference"
+        thr_rows[[.k]]$needs_review <- FALSE
+        tdet[[m]]$derived_threshold <- thr[[m]]; tdet[[m]]$derived_source <- .src
+        tdet[[m]]$threshold <- .nr$threshold; tdet[[m]]$source <- "negative_reference"
+        tdet[[m]]$needs_review <- FALSE
+        thr[[m]] <- .nr$threshold
+      }
+    }
     # Which cells the events removed at the margins were (see margin_events()).
     if (!is.null(rd$margin_removed) && nrow(rd$margin_removed) >= 20L) {
       for (m in intersect(.lowest_mk, intersect(names(thr), names(rd$marker_cols)))) {

@@ -342,6 +342,40 @@ test_that("a weak bright population of excluded cells does not set the cut", {
   expect_false(identical(r$source, "valley_low_peak"))
 })
 
+test_that("cells the configuration excludes decide between two valleys", {
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above", CD66 = "below"),
+    Granulocytes = list(CD3 = "below", CD66 = "above")))
+  set.seed(4)
+  mk <- function(cd3, cd66) cbind(CD3 = cd3, CD66 = cd66)
+  thr <- list(CD3 = 2)
+  # (a) the intermediate CD66 cells are T cells with a raised background:
+  # the lower valley lies inside the negatives, the upper one is right
+  xa <- rbind(mk(rnorm(15000, 3.5, 0.3), rnorm(15000, 1.4, 0.3)),     # T cells, CD66 dim
+              mk(rnorm(15000, 0, 0.3), rnorm(15000, 0, 0.3)),         # other negatives
+              mk(rnorm(15000, 0, 0.3), rnorm(15000, 3.8, 0.3)))       # granulocytes
+  a <- valley_by_reference("CD66", xa, thr, spec, low = 0.8, deep = 2.6)
+  expect_identical(a$choice, "deepest")
+  expect_equal(a$threshold, 2.6)
+  expect_gt(a$ref_above_low, a$other_above_low)
+  expect_identical(a$from, "CD3")
+  # (b) the intermediate cells are CD3-negative: dim granulocytes, keep the lower valley
+  xb <- rbind(mk(rnorm(15000, 3.5, 0.3), rnorm(15000, 0, 0.3)),
+              mk(rnorm(15000, 0, 0.3), rnorm(15000, 1.4, 0.3)),
+              mk(rnorm(15000, 0, 0.3), rnorm(15000, 3.8, 0.3)))
+  b <- valley_by_reference("CD66", xb, thr, spec, low = 0.8, deep = 2.6)
+  expect_identical(b$choice, "lowest")
+  expect_equal(b$threshold, 0.8)
+  # (c) no reference cells: the deepest valley, as for any other cut
+  c0 <- valley_by_reference("CD66", xb[, "CD66", drop = FALSE], thr, spec, low = 0.8, deep = 2.6)
+  expect_identical(c0$choice, "deepest")
+  expect_identical(c0$n_reference, 0L)
+  # the cut from negative_reference_cut() is unchanged by the shared helper
+  nr <- negative_reference_cut("CD66", xa, thr, spec)
+  expect_identical(nr$from, "CD3")
+  expect_equal(nr$n, sum(xa[, "CD3"] > 2))
+})
+
 test_that("an FSC-A valley between two groups of cells is not taken as the debris boundary", {
   # O19: lymphocytes (small, CD3+) below a valley, monocytes (large, CD14+) above.
   set.seed(12)
