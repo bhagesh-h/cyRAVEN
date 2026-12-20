@@ -50,12 +50,21 @@ tissue and its immune cells are highly and unevenly autofluorescent (Chang
 et al. 2023, doi:10.1152/ajplung.00317.2022; Baumann et al. 2024,
 doi:10.1016/j.crmeth.2024.100885), so the upper limit of a negative
 population differs too: in mouse brain, lung and spleen run together, the
-brain cuts of CD4, CD8a and TCRgd within T cells were otherwise set from
-lung and spleen minima. Samples that are compared with each other, on the
-other hand, need the same cut, or the cut absorbs or creates the difference
-being tested; OpenCyto pools the stimulations and controls of one subject
-and visit for the cytokine gates for this reason (Finak et al. 2014,
-doi:10.1371/journal.pcbi.1003806). Samples without a tissue are peers of
-each other.
+four brains' CD11c tail cuts (0.76-0.77) were replaced by the lung and
+spleen median (2.37) when all samples were peers, and eosinophils (CD11c
+below) came to 0.6-2.6\% of CD45+ cells instead of 0.004-0.02\%. Samples that
+are compared with each other, on the other hand, need the same cut, or the
+cut absorbs or creates the difference being tested; OpenCyto pools the
+stimulations and controls of one subject and visit for the cytokine gates
+for this reason (Finak et al. 2014, doi:10.1371/journal.pcbi.1003806).
+Samples without a tissue are peers of each other.
+
+Where the samples of a tissue cannot set a reference (fewer than
+\code{min_peers} other cuts), the peers are all samples of the panel, and the
+reason says so. An imperfect measured cut from other tissues is closer than
+a tail rule on a marker that is mostly positive: in six mouse tissues with
+one sample each, the thymus's CD4 tail cut (5.0, against 2.97 from the
+other tissues) counted 1.3\% of CD45+ cells as CD4+ CD8+ thymocytes instead
+of 85.7\%.
 }
 \keyword{internal}

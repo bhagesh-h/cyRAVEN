@@ -37,6 +37,8 @@ cells were 0\% in the other two lungs.
 \details{
 Pair and contour channels, cuts from a background well, a control or the
 configuration are not touched.
-Peers are the samples of the same tissue, as for \code{\link[=peer_cut_replacements]{peer_cut_replacements()}}.
+Peers are the samples of the same tissue, as for \code{\link[=peer_cut_replacements]{peer_cut_replacements()}},
+and all samples of the panel where too few of them have a minimum: that
+lung example is one tissue, where 2 of 4 minima are too few.
 }
 \keyword{internal}
