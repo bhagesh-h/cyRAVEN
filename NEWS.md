@@ -1,5 +1,71 @@
 # cyRAVEN (development)
 
+## Corrections found by running open data sets
+
+Each change below fixes a wrong result seen on published data, and was checked
+by running that data again.
+
+### Reading and quality control
+
+- Events saturated only in a scatter channel are kept; their fluorescence is on
+  scale. Removing them had removed most large and granular cells (lung
+  macrophages, megakaryocytes). `margin_composition.csv` shows which cells the
+  removed events were.
+- A declared channel range below the data no longer removes the bright cells
+  above it.
+- Channel names of the first CyTOF software (`Ir(190.960)-Dual`) are read.
+- A cofactor at the edge of its search range is named in the log.
+
+### Gates before the populations
+
+- The FSC-A cut is made only where the events below it are debris. With CD45,
+  that is decided from CD45; without it, from the lineage markers. Files
+  already gated to cells keep their cells.
+- The live gate takes the first minimum above the live cells, and uses a
+  declared viability FMO. Fixable amine dyes are recognised by more names.
+- A CD45 cut above the main group of live cells moves to the minimum below it
+  (thymus, gut).
+
+### Cuts
+
+- FMO matrices are kept until every sample's cuts are set; before, every FMO
+  after the first sample was refused.
+- An FMO cut stays at its 99.5th percentile unless the FMO holds a separate
+  positive population.
+- On ion counts, a mostly positive marker with no minimum is cut at 10 counts,
+  and `pair:` and `contour:` channels are cut as on fluorescence.
+- A lineage marker with two minima keeps the lower one only if the cells the
+  configuration excludes lie above it less often. A weak bright population
+  gets a minimum instead of a tail gate.
+- On ion counts, a cut with no minimum can be raised to the 99.5th percentile
+  of the cells the configuration excludes, unless that would cut into the
+  positive cells.
+- Within a parent, a cut with no minimum falls back to the CD45+ cut where that
+  one is a minimum. With `--peer-cuts`, the median of the minima the other
+  samples of the same tissue found is used (`--tissue-column`).
+- New sample-sheet column `background_sample`: cytokine cuts are set on the
+  unstimulated well of the same donor, and the frequency is reported with the
+  background subtracted.
+
+### Checks and reports
+
+- `population_frequencies.csv` names the cuts with no minimum behind each
+  population, cuts on channels that receive spreading, overlapping populations
+  and cuts that resampling does not reproduce.
+- New `lineage_conflicts.csv`: events above the cuts of two lineages the
+  configuration keeps apart.
+- A marker that a population needs and that is positive in no sample is
+  named.
+- The scale-outlier check needs four peers, names cuts that fall into two
+  groups, and names the populations that use each cut.
+- The cluster check judges a population together with the populations nested
+  in it, and says when the clustering did not use the marker that defines it.
+- Batch drift of a marker at background is not called a difference on ion
+  counts.
+- A rerun into the same folder removes the files the previous run wrote and
+  this one did not (`run_outputs.txt`).
+- Forked steps use fewer workers when memory would not hold them.
+
 ## Filtered FCS files are written by default
 
 - Every run now writes the cells its results are based on as FCS files, one per
