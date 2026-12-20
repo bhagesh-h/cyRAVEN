@@ -1260,7 +1260,11 @@ run_cyraven_impl <- function(opt) {
           # an open ICS set the cut on all cells then agreed with the manual
           # IFNg and TNFa gates within CD4 T cells at F1 0.97 and 1.00 in the
           # responding well (598 and 288 manual events), 0.75-1.00 in the two
-          # wells with 4-28.
+          # wells with 4-28. Real splits rarely fall under 1%: over the final
+          # runs of the open data, 234 of 235 within-parent cuts placed at a
+          # density minimum left at least 1% of the parent on the smaller
+          # side; the one below was IFNg+ CD8 T cells in a responding ICS well
+          # (0.76%), a minimum, which this rule does not touch.
           .fa <- mean(x > thr[[k]], na.rm = TRUE)
           rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
           rr$threshold <- thr[[k]]; rr$source <- "cd45_cut_fallback"
