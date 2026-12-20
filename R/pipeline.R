@@ -870,6 +870,8 @@ run_cyraven_impl <- function(opt) {
            ", which cannot be used: the arcsinh transform divides by it. ",
            "Pass a positive --cofactor, or omit it to derive one from the data.")
     cofactors[[p$name]] <- cf
+    if (is.null(.cf_opt) && !is.null(.cab <- cofactor_at_bound(cf)))
+      log_msg("  WARNING ", p$name, ": ", .cab)
 
     # The transform every later step applies. Built once per panel and threaded
     # through, so gating, scoring, embedding and the figures all use the same

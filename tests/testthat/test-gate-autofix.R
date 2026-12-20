@@ -185,6 +185,15 @@ test_that("the percentile stays where the events below it have no CD45", {
   expect_equal(gate(stats::rnorm(5000, ifelse(small, 4.5, 5))), "skipped_autofix")
 })
 
+test_that("a cofactor at the edge of the search range is named", {
+  expect_match(cofactor_at_bound(structure(5000, per_marker = c(a = 5000, b = 4990, c = 800))),
+               "edge of the range searched")
+  expect_match(cofactor_at_bound(structure(900, per_marker = c(a = 5000, b = 4990, c = 800))),
+               "2 of 3 marker")
+  expect_null(cofactor_at_bound(structure(150, per_marker = c(a = 140, b = 160))))
+  expect_null(cofactor_at_bound(150))
+})
+
 test_that("forked workers are capped by memory, never below one", {
   n <- memory_safe_cores(8)
   expect_true(n >= 1L && n <= 8L)
