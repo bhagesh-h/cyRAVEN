@@ -3832,16 +3832,27 @@ run_cyraven_impl <- function(opt) {
       freq, spec, if (exists("unc", inherits = FALSE) && !is.null(unc)) unc$thresholds else NULL)
     # Named per population as the other notes are: the per-threshold NOTE names
     # a marker, and a reader of the frequency table looks for a population.
-    .cun <- tapply(nzchar(freq$cut_unstable), freq$population, mean)
-    .cun <- names(.cun)[.cun >= 0.5]
+    # "Most samples" counts the samples of the study only: in a set with many
+    # FMO or background controls (11 of 17 samples in an open OMIP set) the
+    # controls would otherwise decide which populations are named.
+    .in_most <- function(flag) {
+      k <- !freq$sample_id %in% declared_controls(smap)
+      if (!any(k)) k <- rep(TRUE, nrow(freq))
+      m <- tapply(flag[k], freq$population[k], mean)
+      names(m)[!is.na(m) & m >= 0.5]
+    }
+    .cun <- .in_most(nzchar(freq$cut_unstable))
     if (length(.cun))
       log_msg("NOTE ", length(.cun), " population(s) rest on a cut found in fewer than 80% ",
               "of resamples in most samples: ", paste(utils::head(.cun, 12), collapse = ", "),
               if (length(.cun) > 12) ", ..." else "",
               ". The data barely determine where they start (see cut_unstable in ",
               "population_frequencies.csv)")
-    .pov <- tapply(.po$max_share > 1 / 3, freq$population, mean)
-    .pov <- names(.pov)[.pov >= 0.5]
+    # More than a third: in the open data sets whose definitions are clean the
+    # median largest share per population was 2-4.5%, and the populations
+    # above a third were real ambiguities (pDC against non-classical
+    # monocytes 80-87%, lung CD11c+ Siglec F+ CD64+ cells against B cells).
+    .pov <- .in_most(.po$max_share > 1 / 3)
     if (length(.pov))
       log_msg("WARNING ", length(.pov), " population(s) share more than a third of their events ",
               "with a definition of another lineage in most samples: ",
@@ -3850,8 +3861,7 @@ run_cyraven_impl <- function(opt) {
               "population_frequencies.csv)")
     freq$cut_on_spread_receiver <- population_cuts_on_spread_receivers(
       freq, spec, if (exists(".spread_receivers", inherits = FALSE)) .spread_receivers else NULL)
-    .csr <- tapply(nzchar(freq$cut_on_spread_receiver), freq$population, mean)
-    .csr <- names(.csr)[.csr >= 0.5]
+    .csr <- .in_most(nzchar(freq$cut_on_spread_receiver))
     if (length(.csr))
       log_msg("NOTE ", length(.csr), " population(s) are defined by a tail-gate cut on a ",
               "channel that receives substantial spillover spreading: ",
@@ -3863,8 +3873,7 @@ run_cyraven_impl <- function(opt) {
       freq <- background_frequencies(freq, .bmap,
                                      if (exists(".sr", inherits = FALSE)) .sr else NULL, spec)
     # Named in the log where most of a population's samples rest on such a cut.
-    .cwm <- tapply(nzchar(freq$cuts_without_minimum), freq$population, mean)
-    .cwm <- names(.cwm)[.cwm >= 0.5]
+    .cwm <- .in_most(nzchar(freq$cuts_without_minimum))
     if (length(.cwm))
       log_msg("NOTE ", length(.cwm), " population(s) rest on a cut with no density minimum ",
               "(a tail gate) in most samples: ", paste(utils::head(.cwm, 12), collapse = ", "),
