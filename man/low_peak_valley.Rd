@@ -41,5 +41,10 @@ minimum only when the events above it are a population: at least
 \code{min_upper} of all events, reaching at least \code{min_extent} units above the
 minimum (their 90th percentile), so a ripple at the end of the negative
 tail does not qualify. The noise test of \code{\link[=density_valley]{density_valley()}} still applies.
+The three limits were set on that case: the authors' megakaryocyte counts
+are 0.3-1.0\% of events, above \code{min_upper}, and the plateau reaches 4 units
+above its minimum. Unchanged, they also placed the CD25 cut in an open
+mouse spleen at 2.92, giving 8.8\% CD25+ CD127- cells among CD4 T cells
+where an ordinary minimum in lymph node of the same panel gave 10.3\%.
 }
 \keyword{internal}

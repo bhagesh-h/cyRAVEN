@@ -1254,7 +1254,13 @@ run_cyraven_impl <- function(opt) {
           # went to 3.92, above 99.2% of the parent, so `CD127: below` removed
           # nothing and regulatory T cells came out at 31% of CD4 T cells. In
           # the same way CD4 within lung T cells was cut above the CD4+ mode and
-          # CD4 T cells were 0%. The marker's CD45+ cut is used instead.
+          # CD4 T cells were 0%. The marker's CD45+ cut is used instead. The 1%
+          # lies outside both cases (99.2% and 100% on one side). Cytokines in
+          # ICS are often under 1% of their parent and take this path too; on
+          # an open ICS set the cut on all cells then agreed with the manual
+          # IFNg and TNFa gates within CD4 T cells at F1 0.97 and 1.00 in the
+          # responding well (598 and 288 manual events), 0.75-1.00 in the two
+          # wells with 4-28.
           .fa <- mean(x > thr[[k]], na.rm = TRUE)
           rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
           rr$threshold <- thr[[k]]; rr$source <- "cd45_cut_fallback"
@@ -1742,6 +1748,13 @@ run_cyraven_impl <- function(opt) {
     .mc <- do.call(rbind, .margin_comp)
     write.csv(.mc, file.path(opt$outdir, "margin_composition.csv"), row.names = FALSE)
     log_msg("wrote margin_composition.csv (the events removed at the margins, by marker)")
+    # Warned at more than twice the kept share and at least 5% of the removed
+    # events. On an open bone-marrow set, before events saturated only in
+    # scatter were kept, 26% of the removed events were CD41+ against 3.9% of
+    # the kept (6.7-fold, megakaryocytes in a study of them); on an open ICS
+    # set the removed events hold fewer CD3+ events than the kept (0.2-0.3).
+    # Fewer than 20 removed events (the detection limit used for counts) are
+    # not examined.
     .mb <- .mc[is.finite(.mc$enrichment) & .mc$enrichment > 2 &
                  .mc$pct_removed_positive >= 5, , drop = FALSE]
     if (nrow(.mb)) {
@@ -1993,6 +2006,9 @@ run_cyraven_impl <- function(opt) {
   # ---- events positive for lineages the configuration keeps apart -----------
   # Conjugates, missed doublets or unresolved autofluorescent cells; they enter
   # several definitions at once. Counted, not removed. See lineage_conflicts().
+  # Warned above 2% of CD45+: on the open data sets, pairs of measured cuts
+  # gave at most 0.62% where nothing was wrong, and 2.7-4.7% where conjugates
+  # or a donor's CD66 background were found.
   .lcf <- tryCatch(lineage_conflicts(pops, gates, spec,
                                      saturated = lapply(reads, function(r) {
                                        z <- r$scatter_saturated

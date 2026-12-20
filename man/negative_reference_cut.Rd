@@ -24,9 +24,10 @@ column for \code{m} and for each excluding marker.}
 
 \item{spec}{resolved specification.}
 
-\item{q}{quantile of the reference. Default 0.995.}
+\item{q}{quantile of the reference. Default 0.995, as for an FMO.}
 
-\item{min_events}{fewest reference events. Default 500.}
+\item{min_events}{fewest reference events. Default 500, the fewest values
+\code{\link[=density_valley]{density_valley()}} places a cut on.}
 
 \item{current}{the sample's own cut, or NULL (then \code{accepted} is TRUE).}
 }

@@ -420,7 +420,8 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
   # of similar size and no significant dip it can sit between them. The same
   # holds where the tail gate would leave no event above it while a quarter
   # or more are above the background limit: those are a population, not a
-  # tail. Where fewer are above it, or the negative cells themselves reach
+  # tail (on an open bone-marrow file each single CD3 isotope had 34-46% of
+  # events above 10 counts, with T cells about half the cells). Where fewer are above it, or the negative cells themselves reach
   # far past 10 counts (a channel with spillover), the tail gate stands.
   # A caller that floors the cut above the background limit has said the
   # dominant mode is negative: the viability gate floors it at the live mode,
@@ -634,7 +635,9 @@ cut_scale_outliers <- function(v, peer, min_peers = 4L, z_max = 3.5, mad_floor =
 #' 2.87-4.37 in seven, and only one of the three was flagged. Here the sorted
 #' cuts are split at their largest gap; a gap of at least `min_gap` with at
 #' least `min_side` samples on each side is reported as two groups, since then
-#' no single sample is the outlier.
+#' no single sample is the outlier. Over the open data sets the largest gap
+#' between the cuts of one marker had a median of 0.1-0.7 per set, and the
+#' splits that were real (two staining groups, as above) 1.1-1.6.
 #' @param v cuts, named by sample.
 #' @param min_gap smallest gap on the analysis scale. Default 1.
 #' @param min_side fewest samples on each side. Default 2.
@@ -713,8 +716,9 @@ populations_using_cut <- function(spec, marker, within = NA_character_) {
 #'   column for `m` and for each excluding marker.
 #' @param thr named cuts of this sample.
 #' @param spec resolved specification.
-#' @param q quantile of the reference. Default 0.995.
-#' @param min_events fewest reference events. Default 500.
+#' @param q quantile of the reference. Default 0.995, as for an FMO.
+#' @param min_events fewest reference events. Default 500, the fewest values
+#'   [density_valley()] places a cut on.
 #' @param current the sample's own cut, or NULL (then `accepted` is TRUE).
 #' @return NULL, or list(threshold, n, from, ref_share_current,
 #'   ref_share_raised, ref_share_below, ref_share_band, negative_frac_band,
@@ -877,6 +881,11 @@ reference_share_above <- function(m, x, thr, spec, cuts, min_events = 500L) {
 #' `min_upper` of all events, reaching at least `min_extent` units above the
 #' minimum (their 90th percentile), so a ripple at the end of the negative
 #' tail does not qualify. The noise test of [density_valley()] still applies.
+#' The three limits were set on that case: the authors' megakaryocyte counts
+#' are 0.3-1.0% of events, above `min_upper`, and the plateau reaches 4 units
+#' above its minimum. Unchanged, they also placed the CD25 cut in an open
+#' mouse spleen at 2.92, giving 8.8% CD25+ CD127- cells among CD4 T cells
+#' where an ordinary minimum in lymph node of the same panel gave 10.3%.
 #' @param x values on the analysis scale.
 #' @param floor,prefer,min_rel_depth as [density_valley()].
 #' @param peak_frac smallest mode height, relative to the tallest. Default 0.005.

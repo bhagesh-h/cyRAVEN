@@ -402,10 +402,11 @@ density minimum (its 99.5th percentile) and is left out of every test.
 A cytokine in a mostly unresponsive population has no density minimum, so its
 cut is a tail gate above the negative cells, and the frequency depends on
 where that rule puts it. `population_frequencies.csv` names such cuts in
-`cuts_without_minimum`. In ICS the cut is set on the unstimulated well of the
-same donor and its frequency is subtracted (Maecker et al. 2005,
-[doi:10.1186/1471-2172-6-13](https://doi.org/10.1186/1471-2172-6-13)). To do
-that, give each stimulated well's row the unstimulated well's `sample_id` in
+`cuts_without_minimum`. ICS subtracts the frequency in the unstimulated well
+of the same donor, and in a multi-site study most such backgrounds were 0.1%
+or lower (Maecker et al. 2005,
+[doi:10.1186/1471-2172-6-13](https://doi.org/10.1186/1471-2172-6-13)). To set
+the cut on that well, give each stimulated well's row the unstimulated well's `sample_id` in
 `background_sample`. Every functional-block marker cut within a parent is
 then set, in those wells and in the unstimulated well, at the 99.9th
 percentile of the same parent in the unstimulated well (at least 1,000
