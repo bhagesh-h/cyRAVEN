@@ -18,7 +18,10 @@ resolve_threshold(
   floor = -Inf,
   prefer = c("deepest", "lowest"),
   fmo_sets_cut = FALSE,
-  tail = c("upper", "lower")
+  tail = c("upper", "lower"),
+  tail_gate = !identical(prefer, "lowest"),
+  min_rel_depth = 0.3,
+  low_peak = TRUE
 )
 }
 \arguments{
@@ -85,6 +88,15 @@ panel's spreading and sit too low to argue a cut down.}
 needed: \code{"upper"} (default) takes the mode to be the negative population;
 \code{"lower"} is the analyst's declaration that it is the positive one, read
 from \verb{thresholds: <marker>: \{tail: lower\}}. See \code{\link[=tail_gate_cut]{tail_gate_cut()}}.}
+
+\item{tail_gate}{whether a cut with no density minimum may be a tail gate
+above the dominant mode. Default: not under \code{prefer = "lowest"}, since
+for CD45 the dominant mode may be the positive cells. The viability gate
+passes \code{TRUE}: its floor is the live mode, so a tail gate sits above the
+living cells.}
+
+\item{min_rel_depth}{passed to \code{\link[=density_valley]{density_valley()}}. Default \code{0.30}; the
+viability gate passes a lower value (see \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}}).}
 }
 \description{
 Priority (per the agreed contract):

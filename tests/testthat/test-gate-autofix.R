@@ -104,6 +104,62 @@ test_that("a live-cell viability dye can be gated with the dead cells on the dim
   expect_message(viability_dead_side(NULL, "Calcein"), "not a known dead-cell dye")
   expect_identical(suppressMessages(viability_dead_side(NULL, "Zombie NIR")), "upper")
   expect_error(viability_dead_side("sideways"), "upper' or 'lower")
+  for (nm in c("Aqua.Amine.FLR.A", "Zombie.Aqua.A", "LIVE.DEAD.Blue.A", "viability",
+               "103-Viability", "L/D", "LD", "Ghost Dye Red 780", "FVD eFluor 506", "7-AAD"))
+    expect_silent(viability_dead_side(NULL, nm))
+  for (nm in c("CD3", "CD45RA", "Gold-labelled CD4"))
+    expect_message(viability_dead_side(NULL, nm), "not a known dead-cell dye")
+})
+
+test_that("a viability FMO sets the live cut where the dead cells make no mode", {
+  # O27. A few dim dead cells: no minimum, and the tail gate lies above every
+  # event. The FMO's 99.5th percentile is the edge of the unstained cells.
+  set.seed(9)
+  n <- 30000
+  dead <- stats::runif(n) < 0.03
+  dye <- ifelse(dead, stats::rnorm(n, 1.9, 0.25), stats::rnorm(n, 0.6, 0.4))
+  ex <- cbind(`FSC-A` = stats::rnorm(n, 80000, 8000), `FSC-H` = 0,
+              `SSC-A` = stats::rnorm(n, 30000, 3000), Zombie = 150 * sinh(dye))
+  ex[, "FSC-H"] <- ex[, "FSC-A"] * stats::rnorm(n, 0.8, 0.01)
+  rd <- list(exprs = ex, scatter_cols = c(`FSC-A` = 1L, `FSC-H` = 2L, `SSC-A` = 3L),
+             marker_cols = c(Zombie = 4L), sample_id = "s")
+  fmo <- 150 * sinh(stats::rnorm(20000, 0.6, 0.4))
+  g0 <- suppressMessages(suppressWarnings(
+    apply_gate_hierarchy(rd, cofactor = 150, viability_name = "Zombie")))
+  g1 <- suppressMessages(suppressWarnings(
+    apply_gate_hierarchy(rd, cofactor = 150, viability_name = "Zombie", viability_fmo = fmo)))
+  expect_identical(g1$viability_source, "fmo_q995")
+  expect_lt(g1$viability_threshold, g0$viability_threshold)
+  expect_gt(mean(!g1$masks$live_cells[dead & g1$masks$single_cells]), 0.5)
+})
+
+test_that("the live gate takes the first minimum above the live cells", {
+  # O2. Live, damaged (dim) and dead (bright) modes, the dim/bright valley the
+  # deeper one. Damaged cells must not be called live.
+  set.seed(7)
+  n <- 80000
+  state <- sample(c("live", "dim", "dead"), n, TRUE, c(0.68, 0.17, 0.15))
+  # Dim mode close to the live one: the live/dim valley is shallow (about 0.2
+  # relative depth), as it is on the open ICS data this was found on.
+  dye <- ifelse(state == "live", stats::rnorm(n, 0.75, 0.27),
+          ifelse(state == "dim", stats::rnorm(n, 1.75, 0.3), stats::rnorm(n, 3.3, 0.2)))
+  ex <- cbind(`FSC-A` = stats::rnorm(n, 80000, 8000), `FSC-H` = 0,
+              `SSC-A` = stats::rnorm(n, 30000, 3000), Aqua = 150 * sinh(dye))
+  ex[, "FSC-H"] <- ex[, "FSC-A"] * stats::rnorm(n, 0.8, 0.01)
+  rd <- list(exprs = ex, scatter_cols = c(`FSC-A` = 1L, `FSC-H` = 2L, `SSC-A` = 3L),
+             marker_cols = c(Aqua = 4L), sample_id = "s")
+  g <- suppressMessages(suppressWarnings(
+    apply_gate_hierarchy(rd, cofactor = 150, viability_name = "Aqua")))
+  kept <- g$masks$live_cells
+  expect_identical(g$viability_source, "valley")
+  r <- density_valley(g$viability_x[g$masks$single_cells], floor = g$viability_floor,
+                      prefer = "lowest", details = TRUE, min_rel_depth = 0.01)
+  expect_lt(r$rel_depth, 0.30)
+  expect_gt(r$cut, 1.0)
+  expect_lt(r$cut, 1.6)
+  expect_gt(g$viability_threshold, 1.0)
+  expect_lt(g$viability_threshold, 1.5)
+  expect_gt(mean(state[kept] == "live"), 0.95)
 })
 
 test_that("a lineage stain with no positive cells and a borrowed cut is flagged", {
@@ -242,6 +298,13 @@ test_that("the scatter debris test needs events on both sides and a signal", {
   lf <- c(rep(4, 30), rep(5, 1000))
   expect_true(is.na(scatter_debris_test(lf, 4.5, cd45 = stats::rnorm(1030))$debris))
   expect_true(is.na(scatter_debris_test(rep(c(4, 5), 500), 4.5)$debris))
+})
+
+test_that("a live share far from the rest of its panel is flagged", {
+  expect_identical(live_share_outliers(c(68, 68, 91)), c(FALSE, FALSE, TRUE))
+  expect_identical(live_share_outliers(c(68, 91)), c(NA, NA))
+  expect_identical(live_share_outliers(c(68, 70, NA, 90, 30), c("a", "a", "a", "b", "a")),
+                   c(FALSE, FALSE, NA, NA, TRUE))
 })
 
 test_that("an FSC-A valley between two groups of cells is not taken as the debris boundary", {

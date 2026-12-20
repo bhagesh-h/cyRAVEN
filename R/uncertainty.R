@@ -106,13 +106,16 @@ valley_setting_grid <- function() {
 #'   recorded it. Default `"upper"`.
 #' @param prefer the valley preference the cut was placed with; see
 #'   [density_valley()]. Default `"deepest"`.
+#' @param min_rel_depth the depth the cut was placed with; the setting sweep
+#'   scales its depths by `min_rel_depth / 0.30`. Default `0.30`.
 #' @return list(u_sampling, u_method, u_combined, rel_depth, valley_rate,
 #'   n_events, basis)
 #' @export
 threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
                                   max_events = 20000L, fallback_q = 0.90,
                                   grid = valley_setting_grid(), floor = -Inf,
-                                  prefer = "deepest", tail = "upper") {
+                                  prefer = "deepest", tail = "upper",
+                                  min_rel_depth = 0.30) {
   out <- list(u_sampling = NA_real_, u_method = NA_real_, u_combined = NA_real_,
               rel_depth = NA_real_, valley_rate = NA_real_,
               n_events = 0L, basis = NA_character_)
@@ -217,9 +220,10 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
   } else {
     meth <- vapply(seq_len(nrow(grid)), function(i)
       density_valley(xs, bins = grid$bins[i], smooth = grid$smooth[i],
-                     min_rel_depth = grid$min_rel_depth[i], floor = floor,
-                     prefer = prefer), numeric(1))
-    d <- density_valley(xs, floor = floor, prefer = prefer, details = TRUE)
+                     min_rel_depth = grid$min_rel_depth[i] * min_rel_depth / 0.30,
+                     floor = floor, prefer = prefer), numeric(1))
+    d <- density_valley(xs, floor = floor, prefer = prefer, details = TRUE,
+                        min_rel_depth = min_rel_depth)
     out$rel_depth <- d$rel_depth
     out$basis <- "valley bootstrap; sweep over bins, smoothing and depth"
   }
@@ -991,7 +995,8 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
     vsrc <- g$viability_source %||% "valley"
     tu <- threshold_uncertainty(vxe[sb$mask %||% sg$mask], source = vsrc, B = B,
                                 seed = seed_for("viability"), max_events = max_events,
-                                grid = grid, floor = g$viability_floor %||% -Inf)
+                                grid = grid, floor = g$viability_floor %||% -Inf,
+                                prefer = "lowest", min_rel_depth = VIABILITY_MIN_REL_DEPTH)
     nm <- paste0("viability (", g$viability_marker %||% "dye", ")")
     terms[[length(terms) + 1L]] <- list(name = nm, u = tu$u_combined, parent_at = function(d)
       scat(sg$fsc_lo) & sing_ok & vxe < (vte + d) & cd45_ok)
