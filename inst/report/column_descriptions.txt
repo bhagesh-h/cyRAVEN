@@ -254,6 +254,11 @@ pct_scatter_saturated | Percent of the pct_two_plus events that are saturated in
 [scatter_core.csv]
 log10_core_area | log10 area of the smallest ellipse that holds a quarter of the events. Low values mean a tight cluster, as for beads.
 bead_like | TRUE if the file looks like beads.
+fsc_cut_source | How the FSC-A cut was placed: at a density minimum (valley), at the 60th percentile without one (quantile_fallback), or not applied because the events below it are cells (skipped_no_debris).
+debris_test_signal | What the test of the events below the FSC-A cut compared: CD45, CD45+ shares, or the share stained for any lineage marker.
+debris_test_share | For CD45: the share of events below the cut brighter than the median of those above. For stained shares: the share below divided by the share above. Debris gives low values; at 0.8 or more the events below are taken as cells.
+stained_below | Share of events below the FSC-A cut stained for any of the markers named in debris_test_signal.
+stained_above | The same share above the cut.
 
 [detector_settings.csv]
 voltage | Detector voltage ($PnV).
