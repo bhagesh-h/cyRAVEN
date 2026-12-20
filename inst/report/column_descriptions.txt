@@ -398,7 +398,7 @@ applied_threshold | The cut that was used.
 applied_source | How the used cut was placed.
 fmo_threshold | The cut from the FMO control (99.5th percentile).
 fmo_sample | The control tube.
-fmo_verdict | Whether the control could be used. ok: used as measured. tail trimmed: a few very bright events were left out first. control brighter than the sample, or too few control events: not used.
+fmo_verdict | Whether the control could be used. ok: used as measured. tail trimmed: the control held a separate bright population (a density minimum above its mode), which was left out. A broad tail of spreading is kept, since it is what the control measures. control brighter than the sample, or too few control events: not used.
 distance | Cut of the sample minus cut of the control.
 threshold_u | Uncertainty of the cut.
 distance_in_u | Distance divided by this uncertainty. Values up to about 1 mean agreement.
