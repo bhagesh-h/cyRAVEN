@@ -1823,10 +1823,7 @@ run_cyraven_impl <- function(opt) {
     # while samples that are compared with each other need the same cut.
     # See peer_cut_replacements().
     .tcol <- opt[["tissue_column", exact = TRUE]] %||% "tissue"
-    .peer_grp <- if (!is.null(smap) && all(c("sample_id", .tcol) %in% names(smap))) {
-      .g <- as.character(smap[[.tcol]]); .k <- !is.na(.g) & nzchar(.g)
-      if (any(.k)) stats::setNames(.g[.k], as.character(smap$sample_id[.k]))
-    }
+    .peer_grp <- sample_tissues(smap, .tcol)
     if (!is.null(.peer_grp)) {
       log_msg("--peer-cuts: peers are taken within each tissue ('", .tcol, "': ",
               paste(sort(unique(.peer_grp)), collapse = ", "), ")")
@@ -2868,14 +2865,20 @@ run_cyraven_impl <- function(opt) {
       100 * .mg / max(1L, (reads[[s]]$n_events %||% 0L) + .mg) > 1
     },
     stringsAsFactors = FALSE)))
-  qc$live_share_outlier <- live_share_outliers(qc$pct_live_of_singlets, qc$panel)
-  for (i in which(qc$live_share_outlier %in% TRUE))
+  # compared within a panel and a tissue: digests differ in viability
+  .qt <- sample_tissues(smap, opt[["tissue_column", exact = TRUE]] %||% "tissue")
+  .qt <- if (!is.null(.qt)) unname(.qt[as.character(qc$sample_id)])
+  qc$live_share_outlier <- live_share_outliers(qc$pct_live_of_singlets, qc$panel, .qt)
+  for (i in which(qc$live_share_outlier %in% TRUE)) {
+    .same <- qc$panel == qc$panel[i] &
+      (if (is.null(.qt)) TRUE else (.qt %in% .qt[i]))
     log_msg("WARNING ", qc$sample_id[i], ": ", round(qc$pct_live_of_singlets[i], 1),
-            "% of singlets live, more than 15 points from the median of its panel (",
-            round(stats::median(qc$pct_live_of_singlets[qc$panel == qc$panel[i]],
-                                na.rm = TRUE), 1),
+            "% of singlets live, more than 15 points from the median of its panel",
+            if (!is.null(.qt) && !is.na(.qt[i])) paste0(" and tissue (", .qt[i], ")") else "",
+            " (", round(stats::median(qc$pct_live_of_singlets[.same], na.rm = TRUE), 1),
             "%). Check the viability dye's plot: a dim mode of damaged cells on the live ",
             "side of the cut, or a real difference in viability")
+  }
   write.csv(qc, file.path(opt$outdir, "staining_qc.csv"), row.names = FALSE)
 
   # ---- cross-sample threshold consistency -----------------------------------

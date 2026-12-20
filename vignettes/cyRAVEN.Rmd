@@ -503,7 +503,7 @@ The common fixes, with the config entries, are in the Quick start under
 |---|---|---|
 | `--adaptive-gates` | off | try several smoothing widths, the tail rule and Otsu; keep the cut in the deepest gap |
 | `--peer-cuts` | off | a sample that cannot place a cut the others can takes their median; each change in `gate_adjustments.csv` |
-| `--tissue-column` | a column named `tissue` | peers for `--peer-cuts` are the samples of the same tissue, across groups |
+| `--tissue-column` | a column named `tissue` | peers for `--peer-cuts` are the samples of the same tissue, across groups; the live-share check compares samples of the same tissue |
 | `--auto-fix-gates` | off | skip a scatter, live or CD45 gate that found no minimum (it would keep a fixed share); implies `--peer-cuts` |
 | `--transform` | `arcsinh` | `arcsinh`, `logicle` or `none` |
 | `--cofactor` | derived per panel | fixed arcsinh cofactor |
