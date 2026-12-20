@@ -72,14 +72,18 @@ ignore_channel_match <- function(sym, patterns) {
 #'   then the isotope channels with a target ([resolve_mass_channels()]), no
 #'   event counts as saturated, and `technical` names the DNA, bead, event-length
 #'   and Gaussian-parameter columns.
+#' @param scatter_saturated_keep keep events saturated in scatter alone
+#'   (default TRUE); FALSE removes them with the rest, as before.
 #' @return list(exprs, marker_cols, scatter_cols, af_cols, channel_names, descs,
 #'   keywords, channel_range, margin, n_events, n_events_file, subsampled,
-#'   file, sample_id)
+#'   file, sample_id, scatter_saturated: NULL or list(fsc, ssc) of logical per
+#'   kept event, saturated in a forward or side scatter channel)
 #' @export
 read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
                               ignore_channels = NULL, keep_af = character(0),
                               margins = c("remove", "cap"),
-                              platform = c("fluorescence", "mass")) {
+                              platform = c("fluorescence", "mass"),
+                              scatter_saturated_keep = TRUE) {
   margins <- match.arg(margins)
   platform <- match.arg(platform)
   mass <- identical(platform, "mass")
@@ -180,11 +184,42 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   # $PnR of a mass cytometry file is the largest count written, not a limit of
   # the detector, so no event there is saturated.
   used <- if (mass) integer(0) else unique(c(unname(marker_cols), unname(sc_cols)))
-  mg <- margin_events(ex, lin$scale, used, label = basename(path))
+  mg <- margin_events(ex, lin$scale, used, label = basename(path),
+                      scatter = if (mass) integer(0) else unname(sc_cols))
+  removed <- NULL; sc_sat <- NULL; n_sc_kept <- 0L
   if (identical(margins, "remove")) {
-    if (mg$n) {
-      ex <- ex[!mg$event, , drop = FALSE]
-      file_event <- file_event[!mg$event]
+    # EVENTS SATURATED IN SCATTER ALONE ARE KEPT. They are the largest and most
+    # granular cells, and their fluorescence is on scale: removing them took
+    # 85% of the alveolar macrophages and 80% of the eosinophils out of a mouse
+    # lung (30% of its events saturate SSC-A), and 26% of the CD41-bright
+    # events out of a bone-marrow culture. The scatter gate keeps them above
+    # its window, as a hand-drawn gate open at the top does, and the singlet
+    # gate does not judge an event saturated in FSC (derive_scatter_gate(),
+    # cell_and_singlet_gates()). Events saturated in a fluorescence channel
+    # have no value there and are removed.
+    drop <- if (is.null(scatter_saturated_keep) || isTRUE(scatter_saturated_keep))
+      mg$fluorescence else mg$event
+    n_sc_kept <- sum(mg$event & !drop)
+    if (any(drop)) {
+      # A sample of the removed events, so the pipeline can say which cells
+      # they were once the cuts are known (margin_composition.csv).
+      ri <- which(drop)
+      if (length(ri) > 50000L) ri <- ri[round(seq(1, length(ri), length.out = 50000L))]
+      removed <- ex[ri, , drop = FALSE]
+    }
+    if (n_sc_kept) {
+      sc_nm <- names(sc_cols)[match(names(mg$scatter_by), colnames(ex)[sc_cols])]
+      sc_sat <- list(fsc = Reduce(`|`, c(list(rep(FALSE, nrow(ex))),
+                                         mg$scatter_by[startsWith(sc_nm, "FSC")])),
+                     ssc = Reduce(`|`, c(list(rep(FALSE, nrow(ex))),
+                                         mg$scatter_by[!startsWith(sc_nm, "FSC")])))
+      sc_sat <- lapply(sc_sat, function(v) v[!drop])
+      log_msg("  ", basename(path), ": ", n_sc_kept, " event(s) saturated in scatter only ",
+              "kept; their fluorescence is on scale")
+    }
+    if (any(drop)) {
+      ex <- ex[!drop, , drop = FALSE]
+      file_event <- file_event[!drop]
     }
   } else {
     ex <- clamp_to_declared_range(ex, lin$scale, used, label = basename(path))
@@ -204,7 +239,10 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
        # logicle transform takes its top of scale from here.
        channel_range = setNames(lin$scale$range, nm),
        channel_scale = lin$scale,
-       margin = list(n = if (identical(margins, "remove")) mg$n else 0L,
+       margin_removed = removed,
+       scatter_saturated = sc_sat,
+       margin = list(n = if (identical(margins, "remove")) mg$n - n_sc_kept else 0L,
+                     n_scatter_kept = n_sc_kept,
                      n_at_margin = mg$n, by_channel = mg$by_channel,
                      n_above_range = mg$n_above, above_range = mg$above,
                      handling = margins),
@@ -440,9 +478,10 @@ linearise_channels <- function(ex, kw, label = "") {
 #'   channel: an isolated value far beyond the rest of the data, such as the
 #'   6.8e8 found under a declared 262,144 on one cohort, which is not a
 #'   measurement at all;
-#' * the channel's data do not reach the top: fewer than `cont_frac` times as
-#'   many events lie in the band from half the top to the top as above the top
-#'   (and fewer than `pile_min`). The values above the top are then not the
+#' * the channel's data do not reach the top: the band from half the top to
+#'   the top holds fewer than `pile_min` events, or fewer than `cont_frac` times
+#'   the events of both neighbouring octaves (a quarter to half the top, and
+#'   the top to twice it). The values above the top are then not the
 #'   continuation of the data below it. A digital instrument that writes the
 #'   area of a clipped pulse does this: on one conventional cohort about 2,000
 #'   events per file were above the top in ten or more channels at once, at
@@ -485,19 +524,34 @@ linearise_channels <- function(ex, kw, label = "") {
 #'   `10` and `1e-4`.
 #' @param stray_gap A value above the top this many times the next value below
 #'   it is a stray. Default `10`.
-#' @param cont_frac The values above the top continue the data when the band
-#'   from half the top to the top holds at least this fraction of their number.
-#'   Default `0.25`.
+#' @param cont_frac The values above the top continue the data unless the
+#'   band from half the top to the top holds less than this fraction of each
+#'   neighbouring octave. Default `0.25`.
 #' @param label File name for the log line.
-#' @return list(event = logical per event removed, n = count, by_channel =
-#'   named integer count removed per judged channel with any, above = named
-#'   integer count kept above the declared range per channel with any, n_above =
-#'   events kept above the declared range of at least one channel)
+#' @param scatter Column indices of the scatter channels among `used`. An
+#'   event saturated in scatter alone is a large or granular cell whose
+#'   fluorescence is on scale: it is reported in `scatter_only` and the caller
+#'   may keep it (see [read_fcs_resolved()]).
+#' @param scatter_warn_frac Warn about events saturated in scatter only when
+#'   they are more than this fraction of the file. Default `0.10`. They are
+#'   kept, so a few percent (granular cells at the top of SSC) is only logged:
+#'   on the open data it was at most 6.8% of a file in 64 files of three sets
+#'   (one WARNING per single-stain control before), against 28-50% in the
+#'   lung and brain digests of a fourth, where the scatter voltages were set
+#'   too high for the cells.
+#' @return list(event = logical per event saturated in any judged channel, n =
+#'   count, by_channel = named integer count per judged channel with any,
+#'   fluorescence = logical per event saturated in a channel other than
+#'   scatter, scatter_only = logical per event saturated in scatter alone,
+#'   scatter_by = named list of logical per scatter channel with any, above =
+#'   named integer count kept above the declared range per channel with any,
+#'   n_above = events kept above the declared range of at least one channel)
 #' @keywords internal
 margin_events <- function(ex, scale, used, warn_frac = 0.01, pile_min = 10L,
                           pile_frac = 1e-4, stray_gap = 10, cont_frac = 0.25,
-                          label = "") {
+                          label = "", scatter = integer(0), scatter_warn_frac = 0.10) {
   hit <- rep(FALSE, nrow(ex)); by <- integer(0)
+  hit_fl <- rep(FALSE, nrow(ex)); sc_by <- list()
   kept_by <- list()
   pile_n <- max(pile_min, ceiling(pile_frac * nrow(ex)))
   int_data <- if (is.null(scale$integer)) rep(FALSE, nrow(scale)) else scale$integer
@@ -524,12 +578,24 @@ margin_events <- function(ex, scale, used, warn_frac = 0.01, pile_min = 10L,
         if (length(jump)) sat <- sat | (over & x >= s[k[jump[1]]])
       }
       # Data that stop short of the top: what lies above it is not their tail.
+      # The octave below the top is compared with its two neighbours, not with
+      # everything above the top: a bright population can run on for several
+      # octaves past a declared range that is too low, and against its whole
+      # count the band looked thin although the data ran straight through it
+      # (CD5 on a spectral FlowJo export: 11,365, 23,266 and 42,127 events in
+      # the octaves below, at and above a declared 100,000; 35% of the file,
+      # nearly all T cells, was removed). Data that stop short leave the band
+      # nearly empty against the octave below it.
       n_band <- sum(!is.na(x) & x >= top / 2 & x < top)
-      if (n_band < max(pile_min, cont_frac * sum(over))) sat <- over
+      n_prev <- sum(!is.na(x) & x >= top / 4 & x < top / 2)
+      n_next <- sum(!is.na(x) & x >= top & x < 2 * top)
+      if (n_band < pile_min ||
+          (n_band < cont_frac * n_prev && n_band < cont_frac * n_next)) sat <- over
     }
     if (any(sat)) {
       by[colnames(ex)[i]] <- sum(sat)
       hit <- hit | sat
+      if (i %in% scatter) sc_by[[colnames(ex)[i]]] <- sat else hit_fl <- hit_fl | sat
     }
     if (any(over & !sat)) kept_by[[colnames(ex)[i]]] <- over & !sat
   }
@@ -538,15 +604,22 @@ margin_events <- function(ex, scale, used, warn_frac = 0.01, pile_min = 10L,
   above <- above[above > 0L]
   kept <- if (length(kept_by)) Reduce(`|`, kept_by) & !hit else rep(FALSE, nrow(ex))
   n <- sum(hit)
+  sc_only <- hit & !hit_fl
   if (n && nrow(ex)) {
     frac <- n / nrow(ex)
     log_msg("  ", label, ": ", n, " saturated event(s) (", signif(100 * frac, 2),
-            "%) at the top of the range of ", length(by), " channel(s)")
-    if (frac > warn_frac)
-      log_msg("  WARNING ", label, ": more than ", 100 * warn_frac, "% of events ",
-              "are saturated (", paste(sprintf("%s %d", names(by), by),
-                                       collapse = ", "),
-              "). Check the detector voltages")
+            "%) at the top of the range of ", length(by), " channel(s)",
+            if (any(sc_only)) paste0(", ", sum(sc_only), " of them in scatter only"))
+    if (sum(hit_fl) / nrow(ex) > warn_frac || sum(sc_only) / nrow(ex) > scatter_warn_frac)
+      log_msg("  WARNING ", label, ": ",
+              if (sum(hit_fl) / nrow(ex) > warn_frac)
+                paste0("more than ", 100 * warn_frac, "% of events are saturated in a ",
+                       "fluorescence channel")
+              else paste0(signif(100 * sum(sc_only) / nrow(ex), 2), "% of events are ",
+                          "saturated in scatter"),
+              " (", paste(sprintf("%s %d", names(by), by), collapse = ", "),
+              "). Check the detector voltages, and whether the file's declared range ",
+              "($PnR) is lower than the data")
   }
   if (length(above) && nrow(ex)) {
     log_msg("  ", label, ": ", sum(kept), " event(s) above the declared range of ",
@@ -561,7 +634,8 @@ margin_events <- function(ex, scale, used, warn_frac = 0.01, pile_min = 10L,
               ". These are not saturated and are kept; the file's header declares ",
               "less than the instrument recorded")
   }
-  list(event = hit, n = n, by_channel = by, above = above, n_above = sum(kept))
+  list(event = hit, n = n, by_channel = by, fluorescence = hit_fl, scatter_only = sc_only,
+       scatter_by = sc_by, above = above, n_above = sum(kept))
 }
 
 #' Count the events below a channel's lower limit, by flowAI's rule

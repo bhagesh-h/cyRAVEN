@@ -528,3 +528,18 @@ report_unused_overrides <- function(overrides, applied) {
 }
 
 # =============================================================================
+#' The populations whose definition uses one cut
+#' @param spec resolved specification (attribute `cut_scope`).
+#' @param marker the marker.
+#' @param within the parent the cut is derived in, or NA for the all-cell cut.
+#' @return character vector of population names.
+#' @keywords internal
+populations_using_cut <- function(spec, marker, within = NA_character_) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  Filter(function(P) {
+    if (!marker %in% names(spec[[P]])) return(FALSE)
+    sc <- cs[[P]][[marker]] %||% NA_character_
+    if (is.na(within)) is.na(sc) else identical(sc, within)
+  }, names(spec))
+}
+

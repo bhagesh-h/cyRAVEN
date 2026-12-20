@@ -11,7 +11,8 @@ read_fcs_resolved(
   ignore_channels = NULL,
   keep_af = character(0),
   margins = c("remove", "cap"),
-  platform = c("fluorescence", "mass")
+  platform = c("fluorescence", "mass"),
+  scatter_saturated_keep = TRUE
 )
 }
 \arguments{
@@ -37,11 +38,15 @@ versions did.}
 then the isotope channels with a target (\code{\link[=resolve_mass_channels]{resolve_mass_channels()}}), no
 event counts as saturated, and \code{technical} names the DNA, bead, event-length
 and Gaussian-parameter columns.}
+
+\item{scatter_saturated_keep}{keep events saturated in scatter alone
+(default TRUE); FALSE removes them with the rest, as before.}
 }
 \value{
 list(exprs, marker_cols, scatter_cols, af_cols, channel_names, descs,
 keywords, channel_range, margin, n_events, n_events_file, subsampled,
-file, sample_id)
+file, sample_id, scatter_saturated: NULL or list(fsc, ssc) of logical per
+kept event, saturated in a forward or side scatter channel)
 }
 \description{
 WHY marker symbols, not channel names: detector/channel names are

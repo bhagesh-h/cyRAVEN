@@ -291,10 +291,20 @@ n_explained | Positive cells that would fall below the cut without spillover.
 pct_explained | The same as percent of the positive cells.
 basis | upper bound: the largest possible effect. supplied matrix: calculated with the matrix from --spillover.
 
+[margin_composition.csv]
+sample_id | Sample.
+marker | A marker that defines a population as positive.
+n_removed | Events removed at the maximum of a channel (saturated).
+n_removed_examined | Of these, the events examined (at most 50,000).
+pct_removed_positive | Percent of the removed events above the sample's cut for this marker.
+pct_kept_positive | Percent of the kept events above the same cut.
+enrichment | pct_removed_positive / pct_kept_positive. Above 2, the removal took cells of the populations positive for this marker more than other cells, and those populations are under-counted.
+
 [margin_events.csv]
 events_kept | Events used for the analysis.
 margin_events | Events at the maximum of a channel (saturated).
-margin_removed | TRUE if these events were removed.
+margin_removed | Saturated events removed: those at the maximum of a fluorescence channel.
+scatter_saturated_kept | Events at the maximum of a scatter channel only. Their fluorescence is on scale, so they are kept: the scatter gate keeps them above its window, and the singlet gate does not judge an event saturated in FSC.
 pct_margin | Percent of events at the maximum.
 margin_channels | Channels in which this happened.
 above_declared_range | Events above the range written in the file. They are kept.

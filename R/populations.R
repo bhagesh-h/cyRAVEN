@@ -836,6 +836,37 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
 # declared all of them covered -- including clusters that were 100% remainder --
 # on a run whose specification described under a tenth of the cells.
 
+#' Markers whose cut on all cells chooses between two valleys by a reference
+#'
+#' A marker with three modes (negative, intermediate, bright) has two valleys,
+#' and the intermediate cells can belong to either side. For every marker that
+#' defines a population as positive at the scope of all cells (a condition
+#' `above`, not cut within a `parent:`), the valley next to the negative mode
+#' and the deepest one are both found, and [valley_by_reference()] picks one
+#' by the cells the configuration places outside every population positive
+#' for the marker. Cuts within a parent split a population into subsets and
+#' keep the deepest valley, and so do markers with a `bright:` or
+#' `intermediate:` level, whose levels need both valleys.
+#' @param spec resolved specification (attribute `cut_scope`).
+#' @return character vector of marker names.
+#' @keywords internal
+lowest_valley_markers <- function(spec) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  up <- character(0); lv <- character(0)
+  for (P in names(spec)) {
+    d <- spec[[P]]
+    for (k in setdiff(names(d), "any_of")) {
+      if (is_derived_key(k)) next
+      v <- d[[k]]
+      if (!is.character(v) || length(v) != 1L) { lv <- c(lv, k); next }
+      if (v %in% c("bright", "intermediate", "dim")) { lv <- c(lv, k); next }
+      scope <- cs[[P]][[k]] %||% NA_character_
+      if (identical(v, "above") && is.na(scope)) up <- c(up, k)
+    }
+  }
+  setdiff(unique(up), lv)
+}
+
 #' The label assigned to cells inside the parent gate matching no population
 #' @return A single string.
 #' @keywords internal
