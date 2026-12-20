@@ -171,6 +171,7 @@ fmo_CD25.fcs,fmo_CD25,,TRUE,CD25,,2025-03-04,,,,
 | `is_control` | `TRUE` for unstained and FMO tubes, `FALSE` for samples. Write it on every row: a sheet without it declares no controls |
 | `fmo_for` | Markers an FMO tube lacks, comma-separated |
 | `control_group` | Limits a control to the samples with the same value (a batch or reagent lot) |
+| `background_sample` | For a stimulated well, the `sample_id` of its unstimulated well (same donor and stain). Functional cuts are set on that well; see below |
 | `blood_volume_ml` | Volume of this draw; with `--total-counts` adds `cells_per_ml` |
 | `anchor` | `TRUE` for a batch anchor: cells of one donor, stained and measured again in every batch. Gated and embedded, kept out of every statistic |
 | `anchor_set` | Names the donor set, for example `A` and `B`. The maps of `--batch-method anchor` are learned from `A` and tested on the others |
@@ -395,6 +396,22 @@ density minimum (its 99.5th percentile) and is left out of every test.
 | `control_group` column | a control serves only the samples with the same value |
 | `--fmo-sets-cut` | an FMO may lower a sample's cut, so dim positives count as positive |
 | `--discover-controls` | a sample failing staining QC may become the unstained reference when the sheet declares no control. Off: a stained sample used as reference removes the population above it |
+
+### Unstimulated wells (intracellular cytokine staining)
+
+A cytokine in a mostly unresponsive population has no density minimum, so its
+cut is a tail gate above the negative cells, and the frequency depends on
+where that rule puts it. `population_frequencies.csv` names such cuts in
+`cuts_without_minimum`. In ICS the cut is set on the unstimulated well of the
+same donor and its frequency is subtracted (Maecker et al. 2005,
+[doi:10.1186/1471-2172-6-13](https://doi.org/10.1186/1471-2172-6-13)). To do
+that, give each stimulated well's row the unstimulated well's `sample_id` in
+`background_sample`. Every functional-block marker cut within a parent is
+then set, in those wells and in the unstimulated well, at the 99.9th
+percentile of the same parent in the unstimulated well (at least 1,000
+events). `thresholds_within_parents.csv` keeps the cut the well's own data
+gave as `derived_threshold`, and `population_frequencies.csv` adds
+`pct_background` and `pct_minus_background`.
 
 ### Compensation
 
