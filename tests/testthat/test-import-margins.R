@@ -58,6 +58,27 @@ test_that("on integer data every event at the top channel is saturated", {
   expect_identical(m$n_above, 0L)
 })
 
+test_that("a few percent saturated in scatter only is logged, not warned about", {
+  n <- 2000L
+  ex <- cbind(`SSC-A` = c(rep(262143, 40L), seq(1000, 100000, length.out = n - 40L)),
+              `CD3-A` = seq(10, 5000, length.out = n))
+  kw <- list(`$DATATYPE` = "F", `$P1R` = "262144", `$P2R` = "262144")
+  sc <- linearise_channels(ex, kw)$scale
+  # 2% in scatter only: kept by the caller, so no WARNING
+  msg <- capture_messages(m <- margin_events(ex, sc, used = 1:2, scatter = 1L, label = "f"))
+  expect_identical(sum(m$scatter_only), 40L)
+  expect_false(any(grepl("WARNING", msg)))
+  # 30% in scatter only: the voltages are worth a look
+  ex[1:600, "SSC-A"] <- 262143
+  msg <- capture_messages(margin_events(ex, sc, used = 1:2, scatter = 1L, label = "f"))
+  expect_true(any(grepl("WARNING f: 30% of events are saturated in scatter", msg)))
+  # 2% in a fluorescence channel: removed, so warned about as before
+  ex <- cbind(`SSC-A` = seq(1000, 100000, length.out = n),
+              `CD3-A` = c(rep(262143, 40L), seq(10, 5000, length.out = n - 40L)))
+  msg <- capture_messages(margin_events(ex, sc, used = 1:2, scatter = 1L, label = "f"))
+  expect_true(any(grepl("more than 1% of events are saturated in a fluorescence channel", msg)))
+})
+
 test_that("a pile at the top is saturation, a continuous excess is a header fault", {
   withr::local_seed(3)
   n <- 20000L
@@ -134,6 +155,34 @@ test_that("read_fcs_resolved keeps values above a declared range that is too low
   ssc <- r$scatter_cols[["SSC-A"]]
   expect_identical(names(r$margin$above_range), colnames(r$exprs)[ssc])
   expect_gt(max(r$exprs[, ssc]), 16384)
+})
+
+test_that("events saturated in scatter alone are kept and pass the scatter gate", {
+  skip_if_not_installed("flowCore")
+  withr::local_seed(6)
+  n <- 6000L; k <- 600L
+  # 1,500 debris events low on FSC, so the scatter gate has its minimum
+  fsc <- c(exp(rnorm(1500L, log(6000), 0.3)), exp(rnorm(n - 1500L, log(60000), 0.25)))
+  ssc <- c(exp(rnorm(n - k, log(20000), 0.3)), rep(262143, k))   # large granular cells
+  cd3 <- c(exp(rnorm(n - k - 30L, log(800), 1)), rep(262143, 30L), exp(rnorm(k, log(300), 1)))
+  m <- cbind(`FSC-A` = fsc, `FSC-H` = fsc * rnorm(n, 0.85, 0.02), `SSC-A` = ssc, `FL1-A` = cd3)
+  ff <- flowCore::flowFrame(m)
+  pd <- flowCore::pData(flowCore::parameters(ff))
+  pd$desc <- c(NA, NA, NA, "CD3"); pd$range <- rep(262144, 4)
+  flowCore::pData(flowCore::parameters(ff)) <- pd
+  f <- withr::local_tempfile(fileext = ".fcs")
+  suppressWarnings(flowCore::write.FCS(ff, f))
+  r <- suppressMessages(read_fcs_resolved(f))
+  # the 30 saturated in CD3 are removed, the 600 saturated in SSC-A only are kept
+  expect_identical(r$margin$n, 30L)
+  expect_identical(r$margin$n_scatter_kept, k)
+  expect_identical(sum(r$scatter_saturated$ssc), k)
+  g <- suppressMessages(cell_and_singlet_gates(r))
+  expect_gt(mean(g$scatter$mask[r$scatter_saturated$ssc]), 0.95)
+  expect_gt(mean(g$singlet$mask[r$scatter_saturated$ssc]), 0.9)
+  # the old behaviour on request
+  r0 <- suppressMessages(read_fcs_resolved(f, scatter_saturated_keep = FALSE))
+  expect_identical(r0$n_events, n - k - 30L)
 })
 
 test_that("lower-limit outliers are counted by flowAI's rule", {

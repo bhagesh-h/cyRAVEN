@@ -371,6 +371,12 @@ run_cyraven_impl <- function(opt) {
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
     rd$spillover <- attr(rd$exprs, "spillover")
     attr(rd$exprs, "compensation") <- attr(rd$exprs, "spillover") <- NULL
+    # the removed events get the matrix the kept ones got
+    if (!is.null(rd$margin_removed) && startsWith(rd$compensation %||% "", "compensated") &&
+        !is.null(rd$spillover) && all(colnames(rd$spillover) %in% colnames(rd$margin_removed))) {
+      .cn <- colnames(rd$spillover)
+      rd$margin_removed[, .cn] <- as.matrix(rd$margin_removed[, .cn]) %*% solve(rd$spillover)
+    }
     rd$path <- f
     if (length(rd$af_cols)) {
       rd$af <- rd$exprs[, unlist(rd$af_cols), drop = FALSE]
@@ -474,6 +480,8 @@ run_cyraven_impl <- function(opt) {
                events_kept = r$n_events,
                margin_events = mg$n_at_margin %||% 0L,
                margin_removed = mg$n %||% 0L,
+               # saturated in scatter only: kept, see read_fcs_resolved()
+               scatter_saturated_kept = mg$n_scatter_kept %||% 0L,
                pct_margin = round(100 * (mg$n_at_margin %||% 0L) /
                                     max(1L, r$n_events + (mg$n %||% 0L)), 4),
                margin_channels = paste(sprintf("%s %d", names(mg$by_channel),
@@ -500,8 +508,9 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(.rq) && nrow(.rq)) {
     write.csv(.rq, file.path(opt$outdir, "margin_events.csv"), row.names = FALSE)
     log_msg("wrote margin_events.csv (", sum(.rq$margin_events), " saturated event(s) ",
-            if (isTRUE(opt$keep_margin_events)) "capped" else "removed",
-            " across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s); ",
+            "across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s), ",
+            sum(.rq$margin_removed), if (isTRUE(opt$keep_margin_events)) " capped" else " removed",
+            ", ", sum(.rq$scatter_saturated_kept), " saturated in scatter only and kept; ",
             sum(.rq$above_declared_range), " event(s) above a declared range ",
             if (isTRUE(opt$keep_margin_events)) "capped" else "kept", ")")
   }
@@ -676,6 +685,8 @@ run_cyraven_impl <- function(opt) {
           if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][!fl, , drop = FALSE]
           if (!is.null(reads[[s]]$file_event))
             reads[[s]]$file_event <- reads[[s]]$file_event[!fl]
+          if (!is.null(reads[[s]]$scatter_saturated))
+            reads[[s]]$scatter_saturated <- lapply(reads[[s]]$scatter_saturated, `[`, !fl)
           reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
           n_drop <- n_drop + sum(fl); n_files <- n_files + 1L
         }
@@ -716,6 +727,8 @@ run_cyraven_impl <- function(opt) {
         if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][r$good, , drop = FALSE]
         if (!is.null(reads[[s]]$file_event))
           reads[[s]]$file_event <- reads[[s]]$file_event[r$good]
+        if (!is.null(reads[[s]]$scatter_saturated))
+          reads[[s]]$scatter_saturated <- lapply(reads[[s]]$scatter_saturated, `[`, r$good)
         reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
       }
       .pq[[s]] <- data.frame(sample_id = s, events_before = n0,
@@ -1127,8 +1140,10 @@ run_cyraven_impl <- function(opt) {
   # ---- populations ----------------------------------------------------------
   log_step("STEP 4 - scoring populations")
   pops <- list(); thr_rows <- list(); qc_recon <- list(); .scoped_rows <- list()
+  .margin_comp <- list()
   .pair_rows <- list(); .contour_rows <- list()
   .pairs <- attr(spec, "pairs") %||% list()
+  .lowest_mk <- lowest_valley_markers(spec)
   .pair_scopes <- lapply(stats::setNames(names(.pairs), names(.pairs)), pair_scope, spec = spec)
   .contours <- attr(spec, "contours") %||% list()
   .contour_scopes <- lapply(stats::setNames(names(.contours), names(.contours)),
@@ -1401,6 +1416,21 @@ run_cyraven_impl <- function(opt) {
         override_by = rr$override_by %||% NA_character_,
         stringsAsFactors = FALSE)
     }
+    # Which cells the events removed at the margins were (see margin_events()).
+    if (!is.null(rd$margin_removed) && nrow(rd$margin_removed) >= 20L) {
+      for (m in intersect(.lowest_mk, intersect(names(thr), names(rd$marker_cols)))) {
+        if (!is.finite(thr[[m]])) next
+        .xr <- tr$fn(rd$margin_removed[, rd$marker_cols[[m]]], m)
+        .pr <- mean(.xr > thr[[m]], na.rm = TRUE)
+        .pk <- mean(tmat[, m] > thr[[m]], na.rm = TRUE)
+        .margin_comp[[length(.margin_comp) + 1L]] <- data.frame(
+          sample_id = s, marker = m, n_removed = rd$margin$n %||% nrow(rd$margin_removed),
+          n_removed_examined = nrow(rd$margin_removed),
+          pct_removed_positive = round(100 * .pr, 2), pct_kept_positive = round(100 * .pk, 2),
+          enrichment = if (.pk > 0) round(.pr / .pk, 2) else NA_real_,
+          stringsAsFactors = FALSE)
+      }
+    }
     hi <- derive_intermediate_bounds(tmat, thr, g$masks$cd45_pos, spec)
     # Cuts a population places within its parent, derived on the parent's
     # events by the same rule as the CD45+ ones. Controls are not used here:
@@ -1450,6 +1480,26 @@ run_cyraven_impl <- function(opt) {
         !(s %in% (.fmo_map$sample_id %||% character(0)))) {
       reads[[s]]$exprs <- NULL
       rd <- NULL
+    }
+  }
+  if (length(.margin_comp)) {
+    .mc <- do.call(rbind, .margin_comp)
+    write.csv(.mc, file.path(opt$outdir, "margin_composition.csv"), row.names = FALSE)
+    log_msg("wrote margin_composition.csv (the events removed at the margins, by marker)")
+    .mb <- .mc[is.finite(.mc$enrichment) & .mc$enrichment > 2 &
+                 .mc$pct_removed_positive >= 5, , drop = FALSE]
+    if (nrow(.mb)) {
+      log_msg("WARNING the events removed as saturated are not a random subset: ",
+              "markers positive more than twice as often among them as among the kept ",
+              "events. Populations positive for these markers are under-counted:")
+      for (i in seq_len(min(nrow(.mb), 12L)))
+        log_msg("    ", .mb$sample_id[i], " / ", .mb$marker[i], ": ",
+                .mb$pct_removed_positive[i], "% of ", .mb$n_removed[i], " removed against ",
+                .mb$pct_kept_positive[i], "% of kept",
+                {.pu <- populations_using_cut(spec, .mb$marker[i])
+                 if (length(.pu)) paste0(" (", paste(utils::head(.pu, 4), collapse = ", "), ")")
+                 else ""})
+      if (nrow(.mb) > 12L) log_msg("    ... and ", nrow(.mb) - 12L, " more")
     }
   }
   # Most often the files name their dyes and not their markers. Nothing after
