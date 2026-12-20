@@ -972,6 +972,28 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # The debris test behind each file's FSC-A cut, next to its scatter core, so
+  # the boundary of that test (scatter_debris_test()) can be judged on more
+  # files than the ones that set it.
+  if (!is.null(.core) && nrow(.core)) {
+    .dtc <- function(s, f) {
+      v <- gates[[s]]$scatter_gate$debris_test[[f]]
+      if (is.null(v) || !length(v)) NA else v[[1]]
+    }
+    .core$fsc_cut_source <- vapply(.core$sample_id, function(s)
+      as.character(gates[[s]]$scatter_gate$fsc_source %||% NA_character_), character(1))
+    .core$debris_test_signal <- vapply(.core$sample_id, function(s)
+      as.character(.dtc(s, "signal")), character(1))
+    .core$debris_test_share <- round(vapply(.core$sample_id, function(s)
+      as.numeric(.dtc(s, "share")), numeric(1)), 4)
+    .core$stained_below <- round(vapply(.core$sample_id, function(s)
+      as.numeric(.dtc(s, "below")), numeric(1)), 4)
+    .core$stained_above <- round(vapply(.core$sample_id, function(s)
+      as.numeric(.dtc(s, "above")), numeric(1)), 4)
+    try(write.csv(.core, file.path(opt$outdir, "scatter_core.csv"), row.names = FALSE),
+        silent = TRUE)
+  }
+
   # unstained controls become the reference for unimodal markers, then re-gate
   ctrl_by_panel <- list()
   n_failed <- sum(vapply(verdicts, function(v)
