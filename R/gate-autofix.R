@@ -266,6 +266,18 @@ peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
   if (length(out)) do.call(rbind, out) else NULL
 }
 
+#' The tissue of each sample, from the sample sheet
+#' @param smap sample sheet, or NULL.
+#' @param column name of the tissue column.
+#' @return named character vector (sample_id -> tissue) over the samples that
+#'   have one, or NULL where the column is missing or empty.
+#' @keywords internal
+sample_tissues <- function(smap, column = "tissue") {
+  if (is.null(smap) || !all(c("sample_id", column) %in% names(smap))) return(NULL)
+  g <- as.character(smap[[column]]); k <- !is.na(g) & nzchar(g)
+  if (any(k)) stats::setNames(g[k], as.character(smap$sample_id[k]))
+}
+
 #' The tissue a sample's peers are taken from
 #' @param d data frame, with or without a `group` column.
 #' @return character vector, "" where there is no group.

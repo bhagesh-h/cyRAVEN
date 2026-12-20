@@ -305,6 +305,11 @@ test_that("a live share far from the rest of its panel is flagged", {
   expect_identical(live_share_outliers(c(68, 91)), c(NA, NA))
   expect_identical(live_share_outliers(c(68, 70, NA, 90, 30), c("a", "a", "a", "b", "a")),
                    c(FALSE, FALSE, NA, NA, TRUE))
+  # spleens at 90% and brains at 66-70% live: flagged only when compared across tissues
+  live <- c(90, 90, 90, 90, 70, 65, 66, 66, 67)
+  tis <- rep(c("spleen", "brain"), c(4, 5))
+  expect_true(any(live_share_outliers(live)))
+  expect_false(any(live_share_outliers(live, tissue = tis)))
 })
 
 test_that("population frequencies name the cuts no density minimum placed", {

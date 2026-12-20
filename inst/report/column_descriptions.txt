@@ -149,7 +149,7 @@ n_events | Number of events in the file.
 pct_cd45_of_live | Percent of live cells that are CD45+.
 pct_live_of_singlets | Percent of single cells that are live.
 pct_live_if_dominant_dead | The same percentage if the largest viability-dye peak were the dead cells. Empty if this question does not arise.
-live_share_outlier | TRUE if the live share is more than 15 points from the median of the panel's samples. Check the viability-dye plot.
+live_share_outlier | TRUE if the live share is more than 15 points from the median of the samples of the same panel and tissue. Check the viability-dye plot.
 verdict | Result of the staining check, with the reason.
 included | TRUE if the sample is used in the tests.
 pct_margin_removed | Percent of events removed because they were at the maximum of a channel.
