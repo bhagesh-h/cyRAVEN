@@ -1148,3 +1148,149 @@ unlabelled_cells_table <- function(pops, gates) {
            round, 3)
   d
 }
+
+#' Marker pairs the configuration keeps apart
+#'
+#' Two markers are kept apart when one population needs A above and B below
+#' and another needs B above and A below, both cut on all cells (T cells
+#' CD3+ CD19-, B cells CD19+ CD3-), and the two populations descend from
+#' different top-level populations, and no population needs both above.
+#' Subsets of one lineage (CD4+ CD8- and CD8+ CD4- T cells) are not lineages
+#' kept apart: double-positive thymocytes are cells. Nor are markers that
+#' split subsets: naive B cells CD19+ CD27- and CD27+ T cells CD27+ CD19-
+#' exclude each other, but memory B cells, CD19+ CD27+, are cells, and a
+#' configuration that defines them says so.
+#' @param spec resolved specification.
+#' @return a two-column character matrix (a, b), one row per pair; zero rows
+#'   when there is none.
+#' @keywords internal
+lineages_kept_apart <- function(spec) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  side <- function(P, v) {
+    d <- spec[[P]]; d <- d[setdiff(names(d), c("any_of", "parent"))]
+    k <- names(d)[vapply(d, function(z) identical(z, v), logical(1))]
+    k <- k[!is_derived_key(k)]
+    k[vapply(k, function(m) is.na(cs[[P]][[m]] %||% NA_character_), logical(1))]
+  }
+  par <- attr(spec, "parents") %||% character(0)
+  root <- function(P) {
+    seen <- P
+    while (!is.na(par[P] %||% NA_character_) && !par[[P]] %in% seen) {
+      P <- par[[P]]; seen <- c(seen, P)
+    }
+    P
+  }
+  pr <- list()
+  for (P in names(spec)) {
+    up <- side(P, "above"); dn <- side(P, "below"); r <- root(P)
+    for (a in up) for (b in dn) pr[[length(pr) + 1L]] <- c(a, b, r)
+  }
+  empty <- matrix(character(0), 0, 2, dimnames = list(NULL, c("a", "b")))
+  if (!length(pr)) return(empty)
+  pr <- do.call(rbind, pr)
+  keep <- vapply(seq_len(nrow(pr)), function(i) {
+    pr[i, 1] < pr[i, 2] &&
+      any(pr[, 1] == pr[i, 2] & pr[, 2] == pr[i, 1] & pr[, 3] != pr[i, 3])
+  }, logical(1))
+  if (!any(keep)) return(empty)
+  both <- unique(pr[keep, 1:2, drop = FALSE])
+  # at any scope: memory B cells with CD27 cut within B cells still say so
+  ups <- lapply(spec, function(d) names(d)[vapply(d, function(z) identical(z, "above"),
+                                                  logical(1))])
+  together <- vapply(seq_len(nrow(both)), function(i)
+    any(vapply(ups, function(u) all(both[i, ] %in% u), logical(1))), logical(1))
+  both <- both[!together, , drop = FALSE]
+  if (!nrow(both)) return(empty)
+  colnames(both) <- c("a", "b")
+  both
+}
+
+#' Events above the cuts of markers the configuration keeps apart
+#'
+#' Events positive for two lineages the populations exclude from each other
+#' (CD3 and CD19, CD3 and CD66) are cell conjugates, doublets the singlet gate
+#' missed, large autofluorescent cells that unmixing did not resolve, or a
+#' cell type the configuration does not define (CD3+ NK1.1+ NKT cells). In an
+#' open spectral data set of mouse lung, 1.7-2.5% of CD45+ events were above
+#' the cuts of three or more of CD3, CD19, Siglec F, Ly-6G and NK1.1, 80-85%
+#' of them saturated in side scatter, against 0.02-0.03% in spleen and brain.
+#' Each population of such a pair excludes the other marker, so these events
+#' fall outside both, and they can set a density minimum on all cells. Nothing
+#' is removed: what they are is for the analyst to judge.
+#' @param pops per-sample scoring results (tmat, thresholds).
+#' @param gates per-sample gate objects.
+#' @param spec resolved specification.
+#' @param saturated optional named list, sample id to a logical vector over
+#'   the rows of `tmat`, TRUE for events saturated in scatter.
+#'
+#' A cut placed without a density minimum (a tail gate, the background floor
+#' of ion counts) can lie in the negatives' tail, and the events above two
+#' such cuts are then negatives, not cells carrying both markers: on the open
+#' mass cytometry sets 8-31% of events were above the CD3 and CD14 or CD66
+#' cuts where those were tail gates or the floor of 10 counts. So the share is
+#' also given over the pairs whose two cuts lie at a density minimum or come
+#' from a control (`pct_two_plus_measured`), and only that share is judged.
+#' @return data.frame(sample_id, n_cd45, pct_two_plus, pct_three_plus,
+#'   top_pair, pct_top_pair, pct_two_plus_measured, cuts_not_measured,
+#'   pct_scatter_saturated), or NULL when the configuration keeps no markers
+#'   apart. `pct_two_plus`: percent of CD45+ events above the cuts of both
+#'   markers of at least one such pair; `pct_three_plus`: above the cuts of
+#'   three or more markers that are each kept apart from another marker the
+#'   event is positive for; `pct_two_plus_measured`: as `pct_two_plus`, over
+#'   the pairs whose cuts both lie at a density minimum or come from a
+#'   control (NA when there is none); `cuts_not_measured`: the markers of the
+#'   pairs whose cut does not; `pct_scatter_saturated`: percent of the
+#'   `pct_two_plus` events saturated in scatter.
+#' @keywords internal
+lineage_conflicts <- function(pops, gates, spec, saturated = NULL) {
+  pr <- lineages_kept_apart(spec)
+  if (!nrow(pr)) return(NULL)
+  rows <- list()
+  for (s in names(pops)) {
+    P <- pops[[s]]; m <- gates[[s]]$masks$cd45_pos
+    if (is.null(P$tmat) || is.null(m) || !sum(m)) next
+    thr <- P$thresholds
+    ok <- pr[, "a"] %in% colnames(P$tmat) & pr[, "b"] %in% colnames(P$tmat) &
+      vapply(pr[, "a"], function(k) is.finite(thr[[k]] %||% NA_real_), logical(1)) &
+      vapply(pr[, "b"], function(k) is.finite(thr[[k]] %||% NA_real_), logical(1))
+    p <- pr[ok, , drop = FALSE]
+    if (!nrow(p)) next
+    mk <- unique(c(p[, "a"], p[, "b"]))
+    pos <- vapply(mk, function(k) {
+      v <- P$tmat[m, k]; is.finite(v) & v > thr[[k]]
+    }, logical(sum(m)))
+    pos <- matrix(pos, ncol = length(mk), dimnames = list(NULL, mk))
+    hit <- vapply(seq_len(nrow(p)), function(i) pos[, p[i, "a"]] & pos[, p[i, "b"]],
+                  logical(nrow(pos)))
+    hit <- matrix(hit, ncol = nrow(p))
+    any2 <- rowSums(hit) > 0
+    # markers that conflict with another positive marker of the same event
+    inv <- matrix(FALSE, nrow(pos), length(mk), dimnames = list(NULL, mk))
+    for (i in seq_len(nrow(p))) {
+      inv[hit[, i], p[i, "a"]] <- TRUE; inv[hit[, i], p[i, "b"]] <- TRUE
+    }
+    n_inv <- rowSums(inv)
+    src <- vapply(mk, function(k) as.character(P$details[[k]]$source %||% NA_character_),
+                  character(1))
+    meas <- !is.na(src) & (grepl("^valley", src) | src == "otsu" | control_anchored(src))
+    names(meas) <- mk
+    pm <- meas[p[, "a"]] & meas[p[, "b"]]
+    sh <- colMeans(hit)
+    top <- which.max(sh)
+    sat <- saturated[[s]]
+    rows[[length(rows) + 1L]] <- data.frame(
+      sample_id = s, n_cd45 = sum(m),
+      pct_two_plus = round(100 * mean(any2), 3),
+      pct_three_plus = round(100 * mean(n_inv >= 3), 3),
+      top_pair = paste(p[top, "a"], p[top, "b"], sep = " & "),
+      pct_top_pair = round(100 * sh[top], 3),
+      pct_two_plus_measured = if (any(pm))
+        round(100 * mean(rowSums(hit[, pm, drop = FALSE]) > 0), 3) else NA_real_,
+      cuts_not_measured = paste(mk[!meas], collapse = ", "),
+      pct_scatter_saturated = if (!is.null(sat) && length(sat) == length(m) && any(any2))
+        round(100 * mean(sat[m][any2]), 1) else NA_real_,
+      stringsAsFactors = FALSE)
+  }
+  if (!length(rows)) return(NULL)
+  do.call(rbind, rows)
+}
