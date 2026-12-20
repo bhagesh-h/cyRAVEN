@@ -6,11 +6,16 @@
 # has one mode and a thin tail. There is no density minimum, so the cut is a
 # tail gate above the negative mode, a convention that on an open ICS data set
 # sat at asinh 2.2 where the manual gate started at 3.9 and reported 26 times
-# the manual count of CD107a+ CD4 T cells. ICS practice sets the positivity cut
-# on the unstimulated well of the same donor, stained the same way, applies it
-# to the stimulated wells, and reports the response after subtracting the
-# unstimulated frequency (Maecker et al. 2005, BMC Immunol 6:13,
-# https://doi.org/10.1186/1471-2172-6-13).
+# the manual count of CD107a+ CD4 T cells. ICS reports the response of a
+# stimulated well after subtracting the frequency in the unstimulated well of
+# the same donor; in a multi-site ICS study 98% of CD4 and 84% of CD8
+# backgrounds were 0.1% or lower (Maecker et al. 2005, BMC Immunol 6:13,
+# https://doi.org/10.1186/1471-2172-6-13). A cut that calls at most 0.1% of
+# the unstimulated parent positive therefore stays at that background level.
+# On the same open ICS set, with its least responsive well taken as the
+# background, that percentile within CD4 T cells was 3.93 where the manual
+# CD107a gate started at 3.9. A 99.9th percentile needs at least 1,000 events
+# to have one event or more above it.
 #
 # HOW. The sample sheet's `background_sample` column names, for each
 # stimulated well, its unstimulated well. For every functional-block marker

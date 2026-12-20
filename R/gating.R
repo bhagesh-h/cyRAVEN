@@ -446,7 +446,10 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
             else "--auto-fix-gates", ")")
   }
   # A scatter gate that keeps under 30% of the events is said so: on files
-  # already gated to cells it meant a cut between two groups of cells.
+  # already gated to cells it meant a cut between two groups of cells. Over
+  # the open data sets the gates that failed this way kept 7-13%, a real
+  # debris boundary in bone-marrow organoids 45-55%, and every other gate 74%
+  # or more.
   if (!is.null(sg$mask) && length(sg$mask) && mean(sg$mask) < 0.30)
     log_msg("  WARNING ", rd$sample_id %||% "", ": the leukocyte scatter gate keeps ",
             round(100 * mean(sg$mask), 1), "% of the events (FSC-A cut ", round(sg$fsc_lo, 2),
@@ -461,7 +464,8 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     vsign <- if (identical(dead_side, "lower")) -1 else 1
     vx <- vsign * vx_raw
     # THE LIVE/DEAD BOUNDARY LIES ABOVE THE LIVE CELLS. Dead cells take up more
-    # amine-reactive dye than live ones (Perfetto et al. 2006), so the cut sits
+    # amine-reactive dye than live ones (Perfetto et al. 2006,
+    # https://doi.org/10.1016/j.jim.2006.04.007), so the cut sits
     # between the dominant, live mode and a brighter one. A valley at or below
     # the live mode is a ripple in the live cells' own distribution: on a
     # whole-blood cohort with few dead cells the deepest one sat at 0.1, just
@@ -585,8 +589,10 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # search accepted lay between dim and bright CD45+ cells (4.58, 4.93). Each
     # had a minimum near 0.9 between the few CD45-negative events and the
     # cells, too small a mode for the default search. So below the dominant
-    # mode the search is repeated with modes down to 0.5% of the tallest and
-    # 0.1% of events below the minimum. In tissue with few leukocytes (brain)
+    # mode the search is repeated with modes down to 0.5% of the tallest (as
+    # in low_peak_valley()) and 0.1% of events below the minimum: the
+    # CD45-negative events below it were 0.6-0.7% of live cells there, under
+    # the 1% the default search asks for. In tissue with few leukocytes (brain)
     # the dominant mode is the negative or CD45-low one and nothing lies below
     # it, so the cut above stands.
     .m45 <- live_mode(cd45_x[live])
@@ -801,7 +807,8 @@ live_share <- function(gate) {
 # The relative depth a viability-dye minimum needs (0.30 for a marker; see
 # density_valley()). Damaged cells form a dim mode that overlaps the live one,
 # and the valley between them was 0.18 deep on an open ICS data set whose
-# manual live gate ended in it.
+# manual live gate ended in it, and 0.18 between the live and dead cells of
+# an open mouse lung digest. The noise test of density_valley() still applies.
 VIABILITY_MIN_REL_DEPTH <- 0.12
 
 #' Samples whose live share stands apart from the rest of their panel

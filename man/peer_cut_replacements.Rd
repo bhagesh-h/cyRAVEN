@@ -45,8 +45,10 @@ Cuts from a control, a config entry or a manual override are never touched.
 
 Peers are the samples of the same tissue when \code{thr} has a \code{group} column
 (the run's \code{--tissue-column}), and across experimental groups and
-conditions. Autofluorescence differs between tissues and cell types (lung
-and its macrophages most of all), so the upper limit of a negative
+conditions. Autofluorescence differs between tissues and cell types; lung
+tissue and its immune cells are highly and unevenly autofluorescent (Chang
+et al. 2023, doi:10.1152/ajplung.00317.2022; Baumann et al. 2024,
+doi:10.1016/j.crmeth.2024.100885), so the upper limit of a negative
 population differs too: in mouse brain, lung and spleen run together, the
 brain cuts of CD4, CD8a and TCRgd within T cells were otherwise set from
 lung and spleen minima. Samples that are compared with each other, on the

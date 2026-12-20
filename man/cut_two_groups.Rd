@@ -25,6 +25,8 @@ data set the all-cell CD45RA cuts were 1.58-1.76 in three files and
 2.87-4.37 in seven, and only one of the three was flagged. Here the sorted
 cuts are split at their largest gap; a gap of at least \code{min_gap} with at
 least \code{min_side} samples on each side is reported as two groups, since then
-no single sample is the outlier.
+no single sample is the outlier. Over the open data sets the largest gap
+between the cuts of one marker had a median of 0.1-0.7 per set, and the
+splits that were real (two staining groups, as above) 1.1-1.6.
 }
 \keyword{internal}
