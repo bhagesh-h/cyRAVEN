@@ -163,6 +163,8 @@ within | The parent population whose cells were used to place the cut.
 upper_bound | Second cut above the first one, for markers with a low and a high range.
 source | How the cut was placed (see thresholds_used.csv).
 cd45_threshold | The cut for the same marker on all CD45+ cells.
+derived_threshold | Where the cut was set from outside the parent (source background_q999 or peer_median), the cut the parent's own events gave; empty otherwise.
+derived_source | How that cut had been placed.
 
 [pair_cuts.csv]
 pair | Name of the two-marker cut.

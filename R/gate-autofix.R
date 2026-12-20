@@ -199,6 +199,57 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
   if (length(out)) do.call(rbind, out) else NULL
 }
 
+#' Cuts within a parent to take from the other samples
+#'
+#' The within-parent counterpart of [peer_cut_replacements()], for the first
+#' case only. Per panel, parent and marker, where at least `min_peers` and at
+#' least `min_peer_frac` of the samples placed the cut at a density minimum
+#' (`valley*`, `otsu`), a sample whose cut has none takes the median of those
+#' minima: a tail gate or quantile (no minimum at all), or a fallback to the
+#' CD45+ cut flagged for review because that cut leaves 99% of the parent on
+#' one side. On open bone-marrow organoid data, CD41 within lineage-negative
+#' CD235a-negative cells had a minimum in 3 of 6 samples (3.86-4.06) and a
+#' tail gate at 0.56-0.73 in the others, so megakaryocytes were 1,700-2,800
+#' or 44,000-54,000 per 350,000 events depending on the sample; in mouse lung
+#' T cells CD4 had a minimum in 2 of 4 lungs and in every spleen, and CD4 T
+#' cells were 0% in the other two lungs.
+#'
+#' Pair and contour channels, cuts from a background well, a control or the
+#' configuration are not touched.
+#' @param sr Data frame of within-parent cuts with `sample_id`, `panel`,
+#'   `marker`, `within`, `threshold`, `source`, `needs_review`.
+#' @inheritParams peer_cut_replacements
+#' @return A data frame (`sample_id`, `panel`, `marker`, `within`,
+#'   `old_threshold`, `old_source`, `threshold`, `n_peers`, `reason`), or NULL.
+#' @keywords internal
+peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
+  if (is.null(sr) || !nrow(sr)) return(NULL)
+  src <- as.character(sr$source)
+  ok <- is.finite(sr$threshold)
+  keep <- !is_pair_key(sr$marker) & !is_contour_key(sr$marker) & !is_derived_key(sr$marker)
+  measured <- (grepl("^valley", src) | src == "otsu") & ok
+  unsupported <- no_minimum(src) |
+    (src %in% c("cd45_valley_fallback", "cd45_cut_fallback") & sr$needs_review %in% TRUE)
+  key <- paste(sr$panel, sr$within, sr$marker, sep = "\r")
+  out <- list()
+  for (k in unique(key[keep])) {
+    i <- which(key == k)
+    need <- max(min_peers, ceiling(min_peer_frac * length(i)))
+    if (sum(measured[i]) < need) next
+    med <- stats::median(sr$threshold[i][measured[i]])
+    for (j in i[unsupported[i]]) out[[length(out) + 1L]] <- data.frame(
+      sample_id = sr$sample_id[j], panel = sr$panel[j], marker = sr$marker[j],
+      within = sr$within[j], old_threshold = sr$threshold[j], old_source = src[j],
+      threshold = med, n_peers = sum(measured[i]),
+      reason = sprintf(paste("%d of %d samples found a density minimum for this marker",
+                             "within %s and this one did not (%s); replaced by the",
+                             "median of those minima"),
+                       sum(measured[i]), length(i), sr$within[j], src[j]),
+      stringsAsFactors = FALSE)
+  }
+  if (length(out)) do.call(rbind, out) else NULL
+}
+
 #' Position of each sample and marker in the per-sample threshold rows
 #'
 #' @param thr_rows list of one-row data frames carrying `sample_id` and

@@ -485,7 +485,10 @@ each cut was placed:
 | `count_background` | 10 ion counts, on `--platform mass`: the CD45 cut without a usable minimum, and the cut of any marker with no minimum whose main peak lies above 10 counts with most events above them | yes |
 | `negative_reference` | `--platform mass`, no minimum: 99.5th percentile of the marker on cells the configuration excludes from every population positive for it (e.g. CD3+ cells, when each such population requires CD3 `below`), where that is higher than the cut the sample gave and leaves fewer such cells among the events above it (otherwise the top of the reference is cell conjugates) | no |
 | `control_q995`, `fmo_q995` | 99.5th percentile of the declared control | no |
-| `peer_median` | median of the other samples' cuts, `--peer-cuts` | yes |
+| `peer_median` | median of the other samples' cuts, `--peer-cuts`; within a parent, the median of the minima the other samples found there | yes |
+| `cd45_valley_fallback` | within a parent with no minimum: the marker's CD45+ cut, which is a density minimum | if that cut leaves 99% of the parent on one side |
+| `cd45_cut_fallback` | within a parent, a tail gate that left more than 99% of the parent on one side: the marker's CD45+ cut | if that cut also leaves 99% on one side |
+| `background_q999` | 99.9th percentile of the same parent in the unstimulated well (`background_sample`) | no |
 | `config` | `thresholds:` in the config | no |
 | `manual` | `sample_overrides:` in the config | no |
 

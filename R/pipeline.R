@@ -1187,8 +1187,54 @@ run_cyraven_impl <- function(opt) {
           rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
           rr$threshold <- bg[[P]][[k]]; rr$source <- "background_q999"
           rr$needs_review <- FALSE
+        } else if (k %in% names(peer[[P]])) {
+          # the median of the minima the other samples found within the same
+          # parent; see peer_scoped_replacements()
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- peer[[P]][[k]]; rr$source <- "peer_median"
+          rr$needs_review <- TRUE
+        } else if (no_minimum(rr$source) && k %in% names(thr) && is.finite(thr[[k]]) &&
+                   startsWith(as.character(tdet[[k]]$source %||% ""), "valley")) {
+          # A WITHIN-PARENT CUT WITH NO MINIMUM DOES NOT REPLACE A CD45+ ONE
+          # THAT HAS ONE. A parent of a few hundred cells often shows no
+          # significant dip where the CD45+ cells do, and the tail gate then
+          # goes above the parent's dominant mode, which inside T cells is the
+          # CD4+ one: CD4 T cells came out at 0% in all six files of one
+          # public CyTOF data set, whose CD45+ cells had a CD4 valley in
+          # every file. The CD45+ minimum separates the same two populations.
+          # Flagged where that minimum leaves (almost) the whole parent on one
+          # side: in lung T cells the CD45+ CD4 minimum lay below a small group
+          # of autofluorescent events bright in eleven channels, above every T
+          # cell, and CD4 T cells came out at 0%.
+          .fa <- mean(x > thr[[k]], na.rm = TRUE)
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- thr[[k]]; rr$source <- "cd45_valley_fallback"
+          rr$needs_review <- !(.fa >= 0.01 && .fa <= 0.99)
+        } else if (no_minimum(rr$source) && k %in% names(thr) && is.finite(thr[[k]]) &&
+                   is.finite(rr$threshold) &&
+                   !((.fr <- mean(x > rr$threshold, na.rm = TRUE)) >= 0.01 && .fr <= 0.99)) {
+          # A TAIL GATE THAT LEAVES 99% OF THE PARENT ON ONE SIDE IS NOT A GATE.
+          # Inside CD4 T cells CD127 has one mode and no minimum; the tail gate
+          # went to 3.92, above 99.2% of the parent, so `CD127: below` removed
+          # nothing and regulatory T cells came out at 31% of CD4 T cells. In
+          # the same way CD4 within lung T cells was cut above the CD4+ mode and
+          # CD4 T cells were 0%. The marker's CD45+ cut is used instead.
+          .fa <- mean(x > thr[[k]], na.rm = TRUE)
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- thr[[k]]; rr$source <- "cd45_cut_fallback"
+          # still flagged when the CD45+ cut splits the parent no better
+          rr$needs_review <- !(.fa >= 0.01 && .fa <= 0.99)
         }
         rr
+      },
+      # A parent too small to derive a cut in takes the marker's CD45+ cut
+      # where that one is a density minimum; see the fallback above.
+      small_parent = function(k, P, n) {
+        if (!k %in% names(thr) || !is.finite(thr[[k]]) ||
+            !startsWith(as.character(tdet[[k]]$source %||% ""), "valley")) return(NULL)
+        list(threshold = thr[[k]], source = "cd45_valley_fallback", needs_review = FALSE,
+             derived_threshold = NA_real_,
+             derived_source = sprintf("none: %s holds %d event(s)", P, as.integer(n)))
       })
     for (.k in names(attr(scoped, "pair_columns"))) {
       pair_pp[[.k]] <- attr(scoped, "pair_columns")[[.k]]
@@ -1252,6 +1298,13 @@ run_cyraven_impl <- function(opt) {
         needs_review = isTRUE(.d$needs_review),
         cd45_threshold = if (.k %in% names(thr)) thr[[.k]] else NA_real_,
         stringsAsFactors = FALSE)
+      # what the parent's own data gave, where a background well or the other
+      # samples set the cut
+      .rep_by <- isTRUE(.d$source %in% c("background_q999", "peer_median"))
+      scoped_rows[[length(scoped_rows)]]$derived_threshold <-
+        if (.rep_by) .d$derived_threshold %||% NA_real_ else NA_real_
+      scoped_rows[[length(scoped_rows)]]$derived_source <-
+        if (.rep_by) .d$derived_source %||% NA_character_ else NA_character_
     }
     list(scoped = scoped, tmat = tmat, pair_pp = pair_pp, contour_fit = contour_fit,
          pair_rows = pair_rows, contour_rows = contour_rows, scoped_rows = scoped_rows)
@@ -1679,6 +1732,46 @@ run_cyraven_impl <- function(opt) {
          ". Use these names in the configuration, or export the files with marker ",
          "names. --explore-only clusters the cells without a configuration",
          call. = FALSE)
+  # Score a sample again after its cuts changed: the cuts, pairs and contours
+  # found within parents are derived again (with `peer`, the within-parent cuts
+  # set from the other samples), and its rows in thresholds_within_parents.csv,
+  # pair_cuts.csv and contour_cuts.csv replace the old ones where they stood.
+  .rescore_sample <- function(s, peer = NULL) {
+    P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
+    pn <- fpr$assignment[[s]]
+    # what was found within the old parents goes, so a parent now too small
+    # leaves no fit behind
+    .within <- c(names(.pair_scopes)[!is.na(unlist(.pair_scopes))],
+                 names(.contour_scopes)[!is.na(unlist(.contour_scopes))])
+    .within <- intersect(.within, colnames(P$tmat))
+    P$tmat[, .within] <- NA_real_
+    P$pairs <- P$pairs[setdiff(names(P$pairs), .within)]
+    P$contours <- P$contours[setdiff(names(P$contours), .within)]
+    hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
+    .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
+                         P$pairs, P$contours, peer = peer)
+    sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec,
+                            hi_thr = hi, scoped = .sc$scoped)
+    # the sample's rows are replaced where they stood
+    .swap <- function(rows, new) {
+      is_s <- vapply(rows, function(r) identical(r$sample_id, s), logical(1))
+      if (!any(is_s)) return(c(rows, new))
+      i <- seq_along(rows); first <- which(is_s)[1]
+      c(rows[i < first], new, rows[i > first & !is_s])
+    }
+    .pair_rows <<- .swap(.pair_rows, .sc$pair_rows)
+    .contour_rows <<- .swap(.contour_rows,
+                           .contour_inside(.sc$contour_rows, sp$masks, .sc$tmat))
+    .scoped_rows <<- .swap(.scoped_rows, .sc$scoped_rows)
+    pops[[s]]$scored <<- sp
+    pops[[s]]$hi_thresholds <<- hi
+    pops[[s]]$tmat <<- .sc$tmat
+    pops[[s]]$scoped <<- .sc$scoped
+    pops[[s]]$pairs <<- .sc$pair_pp
+    pops[[s]]$contours <<- .sc$contour_fit
+    pops[[s]]$peer <<- peer
+    invisible(NULL)
+  }
   # ---- --peer-cuts: population cuts the sample could not measure -------------
   # A cut the sample's own density could not support is replaced by what the
   # other samples' cuts say, and the sample is scored again. See
@@ -1710,40 +1803,7 @@ run_cyraven_impl <- function(opt) {
       # contours found within them are derived again on the new parents, and
       # the sample's rows in thresholds_within_parents.csv, pair_cuts.csv and
       # contour_cuts.csv are replaced.
-      for (s in unique(.rep$sample_id)) {
-        P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
-        pn <- fpr$assignment[[s]]
-        # what was found within the old parents goes, so a parent now too small
-        # leaves no fit behind
-        .within <- c(names(.pair_scopes)[!is.na(unlist(.pair_scopes))],
-                     names(.contour_scopes)[!is.na(unlist(.contour_scopes))])
-        .within <- intersect(.within, colnames(P$tmat))
-        P$tmat[, .within] <- NA_real_
-        P$pairs <- P$pairs[setdiff(names(P$pairs), .within)]
-        P$contours <- P$contours[setdiff(names(P$contours), .within)]
-        hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
-        .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
-                             P$pairs, P$contours)
-        sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec,
-                                hi_thr = hi, scoped = .sc$scoped)
-        # the sample's rows are replaced where they stood
-        .swap <- function(rows, new) {
-          is_s <- vapply(rows, function(r) identical(r$sample_id, s), logical(1))
-          if (!any(is_s)) return(c(rows, new))
-          i <- seq_along(rows); first <- which(is_s)[1]
-          c(rows[i < first], new, rows[i > first & !is_s])
-        }
-        .pair_rows <- .swap(.pair_rows, .sc$pair_rows)
-        .contour_rows <- .swap(.contour_rows,
-                               .contour_inside(.sc$contour_rows, sp$masks, .sc$tmat))
-        .scoped_rows <- .swap(.scoped_rows, .sc$scoped_rows)
-        pops[[s]]$scored <- sp
-        pops[[s]]$hi_thresholds <- hi
-        pops[[s]]$tmat <- .sc$tmat
-        pops[[s]]$scoped <- .sc$scoped
-        pops[[s]]$pairs <- .sc$pair_pp
-        pops[[s]]$contours <- .sc$contour_fit
-      }
+      for (s in unique(.rep$sample_id)) .rescore_sample(s)
       .padj <- do.call(rbind, lapply(seq_len(nrow(.rep)), function(r)
         gate_adjustment_row(.rep$sample_id[r], "population cut", .rep$marker[r],
                             .rep$old_source[r], .rep$old_threshold[r],
@@ -1758,6 +1818,36 @@ run_cyraven_impl <- function(opt) {
         log_msg("    ", .rep$sample_id[r], " / ", .rep$marker[r], ": ",
                 round(.rep$old_threshold[r], 3), " (", .rep$old_source[r], ") -> ",
                 round(.rep$threshold[r], 3))
+    }
+    # Cuts within parents, once the parents themselves are final: a sample
+    # with no minimum where most of its panel found one takes the median of
+    # those minima. See peer_scoped_replacements().
+    .sr_df <- if (length(.scoped_rows)) do.call(rbind, lapply(.scoped_rows, function(r)
+      r[, c("sample_id", "panel", "marker", "within", "threshold", "source", "needs_review")]))
+    if (!is.null(.sr_df))
+      .sr_df <- .sr_df[!.sr_df$sample_id %in% declared_controls(smap), , drop = FALSE]
+    .srep <- if (!is.null(.sr_df) && nrow(.sr_df)) peer_scoped_replacements(.sr_df) else NULL
+    if (!is.null(.srep)) {
+      for (s in unique(.srep$sample_id)) {
+        .ps <- .srep[.srep$sample_id == s, , drop = FALSE]
+        .peer <- list()
+        for (r in seq_len(nrow(.ps))) .peer[[.ps$within[r]]][[.ps$marker[r]]] <- .ps$threshold[r]
+        .rescore_sample(s, peer = .peer)
+      }
+      .padj <- do.call(rbind, lapply(seq_len(nrow(.srep)), function(r)
+        gate_adjustment_row(.srep$sample_id[r], paste("cut within", .srep$within[r]),
+                            .srep$marker[r], .srep$old_source[r], .srep$old_threshold[r],
+                            sprintf("replaced by %.3f", .srep$threshold[r]),
+                            .srep$reason[r], NA_real_, NA_real_)))
+      .gadj <- if (!is.null(.gadj) && nrow(.gadj)) rbind(.gadj, .padj) else .padj
+      write.csv(.gadj, file.path(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
+      log_msg("--peer-cuts: ", nrow(.srep), " cut(s) within parents in ",
+              length(unique(.srep$sample_id)), " sample(s) replaced by the median of the ",
+              "minima the other samples found within the same parent (gate_adjustments.csv):")
+      for (r in seq_len(nrow(.srep)))
+        log_msg("    ", .srep$sample_id[r], " / ", .srep$marker[r], " within ",
+                .srep$within[r], ": ", round(.srep$old_threshold[r], 3), " (",
+                .srep$old_source[r], ") -> ", round(.srep$threshold[r], 3))
     }
   }
 
