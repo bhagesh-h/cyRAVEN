@@ -206,3 +206,29 @@ test_that("LISI from neighbours found once equals the one-pass computation", {
   perm <- sample(lab)
   expect_equal(lisi_from_neighbours(nbm, perm), lisi_score(co, perm, 15L))
 })
+
+test_that("a rerun removes only the files the previous run wrote and it did not", {
+  d <- file.path(tempfile(), "results"); dir.create(file.path(d, "sub"), recursive = TRUE)
+  t0 <- Sys.time() - 10
+  for (f in c("a.csv", "refused.csv", "sub/x.fcs")) writeLines("1", file.path(d, f))
+  writeLines("mine", file.path(d, "notes.txt"))           # never listed by a run
+  Sys.setFileTime(file.path(d, c("a.csv", "refused.csv", "sub/x.fcs", "notes.txt")), t0)
+  writeLines(c("# list", "a.csv", "refused.csv", "sub/x.fcs", "../outside.txt"),
+             file.path(d, "run_outputs.txt"))
+  prev <- read_run_outputs(d)
+  expect_setequal(prev, c("a.csv", "refused.csv", "sub/x.fcs", "../outside.txt"))
+  started <- Sys.time()
+  writeLines("2", file.path(d, "a.csv"))                   # written again by this run
+  writeLines("2", file.path(d, "new.csv"))
+  # a failed run removes nothing and carries the old entries forward
+  expect_length(tidy_run_outputs(d, started, prev, completed = FALSE), 0)
+  expect_true(file.exists(file.path(d, "refused.csv")))
+  expect_true(all(c("refused.csv", "sub/x.fcs", "new.csv") %in% read_run_outputs(d)))
+  # a completed run removes them, and the empty folder they leave
+  rm <- tidy_run_outputs(d, started, read_run_outputs(d), completed = TRUE)
+  expect_setequal(rm, c("refused.csv", "sub/x.fcs"))
+  expect_false(dir.exists(file.path(d, "sub")))
+  expect_true(file.exists(file.path(d, "a.csv")))
+  expect_true(file.exists(file.path(d, "notes.txt")))
+  expect_setequal(read_run_outputs(d), c("a.csv", "new.csv"))
+})

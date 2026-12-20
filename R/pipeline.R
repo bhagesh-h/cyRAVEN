@@ -146,6 +146,20 @@ run_cyraven_impl <- function(opt) {
             status = if (.finished_ok) "completed" else "failed",
             started = .run_started), silent = TRUE)
   }, add = TRUE)
+  # Files the previous run in this folder wrote and this one does not write
+  # again are removed at the end of a completed run; see tidy_run_outputs().
+  .prev_outputs <- if (.check_only) character(0) else read_run_outputs(opt$outdir)
+  on.exit({
+    if (!.check_only) {
+      .rm <- try(tidy_run_outputs(opt$outdir, .run_started, .prev_outputs,
+                                  completed = .finished_ok), silent = TRUE)
+      if (!inherits(.rm, "try-error") && length(.rm))
+        log_msg("Removed ", length(.rm), " file(s) left in ", opt$outdir, " by the ",
+                "previous run that this run did not write again: ",
+                paste(utils::head(.rm, 10), collapse = ", "),
+                if (length(.rm) > 10) ", ..." else "")
+    }
+  }, add = TRUE)
   # Figure pages are drawn serially. Forked workers deadlocked once the main
   # process had drawn with cairo (fontconfig holds locks across the fork); see
   # figure_lapply(), which forks only when cyraven.figure_cores is set above 1.
