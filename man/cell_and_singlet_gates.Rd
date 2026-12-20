@@ -4,7 +4,13 @@
 \alias{cell_and_singlet_gates}
 \title{The cell and singlet gates of a file, for its platform}
 \usage{
-cell_and_singlet_gates(rd, k = 3, autofix = FALSE)
+cell_and_singlet_gates(
+  rd,
+  k = 3,
+  autofix = FALSE,
+  lineage_markers = NULL,
+  tf = NULL
+)
 }
 \arguments{
 \item{rd}{a list from \code{\link[=read_fcs_resolved]{read_fcs_resolved()}}.}
@@ -12,6 +18,12 @@ cell_and_singlet_gates(rd, k = 3, autofix = FALSE)
 \item{k}{see \code{\link[=derive_singlet_band]{derive_singlet_band()}} and \code{\link[=mass_event_gates]{mass_event_gates()}}.}
 
 \item{autofix}{see \code{\link[=derive_scatter_gate]{derive_scatter_gate()}}.}
+
+\item{lineage_markers}{markers for the debris test where the panel has no
+CD45; see \code{\link[=scatter_debris_test]{scatter_debris_test()}}.}
+
+\item{tf}{\verb{function(marker)} returning that marker's values on the analysis
+scale, or NULL for the raw values.}
 }
 \value{
 list(scatter, singlet).

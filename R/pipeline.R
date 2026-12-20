@@ -920,7 +920,11 @@ run_cyraven_impl <- function(opt) {
                                 overrides = cfg_ovr[[s]],
                                 autofix = isTRUE(opt$auto_fix_gates),
                                 adaptive = isTRUE(opt$adaptive_gates),
-                                dead_side = .dead_side)
+                                dead_side = .dead_side,
+                                lineage_markers = setdiff(
+                                  spec_marker_names(spec),
+                                  detect_viability_marker(names(rd$marker_cols),
+                                                          opt$viability_marker)))
       v <- staining_verdict(g, declared, min_cd45 * 1,
                             force_include = isTRUE(opt$include_qc_failed),
                             min_live_pct = min_live)

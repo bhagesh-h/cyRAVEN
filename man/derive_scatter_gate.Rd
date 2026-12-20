@@ -10,7 +10,10 @@ derive_scatter_gate(
   fsc_hi_q = 0.999,
   ssc_q = c(0.005, 0.995),
   autofix = FALSE,
-  cd45 = NULL
+  cd45 = NULL,
+  lineage = NULL,
+  saturated = NULL,
+  cd45_on_scale = FALSE
 )
 }
 \arguments{
@@ -22,15 +25,17 @@ derive_scatter_gate(
 
 \item{ssc_q}{The ssc q. Default \code{c(0.005, 0.995)}.}
 
-\item{autofix}{where FSC-A shows no minimum, keep the events instead of
-cutting at the 60th percentile. A file whose debris was removed before has
-no debris mode to cut off, and the percentile then discards three cells in
-five whatever they are. \code{--auto-fix-gates} sets it.}
+\item{autofix}{where FSC-A shows no minimum and the debris test cannot be
+run, keep the events instead of cutting at the 60th percentile.
+\code{--auto-fix-gates} sets it.}
 
-\item{cd45}{CD45 of every event, or NULL. Debris carries none: where fewer
-than one in eight events below the percentile reach the median of those
-above it (one in two would, were they the same cells), the events below are
-debris and the percentile stays. Without CD45 this cannot be checked.}
+\item{cd45}{CD45 of every event, or NULL. See \code{\link[=scatter_debris_test]{scatter_debris_test()}}.}
+
+\item{lineage}{matrix of lineage-marker values of every event (columns are
+markers), or NULL. Used for the debris test where \code{cd45} is NULL.}
+
+\item{cd45_on_scale}{whether \code{cd45} is on the analysis scale, so that its
+density minimum can be found. Default \code{FALSE}.}
 }
 \description{
 WHAT: lower FSC bound = the lowest qualifying valley in log10 FSC-A; upper

@@ -376,14 +376,45 @@ mass_event_gates <- function(rd, k = 3) {
 #' @param rd a list from [read_fcs_resolved()].
 #' @param k see [derive_singlet_band()] and [mass_event_gates()].
 #' @param autofix see [derive_scatter_gate()].
+#' @param lineage_markers markers for the debris test where the panel has no
+#'   CD45; see [scatter_debris_test()].
+#' @param tf `function(marker)` returning that marker's values on the analysis
+#'   scale, or NULL for the raw values.
 #' @return list(scatter, singlet).
 #' @keywords internal
-cell_and_singlet_gates <- function(rd, k = 3, autofix = FALSE) {
+cell_and_singlet_gates <- function(rd, k = 3, autofix = FALSE, lineage_markers = NULL,
+                                   tf = NULL) {
   if (identical(rd$platform, "mass")) return(mass_event_gates(rd, k = k))
   .c45 <- rd$marker_cols[match("CD45", toupper(names(rd$marker_cols)))]
+  .lin <- intersect(lineage_markers, names(rd$marker_cols))
+  .linx <- if (length(.lin)) {
+    if (is.null(tf)) rd$exprs[, unlist(rd$marker_cols[.lin]), drop = FALSE]
+    else vapply(stats::setNames(.lin, .lin), function(m) as.numeric(tf(m)),
+                numeric(nrow(rd$exprs)))
+  }
+  if (!is.null(.linx)) .linx <- matrix(.linx, nrow = nrow(rd$exprs),
+                                       dimnames = list(NULL, .lin))
+  .sat <- rd$scatter_saturated
+  .any <- if (!is.null(.sat)) .sat$fsc | .sat$ssc
+  # CD45 on the analysis scale where there is one: the debris test then also
+  # compares the share of CD45+ events below and above the cut.
   sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols, autofix = autofix,
-                            cd45 = if (!is.na(.c45)) rd$exprs[, .c45])
-  list(scatter = sg, singlet = derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask, k = k))
+                            cd45 = if (!is.na(.c45)) {
+                              if (is.null(tf)) rd$exprs[, .c45]
+                              else as.numeric(tf(names(.c45)))
+                            },
+                            lineage = .linx, saturated = .any,
+                            cd45_on_scale = !is.na(.c45) && !is.null(tf))
+  # The FSC-H/FSC-A ratio means nothing at the ceiling: the band is found on
+  # the other events, and an event saturated in FSC is not judged by it.
+  if (is.null(.sat) || !any(.sat$fsc))
+    return(list(scatter = sg, singlet = derive_singlet_band(rd$exprs, rd$scatter_cols,
+                                                            sg$mask, k = k)))
+  sb <- derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask & !.sat$fsc, k = k)
+  sb$mask <- sb$mask | (sg$mask & .sat$fsc)
+  sb$unjudged <- .sat$fsc
+  sb$n_saturated_unjudged <- sum(sg$mask & .sat$fsc)
+  list(scatter = sg, singlet = sb)
 }
 
 #' How much the beads' signal changed during an acquisition
