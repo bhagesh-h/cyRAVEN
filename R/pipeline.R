@@ -286,7 +286,7 @@ run_cyraven_impl <- function(opt) {
     # The YAML may name which study column plays which role, so that the pair of
     # files specifies a run without further flags. An explicit flag still wins:
     # a config is a study's standing choice, a flag is this run's.
-    for (r in c("group_column", "batch_column")) {
+    for (r in c("group_column", "batch_column", "tissue_column")) {
       v <- cfg$samples[[r]]
       if (!is.null(v) && is.null(opt[[r]])) {
         opt[[r]] <- v
@@ -1818,6 +1818,24 @@ run_cyraven_impl <- function(opt) {
     # different experiment, and as a peer they would move the median that a
     # sample's unsupported cut is replaced by.
     .thr_df <- .thr_df[!.thr_df$sample_id %in% declared_controls(smap), , drop = FALSE]
+    # Peers are the samples of the same tissue, across groups and conditions:
+    # autofluorescence and the negative populations differ between tissues,
+    # while samples that are compared with each other need the same cut.
+    # See peer_cut_replacements().
+    .tcol <- opt[["tissue_column", exact = TRUE]] %||% "tissue"
+    .peer_grp <- if (!is.null(smap) && all(c("sample_id", .tcol) %in% names(smap))) {
+      .g <- as.character(smap[[.tcol]]); .k <- !is.na(.g) & nzchar(.g)
+      if (any(.k)) stats::setNames(.g[.k], as.character(smap$sample_id[.k]))
+    }
+    if (!is.null(.peer_grp)) {
+      log_msg("--peer-cuts: peers are taken within each tissue ('", .tcol, "': ",
+              paste(sort(unique(.peer_grp)), collapse = ", "), ")")
+    } else if (!is.null(opt[["tissue_column", exact = TRUE]])) {
+      log_msg("NOTE --peer-cuts: --tissue-column '", .tcol, "' is not in the sample ",
+              "sheet, so all samples are peers")
+    }
+    .thr_df$group <- if (!is.null(.peer_grp)) unname(.peer_grp[as.character(.thr_df$sample_id)])
+                     else NA_character_
     .rep <- if (nrow(.thr_df)) peer_cut_replacements(.thr_df) else NULL
     if (!is.null(.rep)) {
       # Keyed on thr_rows itself, not on .thr_df: the controls were taken out of
@@ -1860,8 +1878,11 @@ run_cyraven_impl <- function(opt) {
     # those minima. See peer_scoped_replacements().
     .sr_df <- if (length(.scoped_rows)) do.call(rbind, lapply(.scoped_rows, function(r)
       r[, c("sample_id", "panel", "marker", "within", "threshold", "source", "needs_review")]))
-    if (!is.null(.sr_df))
+    if (!is.null(.sr_df)) {
       .sr_df <- .sr_df[!.sr_df$sample_id %in% declared_controls(smap), , drop = FALSE]
+      .sr_df$group <- if (!is.null(.peer_grp) && nrow(.sr_df))
+        unname(.peer_grp[as.character(.sr_df$sample_id)]) else rep(NA_character_, nrow(.sr_df))
+    }
     .srep <- if (!is.null(.sr_df) && nrow(.sr_df)) peer_scoped_replacements(.sr_df) else NULL
     if (!is.null(.srep)) {
       for (s in unique(.srep$sample_id)) {

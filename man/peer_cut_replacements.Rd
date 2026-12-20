@@ -8,7 +8,8 @@ peer_cut_replacements(thr, z_max = 3.5, min_peers = 3L, min_peer_frac = 0.5)
 }
 \arguments{
 \item{thr}{Data frame with \code{sample_id}, \code{panel}, \code{marker}, \code{threshold},
-\code{source}, one row per sample and marker.}
+\code{source}, one row per sample and marker, and optionally \code{group}, the
+sample's tissue.}
 
 \item{z_max}{Robust z beyond which a tail cut is replaced when the marker has
 no majority of density minima.}
@@ -41,5 +42,18 @@ from them (MAD floored at 0.25, as for \code{scale_outlier}) does too.
 }
 
 Cuts from a control, a config entry or a manual override are never touched.
+
+Peers are the samples of the same tissue when \code{thr} has a \code{group} column
+(the run's \code{--tissue-column}), and across experimental groups and
+conditions. Autofluorescence differs between tissues and cell types (lung
+and its macrophages most of all), so the upper limit of a negative
+population differs too: in mouse brain, lung and spleen run together, the
+brain cuts of CD4, CD8a and TCRgd within T cells were otherwise set from
+lung and spleen minima. Samples that are compared with each other, on the
+other hand, need the same cut, or the cut absorbs or creates the difference
+being tested; OpenCyto pools the stimulations and controls of one subject
+and visit for the cytokine gates for this reason (Finak et al. 2014,
+doi:10.1371/journal.pcbi.1003806). Samples without a tissue are peers of
+each other.
 }
 \keyword{internal}
