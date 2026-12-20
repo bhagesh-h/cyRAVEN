@@ -15,7 +15,16 @@
 # On the same open ICS set, with its least responsive well taken as the
 # background, that percentile within CD4 T cells was 3.93 where the manual
 # CD107a gate started at 3.9. A 99.9th percentile needs at least 1,000 events
-# to have one event or more above it.
+# to have one event or more above it. Retested on the same set: the
+# unstimulated parents (CD4 and CD8 T cells, 45,000-84,000 events) were
+# subsampled for each of the four cytokines, and the positive share in the
+# most responsive well read at the subsample's 99.9th percentile. Against the
+# full parent it was off by a median 44% of itself with 250 events, 23% with
+# 500, 16% with 1,000, 11% with 2,000 and 6% with 5,000 (300 subsamples each;
+# responses 0.15-3%). The error halves with each fourfold increase, with no
+# break; 1,000 is where the percentile first rests on events above it, and a
+# smaller background well is refused rather than read at a median error
+# above a fifth of the response.
 #
 # HOW. The sample sheet's `background_sample` column names, for each
 # stimulated well, its unstimulated well. For every functional-block marker
