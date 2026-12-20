@@ -102,10 +102,10 @@ parse_fmo_map <- function(smap) {
 #' full stain's own 99th percentile, so nothing in any sample would have been
 #' called positive. [tail_threshold()] is immune to this, because it locates the
 #' negative mode and measures the spread of the half that cannot contain
-#' positives. Taking whichever of the two is lower keeps the quantile where the
-#' control is clean -- for a Gaussian negative the quantile is the lower of the
-#' pair, so nothing changes -- and falls back to the robust estimate only where
-#' the quantile has left the negative population altogether.
+#' positives. The robust estimate replaces the quantile only where the tail is
+#' a separate population (a density minimum above the control's mode); a broad
+#' tail of spreading is the negative population the control is there to
+#' measure, and keeps the quantile.
 #'
 #' THE CONTROL IS NOT ACTUALLY MISSING THE REAGENT. A minus control must be
 #' dimmer in the channel it leaves out. When it is brighter, something is wrong
@@ -157,9 +157,28 @@ control_cut <- function(control_x, sample_x = NULL, q = 0.995, k = 3.5,
     }
   }
 
-  th <- if (is.finite(rc)) min(qc, rc) else qc
+  # THE ROBUST CUT ONLY WHERE THE TAIL IS A SEPARATE POPULATION. The right tail
+  # of an FMO is mostly spreading from the other dyes, which is what an FMO
+  # exists to measure (Roederer 2001, https://doi.org/10.1002/1097-0320(20011101)45:3<194::aid-cyto1163>3.0.co;2-c).
+  # Taking the robust cut whenever it was the lower one cut into that spread:
+  # on an open spectral data set a CD34 FMO gave 0.91 where its 99.5th
+  # percentile was 2.43, 23% of the FMO's own events lay above 0.91, and the
+  # samples would have had 13-15% CD34+ cells instead of 5-7%. The tail is
+  # separate when the control's density has a minimum between its mode and its
+  # 99.5th percentile, the bright mode allowed down to 0.5% of the main one's
+  # height (the artefact case above). A spread measured on the upper half
+  # cannot tell the two apart: a narrow core with a broad shoulder of
+  # spreading puts more than 1% beyond 3 robust SD as an artefact does.
+  sep <- NA_character_
+  if (is.finite(rc) && rc < qc) {
+    d <- stats::density(cx, n = 1024, adjust = 2)
+    mc <- d$x[which.max(d$y)]
+    v <- density_valley(cx, prefer = "lowest", peak_frac = 0.005)
+    if (is.finite(v) && v > mc && v < qc) sep <- "a density minimum above the control's mode"
+  }
+  th <- if (!is.na(sep)) rc else qc
   if (!is.finite(th)) return(out(NA_real_, "no cut could be placed", qc, rc))
-  out(th, if (is.finite(rc) && rc < qc) "tail trimmed" else "ok", qc, rc)
+  out(th, if (!is.na(sep)) paste0("tail trimmed (", sep, ")") else "ok", qc, rc)
 }
 
 #' Which FMO file, if any, controls a given marker for a given sample

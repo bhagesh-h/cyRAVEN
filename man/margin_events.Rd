@@ -13,7 +13,9 @@ margin_events(
   pile_frac = 1e-04,
   stray_gap = 10,
   cont_frac = 0.25,
-  label = ""
+  label = "",
+  scatter = integer(0),
+  scatter_warn_frac = 0.1
 )
 }
 \arguments{
@@ -33,17 +35,33 @@ saturation: \code{max(pile_min, ceiling(pile_frac * nrow(ex)))} events. Defaults
 \item{stray_gap}{A value above the top this many times the next value below
 it is a stray. Default \code{10}.}
 
-\item{cont_frac}{The values above the top continue the data when the band
-from half the top to the top holds at least this fraction of their number.
-Default \code{0.25}.}
+\item{cont_frac}{The values above the top continue the data unless the
+band from half the top to the top holds less than this fraction of each
+neighbouring octave. Default \code{0.25}.}
 
 \item{label}{File name for the log line.}
+
+\item{scatter}{Column indices of the scatter channels among \code{used}. An
+event saturated in scatter alone is a large or granular cell whose
+fluorescence is on scale: it is reported in \code{scatter_only} and the caller
+may keep it (see \code{\link[=read_fcs_resolved]{read_fcs_resolved()}}).}
+
+\item{scatter_warn_frac}{Warn about events saturated in scatter only when
+they are more than this fraction of the file. Default \code{0.10}. They are
+kept, so a few percent (granular cells at the top of SSC) is only logged:
+on the open data it was at most 6.8\% of a file in 64 files of three sets
+(one WARNING per single-stain control before), against 28-50\% in the
+lung and brain digests of a fourth, where the scatter voltages were set
+too high for the cells.}
 }
 \value{
-list(event = logical per event removed, n = count, by_channel =
-named integer count removed per judged channel with any, above = named
-integer count kept above the declared range per channel with any, n_above =
-events kept above the declared range of at least one channel)
+list(event = logical per event saturated in any judged channel, n =
+count, by_channel = named integer count per judged channel with any,
+fluorescence = logical per event saturated in a channel other than
+scatter, scatter_only = logical per event saturated in scatter alone,
+scatter_by = named list of logical per scatter channel with any, above =
+named integer count kept above the declared range per channel with any,
+n_above = events kept above the declared range of at least one channel)
 }
 \description{
 WHAT: an event is saturated (a margin event) when, in any of the channels
@@ -62,9 +80,10 @@ That pile is what a clipping digitiser writes;
 channel: an isolated value far beyond the rest of the data, such as the
 6.8e8 found under a declared 262,144 on one cohort, which is not a
 measurement at all;
-\item the channel's data do not reach the top: fewer than \code{cont_frac} times as
-many events lie in the band from half the top to the top as above the top
-(and fewer than \code{pile_min}). The values above the top are then not the
+\item the channel's data do not reach the top: the band from half the top to
+the top holds fewer than \code{pile_min} events, or fewer than \code{cont_frac} times
+the events of both neighbouring octaves (a quarter to half the top, and
+the top to twice it). The values above the top are then not the
 continuation of the data below it. A digital instrument that writes the
 area of a clipped pulse does this: on one conventional cohort about 2,000
 events per file were above the top in ten or more channels at once, at

@@ -760,3 +760,71 @@ fig_sample_ordination <- function(ord, outfile, group_of = NULL, batch_of = NULL
   log_msg("[fig] wrote ", outfile)
   invisible(fig)
 }
+
+#' Remove the files an earlier run wrote that this run did not write again
+#'
+#' A results folder reused by a rerun kept every file the new run did not
+#' write: on an open data set, a list of refused controls from an earlier run
+#' still named a control that the new run accepted. Each run records the files
+#' it wrote in `run_outputs.txt` (files under `outdir` modified since the run
+#' started). After a completed run, files from the previous list that were not
+#' written again are removed, with empty folders left by them. Files that no
+#' run listed (inputs, the user's own files, a log written by a wrapper before
+#' the run) are never touched. After a failed run nothing is removed and the
+#' previous list is kept in the new one, so the next completed run removes
+#' them.
+#' @param outdir the results folder.
+#' @param started the run's start time.
+#' @param previous relative paths listed by the previous run, read before
+#'   this run wrote anything (see [read_run_outputs()]).
+#' @param completed whether the run completed.
+#' @param list_file name of the list in `outdir`.
+#' @return the relative paths removed, invisibly.
+#' @keywords internal
+tidy_run_outputs <- function(outdir, started, previous = character(0), completed = TRUE,
+                             list_file = "run_outputs.txt") {
+  if (!dir.exists(outdir)) return(invisible(character(0)))
+  root <- normalizePath(outdir, mustWork = FALSE)
+  all <- list.files(outdir, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+  all <- setdiff(all, list_file)
+  mt <- file.mtime(file.path(outdir, all))
+  mine <- all[!is.na(mt) & mt >= started - 1]
+  # Only plain relative paths inside the folder.
+  safe <- function(p) {
+    p <- p[nzchar(p) & !grepl("^/|^~|(^|/)\\.\\.(/|$)", p)]
+    full <- normalizePath(file.path(outdir, p), mustWork = FALSE)
+    p[startsWith(full, paste0(root, "/"))]
+  }
+  previous <- safe(unique(previous))
+  stale <- previous[file.exists(file.path(outdir, previous)) &
+                      !dir.exists(file.path(outdir, previous)) & !previous %in% mine]
+  removed <- character(0)
+  if (completed && length(stale)) {
+    ok <- file.remove(file.path(outdir, stale))
+    removed <- stale[ok]
+    dirs <- unique(dirname(removed))
+    dirs <- dirs[dirs != "."]
+    for (d in dirs[order(-nchar(dirs))]) {
+      fd <- file.path(outdir, d)
+      if (dir.exists(fd) && !length(list.files(fd, all.files = TRUE, no.. = TRUE)))
+        unlink(fd, recursive = TRUE)   # empty: unlink() keeps directories otherwise
+    }
+  }
+  keep <- if (completed) mine else union(mine, stale)
+  writeLines(c("# Files written by the last cyRAVEN run in this folder. The next completed",
+               "# run removes those it does not write again; no other file is touched.",
+               sort(keep)), file.path(outdir, list_file))
+  invisible(removed)
+}
+
+#' Files listed by the previous run in a results folder
+#' @param outdir the results folder.
+#' @param list_file name of the list.
+#' @return relative paths, or character(0).
+#' @keywords internal
+read_run_outputs <- function(outdir, list_file = "run_outputs.txt") {
+  f <- file.path(outdir, list_file)
+  if (!file.exists(f)) return(character(0))
+  x <- tryCatch(readLines(f, warn = FALSE), error = function(e) character(0))
+  x[nzchar(x) & !startsWith(x, "#")]
+}

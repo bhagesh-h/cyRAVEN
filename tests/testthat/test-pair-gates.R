@@ -234,3 +234,19 @@ test_that("the uncertainty driver adds a direction term to a pair-cut population
   expect_false(paste0("direction of ", k) %in%
                  r$budget$term[r$budget$population == "Monocytes"])
 })
+
+test_that("a pair channel is cut the same way on a mass run as on fluorescence", {
+  # O13. The projection is centred on the parent's median; the count rules
+  # dropped half of it and turned a valley into a tail gate.
+  set.seed(11)
+  x <- c(stats::rnorm(3000, -1.5, 0.35), stats::rnorm(2000, 1.2, 0.35))
+  k <- pair_key(c("CD4", "CD8"), c("high", "low"))$key
+  fl <- resolve_threshold(k, x)
+  withr::local_options(count_scale_option(5))
+  ms <- resolve_threshold(k, x)
+  expect_identical(fl$source, "valley")
+  expect_identical(ms$source, fl$source)
+  expect_equal(ms$threshold, fl$threshold)
+  # a marker is still cut by the count rules
+  expect_false(identical(resolve_threshold("CD4", x)$threshold, fl$threshold))
+})

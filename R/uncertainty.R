@@ -106,13 +106,16 @@ valley_setting_grid <- function() {
 #'   recorded it. Default `"upper"`.
 #' @param prefer the valley preference the cut was placed with; see
 #'   [density_valley()]. Default `"deepest"`.
+#' @param min_rel_depth the depth the cut was placed with; the setting sweep
+#'   scales its depths by `min_rel_depth / 0.30`. Default `0.30`.
 #' @return list(u_sampling, u_method, u_combined, rel_depth, valley_rate,
 #'   n_events, basis)
 #' @export
 threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
                                   max_events = 20000L, fallback_q = 0.90,
                                   grid = valley_setting_grid(), floor = -Inf,
-                                  prefer = "deepest", tail = "upper") {
+                                  prefer = "deepest", tail = "upper",
+                                  min_rel_depth = 0.30) {
   out <- list(u_sampling = NA_real_, u_method = NA_real_, u_combined = NA_real_,
               rel_depth = NA_real_, valley_rate = NA_real_,
               n_events = 0L, basis = NA_character_)
@@ -134,6 +137,26 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
   }
   if (identical(source, "count_background")) {
     out$basis <- "fixed background limit in ion counts, not resampled"
+    return(out)
+  }
+  if (identical(source, "valley_below_mode")) {
+    out$basis <- "CD45 minimum below the dominant mode, not resampled here"
+    return(out)
+  }
+  if (identical(source, "cd45_cut_fallback")) {
+    out$basis <- "the CD45+ cut, whose uncertainty is in its own row"
+    return(out)
+  }
+  if (identical(source, "cd45_valley_fallback")) {
+    out$basis <- "the CD45+ cut, whose uncertainty is in its own row"
+    return(out)
+  }
+  if (identical(source, "negative_reference")) {
+    out$basis <- "99.5th percentile of cells the configuration excludes, not resampled here"
+    return(out)
+  }
+  if (identical(source, "background_q999")) {
+    out$basis <- "99.9th percentile of the unstimulated well, not resampled here"
     return(out)
   }
   if (identical(source, "peer_median")) {
@@ -175,7 +198,9 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
     xb <- x[sample.int(length(x), n_draw, replace = TRUE)]
     if (is_fb) max(as.numeric(quantile(xb, fallback_q, na.rm = TRUE)), floor)
     else if (is_tail) max(tail_threshold(xb, side = tail_sd), floor)
-    else density_valley(xb, floor = floor, prefer = prefer)
+    else if (identical(source, "valley_low_peak"))
+      low_peak_valley(xb, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth)
+    else density_valley(xb, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth)
   }, numeric(1))
   ok <- is.finite(boot)
   out$valley_rate <- mean(ok)
@@ -215,11 +240,13 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
       max(tail_threshold(xs, k = k, side = tail_sd), floor), numeric(1))
     out$basis <- "tail-rule bootstrap; sweep over the robust-SD multiple"
   } else {
+    .pf <- if (identical(source, "valley_low_peak")) 0.005 else 0.02
     meth <- vapply(seq_len(nrow(grid)), function(i)
       density_valley(xs, bins = grid$bins[i], smooth = grid$smooth[i],
-                     min_rel_depth = grid$min_rel_depth[i], floor = floor,
-                     prefer = prefer), numeric(1))
-    d <- density_valley(xs, floor = floor, prefer = prefer, details = TRUE)
+                     min_rel_depth = grid$min_rel_depth[i] * min_rel_depth / 0.30,
+                     floor = floor, prefer = prefer, peak_frac = .pf), numeric(1))
+    d <- density_valley(xs, floor = floor, prefer = prefer, details = TRUE,
+                        min_rel_depth = min_rel_depth, peak_frac = .pf)
     out$rel_depth <- d$rel_depth
     out$basis <- "valley bootstrap; sweep over bins, smoothing and depth"
   }
@@ -611,11 +638,16 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
       if (identical(src, "pair_corner") && !is.null(P$pairs[[m]])) {
         .corner <- c(.corner, m); next
       }
-      tu <- threshold_uncertainty(P$tmat[parent, m], source = src, B = B,
-                                  seed = seed_for(paste0(s, "\r", m)),
-                                  max_events = max_events, grid = grid,
-                                  floor = P$details[[m]]$floor %||% -Inf,
-                                  tail = P$details[[m]]$tail %||% "upper")
+      # a pair projection is not an ion count (see resolve_threshold())
+      tu <- withr::with_options(
+        if (is_derived_key(m)) list(cyraven.count_scale = NULL) else list(),
+        threshold_uncertainty(P$tmat[parent, m], source = src, B = B,
+                              seed = seed_for(paste0(s, "\r", m)),
+                              max_events = max_events, grid = grid,
+                              floor = P$details[[m]]$floor %||% -Inf,
+                              tail = P$details[[m]]$tail %||% "upper",
+                              prefer = P$details[[m]]$prefer %||% "deepest",
+                              min_rel_depth = P$details[[m]]$min_rel_depth %||% 0.30))
       u[[m]] <- tu$u_combined
       trows[[length(trows) + 1L]] <- data.frame(
         sample_id = s, panel = panel_of[[s]] %||% NA_character_, marker = m,
@@ -685,11 +717,13 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
             return(pair_corner_u(P$pairs[[k]], .uv(ab[1]), .uv(ab[2])))
           }
           if (is.null(mP) || sum(mP) < 500L || !is.finite(P$scoped[[PP]]$thr[[k]])) return(NA_real_)
-          threshold_uncertainty(P$tmat[mP, k], source = d$source %||% "valley", B = B,
-                                seed = seed_for(paste0(s, "\r", PP, "\r", k)),
-                                max_events = max_events, grid = grid,
-                                floor = d$floor %||% -Inf, tail = d$tail %||% "upper",
-                                prefer = d$prefer %||% "deepest")$u_combined
+          withr::with_options(
+            if (is_derived_key(k)) list(cyraven.count_scale = NULL) else list(),
+            threshold_uncertainty(P$tmat[mP, k], source = d$source %||% "valley", B = B,
+                                  seed = seed_for(paste0(s, "\r", PP, "\r", k)),
+                                  max_events = max_events, grid = grid,
+                                  floor = d$floor %||% -Inf, tail = d$tail %||% "upper",
+                                  prefer = d$prefer %||% "deepest"))$u_combined
         }, numeric(1))
       })
     }
@@ -791,7 +825,7 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
   }
   cores <- max(1L, as.integer(cores %||% 1L))
   res <- if (cores > 1L && .Platform$OS.type == "unix" && length(pops) > 1L)
-    parallel::mclapply(names(pops), one_sample, mc.cores = min(cores, length(pops)),
+    parallel::mclapply(names(pops), one_sample, mc.cores = memory_safe_cores(min(cores, length(pops)), "gate uncertainty"),
                        mc.preschedule = FALSE)
   else lapply(names(pops), one_sample)
   bad <- vapply(res, inherits, logical(1), "try-error")
@@ -932,6 +966,7 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
   lf <- sg$fsc_log10; ls <- sg$ssc_log10
   n <- length(lf)
   sing_ok <- if (isTRUE(sb$skipped) || is.null(sb$ratio)) rep(TRUE, n) else sb$ratio > sb$lo
+  if (!is.null(sb$unjudged)) sing_ok <- sing_ok | sb$unjudged
   # on the effective scale: dead cells above the cut (sign -1 for a live dye)
   vs <- g$viability_sign %||% 1
   vxe <- if (!is.null(g$viability_x)) vs * g$viability_x else NULL
@@ -939,7 +974,9 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
   live_ok <- if (is.null(vxe) || !is.finite(vte)) rep(TRUE, n) else vxe < vte
   cd45_ok <- if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_))
     rep(TRUE, n) else g$cd45_x > g$cd45_threshold
-  scat <- function(lo) lf > lo & lf < sg$fsc_hi & ls > sg$ssc_lo & ls < sg$ssc_hi
+  sat <- sg$saturated %||% rep(FALSE, n)
+  scat <- function(lo) (!sat & lf > lo & lf < sg$fsc_hi & ls > sg$ssc_lo & ls < sg$ssc_hi) |
+    (sat & lf > lo)
   # The parts must rebuild the parent the pipeline used, or the terms would
   # describe a different gate.
   if (!identical(scat(sg$fsc_lo) & sing_ok & live_ok & cd45_ok, g$masks$cd45_pos))
@@ -965,7 +1002,7 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
                stringsAsFactors = FALSE)
   terms <- list(); rows <- list()
 
-  u_sc <- boot_sd(lf, function(z) density_valley(z, bins = 240L, smooth = 5,
+  u_sc <- boot_sd(lf[!sat], function(z) density_valley(z, bins = 240L, smooth = 5,
                                                  min_gap_frac = 0.10, prefer = "lowest"),
                   1 / 3, "scatter")
   nm <- "scatter gate (FSC-A lower bound)"
@@ -988,7 +1025,8 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
     vsrc <- g$viability_source %||% "valley"
     tu <- threshold_uncertainty(vxe[sb$mask %||% sg$mask], source = vsrc, B = B,
                                 seed = seed_for("viability"), max_events = max_events,
-                                grid = grid, floor = g$viability_floor %||% -Inf)
+                                grid = grid, floor = g$viability_floor %||% -Inf,
+                                prefer = "lowest", min_rel_depth = VIABILITY_MIN_REL_DEPTH)
     nm <- paste0("viability (", g$viability_marker %||% "dye", ")")
     terms[[length(terms) + 1L]] <- list(name = nm, u = tu$u_combined, parent_at = function(d)
       scat(sg$fsc_lo) & sing_ok & vxe < (vte + d) & cd45_ok)

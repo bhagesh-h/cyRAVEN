@@ -11,7 +11,8 @@ marker_batch_drift(
   max_cells = 20000L,
   min_cells = 200L,
   flag_at = 0.5,
-  seed = 42L
+  seed = 42L,
+  resolution = count_scale()$spike \%||\% 0
 )
 }
 \arguments{
@@ -32,6 +33,13 @@ the quantile function stops moving long before the whole batch is used}
 \item{flag_at}{value of \code{emd_over_mad} at or above which a marker is flagged}
 
 \item{seed}{seed for the local RNG stream, which is restored on exit}
+
+\item{resolution}{smallest spread the ratio is divided by. A marker most
+cells do not carry has a within-batch MAD near zero on ion counts, and any
+difference divided by it is large: CD14 on one public CyTOF data set read
+10.9 MADs apart with batch medians of 0.002, 0.002 and 0.000. Default: one
+ion count on the analysis scale on \verb{--platform mass} (see \code{\link[=count_scale]{count_scale()}}),
+0 otherwise.}
 }
 \value{
 a data.frame ordered by \code{emd_over_mad}, or NULL

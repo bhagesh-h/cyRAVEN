@@ -146,8 +146,24 @@ gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
 #'
 #' Cuts from a control, a config entry or a manual override are never touched.
 #'
+#' Peers are the samples of the same tissue when `thr` has a `group` column
+#' (the run's `--tissue-column`), and across experimental groups and
+#' conditions. Autofluorescence differs between tissues and cell types; lung
+#' tissue and its immune cells are highly and unevenly autofluorescent (Chang
+#' et al. 2023, doi:10.1152/ajplung.00317.2022; Baumann et al. 2024,
+#' doi:10.1016/j.crmeth.2024.100885), so the upper limit of a negative
+#' population differs too: in mouse brain, lung and spleen run together, the
+#' brain cuts of CD4, CD8a and TCRgd within T cells were otherwise set from
+#' lung and spleen minima. Samples that are compared with each other, on the
+#' other hand, need the same cut, or the cut absorbs or creates the difference
+#' being tested; OpenCyto pools the stimulations and controls of one subject
+#' and visit for the cytokine gates for this reason (Finak et al. 2014,
+#' doi:10.1371/journal.pcbi.1003806). Samples without a tissue are peers of
+#' each other.
+#'
 #' @param thr Data frame with `sample_id`, `panel`, `marker`, `threshold`,
-#'   `source`, one row per sample and marker.
+#'   `source`, one row per sample and marker, and optionally `group`, the
+#'   sample's tissue.
 #' @param z_max Robust z beyond which a tail cut is replaced when the marker has
 #'   no majority of density minima.
 #' @param min_peers Minimum number of reference cuts.
@@ -164,7 +180,7 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
   measured <- (grepl("^valley", thr$source) | thr$source == "otsu") & ok
   fallback <- thr$source == "quantile_fallback"
   tail <- startsWith(thr$source, "tailgate")
-  key <- paste(thr$panel, thr$marker, sep = "\r")
+  key <- paste(thr$panel, thr$marker, peer_group(thr), sep = "\r")
   out <- list()
   for (k in unique(key)) {
     i <- which(key == k)
@@ -197,6 +213,81 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
     }
   }
   if (length(out)) do.call(rbind, out) else NULL
+}
+
+#' Cuts within a parent to take from the other samples
+#'
+#' The within-parent counterpart of [peer_cut_replacements()], for the first
+#' case only. Per panel, parent and marker, where at least `min_peers` and at
+#' least `min_peer_frac` of the samples placed the cut at a density minimum
+#' (`valley*`, `otsu`), a sample whose cut has none takes the median of those
+#' minima: a tail gate or quantile (no minimum at all), or a fallback to the
+#' CD45+ cut flagged for review because that cut leaves 99% of the parent on
+#' one side. On open bone-marrow organoid data, CD41 within lineage-negative
+#' CD235a-negative cells had a minimum in 3 of 6 samples (3.86-4.06) and a
+#' tail gate at 0.56-0.73 in the others, so megakaryocytes were 1,700-2,800
+#' or 44,000-54,000 per 350,000 events depending on the sample; in mouse lung
+#' T cells CD4 had a minimum in 2 of 4 lungs and in every spleen, and CD4 T
+#' cells were 0% in the other two lungs.
+#'
+#' Pair and contour channels, cuts from a background well, a control or the
+#' configuration are not touched.
+#' Peers are the samples of the same tissue, as for [peer_cut_replacements()].
+#' @param sr Data frame of within-parent cuts with `sample_id`, `panel`,
+#'   `marker`, `within`, `threshold`, `source`, `needs_review`, and
+#'   optionally `group`, the sample's tissue.
+#' @inheritParams peer_cut_replacements
+#' @return A data frame (`sample_id`, `panel`, `marker`, `within`,
+#'   `old_threshold`, `old_source`, `threshold`, `n_peers`, `reason`), or NULL.
+#' @keywords internal
+peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
+  if (is.null(sr) || !nrow(sr)) return(NULL)
+  src <- as.character(sr$source)
+  ok <- is.finite(sr$threshold)
+  keep <- !is_pair_key(sr$marker) & !is_contour_key(sr$marker) & !is_derived_key(sr$marker)
+  measured <- (grepl("^valley", src) | src == "otsu") & ok
+  unsupported <- no_minimum(src) |
+    (src %in% c("cd45_valley_fallback", "cd45_cut_fallback") & sr$needs_review %in% TRUE)
+  key <- paste(sr$panel, sr$within, sr$marker, peer_group(sr), sep = "\r")
+  out <- list()
+  for (k in unique(key[keep])) {
+    i <- which(key == k)
+    need <- max(min_peers, ceiling(min_peer_frac * length(i)))
+    if (sum(measured[i]) < need) next
+    med <- stats::median(sr$threshold[i][measured[i]])
+    for (j in i[unsupported[i]]) out[[length(out) + 1L]] <- data.frame(
+      sample_id = sr$sample_id[j], panel = sr$panel[j], marker = sr$marker[j],
+      within = sr$within[j], old_threshold = sr$threshold[j], old_source = src[j],
+      threshold = med, n_peers = sum(measured[i]),
+      reason = sprintf(paste("%d of %d samples found a density minimum for this marker",
+                             "within %s and this one did not (%s); replaced by the",
+                             "median of those minima"),
+                       sum(measured[i]), length(i), sr$within[j], src[j]),
+      stringsAsFactors = FALSE)
+  }
+  if (length(out)) do.call(rbind, out) else NULL
+}
+
+#' The tissue of each sample, from the sample sheet
+#' @param smap sample sheet, or NULL.
+#' @param column name of the tissue column.
+#' @return named character vector (sample_id -> tissue) over the samples that
+#'   have one, or NULL where the column is missing or empty.
+#' @keywords internal
+sample_tissues <- function(smap, column = "tissue") {
+  if (is.null(smap) || !all(c("sample_id", column) %in% names(smap))) return(NULL)
+  g <- as.character(smap[[column]]); k <- !is.na(g) & nzchar(g)
+  if (any(k)) stats::setNames(g[k], as.character(smap$sample_id[k]))
+}
+
+#' The tissue a sample's peers are taken from
+#' @param d data frame, with or without a `group` column.
+#' @return character vector, "" where there is no group.
+#' @keywords internal
+peer_group <- function(d) {
+  g <- if ("group" %in% names(d)) as.character(d$group) else rep("", nrow(d))
+  g[is.na(g)] <- ""
+  g
 }
 
 #' Position of each sample and marker in the per-sample threshold rows

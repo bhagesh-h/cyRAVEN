@@ -40,10 +40,10 @@ moved by four and a half units of a transformed scale, and landed above the
 full stain's own 99th percentile, so nothing in any sample would have been
 called positive. \code{\link[=tail_threshold]{tail_threshold()}} is immune to this, because it locates the
 negative mode and measures the spread of the half that cannot contain
-positives. Taking whichever of the two is lower keeps the quantile where the
-control is clean -- for a Gaussian negative the quantile is the lower of the
-pair, so nothing changes -- and falls back to the robust estimate only where
-the quantile has left the negative population altogether.
+positives. The robust estimate replaces the quantile only where the tail is
+a separate population (a density minimum above the control's mode); a broad
+tail of spreading is the negative population the control is there to
+measure, and keeps the quantile.
 
 THE CONTROL IS NOT ACTUALLY MISSING THE REAGENT. A minus control must be
 dimmer in the channel it leaves out. When it is brighter, something is wrong

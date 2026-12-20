@@ -232,13 +232,14 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
   # acquired in cohort order does not derive its transform from one cohort.
   if (length(sids) > max_samples)
     sids <- sids[unique(round(seq(1, length(sids), length.out = max_samples)))]
-  per <- list()
+  per <- list(); bulk <- list()
   vals <- vapply(sids, function(s) {
     rows <- if (isTRUE(cells)) cofactor_rows(reads[[s]]) else NULL
     v <- try(derive_cofactor(reads[[s]]$exprs, reads[[s]]$marker_cols,
                              rows = rows, ...), silent = TRUE)
     if (inherits(v, "try-error")) return(NA_real_)
     per[[s]] <<- attr(v, "per_marker_negative")
+    bulk[[s]] <<- attr(v, "per_marker")
     as.numeric(v)
   }, numeric(1))
   mk <- unique(unlist(lapply(per, names)))
@@ -260,8 +261,11 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
             "x) across ", length(vals), " samples. One shared cofactor is a ",
             "compromise here, check for a gain change mid-batch, and see the ",
             "batch diagnostic.")
+  mb <- unique(unlist(lapply(bulk, names)))
+  pb <- vapply(mb, function(m) stats::median(unlist(lapply(bulk, function(p)
+    if (m %in% names(p)) p[[m]] else NA_real_)), na.rm = TRUE), numeric(1))
   structure(cf, n_samples = length(vals), per_sample = vals,
-            source = "pooled_median", per_marker_negative = pm,
+            source = "pooled_median", per_marker_negative = pm, per_marker = pb,
             events = if (isTRUE(cells)) "scatter-gated single cells" else "all events")
 }
 
@@ -457,3 +461,32 @@ read_spillover_file <- function(path, platform = "fluorescence") {
 }
 
 # =============================================================================
+
+#' Is a derived cofactor at the edge of the range searched?
+#'
+#' [derive_cofactor()] bisects each marker's cofactor between `lo` and `hi`. A
+#' value at a bound is where the search stopped, not where the background's
+#' spread put it: on an open spectral data set the panel cofactor was 5000,
+#' the upper bound, with 9 of 15 channels there and the mirrored-negative
+#' estimates between 1,070 and 14,064. The log gave "cofactor 5000" as if
+#' measured. The 40 geometric bisection steps end within far less than 1% of
+#' a bound when the answer lies beyond it, so `tol` only absorbs rounding. The
+#' panel is flagged as well when more than half its markers stopped at a
+#' bound, as there.
+#' @param cf the panel cofactor, with attribute `per_marker` where known.
+#' @param lo,hi the search bounds. Defaults 1 and 5000, as [derive_cofactor()].
+#' @param tol relative distance from a bound that counts as at it. Default 0.01.
+#' @return NULL, or a sentence for the log.
+#' @keywords internal
+cofactor_at_bound <- function(cf, lo = 1, hi = 5000, tol = 0.01) {
+  at <- function(v) is.finite(v) & (v >= hi * (1 - tol) | v <= lo * (1 + tol))
+  pm <- attr(cf, "per_marker"); pm <- pm[is.finite(pm)]
+  n_at <- sum(at(pm))
+  if (!at(as.numeric(cf)) && !(length(pm) && n_at > length(pm) / 2)) return(NULL)
+  paste0("the cofactor ", round(as.numeric(cf), 1),
+         if (at(as.numeric(cf))) paste0(" is at the edge of the range searched (", lo, "-", hi, ")")
+         else "", if (length(pm)) paste0("; ", n_at, " of ", length(pm),
+                                          " marker(s) reached a bound"),
+         ". The search stopped there, so the value is not measured. Use ",
+         "--per-marker-cofactor, or set --cofactor")
+}

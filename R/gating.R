@@ -27,44 +27,198 @@
 #' @param sc The sc.
 #' @param fsc_hi_q The fsc hi q. Default `0.999`.
 #' @param ssc_q The ssc q. Default `c(0.005, 0.995)`.
-#' @param autofix where FSC-A shows no minimum, keep the events instead of
-#'   cutting at the 60th percentile. A file whose debris was removed before has
-#'   no debris mode to cut off, and the percentile then discards three cells in
-#'   five whatever they are. `--auto-fix-gates` sets it.
-#' @param cd45 CD45 of every event, or NULL. Debris carries none: where fewer
-#'   than one in eight events below the percentile reach the median of those
-#'   above it (one in two would, were they the same cells), the events below are
-#'   debris and the percentile stays. Without CD45 this cannot be checked.
+#'
+#' WHERE FSC-A HAS NO MINIMUM the cut would be the 60th percentile, which
+#' discards three events in five whatever they are. Files whose debris was
+#' removed before (FlowJo exports of live single cells, `*_clean.fcs`) have no
+#' debris mode, and there the percentile threw away cells: on one ICS data set
+#' 61% of the events below it were CD3+, against 69% above. So the events below
+#' the percentile are tested first ([scatter_debris_test()]): if they carry
+#' CD45, or the lineage markers the configuration gates on, about as often as
+#' the events above, they are cells and no cut is applied; only the outer 0.1%
+#' is trimmed (`fsc_source` `skipped_no_debris`). The percentile stays where the
+#' test says debris, and, as before, where nothing can be tested.
+#' @param ex Numeric expression matrix, events x channels.
+#' @param sc The sc.
+#' @param fsc_hi_q The fsc hi q. Default `0.999`.
+#' @param ssc_q The ssc q. Default `c(0.005, 0.995)`.
+#' @param autofix where FSC-A shows no minimum and the debris test cannot be
+#'   run, keep the events instead of cutting at the 60th percentile.
+#'   `--auto-fix-gates` sets it.
+#' @param cd45 CD45 of every event, or NULL. See [scatter_debris_test()].
+#' @param cd45_on_scale whether `cd45` is on the analysis scale, so that its
+#'   density minimum can be found. Default `FALSE`.
+#' @param lineage matrix of lineage-marker values of every event (columns are
+#'   markers), or NULL. Used for the debris test where `cd45` is NULL.
 #' @keywords internal
 derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
-                               ssc_q = c(0.005, 0.995), autofix = FALSE, cd45 = NULL) {
+                               ssc_q = c(0.005, 0.995), autofix = FALSE, cd45 = NULL,
+                               lineage = NULL, saturated = NULL, cd45_on_scale = FALSE) {
   if (!all(c("FSC-A", "SSC-A") %in% names(sc)))
     stop("FSC-A and SSC-A are required for the scatter gate but were not found")
   lf <- log10(pmax(ex[, sc[["FSC-A"]]], 1))
   ls <- log10(pmax(ex[, sc[["SSC-A"]]], 1))
+  # Events saturated in scatter (kept at reading, see read_fcs_resolved()) do
+  # not set the window: the bounds are found on the others, and the saturated
+  # ones above the FSC cut are kept, as a gate open at the top keeps them.
+  sat <- if (!is.null(saturated) && length(saturated) == length(lf)) saturated
+         else rep(FALSE, length(lf))
+  lf_all <- lf; ls_all <- ls
+  lf[sat] <- NA_real_; ls[sat] <- NA_real_
   # The LOWEST qualifying valley, not the deepest: this boundary separates debris
   # from cells, and in whole blood the deepest FSC valley can be a near-empty gap
   # between two groups of cells above the debris. Taking it rejected the cells
   # below the gap, granulocytes included; see density_valley(prefer =).
   v <- density_valley(lf, bins = 240L, smooth = 5, min_gap_frac = 0.10, prefer = "lowest")
-  src <- "valley"; not_applied <- NA_real_
+  src <- "valley"; not_applied <- NA_real_; dt <- NULL; not_applied_src <- NA_character_
+  # A VALLEY IS A DEBRIS BOUNDARY ONLY IF DEBRIS LIES BELOW IT. Files exported
+  # after the authors' own live/singlet gating have no debris mode, and the
+  # lowest FSC-A minimum is then the one between lymphocytes and monocytes: on
+  # one public PBMC set it kept 8% of the events, 82% of them CD14+, and the T
+  # cells came out at 1-2%. The events below are tested as for the fallback,
+  # but on CD45 the valley is rejected only where they look like the cells
+  # above (share >= 0.25, half of what two identical distributions give), so a
+  # debris valley with some cells below it stands. On the lineage markers both
+  # branches use the same rule: at least 0.8 times the stained share above.
+  if (is.finite(v)) {
+    dt <- scatter_debris_test(lf, v, cd45 = cd45, lineage = lineage, min_share = 0.25,
+                              cd45_on_scale = cd45_on_scale)
+    if (isFALSE(dt$debris)) {
+      src <- "skipped_no_debris"; not_applied <- v; not_applied_src <- "valley"
+      v <- as.numeric(quantile(lf, 1 - fsc_hi_q, na.rm = TRUE))
+    }
+  }
   if (!is.finite(v)) {
     v <- as.numeric(quantile(lf, 0.60, na.rm = TRUE))
     src <- "quantile_fallback"
-    debris <- !is.null(cd45) &&
-      isTRUE(mean(cd45[lf <= v] > stats::median(cd45[lf > v], na.rm = TRUE), na.rm = TRUE) < 0.125)
-    if (isTRUE(autofix) && !debris) {
-      src <- "skipped_autofix"; not_applied <- v
+    dt <- scatter_debris_test(lf, v, cd45 = cd45, lineage = lineage,
+                              cd45_on_scale = cd45_on_scale)
+    if (isFALSE(dt$debris) || (isTRUE(autofix) && is.na(dt$debris))) {
+      src <- if (isFALSE(dt$debris)) "skipped_no_debris" else "skipped_autofix"
+      not_applied <- v; not_applied_src <- "quantile_fallback"
       v <- as.numeric(quantile(lf, 1 - fsc_hi_q, na.rm = TRUE))
     } else warning("no FSC-A density valley found; using the 60th percentile (",
             round(v, 2), "), CHECK THE QC FIGURE")
   }
   fsc_hi <- as.numeric(quantile(lf, fsc_hi_q, na.rm = TRUE))
-  inw <- lf > v & lf < fsc_hi
+  inw <- !is.na(lf) & lf > v & lf < fsc_hi
   sb <- as.numeric(quantile(ls[inw], ssc_q, na.rm = TRUE))
+  mask <- inw & !is.na(ls) & ls > sb[1] & ls < sb[2]
+  # saturated in FSC: above the window; saturated in SSC only: inside it on
+  # FSC, above it on SSC
+  if (any(sat)) mask <- mask | (sat & lf_all > v)
   list(fsc_lo = v, fsc_hi = fsc_hi, ssc_lo = sb[1], ssc_hi = sb[2],
-       mask = inw & ls > sb[1] & ls < sb[2],
-       fsc_log10 = lf, ssc_log10 = ls, fsc_source = src, fsc_not_applied = not_applied)
+       mask = mask, saturated = if (any(sat)) sat, n_saturated_kept = sum(sat & mask),
+       fsc_log10 = lf_all, ssc_log10 = ls_all, fsc_source = src, fsc_not_applied = not_applied,
+       fsc_not_applied_source = not_applied_src, debris_test = dt)
+}
+
+#' Are the events below a scatter cut debris?
+#'
+#' Debris carries no CD45 and no lineage marker. The test compares the events
+#' below the cut with those above. Where the panel has CD45 it compares CD45:
+#' were the two groups the same cells, half of the events below would exceed
+#' the median of those above, and fewer than `min_share` means debris. Smaller
+#' cells carry less CD45, though: in two open spleen files the FSC-A minimum
+#' kept the largest 8% of the events, the events below were 87% CD45+ against
+#' 95% above, yet few of them reached the median of the larger cells above. So
+#' where CD45 is on the analysis scale the stained shares are compared as for
+#' the lineage markers (CD45 cut at its lowest density minimum, or a tail
+#' gate), and the events below are debris only when both tests say so.
+#'
+#' Without CD45 it asks how many events carry ANY lineage marker. Each marker
+#' is cut on its own values at its lowest density minimum (or, without one, a
+#' tail gate above its negative mode), and an event counts as stained when it
+#' is above the cut of at least one marker. The events below are debris when
+#' fewer of them are stained than 0.8 times the share above (`min_ratio`). An
+#' average over the markers does not work here: after the authors' own gating
+#' the minimum in FSC-A lies between lymphocytes and monocytes, and monocytes
+#' are bright in many channels (CD14, HLA-DR, CD11c, CD33, autofluorescence),
+#' so the lymphocytes below scored like debris on the mean percentile rank of
+#' 13 markers, although 72% of them were CD3+.
+#' @param lf log10 FSC-A of every event.
+#' @param v the cut on that scale.
+#' @param cd45 CD45 of every event, or NULL.
+#' @param cd45_on_scale whether `cd45` is on the analysis scale. Only then is
+#'   its stained share compared (`min_ratio`); the median test does not
+#'   depend on the scale. Default `FALSE`.
+#' @param lineage matrix of lineage-marker values of every event, or NULL,
+#'   preferably on the analysis scale (the density minima are found on it).
+#' @param min_share CD45 only: below this share the events below are debris.
+#'   Default 0.125.
+#' @param min_ratio lineage markers, and CD45 on the analysis scale: the events below are debris when
+#'   their stained share is below this fraction of the share above. Default
+#'   0.8. A tail-gate cut on a channel with spreading calls some debris
+#'   "stained", so debris does not read as unstained: on open bone-marrow
+#'   organoid files 43-51% of the events below the FSC-A minimum were stained
+#'   for one of five markers against 76-90% above (ratio 0.54-0.65), while
+#'   real cells below a minimum gave 0.91-1.00 on eleven other open-data runs.
+#'   It assumes the markers cover the cells: where more than about a fifth of
+#'   the cells below carry none of them, those cells read as debris.
+#' @param max_events events used to place each marker's cut. Default 20000.
+#' @return list(debris = TRUE, FALSE or NA when nothing can be tested,
+#'   share, signal, below, above): for CD45 `share` is the share of events
+#'   below the cut that exceed the median of those above; for the lineage
+#'   markers it is the stained share below over the stained share above, and
+#'   `below`/`above` are the two stained shares. `signal` says what was
+#'   compared.
+#' @keywords internal
+scatter_debris_test <- function(lf, v, cd45 = NULL, lineage = NULL, min_share = 0.125,
+                                min_ratio = 0.8, max_events = 20000L, cd45_on_scale = FALSE) {
+  none <- list(debris = NA, share = NA_real_, signal = NA_character_,
+               below = NA_real_, above = NA_real_)
+  below <- is.finite(lf) & lf <= v; above <- is.finite(lf) & lf > v
+  if (sum(below) < 50L || sum(above) < 50L) return(none)
+  if (!is.null(cd45)) {
+    s <- as.numeric(cd45)
+    share <- mean(s[below] > stats::median(s[above], na.rm = TRUE), na.rm = TRUE)
+    if (!is.finite(share)) return(none)
+    res <- list(debris = share < min_share, share = share, signal = "CD45",
+                below = NA_real_, above = NA_real_)
+    if (!res$debris || !cd45_on_scale) return(res)
+    st <- stained_shares(lf, v, matrix(s, ncol = 1L, dimnames = list(NULL, "CD45")), max_events)
+    if (is.null(st) || st$below < min_ratio * st$above) return(res)
+    return(list(debris = FALSE, share = st$below / st$above, signal = "CD45+",
+                below = st$below, above = st$above))
+  }
+  if (is.null(lineage) || NCOL(lineage) < 1L || NROW(lineage) != length(lf)) return(none)
+  st <- stained_shares(lf, v, as.matrix(lineage), max_events)
+  if (is.null(st)) return(none)
+  list(debris = st$below < min_ratio * st$above, share = st$below / st$above,
+       signal = paste("events stained for any of", paste(st$used, collapse = ", ")),
+       below = st$below, above = st$above)
+}
+
+#' Shares of events stained for any of some markers, below and above a cut
+#'
+#' Each marker is cut on its own values at its lowest density minimum, or
+#' without one at a tail gate above its negative mode; see
+#' [scatter_debris_test()].
+#' @param lf,v as for [scatter_debris_test()].
+#' @param mat matrix of marker values on the analysis scale, one column per
+#'   marker.
+#' @param max_events events used to place each marker's cut.
+#' @return list(below, above, used), or NULL when no marker could be cut or
+#'   nothing above is stained.
+#' @keywords internal
+stained_shares <- function(lf, v, mat, max_events = 20000L) {
+  below <- is.finite(lf) & lf <= v; above <- is.finite(lf) & lf > v
+  idx <- seq_len(nrow(mat))
+  if (length(idx) > max_events)
+    idx <- round(seq(1, length(idx), length.out = max_events))
+  pos <- rep(FALSE, nrow(mat)); used <- character(0)
+  nm <- colnames(mat) %||% as.character(seq_len(ncol(mat)))
+  for (j in seq_len(ncol(mat))) {
+    x <- mat[, j]
+    cut <- density_valley(x[idx], prefer = "lowest")
+    if (!is.finite(cut)) cut <- tryCatch(tail_gate_cut(x[idx]), error = function(e) NA_real_)
+    if (!is.finite(cut)) next
+    pos <- pos | (is.finite(x) & x > cut); used <- c(used, nm[j])
+  }
+  if (!length(used)) return(NULL)
+  pb <- mean(pos[below]); pa <- mean(pos[above])
+  if (!is.finite(pa) || pa <= 0) return(NULL)
+  list(below = pb, above = pa, used = used)
 }
 
 #' A CD45-negative reference from the events the scatter gate rejected
@@ -222,26 +376,37 @@ detect_viability_marker <- function(markers, explicit = NULL) {
 #'   data, so it keeps a fixed share of the parent whatever the sample holds.
 #'   `FALSE` by default, because skipping a gate changes every count in an
 #'   affected file. See `gate_needs_autofix()`.
+#' @param lineage_markers markers the configuration gates on, for the scatter
+#'   gate's debris test where the panel has no CD45. See
+#'   [scatter_debris_test()]. NULL by default.
+#' @param viability_fmo untransformed viability-dye values of the singlets of
+#'   an FMO declared for the dye (`fmo_for`), or NULL. Where the dye shows no
+#'   minimum it sets the cut at its 99.5th percentile: dead cells that are few
+#'   and dim make no mode of their own.
 #' @return list of masks, derived geometry, thresholds, and a tidy counts table
 #' @export
 apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                                  singlet_k = 3, viability_name = NULL,
                                  cd45_name = "CD45", transform = NULL,
                                  overrides = NULL, autofix = FALSE,
-                                 adaptive = FALSE, dead_side = c("upper", "lower")) {
+                                 adaptive = FALSE, dead_side = c("upper", "lower"),
+                                 lineage_markers = NULL, viability_fmo = NULL) {
   dead_side <- match.arg(dead_side)
   mass <- identical(rd$platform, "mass")
   if (mass) withr::local_options(count_scale_option(cofactor))
   ex <- rd$exprs; mc <- rd$marker_cols
-  .cs <- cell_and_singlet_gates(rd, k = singlet_k, autofix = autofix)
-  sg <- .cs$scatter; sb <- .cs$singlet
-
   # Default to arcsinh with the supplied cofactor so every existing caller keeps
   # its behaviour unchanged; a caller that wants logicle passes the object built
   # by make_transform() instead. The gate code below never learns which is in
   # force, which is the point of routing both through one closure.
   tr <- transform %||% make_transform("arcsinh", cofactor = cofactor)
   tf <- function(m) tr$fn(ex[, mc[[m]]], m)           # transform one marker
+
+  # the scatter gate's debris test finds each lineage marker's minimum on the
+  # analysis scale
+  .cs <- cell_and_singlet_gates(rd, k = singlet_k, autofix = autofix,
+                                lineage_markers = lineage_markers, tf = tf)
+  sg <- .cs$scatter; sb <- .cs$singlet
 
   # A --config thresholds: entry may be a list ({threshold, tail, ...}), while
   # resolve_threshold()'s cfg_value must be a bare number; cfg_threshold()
@@ -253,14 +418,43 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   vmk <- detect_viability_marker(names(mc), viability_name)
   live <- sb$mask; v_thr <- NA_real_; v_src <- "skipped"; v_alt_live <- NA_real_
   adjustments <- list()
-  if (identical(sg$fsc_source, "skipped_autofix")) {
+  if (isTRUE(sg$fsc_source %in% c("skipped_autofix", "skipped_no_debris"))) {
+    .dt <- sg$debris_test
+    .was_valley <- identical(sg$fsc_not_applied_source, "valley")
+    .why <- if (identical(sg$fsc_source, "skipped_no_debris")) {
+      if (is.finite(.dt$below %||% NA_real_))
+        sprintf(paste("the events below it are cells, not debris: %.0f%% of them are %s,",
+                      "against %.0f%% of the events above (cells: at least 0.8 times as many)"),
+                100 * .dt$below, .dt$signal, 100 * .dt$above)
+      else sprintf(paste("the events below it are cells, not debris: %.0f%% of them exceed the",
+                         "median of the events above on %s (cells: %s%%)"),
+                   100 * .dt$share, .dt$signal, if (.was_valley) "25 or more" else "12.5 or more")
+    }
+      else "nothing to test whether the events below it are debris (--auto-fix-gates)"
     adjustments[["scatter"]] <- gate_adjustment_row(
-      rd$sample_id, "leukocytes", "FSC-A", "quantile_fallback", sg$fsc_not_applied, "skipped",
-      paste("no FSC-A minimum between debris and cells, so the cut would be the 60th",
-            "percentile. No cut is applied; only the outer 0.1% is trimmed"),
+      rd$sample_id, "leukocytes", "FSC-A",
+      if (.was_valley) "valley" else "quantile_fallback", sg$fsc_not_applied, "skipped",
+      paste0(if (.was_valley) "the FSC-A minimum lies between two groups of cells, not below debris: "
+             else "no FSC-A minimum between debris and cells, so the cut would be the 60th percentile, and ",
+             .why, ". No cut is applied; only the outer 0.1% is trimmed"),
       nrow(ex), sum(sg$fsc_log10 > sg$fsc_not_applied & sg$fsc_log10 < sg$fsc_hi, na.rm = TRUE))
-    log_msg("  ", rd$sample_id, ": no debris minimum in FSC-A, scatter cut skipped (--auto-fix-gates)")
+    log_msg("  ", rd$sample_id, if (identical(sg$fsc_not_applied_source, "valley"))
+              ": the FSC-A minimum has cells below it, not debris; scatter cut skipped ("
+            else ": no debris minimum in FSC-A, scatter cut skipped (",
+            if (identical(sg$fsc_source, "skipped_no_debris"))
+              sprintf("events below are cells, %s", .dt$signal)
+            else "--auto-fix-gates", ")")
   }
+  # A scatter gate that keeps under 30% of the events is said so: on files
+  # already gated to cells it meant a cut between two groups of cells. Over
+  # the open data sets the gates that failed this way kept 7-13%, a real
+  # debris boundary in bone-marrow organoids 45-55%, and every other gate 74%
+  # or more.
+  if (!is.null(sg$mask) && length(sg$mask) && mean(sg$mask) < 0.30)
+    log_msg("  WARNING ", rd$sample_id %||% "", ": the leukocyte scatter gate keeps ",
+            round(100 * mean(sg$mask), 1), "% of the events (FSC-A cut ", round(sg$fsc_lo, 2),
+            ", ", sg$fsc_source %||% "", "). Check the QC figure: on files exported after ",
+            "gating, a minimum between two groups of cells can pass for the debris boundary")
   if (!is.na(vmk)) {
     vx_raw <- tf(vmk)
     # DEAD-CELL SIDE. Amine-reactive and DNA dyes stain dead cells brightly, and
@@ -270,7 +464,8 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     vsign <- if (identical(dead_side, "lower")) -1 else 1
     vx <- vsign * vx_raw
     # THE LIVE/DEAD BOUNDARY LIES ABOVE THE LIVE CELLS. Dead cells take up more
-    # amine-reactive dye than live ones (Perfetto et al. 2006), so the cut sits
+    # amine-reactive dye than live ones (Perfetto et al. 2006,
+    # https://doi.org/10.1016/j.jim.2006.04.007), so the cut sits
     # between the dominant, live mode and a brighter one. A valley at or below
     # the live mode is a ripple in the live cells' own distribution: on a
     # whole-blood cohort with few dead cells the deepest one sat at 0.1, just
@@ -289,16 +484,43 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
       density_valley(vx[sb$mask], floor = tr$fn(0, vmk), ceiling = vmode) else NA_real_
     v_alt_live <- if (is.finite(v_alt)) 100 * mean(vx[sb$mask] < v_alt) else NA_real_
     .cfgv <- cfg_threshold(cfg[[vmk]])
+    .vfmo <- if (!is.null(viability_fmo) && sum(is.finite(viability_fmo)) > 100L)
+      vsign * tr$fn(viability_fmo, vmk)
     rr <- resolve_threshold(vmk, vx[sb$mask], if (!is.null(.cfgv)) vsign * .cfgv else NULL,
-                            control_ref[[vmk]], fallback_q = 0.90,
+                            .vfmo %||% control_ref[[vmk]], fallback_q = 0.90,
+                            control_kind = if (!is.null(.vfmo)) "fmo_q995" else "control_q995",
                             override = {
                               .ov <- sample_override(list(x = overrides), "x", vmk)
                               if (!is.null(.ov) && vsign < 0)
                                 .ov$threshold <- -as.numeric(.ov$threshold)
                               .ov
                             },
-                            adaptive = adaptive, floor = vfloor)
+                            adaptive = adaptive, floor = vfloor,
+                            # THE FIRST MINIMUM ABOVE THE LIVE CELLS, NOT THE
+                            # DEEPEST. A dye can show the live mode, a dim mode
+                            # of damaged cells and a bright mode of dead ones.
+                            # Both brighter modes have taken up dye through a
+                            # damaged membrane (Perfetto et al. 2006), and the
+                            # deepest valley is often the dim/bright one: taking
+                            # it called the damaged cells live, and their
+                            # non-specific staining came out as cytokine-positive
+                            # cells (one well of an open ICS data set: 55% of the
+                            # manually dead singlets called live, live share 91%
+                            # where the other wells had 68%).
+                            # The dim mode overlaps the live one, so that valley
+                            # is shallow (relative depth 0.18 in all three wells,
+                            # against 0.30 for a marker). Any significant minimum
+                            # above the live mode marks dye uptake, so the depth
+                            # asked of it is lower; density_valley()'s noise test
+                            # still has to pass.
+                            prefer = "lowest", tail_gate = TRUE,
+                            min_rel_depth = VIABILITY_MIN_REL_DEPTH)
     v_thr <- rr$threshold; v_src <- rr$source
+    # A cut above every singlet removes nothing: there is no dead population to
+    # find, and the log says so instead of implying a gate.
+    if (is.finite(v_thr) && !any(vx[sb$mask] >= v_thr, na.rm = TRUE))
+      log_msg("  viability '", vmk, "': no dead population found (the cut, ", v_src,
+              ", lies above every singlet)")
     # The candidate mask is built BEFORE the gate is judged, because one of the
     # two things being judged is how much it keeps. A "below" gate on a fallback
     # threshold keeps exactly fallback_q of its parent -- 90% -- whatever the dye
@@ -360,7 +582,43 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # Ion counts have a true zero, so the background is known without debris to
     # measure it on. With no density minimum every cell is on one side of it.
     if (mass) .neg_ref <- count_scale()$background
+    # A CUT ABOVE THE DOMINANT MODE OF THE LIVE CELLS. Where most live cells
+    # are leukocytes, that cut excludes most of them: in a thymus the tail gate
+    # (4.21) kept 7% of live cells, the thymocytes being CD45+ but dimmer than
+    # mature T cells; in a Peyer's patch and in blood the lowest valley the
+    # search accepted lay between dim and bright CD45+ cells (4.58, 4.93). Each
+    # had a minimum near 0.9 between the few CD45-negative events and the
+    # cells, too small a mode for the default search. So below the dominant
+    # mode the search is repeated with modes down to 0.5% of the tallest (as
+    # in low_peak_valley()) and 0.1% of events below the minimum: the
+    # CD45-negative events below it were 0.6-0.7% of live cells there, under
+    # the 1% the default search asks for. In tissue with few leukocytes (brain)
+    # the dominant mode is the negative or CD45-low one and nothing lies below
+    # it, so the cut above stands.
+    .m45 <- live_mode(cd45_x[live])
+    if (!mass && is.finite(c_thr) && is.finite(.m45) && c_thr > .m45 &&
+        !c_src %in% c("manual", "config")) {
+      .vl <- density_valley(cd45_x[live], floor = tr$fn(0, cd45_name), ceiling = .m45,
+                            prefer = "lowest", peak_frac = 0.005, min_lower_frac = 0.001)
+      if (is.finite(.vl)) {
+        log_msg("  CD45 cut ", round(c_thr, 2), " (", c_src, ") lies above the dominant mode of ",
+                "the live cells (", round(.m45, 2), "); the minimum below that mode, ",
+                round(.vl, 2), ", is used (", round(100 * mean(cd45_x[live] > .vl), 1),
+                "% of live cells kept, against ", round(100 * mean(cd45_x[live] > c_thr), 1), "%)")
+        c_thr <- .vl; c_src <- "valley_below_mode"
+      }
+    }
     .split <- cd45_cut_splits_positive(cd45_x[live], c_thr, .neg_ref)
+    # The debris reference is the CD45-negative limit only where it lies below
+    # the cells: in a gut digest the events below the scatter boundary include
+    # leukocyte fragments that carry CD45, and their 99.5th percentile (3.74)
+    # split the B cells, which are CD45-dimmer than the T cells.
+    if (isTRUE(.split) && !mass && is.finite(.m45) && .neg_ref >= .m45) {
+      log_msg("  CD45 debris reference ", round(.neg_ref, 2), " lies at or above the dominant ",
+              "mode of the live cells (", round(.m45, 2), "), so it is not used; the cut stays ",
+              round(c_thr, 2), " (", c_src, ")")
+      .split <- FALSE
+    }
     if (mass && !c_src %in% c("manual", "config") &&
         (isTRUE(.split) || no_minimum(c_src))) {
       log_msg("  CD45 cut set at the background limit, ", MASS_BACKGROUND, " ion counts (",
@@ -546,6 +804,58 @@ live_share <- function(gate) {
   gate$counts$pct_of_parent[gate$counts$gate == "live_cells"][1]
 }
 
+# The relative depth a viability-dye minimum needs (0.30 for a marker; see
+# density_valley()). Damaged cells form a dim mode that overlaps the live one,
+# and the valley between them was 0.18 deep on an open ICS data set whose
+# manual live gate ended in it, and 0.18 between the live and dead cells of
+# an open mouse lung digest. The noise test of density_valley() still applies.
+VIABILITY_MIN_REL_DEPTH <- 0.12
+
+#' Samples whose live share stands apart from the rest of their panel
+#'
+#' WHY. A live gate can resolve a valid minimum and still be in the wrong
+#' place: where a viability dye shows a dim mode of damaged cells between the
+#' live and the dead ones, a cut above the dim mode calls the damaged cells
+#' live, and nothing about that sample alone says so. Its live share then
+#' differs from the other samples stained with the same panel, which is what
+#' this checks. A real difference in viability gives the same flag, so it is
+#' a flag for the dye's plot, not a correction.
+#'
+#' Samples are compared within a panel and a tissue. Digests of lung, brain
+#' and gut hold more dead cells than blood or spleen: on an open mouse data
+#' set the spleens were 90% live against 58-85% for lungs and 65-70% for
+#' brains recorded with them, and compared across tissues all four spleens
+#' were flagged.
+#'
+#' The default of 15 points was set on the error this check is for: the cut
+#' above the damaged cells put one well of an open ICS set 23 points away
+#' (91% live against 68%), where the correct wells were within 0.7. Within one
+#' panel and tissue, the blood, PBMC and organoid sets of the open data lay
+#' within 1.6 points of their median. Tissue digests vary more: of four mouse
+#' lungs one lay 15.1 points from their median and is flagged, a real
+#' difference in viability as far as the data show.
+#' @param live live share of singlets per sample, percent (NA where no gate).
+#' @param panel panel per sample; samples are compared within a panel.
+#' @param tissue tissue per sample, or NULL; with it, samples are compared
+#'   within a panel and a tissue.
+#' @param max_diff points of difference from the group's median beyond which
+#'   a sample is flagged. Default 15.
+#' @return logical per sample; NA where there is no value or the group has
+#'   fewer than three samples with one.
+#' @keywords internal
+live_share_outliers <- function(live, panel = rep("all", length(live)), tissue = NULL,
+                                max_diff = 15) {
+  out <- rep(NA, length(live))
+  grp <- if (is.null(tissue)) as.character(panel)
+         else paste(panel, ifelse(is.na(tissue), "", as.character(tissue)), sep = "\r")
+  for (p in unique(grp)) {
+    ix <- which(grp == p & is.finite(live))
+    if (length(ix) < 3L) next
+    out[ix] <- abs(live[ix] - stats::median(live[ix])) > max_diff
+  }
+  out
+}
+
 #' The CD45 half of [staining_verdict()]
 #' @inheritParams staining_verdict
 #' @return as [staining_verdict()], without `pct_live_of_singlets`.
@@ -659,7 +969,11 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
            call. = FALSE)
     return(d)
   }
-  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable|viability|cis-?platin|^(pt|rh)[0-9]{3}$"
+  # Amine-reactive fixable dyes go by many names: LIVE/DEAD Aqua or Blue,
+  # Zombie, Ghost Dye, eFluor fixable viability dye (FVD), or just "Aqua Amine".
+  dead_dyes <- paste0("zombie|live.?dead|\\bl.?d\\b|7.?aad|dapi|propidium|^pi$|sytox|",
+                      "dra(q|cula)|fixable|viability|\\bfvd|aqua|amine|ghost|",
+                      "cis-?platin|^(pt|rh)[0-9]{3}$")
   if (!is.null(named) && nzchar(named) && !grepl(dead_dyes, named, ignore.case = TRUE))
     log_msg("  WARNING viability marker '", named, "' is not a known dead-cell dye; gated ",
             "with dead cells on the BRIGHT side. For a live-cell dye pass ",
@@ -786,6 +1100,59 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
         "reference_cut", "pct_above_reference", "cohort_median_pct", "suspect_failed_stain")]
 }
 
+#' Markers a population needs above its cut that are positive in no sample
+#'
+#' WHY. A defining marker cut above its stained cells in every sample empties
+#' every population that needs it, and per sample that only shows as a cut
+#' flagged for review. On one public mass cytometry data set the CD3 tail gate
+#' sat above every event in all eight files and the T cells came out at 0%.
+#' A marker no cell of the run carries looks the same, so the message names
+#' both readings.
+#'
+#' A sample counts as negative for the marker when fewer events than the
+#' limit of detection (`--lod-events`, the count the population tables use)
+#' lie above its cut. A share of CD45+ cells would not do: rare populations
+#' that are really there sit at 0.6-0.7% of CD45+ cells at most in some open
+#' data sets (GL7+ germinal-centre B cells in a mouse spleen, FceRIa+
+#' basophils), and CD34+ progenitors in blood are rarer still, while the
+#' failure this check is for left no event at all above the cut.
+#' @param lst [lineage_staining_check()] result.
+#' @param controls control sample ids, left out.
+#' @param n_cd45 named integer vector, CD45+ events per sample, or NULL. A
+#'   sample without a count counts as negative only with no event above.
+#' @param lod_events events above the cut under which a sample counts as
+#'   negative. Default 20, as `--lod-events`.
+#' @param markers markers to judge, or NULL for all. The pipeline passes the
+#'   markers some population needs above a cut on all cells: a marker cut
+#'   only within a parent (a cytokine within CD4 T cells) is rare among all
+#'   cells by nature, and its all-cell cut is used by no population. On an
+#'   open ICS data set IL2 was flagged although its within-parent cuts agreed
+#'   with the authors' gates.
+#' @return data.frame(marker, n_samples, max_pct, sources), one row per such
+#'   marker; zero rows when there is none.
+#' @keywords internal
+markers_positive_nowhere <- function(lst, controls = character(0), n_cd45 = NULL,
+                                     lod_events = 20L, markers = NULL) {
+  empty <- data.frame(marker = character(0), n_samples = integer(0), max_pct = numeric(0),
+                      sources = character(0), stringsAsFactors = FALSE)
+  if (is.null(lst) || !nrow(lst)) return(empty)
+  d <- lst[!lst$sample_id %in% controls & is.finite(lst$pct_above_cut), , drop = FALSE]
+  if (!is.null(markers)) d <- d[d$marker %in% markers, , drop = FALSE]
+  if (!nrow(d)) return(empty)
+  n <- if (is.null(n_cd45)) rep(NA_real_, nrow(d)) else unname(n_cd45[as.character(d$sample_id)])
+  ev <- d$pct_above_cut / 100 * as.numeric(n)
+  d$negative <- ifelse(is.finite(ev), ev < lod_events, d$pct_above_cut <= 0)
+  rows <- lapply(split(d, d$marker), function(x) {
+    if (!all(x$negative)) return(NULL)
+    tb <- table(x$cut_source)
+    data.frame(marker = x$marker[1], n_samples = nrow(x), max_pct = round(max(x$pct_above_cut), 3),
+               sources = paste0(names(tb), " in ", as.integer(tb), collapse = ", "),
+               stringsAsFactors = FALSE)
+  })
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (!length(rows)) empty else do.call(rbind, rows)
+}
+
 #' The cells no definition describes, and whether they look like granulocytes
 #'
 #' A PBMC preparation can carry low-density granulocytes, which stay with the
@@ -819,4 +1186,150 @@ unlabelled_cells_table <- function(pops, gates) {
     lapply(d[, c("pct_unlabelled", "median_log10_ssc_unlabelled", "median_log10_ssc_labelled", "ssc_ratio")],
            round, 3)
   d
+}
+
+#' Marker pairs the configuration keeps apart
+#'
+#' Two markers are kept apart when one population needs A above and B below
+#' and another needs B above and A below, both cut on all cells (T cells
+#' CD3+ CD19-, B cells CD19+ CD3-), and the two populations descend from
+#' different top-level populations, and no population needs both above.
+#' Subsets of one lineage (CD4+ CD8- and CD8+ CD4- T cells) are not lineages
+#' kept apart: double-positive thymocytes are cells. Nor are markers that
+#' split subsets: naive B cells CD19+ CD27- and CD27+ T cells CD27+ CD19-
+#' exclude each other, but memory B cells, CD19+ CD27+, are cells, and a
+#' configuration that defines them says so.
+#' @param spec resolved specification.
+#' @return a two-column character matrix (a, b), one row per pair; zero rows
+#'   when there is none.
+#' @keywords internal
+lineages_kept_apart <- function(spec) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  side <- function(P, v) {
+    d <- spec[[P]]; d <- d[setdiff(names(d), c("any_of", "parent"))]
+    k <- names(d)[vapply(d, function(z) identical(z, v), logical(1))]
+    k <- k[!is_derived_key(k)]
+    k[vapply(k, function(m) is.na(cs[[P]][[m]] %||% NA_character_), logical(1))]
+  }
+  par <- attr(spec, "parents") %||% character(0)
+  root <- function(P) {
+    seen <- P
+    while (!is.na(par[P] %||% NA_character_) && !par[[P]] %in% seen) {
+      P <- par[[P]]; seen <- c(seen, P)
+    }
+    P
+  }
+  pr <- list()
+  for (P in names(spec)) {
+    up <- side(P, "above"); dn <- side(P, "below"); r <- root(P)
+    for (a in up) for (b in dn) pr[[length(pr) + 1L]] <- c(a, b, r)
+  }
+  empty <- matrix(character(0), 0, 2, dimnames = list(NULL, c("a", "b")))
+  if (!length(pr)) return(empty)
+  pr <- do.call(rbind, pr)
+  keep <- vapply(seq_len(nrow(pr)), function(i) {
+    pr[i, 1] < pr[i, 2] &&
+      any(pr[, 1] == pr[i, 2] & pr[, 2] == pr[i, 1] & pr[, 3] != pr[i, 3])
+  }, logical(1))
+  if (!any(keep)) return(empty)
+  both <- unique(pr[keep, 1:2, drop = FALSE])
+  # at any scope: memory B cells with CD27 cut within B cells still say so
+  ups <- lapply(spec, function(d) names(d)[vapply(d, function(z) identical(z, "above"),
+                                                  logical(1))])
+  together <- vapply(seq_len(nrow(both)), function(i)
+    any(vapply(ups, function(u) all(both[i, ] %in% u), logical(1))), logical(1))
+  both <- both[!together, , drop = FALSE]
+  if (!nrow(both)) return(empty)
+  colnames(both) <- c("a", "b")
+  both
+}
+
+#' Events above the cuts of markers the configuration keeps apart
+#'
+#' Events positive for two lineages the populations exclude from each other
+#' (CD3 and CD19, CD3 and CD66) are cell conjugates, doublets the singlet gate
+#' missed, large autofluorescent cells that unmixing did not resolve, or a
+#' cell type the configuration does not define (CD3+ NK1.1+ NKT cells). In an
+#' open spectral data set of mouse lung, 1.7-2.5% of CD45+ events were above
+#' the cuts of three or more of CD3, CD19, Siglec F, Ly-6G and NK1.1, 80-85%
+#' of them saturated in side scatter, against 0.02-0.03% in spleen and brain.
+#' Each population of such a pair excludes the other marker, so these events
+#' fall outside both, and they can set a density minimum on all cells. Nothing
+#' is removed: what they are is for the analyst to judge.
+#' @param pops per-sample scoring results (tmat, thresholds).
+#' @param gates per-sample gate objects.
+#' @param spec resolved specification.
+#' @param saturated optional named list, sample id to a logical vector over
+#'   the rows of `tmat`, TRUE for events saturated in scatter.
+#'
+#' A cut placed without a density minimum (a tail gate, the background floor
+#' of ion counts) can lie in the negatives' tail, and the events above two
+#' such cuts are then negatives, not cells carrying both markers: on the open
+#' mass cytometry sets 8-31% of events were above the CD3 and CD14 or CD66
+#' cuts where those were tail gates or the floor of 10 counts. So the share is
+#' also given over the pairs whose two cuts lie at a density minimum or come
+#' from a control (`pct_two_plus_measured`), and only that share is judged.
+#' @return data.frame(sample_id, n_cd45, pct_two_plus, pct_three_plus,
+#'   top_pair, pct_top_pair, pct_two_plus_measured, cuts_not_measured,
+#'   pct_scatter_saturated), or NULL when the configuration keeps no markers
+#'   apart. `pct_two_plus`: percent of CD45+ events above the cuts of both
+#'   markers of at least one such pair; `pct_three_plus`: above the cuts of
+#'   three or more markers that are each kept apart from another marker the
+#'   event is positive for; `pct_two_plus_measured`: as `pct_two_plus`, over
+#'   the pairs whose cuts both lie at a density minimum or come from a
+#'   control (NA when there is none); `cuts_not_measured`: the markers of the
+#'   pairs whose cut does not; `pct_scatter_saturated`: percent of the
+#'   `pct_two_plus` events saturated in scatter.
+#' @keywords internal
+lineage_conflicts <- function(pops, gates, spec, saturated = NULL) {
+  pr <- lineages_kept_apart(spec)
+  if (!nrow(pr)) return(NULL)
+  rows <- list()
+  for (s in names(pops)) {
+    P <- pops[[s]]; m <- gates[[s]]$masks$cd45_pos
+    if (is.null(P$tmat) || is.null(m) || !sum(m)) next
+    thr <- P$thresholds
+    ok <- pr[, "a"] %in% colnames(P$tmat) & pr[, "b"] %in% colnames(P$tmat) &
+      vapply(pr[, "a"], function(k) is.finite(thr[[k]] %||% NA_real_), logical(1)) &
+      vapply(pr[, "b"], function(k) is.finite(thr[[k]] %||% NA_real_), logical(1))
+    p <- pr[ok, , drop = FALSE]
+    if (!nrow(p)) next
+    mk <- unique(c(p[, "a"], p[, "b"]))
+    pos <- vapply(mk, function(k) {
+      v <- P$tmat[m, k]; is.finite(v) & v > thr[[k]]
+    }, logical(sum(m)))
+    pos <- matrix(pos, ncol = length(mk), dimnames = list(NULL, mk))
+    hit <- vapply(seq_len(nrow(p)), function(i) pos[, p[i, "a"]] & pos[, p[i, "b"]],
+                  logical(nrow(pos)))
+    hit <- matrix(hit, ncol = nrow(p))
+    any2 <- rowSums(hit) > 0
+    # markers that conflict with another positive marker of the same event
+    inv <- matrix(FALSE, nrow(pos), length(mk), dimnames = list(NULL, mk))
+    for (i in seq_len(nrow(p))) {
+      inv[hit[, i], p[i, "a"]] <- TRUE; inv[hit[, i], p[i, "b"]] <- TRUE
+    }
+    n_inv <- rowSums(inv)
+    src <- vapply(mk, function(k) as.character(P$details[[k]]$source %||% NA_character_),
+                  character(1))
+    meas <- !is.na(src) & (grepl("^valley", src) | src == "otsu" | control_anchored(src))
+    names(meas) <- mk
+    pm <- meas[p[, "a"]] & meas[p[, "b"]]
+    sh <- colMeans(hit)
+    top <- which.max(sh)
+    sat <- saturated[[s]]
+    rows[[length(rows) + 1L]] <- data.frame(
+      sample_id = s, n_cd45 = sum(m),
+      pct_two_plus = round(100 * mean(any2), 3),
+      pct_three_plus = round(100 * mean(n_inv >= 3), 3),
+      top_pair = paste(p[top, "a"], p[top, "b"], sep = " & "),
+      pct_top_pair = round(100 * sh[top], 3),
+      pct_two_plus_measured = if (any(pm))
+        round(100 * mean(rowSums(hit[, pm, drop = FALSE]) > 0), 3) else NA_real_,
+      cuts_not_measured = paste(mk[!meas], collapse = ", "),
+      pct_scatter_saturated = if (!is.null(sat) && length(sat) == length(m) && any(any2))
+        round(100 * mean(sat[m][any2]), 1) else NA_real_,
+      stringsAsFactors = FALSE)
+  }
+  if (!length(rows)) return(NULL)
+  do.call(rbind, rows)
 }
