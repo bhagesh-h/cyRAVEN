@@ -635,11 +635,16 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
       if (identical(src, "pair_corner") && !is.null(P$pairs[[m]])) {
         .corner <- c(.corner, m); next
       }
-      tu <- threshold_uncertainty(P$tmat[parent, m], source = src, B = B,
-                                  seed = seed_for(paste0(s, "\r", m)),
-                                  max_events = max_events, grid = grid,
-                                  floor = P$details[[m]]$floor %||% -Inf,
-                                  tail = P$details[[m]]$tail %||% "upper")
+      # a pair projection is not an ion count (see resolve_threshold())
+      tu <- withr::with_options(
+        if (is_derived_key(m)) list(cyraven.count_scale = NULL) else list(),
+        threshold_uncertainty(P$tmat[parent, m], source = src, B = B,
+                              seed = seed_for(paste0(s, "\r", m)),
+                              max_events = max_events, grid = grid,
+                              floor = P$details[[m]]$floor %||% -Inf,
+                              tail = P$details[[m]]$tail %||% "upper",
+                              prefer = P$details[[m]]$prefer %||% "deepest",
+                              min_rel_depth = P$details[[m]]$min_rel_depth %||% 0.30))
       u[[m]] <- tu$u_combined
       trows[[length(trows) + 1L]] <- data.frame(
         sample_id = s, panel = panel_of[[s]] %||% NA_character_, marker = m,
@@ -709,11 +714,13 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
             return(pair_corner_u(P$pairs[[k]], .uv(ab[1]), .uv(ab[2])))
           }
           if (is.null(mP) || sum(mP) < 500L || !is.finite(P$scoped[[PP]]$thr[[k]])) return(NA_real_)
-          threshold_uncertainty(P$tmat[mP, k], source = d$source %||% "valley", B = B,
-                                seed = seed_for(paste0(s, "\r", PP, "\r", k)),
-                                max_events = max_events, grid = grid,
-                                floor = d$floor %||% -Inf, tail = d$tail %||% "upper",
-                                prefer = d$prefer %||% "deepest")$u_combined
+          withr::with_options(
+            if (is_derived_key(k)) list(cyraven.count_scale = NULL) else list(),
+            threshold_uncertainty(P$tmat[mP, k], source = d$source %||% "valley", B = B,
+                                  seed = seed_for(paste0(s, "\r", PP, "\r", k)),
+                                  max_events = max_events, grid = grid,
+                                  floor = d$floor %||% -Inf, tail = d$tail %||% "upper",
+                                  prefer = d$prefer %||% "deepest"))$u_combined
         }, numeric(1))
       })
     }
