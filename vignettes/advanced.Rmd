@@ -204,7 +204,7 @@ Notes:
 |---|---|
 | `gating_qc.png` | every cut on its sample's density |
 | `recon_diagnostics.png` | scatter, singlet and hierarchy gates per sample |
-| `staining_qc.csv` | per sample: verdict and reason, CD45+ share of live, live share of singlets (`pct_live_of_singlets`), `pct_live_if_dominant_dead`, `pct_margin_removed`, `margin_flag` |
+| `staining_qc.csv` | per sample: verdict and reason, CD45+ share of live, live share of singlets (`pct_live_of_singlets`), `pct_live_if_dominant_dead`, `pct_margin_removed`, `margin_flag`; `live_share_outlier` where the live share is more than 15 points from the panel median |
 | `lineage_staining.csv` | per sample and lineage marker: share above the panel's reference cut, cohort median, `suspect_failed_stain` |
 | `margin_events.csv` | per file: saturated events removed or capped, events above a declared range that is too low (kept), events below range (counted, not removed), linearised channels, compensation applied |
 | `mass_events.csv` | `--platform mass`: per file, whether it says it was normalised, beads found and their drift, cells, events removed by DNA and by the pulse parameters, singlets |

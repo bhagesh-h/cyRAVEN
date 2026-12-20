@@ -926,7 +926,19 @@ run_cyraven_impl <- function(opt) {
       .dead_side <- viability_dead_side(opt$viability_dead_side, opt$viability_marker)
       declared <- if (!is.null(smap) && "is_control" %in% names(smap))
         isTRUE(smap$is_control[smap$file == rd$file][1]) else NA
+      # A declared FMO of the viability dye, as the reference for its cut.
+      .vmk <- suppressWarnings(detect_viability_marker(names(rd$marker_cols), opt$viability_marker))
+      .vfs <- if (!is.null(.vmk) && length(.vmk) == 1L)
+        fmo_for_sample(.fmo_map, s, .vmk, .fmo_group) else NA_character_
+      .vfmo <- if (!is.na(.vfs) && !is.null(reads[[.vfs]]$exprs) &&
+                   .vmk %in% names(reads[[.vfs]]$marker_cols)) tryCatch({
+        .fsb <- cell_and_singlet_gates(reads[[.vfs]], k = mad_k)$singlet$mask
+        reads[[.vfs]]$exprs[.fsb, reads[[.vfs]]$marker_cols[[.vmk]]]
+      }, error = function(e) NULL)
+      if (!is.null(.vfmo))
+        log_msg("  viability FMO ", .vfs, " (", length(.vfmo), " singlets) is the reference for ", .vmk)
       g <- apply_gate_hierarchy(rd, cf, cfg_thr, control_ref = NULL,
+                                viability_fmo = .vfmo,
                                 singlet_k = mad_k,
                                 viability_name = opt$viability_marker,
                                 transform = transforms[[p$name]],
@@ -2458,6 +2470,14 @@ run_cyraven_impl <- function(opt) {
       100 * .mg / max(1L, (reads[[s]]$n_events %||% 0L) + .mg) > 1
     },
     stringsAsFactors = FALSE)))
+  qc$live_share_outlier <- live_share_outliers(qc$pct_live_of_singlets, qc$panel)
+  for (i in which(qc$live_share_outlier %in% TRUE))
+    log_msg("WARNING ", qc$sample_id[i], ": ", round(qc$pct_live_of_singlets[i], 1),
+            "% of singlets live, more than 15 points from the median of its panel (",
+            round(stats::median(qc$pct_live_of_singlets[qc$panel == qc$panel[i]],
+                                na.rm = TRUE), 1),
+            "%). Check the viability dye's plot: a dim mode of damaged cells on the live ",
+            "side of the cut, or a real difference in viability")
   write.csv(qc, file.path(opt$outdir, "staining_qc.csv"), row.names = FALSE)
 
   # ---- cross-sample threshold consistency -----------------------------------

@@ -14,7 +14,8 @@ threshold_uncertainty(
   grid = valley_setting_grid(),
   floor = -Inf,
   prefer = "deepest",
-  tail = "upper"
+  tail = "upper",
+  min_rel_depth = 0.3
 )
 }
 \arguments{
@@ -44,6 +45,9 @@ resampled cut obeys the same rule. Default \code{-Inf}.}
 
 \item{tail}{the side a \code{tailgate} cut was placed on, as \code{\link[=resolve_threshold]{resolve_threshold()}}
 recorded it. Default \code{"upper"}.}
+
+\item{min_rel_depth}{the depth the cut was placed with; the setting sweep
+scales its depths by \code{min_rel_depth / 0.30}. Default \code{0.30}.}
 }
 \value{
 list(u_sampling, u_method, u_combined, rel_depth, valley_rate,

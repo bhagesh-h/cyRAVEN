@@ -124,7 +124,7 @@ json_table <- function(d) {
 report_table_note <- function(file) {
   d <- c(
     # ---- quality control ----
-    "staining_qc.csv" = "Per sample: whether staining passed, and why a sample was excluded. Also the CD45+ share of live cells and the live share of single cells. pct_live_if_dominant_dead is the live share if the largest viability-dye peak were the dead cells.",
+    "staining_qc.csv" = "Per sample: whether staining passed, and why a sample was excluded. Also the CD45+ share of live cells and the live share of single cells. pct_live_if_dominant_dead is the live share if the largest viability-dye peak were the dead cells. live_share_outlier is TRUE where the live share is more than 15 points from the median of its panel.",
     "thresholds_used.csv" = "Every cut used in this run, per sample and marker: its value, how it was placed (source), the cofactor, and whether it is far from the cuts of the other samples.",
     "thresholds_within_parents.csv" = "Cuts that were placed on the cells of a parent population (parent: in the config), next to the CD45+ cut for the same marker.",
     "pair_cuts.csv" = "Per sample: each two-marker cut (pair: in the config). The cut is a straight line, given as y = intercept + slope x on the analysis scale. angle_deg is the direction in which the two markers separate the cells best; angle_at_limit means it is at the edge of the range that was tried, so one marker separates them better than both together. The table also gives the depth of the valley and how the cut was placed.",

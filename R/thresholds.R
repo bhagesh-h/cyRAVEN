@@ -258,6 +258,13 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 #'   applied by default, since that errs towards fewer false positives. Never
 #'   applied to an unstained or minus-multiple tube: their negatives lack the
 #'   panel's spreading and sit too low to argue a cut down.
+#' @param tail_gate whether a cut with no density minimum may be a tail gate
+#'   above the dominant mode. Default: not under `prefer = "lowest"`, since
+#'   for CD45 the dominant mode may be the positive cells. The viability gate
+#'   passes `TRUE`: its floor is the live mode, so a tail gate sits above the
+#'   living cells.
+#' @param min_rel_depth passed to [density_valley()]. Default `0.30`; the
+#'   viability gate passes a lower value (see [apply_gate_hierarchy()]).
 #' @param tail which side of the dominant mode a tail gate goes, where one is
 #'   needed: `"upper"` (default) takes the mode to be the negative population;
 #'   `"lower"` is the analyst's declaration that it is the positive one, read
@@ -271,7 +278,9 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
                               control_threshold = NULL,
                               adaptive = FALSE, floor = -Inf,
                               prefer = c("deepest", "lowest"),
-                              fmo_sets_cut = FALSE, tail = c("upper", "lower")) {
+                              fmo_sets_cut = FALSE, tail = c("upper", "lower"),
+                              tail_gate = !identical(prefer, "lowest"),
+                              min_rel_depth = 0.30, low_peak = TRUE) {
   prefer <- match.arg(prefer)
   tail <- match.arg(tail)
   control_kind <- match.arg(control_kind)
@@ -289,7 +298,7 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
          # diagnostic compares the control against itself and reports zero.
          derived_threshold = derived, derived_source = derived_source,
          # Kept so threshold_uncertainty() re-derives the cut under the same rule.
-         floor = floor, prefer = prefer, tail = tail)
+         floor = floor, prefer = prefer, tail = tail, min_rel_depth = min_rel_depth)
 
   ov <- suppressWarnings(as.numeric(override$threshold %||% NA_real_))
   if (is.finite(ov))
@@ -366,7 +375,7 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     }
   }
 
-  v <- density_valley(x_parent, floor = floor, prefer = prefer)
+  v <- density_valley(x_parent, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth)
   if (is.finite(v)) {
     tc <- take_control(list(threshold = v, source = "valley"))
     if (!is.null(tc)) return(tc)
@@ -375,7 +384,7 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
   # No minimum. The tail gate above the dominant mode, where it can be placed
   # sensibly; see tail_gate_cut(). The quantile it used to fall through to
   # reported 10% positive whatever the sample held.
-  tg <- if (identical(prefer, "lowest")) NA_real_ else tail_gate_cut(x_parent, floor, tail)
+  tg <- if (!isTRUE(tail_gate)) NA_real_ else tail_gate_cut(x_parent, floor, tail)
   if (is.finite(tg)) {
     tc <- take_control(list(threshold = tg, source = "tailgate"))
     if (!is.null(tc)) return(tc)

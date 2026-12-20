@@ -480,16 +480,43 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
       density_valley(vx[sb$mask], floor = tr$fn(0, vmk), ceiling = vmode) else NA_real_
     v_alt_live <- if (is.finite(v_alt)) 100 * mean(vx[sb$mask] < v_alt) else NA_real_
     .cfgv <- cfg_threshold(cfg[[vmk]])
+    .vfmo <- if (!is.null(viability_fmo) && sum(is.finite(viability_fmo)) > 100L)
+      vsign * tr$fn(viability_fmo, vmk)
     rr <- resolve_threshold(vmk, vx[sb$mask], if (!is.null(.cfgv)) vsign * .cfgv else NULL,
-                            control_ref[[vmk]], fallback_q = 0.90,
+                            .vfmo %||% control_ref[[vmk]], fallback_q = 0.90,
+                            control_kind = if (!is.null(.vfmo)) "fmo_q995" else "control_q995",
                             override = {
                               .ov <- sample_override(list(x = overrides), "x", vmk)
                               if (!is.null(.ov) && vsign < 0)
                                 .ov$threshold <- -as.numeric(.ov$threshold)
                               .ov
                             },
-                            adaptive = adaptive, floor = vfloor)
+                            adaptive = adaptive, floor = vfloor,
+                            # THE FIRST MINIMUM ABOVE THE LIVE CELLS, NOT THE
+                            # DEEPEST. A dye can show the live mode, a dim mode
+                            # of damaged cells and a bright mode of dead ones.
+                            # Both brighter modes have taken up dye through a
+                            # damaged membrane (Perfetto et al. 2006), and the
+                            # deepest valley is often the dim/bright one: taking
+                            # it called the damaged cells live, and their
+                            # non-specific staining came out as cytokine-positive
+                            # cells (one well of an open ICS data set: 55% of the
+                            # manually dead singlets called live, live share 91%
+                            # where the other wells had 68%).
+                            # The dim mode overlaps the live one, so that valley
+                            # is shallow (relative depth 0.18 in all three wells,
+                            # against 0.30 for a marker). Any significant minimum
+                            # above the live mode marks dye uptake, so the depth
+                            # asked of it is lower; density_valley()'s noise test
+                            # still has to pass.
+                            prefer = "lowest", tail_gate = TRUE,
+                            min_rel_depth = VIABILITY_MIN_REL_DEPTH)
     v_thr <- rr$threshold; v_src <- rr$source
+    # A cut above every singlet removes nothing: there is no dead population to
+    # find, and the log says so instead of implying a gate.
+    if (is.finite(v_thr) && !any(vx[sb$mask] >= v_thr, na.rm = TRUE))
+      log_msg("  viability '", vmk, "': no dead population found (the cut, ", v_src,
+              ", lies above every singlet)")
     # The candidate mask is built BEFORE the gate is judged, because one of the
     # two things being judged is how much it keeps. A "below" gate on a fallback
     # threshold keeps exactly fallback_q of its parent -- 90% -- whatever the dye
@@ -737,6 +764,38 @@ live_share <- function(gate) {
   gate$counts$pct_of_parent[gate$counts$gate == "live_cells"][1]
 }
 
+# The relative depth a viability-dye minimum needs (0.30 for a marker; see
+# density_valley()). Damaged cells form a dim mode that overlaps the live one,
+# and the valley between them was 0.18 deep on an open ICS data set whose
+# manual live gate ended in it.
+VIABILITY_MIN_REL_DEPTH <- 0.12
+
+#' Samples whose live share stands apart from the rest of their panel
+#'
+#' WHY. A live gate can resolve a valid minimum and still be in the wrong
+#' place: where a viability dye shows a dim mode of damaged cells between the
+#' live and the dead ones, a cut above the dim mode calls the damaged cells
+#' live, and nothing about that sample alone says so. Its live share then
+#' differs from the other samples stained with the same panel, which is what
+#' this checks. A real difference in viability gives the same flag, so it is
+#' a flag for the dye's plot, not a correction.
+#' @param live live share of singlets per sample, percent (NA where no gate).
+#' @param panel panel per sample; samples are compared within a panel.
+#' @param max_diff points of difference from the panel's median beyond which
+#'   a sample is flagged. Default 15.
+#' @return logical per sample; NA where there is no value or the panel has
+#'   fewer than three samples with one.
+#' @keywords internal
+live_share_outliers <- function(live, panel = rep("all", length(live)), max_diff = 15) {
+  out <- rep(NA, length(live))
+  for (p in unique(panel)) {
+    ix <- which(panel == p & is.finite(live))
+    if (length(ix) < 3L) next
+    out[ix] <- abs(live[ix] - stats::median(live[ix])) > max_diff
+  }
+  out
+}
+
 #' The CD45 half of [staining_verdict()]
 #' @inheritParams staining_verdict
 #' @return as [staining_verdict()], without `pct_live_of_singlets`.
@@ -850,7 +909,11 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
            call. = FALSE)
     return(d)
   }
-  dead_dyes <- "zombie|live.?dead|^l/d$|^ld$|7.?aad|dapi|propidium|^pi$|sytox|dra(q|cula)|fixable|viability|cis-?platin|^(pt|rh)[0-9]{3}$"
+  # Amine-reactive fixable dyes go by many names: LIVE/DEAD Aqua or Blue,
+  # Zombie, Ghost Dye, eFluor fixable viability dye (FVD), or just "Aqua Amine".
+  dead_dyes <- paste0("zombie|live.?dead|\\bl.?d\\b|7.?aad|dapi|propidium|^pi$|sytox|",
+                      "dra(q|cula)|fixable|viability|\\bfvd|aqua|amine|ghost|",
+                      "cis-?platin|^(pt|rh)[0-9]{3}$")
   if (!is.null(named) && nzchar(named) && !grepl(dead_dyes, named, ignore.case = TRUE))
     log_msg("  WARNING viability marker '", named, "' is not a known dead-cell dye; gated ",
             "with dead cells on the BRIGHT side. For a live-cell dye pass ",
