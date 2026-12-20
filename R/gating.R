@@ -578,7 +578,41 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # Ion counts have a true zero, so the background is known without debris to
     # measure it on. With no density minimum every cell is on one side of it.
     if (mass) .neg_ref <- count_scale()$background
+    # A CUT ABOVE THE DOMINANT MODE OF THE LIVE CELLS. Where most live cells
+    # are leukocytes, that cut excludes most of them: in a thymus the tail gate
+    # (4.21) kept 7% of live cells, the thymocytes being CD45+ but dimmer than
+    # mature T cells; in a Peyer's patch and in blood the lowest valley the
+    # search accepted lay between dim and bright CD45+ cells (4.58, 4.93). Each
+    # had a minimum near 0.9 between the few CD45-negative events and the
+    # cells, too small a mode for the default search. So below the dominant
+    # mode the search is repeated with modes down to 0.5% of the tallest and
+    # 0.1% of events below the minimum. In tissue with few leukocytes (brain)
+    # the dominant mode is the negative or CD45-low one and nothing lies below
+    # it, so the cut above stands.
+    .m45 <- live_mode(cd45_x[live])
+    if (!mass && is.finite(c_thr) && is.finite(.m45) && c_thr > .m45 &&
+        !c_src %in% c("manual", "config")) {
+      .vl <- density_valley(cd45_x[live], floor = tr$fn(0, cd45_name), ceiling = .m45,
+                            prefer = "lowest", peak_frac = 0.005, min_lower_frac = 0.001)
+      if (is.finite(.vl)) {
+        log_msg("  CD45 cut ", round(c_thr, 2), " (", c_src, ") lies above the dominant mode of ",
+                "the live cells (", round(.m45, 2), "); the minimum below that mode, ",
+                round(.vl, 2), ", is used (", round(100 * mean(cd45_x[live] > .vl), 1),
+                "% of live cells kept, against ", round(100 * mean(cd45_x[live] > c_thr), 1), "%)")
+        c_thr <- .vl; c_src <- "valley_below_mode"
+      }
+    }
     .split <- cd45_cut_splits_positive(cd45_x[live], c_thr, .neg_ref)
+    # The debris reference is the CD45-negative limit only where it lies below
+    # the cells: in a gut digest the events below the scatter boundary include
+    # leukocyte fragments that carry CD45, and their 99.5th percentile (3.74)
+    # split the B cells, which are CD45-dimmer than the T cells.
+    if (isTRUE(.split) && !mass && is.finite(.m45) && .neg_ref >= .m45) {
+      log_msg("  CD45 debris reference ", round(.neg_ref, 2), " lies at or above the dominant ",
+              "mode of the live cells (", round(.m45, 2), "), so it is not used; the cut stays ",
+              round(c_thr, 2), " (", c_src, ")")
+      .split <- FALSE
+    }
     if (mass && !c_src %in% c("manual", "config") &&
         (isTRUE(.split) || no_minimum(c_src))) {
       log_msg("  CD45 cut set at the background limit, ", MASS_BACKGROUND, " ion counts (",
