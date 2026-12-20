@@ -78,7 +78,10 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   # cells came out at 1-2%. The events below are tested as for the fallback,
   # but on CD45 the valley is rejected only where they look like the cells
   # above (share >= 0.25, half of what two identical distributions give), so a
-  # debris valley with some cells below it stands. On the lineage markers both
+  # debris valley with some cells below it stands. On the open data the events
+  # below a debris valley gave 0.0007-0.012 and cells below a cut 0.17-0.50 (100
+  # files, six sets); cells under 0.25 go on to the stained-share test, which
+  # kept them (0.81-0.94 in four spleens). On the lineage markers both
   # branches use the same rule: at least 0.8 times the stained share above.
   if (is.finite(v)) {
     dt <- scatter_debris_test(lf, v, cd45 = cd45, lineage = lineage, min_share = 0.25,
