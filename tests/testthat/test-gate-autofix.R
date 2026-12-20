@@ -413,6 +413,20 @@ test_that("a tail-gate cut on a channel that receives spreading is named", {
                    "CD123 (IL3RA) (above; from CD4)")
 })
 
+test_that("a marker positive in no sample is named", {
+  lst <- data.frame(sample_id = rep(c("a", "b", "c"), each = 2), marker = rep(c("CD3", "CD34"), 3),
+                    pct_above_cut = c(0, 0.01, 0, 0.2, 0, 0.6),
+                    cut_source = c("tailgate", "tailgate", "tailgate", "valley", "tailgate", "tailgate"))
+  r <- markers_positive_nowhere(lst)
+  expect_identical(r$marker, "CD3")
+  expect_identical(r$sources, "tailgate in 3")
+  expect_identical(markers_positive_nowhere(lst, controls = "c")$marker, c("CD3", "CD34"))
+  expect_equal(nrow(markers_positive_nowhere(lst[lst$marker == "CD34", ])), 0L)
+  # a marker cut only within a parent (a cytokine) is not judged
+  expect_equal(nrow(markers_positive_nowhere(lst, markers = "CD34")), 0L)
+  expect_identical(markers_positive_nowhere(lst, markers = c("CD3", "IL2"))$marker, "CD3")
+})
+
 test_that("an FSC-A valley between two groups of cells is not taken as the debris boundary", {
   # O19: lymphocytes (small, CD3+) below a valley, monocytes (large, CD14+) above.
   set.seed(12)

@@ -1918,6 +1918,19 @@ run_cyraven_impl <- function(opt) {
         if (!is.null(kk)) thr_rows[[kk]]$needs_review <- TRUE
       }
     }
+    .cs_all <- attr(spec, "cut_scope") %||% list()
+    .none <- markers_positive_nowhere(.lst, controls = declared_controls(smap),
+      markers = unique(unlist(lapply(names(spec), function(P) {
+        d <- spec[[P]]
+        names(d)[vapply(names(d), function(k) identical(d[[k]], "above") &&
+                          is.na(.cs_all[[P]][[k]] %||% NA_character_), logical(1))]
+      }))))
+    for (r in seq_len(nrow(.none)))
+      log_msg("WARNING ", .none$marker[r], " is under ", .none$max_pct[r], "% positive in every ",
+              "sample (", .none$n_samples[r], "), and every population that needs it ",
+              "above its cut is nearly empty. Either no cell in this run carries it, or its ",
+              "cut lies above the stained cells (cuts: ", .none$sources[r], "). Check its ",
+              "gating page; a thresholds: entry or a control sets the cut")
   }
 
   # ---- does a population hold cells another lineage claims? ------------------
