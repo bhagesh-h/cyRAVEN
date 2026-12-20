@@ -307,6 +307,41 @@ test_that("a live share far from the rest of its panel is flagged", {
                    c(FALSE, FALSE, NA, NA, TRUE))
 })
 
+test_that("lineage-defining markers take the valley next to the negative mode", {
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above", CD66 = "below"),
+    Granulocytes = list(CD3 = "below", CD66 = "above"),
+    `CD4 T cells` = list(parent = "T cells", CD4 = "above"),
+    `CD16 bright` = list(CD16 = "bright")))
+  expect_setequal(lowest_valley_markers(spec), c("CD3", "CD66"))
+  # three modes: negative, dim, bright. The deepest valley is the upper one.
+  set.seed(3)
+  x <- c(rnorm(30000, 0, 0.3), rnorm(9000, 1.3, 0.25), rnorm(20000, 3.8, 0.3))
+  deep <- resolve_threshold("CD66", x)
+  low <- resolve_threshold("CD66", x, prefer = "lowest", tail_gate = TRUE)
+  expect_gt(deep$threshold, 2)
+  expect_lt(low$threshold, 1.2)
+  expect_identical(low$prefer, "lowest")
+})
+
+test_that("a weak bright population of excluded cells does not set the cut", {
+  spec <- resolve_population_parents(list(
+    Granulocytes = list(CD66 = "above"),
+    `NK cells` = list(CD66 = "below", CD16 = "above")))
+  set.seed(6)
+  x <- rbind(cbind(CD66 = rnorm(20000, 0, 0.3), CD16 = abs(rnorm(20000, 0, 0.5))),   # negatives
+             cbind(CD66 = rnorm(600, 0, 0.3), CD16 = rnorm(600, 2.6, 0.4)),         # NK cells
+             cbind(CD66 = rnorm(3000, 3.8, 0.3), CD16 = c(abs(rnorm(2000, 0, 0.6)),
+                                                          rnorm(1000, 4.6, 0.3)))) # granulocytes
+  sh <- reference_share_above("CD16", x, list(CD66 = 2), spec, c(3.9, 1.44))
+  expect_gt(sh[1], 0.9)                       # above the high minimum: granulocytes
+  expect_lt(sh[2], sh[1])
+  expect_null(reference_share_above("CD16", x[, "CD16", drop = FALSE], list(CD66 = 2), spec, 1))
+  # the low-peak search can be switched off
+  r <- resolve_threshold("CD16", x[, "CD16"], prefer = "lowest", tail_gate = TRUE, low_peak = FALSE)
+  expect_false(identical(r$source, "valley_low_peak"))
+})
+
 test_that("an FSC-A valley between two groups of cells is not taken as the debris boundary", {
   # O19: lymphocytes (small, CD3+) below a valley, monocytes (large, CD14+) above.
   set.seed(12)
@@ -340,6 +375,21 @@ test_that("a cofactor at the edge of the search range is named", {
                "2 of 3 marker")
   expect_null(cofactor_at_bound(structure(150, per_marker = c(a = 140, b = 160))))
   expect_null(cofactor_at_bound(150))
+})
+
+test_that("a weak bright population next to a shoulder gets a minimum, not a tail gate", {
+  set.seed(11)
+  # negative mode, a long shoulder to about 2.5, and a flat bright population
+  # from 3 to 7 holding 2.6% of the events, at 0.7% of the negative mode's height
+  x <- c(stats::rnorm(60000, 0, 0.35), abs(stats::rnorm(15000, 0, 0.8)),
+         stats::runif(2000, 3, 7))
+  r <- resolve_threshold("CD41", x)
+  expect_identical(r$source, "valley_low_peak")
+  expect_gt(r$threshold, 2.2)
+  expect_lt(r$threshold, 3.3)
+  # nothing bright: still a tail gate
+  y <- c(stats::rnorm(60000, 0, 0.35), abs(stats::rnorm(15000, 0, 0.8)))
+  expect_identical(resolve_threshold("CD41", y)$source, "tailgate")
 })
 
 test_that("a CD45 cut above the dominant mode moves to the minimum below it", {

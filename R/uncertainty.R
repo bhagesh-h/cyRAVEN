@@ -198,7 +198,9 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
     xb <- x[sample.int(length(x), n_draw, replace = TRUE)]
     if (is_fb) max(as.numeric(quantile(xb, fallback_q, na.rm = TRUE)), floor)
     else if (is_tail) max(tail_threshold(xb, side = tail_sd), floor)
-    else density_valley(xb, floor = floor, prefer = prefer)
+    else if (identical(source, "valley_low_peak"))
+      low_peak_valley(xb, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth)
+    else density_valley(xb, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth)
   }, numeric(1))
   ok <- is.finite(boot)
   out$valley_rate <- mean(ok)
@@ -238,12 +240,13 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
       max(tail_threshold(xs, k = k, side = tail_sd), floor), numeric(1))
     out$basis <- "tail-rule bootstrap; sweep over the robust-SD multiple"
   } else {
+    .pf <- if (identical(source, "valley_low_peak")) 0.005 else 0.02
     meth <- vapply(seq_len(nrow(grid)), function(i)
       density_valley(xs, bins = grid$bins[i], smooth = grid$smooth[i],
                      min_rel_depth = grid$min_rel_depth[i] * min_rel_depth / 0.30,
-                     floor = floor, prefer = prefer), numeric(1))
+                     floor = floor, prefer = prefer, peak_frac = .pf), numeric(1))
     d <- density_valley(xs, floor = floor, prefer = prefer, details = TRUE,
-                        min_rel_depth = min_rel_depth)
+                        min_rel_depth = min_rel_depth, peak_frac = .pf)
     out$rel_depth <- d$rel_depth
     out$basis <- "valley bootstrap; sweep over bins, smoothing and depth"
   }

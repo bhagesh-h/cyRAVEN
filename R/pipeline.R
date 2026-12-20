@@ -1156,6 +1156,10 @@ run_cyraven_impl <- function(opt) {
   .pair_rows <- list(); .contour_rows <- list()
   .pairs <- attr(spec, "pairs") %||% list()
   .lowest_mk <- lowest_valley_markers(spec)
+  if (length(.lowest_mk))
+    log_msg("  cuts on all cells of markers that define a population as positive (",
+            paste(.lowest_mk, collapse = ", "), ") choose between the valley next to the ",
+            "negative mode and the deepest one by the cells the configuration excludes")
   .pair_scopes <- lapply(stats::setNames(names(.pairs), names(.pairs)), pair_scope, spec = spec)
   .contours <- attr(spec, "contours") %||% list()
   .contour_scopes <- lapply(stats::setNames(names(.contours), names(.contours)),
@@ -1318,7 +1322,7 @@ run_cyraven_impl <- function(opt) {
       colnames(tmat)[ncol(tmat)] <- .k
     }
     thr <- setNames(rep(NA_real_, length(avail)), avail)
-    tdet <- list(); qdens <- list()
+    tdet <- list(); qdens <- list(); .valley_alt <- list(); .lowpeak_alt <- list()
     for (m in avail) {
       # A contour's cut is its declared level, not a density valley; like a
       # pair channel it is kept out of thresholds_used.csv (contour_cuts.csv
@@ -1385,16 +1389,34 @@ run_cyraven_impl <- function(opt) {
             reason = .cc$verdict, stringsAsFactors = FALSE)
       }
       .cc_ok <- !is.null(.cc) && is.finite(.cc$threshold)
-      rr <- resolve_threshold(m, tmat[g$masks$cd45_pos, m], cfg_threshold(cfg_thr[[m]]),
-                              if (.cc_ok) cx else NULL, override = .ov,
-                              control_kind = .kind,
-                              control_threshold = if (.cc_ok) .cc$threshold else NULL,
-                              adaptive = isTRUE(opt$adaptive_gates),
-                              fmo_sets_cut = isTRUE(opt$fmo_sets_cut),
-                              tail = cfg_tail(cfg_thr[[m]]),
-                              # zero signal on this marker's scale; scatter is
-                              # log10 and strictly positive, so it has no floor
-                              floor = if (m %in% names(rd$marker_cols)) tr$fn(0, m) else -Inf)
+      .rargs <- list(m, tmat[g$masks$cd45_pos, m], cfg_threshold(cfg_thr[[m]]),
+                     if (.cc_ok) cx else NULL, override = .ov,
+                     control_kind = .kind,
+                     control_threshold = if (.cc_ok) .cc$threshold else NULL,
+                     adaptive = isTRUE(opt$adaptive_gates),
+                     fmo_sets_cut = isTRUE(opt$fmo_sets_cut),
+                     tail = cfg_tail(cfg_thr[[m]]),
+                     # zero signal on this marker's scale; scatter is
+                     # log10 and strictly positive, so it has no floor
+                     floor = if (m %in% names(rd$marker_cols)) tr$fn(0, m) else -Inf,
+                     tail_gate = TRUE)
+      # A lineage-defining cut tries the valley next to the negative mode; when
+      # the deepest valley is another one, the choice is made after this loop,
+      # once the cuts of the excluding markers exist: see valley_by_reference().
+      rr <- do.call(resolve_threshold,
+                    c(.rargs, list(prefer = if (m %in% .lowest_mk) "lowest" else "deepest")))
+      if (m %in% .lowest_mk && identical(rr$source, "valley_low_peak")) {
+        .rl <- do.call(resolve_threshold,
+                       c(.rargs, list(prefer = "lowest", low_peak = FALSE)))
+        if (is.finite(.rl$threshold) && .rl$threshold < rr$threshold)
+          .lowpeak_alt[[m]] <- .rl
+      }
+      if (m %in% .lowest_mk && identical(rr$source, "valley")) {
+        .rd <- do.call(resolve_threshold, c(.rargs, list(prefer = "deepest")))
+        if (identical(.rd$source, "valley") && is.finite(.rd$threshold) &&
+            abs(.rd$threshold - rr$threshold) > 1e-6)
+          .valley_alt[[m]] <- .rd
+      }
       # A pair channel: no valley gives the corner of its two markers' cuts,
       # resolved earlier in this loop (pair channels come last in avail). Its
       # values are standardised per sample, so it is not compared across
@@ -1427,6 +1449,65 @@ run_cyraven_impl <- function(opt) {
         override_reason = rr$override_reason %||% NA_character_,
         override_by = rr$override_by %||% NA_character_,
         stringsAsFactors = FALSE)
+    }
+    # Two density minima on a lineage-defining marker: cells the configuration
+    # excludes from every population positive for it decide which one
+    # separates the negatives (see valley_by_reference()).
+    for (m in names(.valley_alt)) {
+      .ch <- valley_by_reference(m, tmat[g$masks$cd45_pos, , drop = FALSE], thr, spec,
+                                 low = thr[[m]], deep = .valley_alt[[m]]$threshold)
+      .pc <- function(z) if (is.finite(z)) paste0(round(100 * z, 1), "%") else "NA"
+      if (identical(.ch$choice, "lowest")) {
+        log_msg("  ", s, " / ", m, ": two density minima (", round(thr[[m]], 2), " and ",
+                round(.ch$threshold, 2), " is lower); the lower one is kept: ",
+                .pc(.ch$ref_above_low), " of ", .ch$n_reference, " cells positive for ",
+                paste(.ch$from, collapse = " or "), " lie above it, against ",
+                .pc(.ch$other_above_low), " of the other cells")
+        next
+      }
+      .why <- if (is.finite(.ch$ref_above_low))
+        paste0(.pc(.ch$ref_above_low), " of ", .ch$n_reference, " cells positive for ",
+               paste(.ch$from, collapse = " or "), ", which the configuration excludes from ",
+               "every population positive for ", m, ", lie above the lower one, against ",
+               .pc(.ch$other_above_low), " of the other cells")
+      else "no reference of cells known to be negative, so the deepest minimum is kept"
+      log_msg("  ", s, " / ", m, ": two density minima, ", round(thr[[m]], 2), " and ",
+              round(.ch$threshold, 2), "; the upper (deepest) one is taken: ", .why)
+      .old <- thr[[m]]
+      tdet[[m]] <- .valley_alt[[m]]
+      tdet[[m]]$lower_valley <- .old
+      thr[[m]] <- .ch$threshold
+      .k <- which(vapply(thr_rows, function(r) identical(as.character(r$sample_id), s) &&
+                           identical(as.character(r$marker), m), logical(1)))
+      if (length(.k)) {
+        .k <- max(.k)
+        thr_rows[[.k]]$threshold <- .ch$threshold
+        thr_rows[[.k]]$needs_review <- tdet[[m]]$needs_review %||% FALSE
+      }
+    }
+    # A minimum below a weak bright population is kept only where that
+    # population is the marker's own positives, not cells the configuration
+    # excludes (see reference_share_above()).
+    for (m in names(.lowpeak_alt)) {
+      .alt <- .lowpeak_alt[[m]]
+      .sh <- reference_share_above(m, tmat[g$masks$cd45_pos, , drop = FALSE], thr, spec,
+                                   c(thr[[m]], .alt$threshold))
+      if (is.null(.sh) || !all(is.finite(.sh)) || .sh[1] < .sh[2]) next
+      log_msg("  ", s, " / ", m, ": the minimum below a weak bright population (",
+              round(thr[[m]], 2), ") is not used: ", round(100 * .sh[1]), "% of the events ",
+              "above it are cells the configuration excludes from every population ",
+              "positive for ", m, ", against ", round(100 * .sh[2]), "% above ",
+              round(.alt$threshold, 2), " (", .alt$source, "), which is taken")
+      tdet[[m]] <- .alt
+      thr[[m]] <- .alt$threshold
+      .k <- which(vapply(thr_rows, function(r) identical(as.character(r$sample_id), s) &&
+                           identical(as.character(r$marker), m), logical(1)))
+      if (length(.k)) {
+        .k <- max(.k)
+        thr_rows[[.k]]$threshold <- .alt$threshold
+        thr_rows[[.k]]$source <- .alt$source
+        thr_rows[[.k]]$needs_review <- .alt$needs_review %||% FALSE
+      }
     }
     # Which cells the events removed at the margins were (see margin_events()).
     if (!is.null(rd$margin_removed) && nrow(rd$margin_removed) >= 20L) {
