@@ -146,6 +146,20 @@ run_cyraven_impl <- function(opt) {
             status = if (.finished_ok) "completed" else "failed",
             started = .run_started), silent = TRUE)
   }, add = TRUE)
+  # Files the previous run in this folder wrote and this one does not write
+  # again are removed at the end of a completed run; see tidy_run_outputs().
+  .prev_outputs <- if (.check_only) character(0) else read_run_outputs(opt$outdir)
+  on.exit({
+    if (!.check_only) {
+      .rm <- try(tidy_run_outputs(opt$outdir, .run_started, .prev_outputs,
+                                  completed = .finished_ok), silent = TRUE)
+      if (!inherits(.rm, "try-error") && length(.rm))
+        log_msg("Removed ", length(.rm), " file(s) left in ", opt$outdir, " by the ",
+                "previous run that this run did not write again: ",
+                paste(utils::head(.rm, 10), collapse = ", "),
+                if (length(.rm) > 10) ", ..." else "")
+    }
+  }, add = TRUE)
   # Figure pages are drawn serially. Forked workers deadlocked once the main
   # process had drawn with cairo (fontconfig holds locks across the fork); see
   # figure_lapply(), which forks only when cyraven.figure_cores is set above 1.
@@ -272,7 +286,7 @@ run_cyraven_impl <- function(opt) {
     # The YAML may name which study column plays which role, so that the pair of
     # files specifies a run without further flags. An explicit flag still wins:
     # a config is a study's standing choice, a flag is this run's.
-    for (r in c("group_column", "batch_column")) {
+    for (r in c("group_column", "batch_column", "tissue_column")) {
       v <- cfg$samples[[r]]
       if (!is.null(v) && is.null(opt[[r]])) {
         opt[[r]] <- v
@@ -371,6 +385,12 @@ run_cyraven_impl <- function(opt) {
     rd$compensation <- attr(rd$exprs, "compensation") %||% NA_character_
     rd$spillover <- attr(rd$exprs, "spillover")
     attr(rd$exprs, "compensation") <- attr(rd$exprs, "spillover") <- NULL
+    # the removed events get the matrix the kept ones got
+    if (!is.null(rd$margin_removed) && startsWith(rd$compensation %||% "", "compensated") &&
+        !is.null(rd$spillover) && all(colnames(rd$spillover) %in% colnames(rd$margin_removed))) {
+      .cn <- colnames(rd$spillover)
+      rd$margin_removed[, .cn] <- as.matrix(rd$margin_removed[, .cn]) %*% solve(rd$spillover)
+    }
     rd$path <- f
     if (length(rd$af_cols)) {
       rd$af <- rd$exprs[, unlist(rd$af_cols), drop = FALSE]
@@ -474,6 +494,8 @@ run_cyraven_impl <- function(opt) {
                events_kept = r$n_events,
                margin_events = mg$n_at_margin %||% 0L,
                margin_removed = mg$n %||% 0L,
+               # saturated in scatter only: kept, see read_fcs_resolved()
+               scatter_saturated_kept = mg$n_scatter_kept %||% 0L,
                pct_margin = round(100 * (mg$n_at_margin %||% 0L) /
                                     max(1L, r$n_events + (mg$n %||% 0L)), 4),
                margin_channels = paste(sprintf("%s %d", names(mg$by_channel),
@@ -500,8 +522,9 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(.rq) && nrow(.rq)) {
     write.csv(.rq, file.path(opt$outdir, "margin_events.csv"), row.names = FALSE)
     log_msg("wrote margin_events.csv (", sum(.rq$margin_events), " saturated event(s) ",
-            if (isTRUE(opt$keep_margin_events)) "capped" else "removed",
-            " across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s); ",
+            "across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s), ",
+            sum(.rq$margin_removed), if (isTRUE(opt$keep_margin_events)) " capped" else " removed",
+            ", ", sum(.rq$scatter_saturated_kept), " saturated in scatter only and kept; ",
             sum(.rq$above_declared_range), " event(s) above a declared range ",
             if (isTRUE(opt$keep_margin_events)) "capped" else "kept", ")")
   }
@@ -676,6 +699,8 @@ run_cyraven_impl <- function(opt) {
           if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][!fl, , drop = FALSE]
           if (!is.null(reads[[s]]$file_event))
             reads[[s]]$file_event <- reads[[s]]$file_event[!fl]
+          if (!is.null(reads[[s]]$scatter_saturated))
+            reads[[s]]$scatter_saturated <- lapply(reads[[s]]$scatter_saturated, `[`, !fl)
           reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
           n_drop <- n_drop + sum(fl); n_files <- n_files + 1L
         }
@@ -716,6 +741,8 @@ run_cyraven_impl <- function(opt) {
         if (!is.null(reads[[s]][["af"]])) reads[[s]][["af"]] <- reads[[s]][["af"]][r$good, , drop = FALSE]
         if (!is.null(reads[[s]]$file_event))
           reads[[s]]$file_event <- reads[[s]]$file_event[r$good]
+        if (!is.null(reads[[s]]$scatter_saturated))
+          reads[[s]]$scatter_saturated <- lapply(reads[[s]]$scatter_saturated, `[`, r$good)
         reads[[s]]$n_events <- nrow(reads[[s]]$exprs)
       }
       .pq[[s]] <- data.frame(sample_id = s, events_before = n0,
@@ -870,6 +897,8 @@ run_cyraven_impl <- function(opt) {
            ", which cannot be used: the arcsinh transform divides by it. ",
            "Pass a positive --cofactor, or omit it to derive one from the data.")
     cofactors[[p$name]] <- cf
+    if (is.null(.cf_opt) && !is.null(.cab <- cofactor_at_bound(cf)))
+      log_msg("  WARNING ", p$name, ": ", .cab)
 
     # The transform every later step applies. Built once per panel and threaded
     # through, so gating, scoring, embedding and the figures all use the same
@@ -911,20 +940,58 @@ run_cyraven_impl <- function(opt) {
       .dead_side <- viability_dead_side(opt$viability_dead_side, opt$viability_marker)
       declared <- if (!is.null(smap) && "is_control" %in% names(smap))
         isTRUE(smap$is_control[smap$file == rd$file][1]) else NA
+      # A declared FMO of the viability dye, as the reference for its cut.
+      .vmk <- suppressWarnings(detect_viability_marker(names(rd$marker_cols), opt$viability_marker))
+      .vfs <- if (!is.null(.vmk) && length(.vmk) == 1L)
+        fmo_for_sample(.fmo_map, s, .vmk, .fmo_group) else NA_character_
+      .vfmo <- if (!is.na(.vfs) && !is.null(reads[[.vfs]]$exprs) &&
+                   .vmk %in% names(reads[[.vfs]]$marker_cols)) tryCatch({
+        .fsb <- cell_and_singlet_gates(reads[[.vfs]], k = mad_k)$singlet$mask
+        reads[[.vfs]]$exprs[.fsb, reads[[.vfs]]$marker_cols[[.vmk]]]
+      }, error = function(e) NULL)
+      if (!is.null(.vfmo))
+        log_msg("  viability FMO ", .vfs, " (", length(.vfmo), " singlets) is the reference for ", .vmk)
       g <- apply_gate_hierarchy(rd, cf, cfg_thr, control_ref = NULL,
+                                viability_fmo = .vfmo,
                                 singlet_k = mad_k,
                                 viability_name = opt$viability_marker,
                                 transform = transforms[[p$name]],
                                 overrides = cfg_ovr[[s]],
                                 autofix = isTRUE(opt$auto_fix_gates),
                                 adaptive = isTRUE(opt$adaptive_gates),
-                                dead_side = .dead_side)
+                                dead_side = .dead_side,
+                                lineage_markers = setdiff(
+                                  spec_marker_names(spec),
+                                  detect_viability_marker(names(rd$marker_cols),
+                                                          opt$viability_marker)))
       v <- staining_verdict(g, declared, min_cd45 * 1,
                             force_include = isTRUE(opt$include_qc_failed),
                             min_live_pct = min_live)
       log_msg("  ", v$verdict)
       gates[[s]] <- g; verdicts[[s]] <- v
     }
+  }
+
+  # The debris test behind each file's FSC-A cut, next to its scatter core, so
+  # the boundary of that test (scatter_debris_test()) can be judged on more
+  # files than the ones that set it.
+  if (!is.null(.core) && nrow(.core)) {
+    .dtc <- function(s, f) {
+      v <- gates[[s]]$scatter_gate$debris_test[[f]]
+      if (is.null(v) || !length(v)) NA else v[[1]]
+    }
+    .core$fsc_cut_source <- vapply(.core$sample_id, function(s)
+      as.character(gates[[s]]$scatter_gate$fsc_source %||% NA_character_), character(1))
+    .core$debris_test_signal <- vapply(.core$sample_id, function(s)
+      as.character(.dtc(s, "signal")), character(1))
+    .core$debris_test_share <- round(vapply(.core$sample_id, function(s)
+      as.numeric(.dtc(s, "share")), numeric(1)), 4)
+    .core$stained_below <- round(vapply(.core$sample_id, function(s)
+      as.numeric(.dtc(s, "below")), numeric(1)), 4)
+    .core$stained_above <- round(vapply(.core$sample_id, function(s)
+      as.numeric(.dtc(s, "above")), numeric(1)), 4)
+    try(write.csv(.core, file.path(opt$outdir, "scatter_core.csv"), row.names = FALSE),
+        silent = TRUE)
   }
 
   # unstained controls become the reference for unimodal markers, then re-gate
@@ -1121,8 +1188,14 @@ run_cyraven_impl <- function(opt) {
   # ---- populations ----------------------------------------------------------
   log_step("STEP 4 - scoring populations")
   pops <- list(); thr_rows <- list(); qc_recon <- list(); .scoped_rows <- list()
+  .margin_comp <- list()
   .pair_rows <- list(); .contour_rows <- list()
   .pairs <- attr(spec, "pairs") %||% list()
+  .lowest_mk <- lowest_valley_markers(spec)
+  if (length(.lowest_mk))
+    log_msg("  cuts on all cells of markers that define a population as positive (",
+            paste(.lowest_mk, collapse = ", "), ") choose between the valley next to the ",
+            "negative mode and the deepest one by the cells the configuration excludes")
   .pair_scopes <- lapply(stats::setNames(names(.pairs), names(.pairs)), pair_scope, spec = spec)
   .contours <- attr(spec, "contours") %||% list()
   .contour_scopes <- lapply(stats::setNames(names(.contours), names(.contours)),
@@ -1134,12 +1207,77 @@ run_cyraven_impl <- function(opt) {
   # and contours are found on change with them. `floors` is each channel's zero
   # on its own scale (-Inf for scatter and derived channels), kept per sample so
   # the second call does not need the sample's raw events.
-  .scope_sample <- function(s, pn, tmat, thr, tdet, cd45, hi, floors, pair_pp, contour_fit) {
+  # `bg`: cuts an unstimulated well sets, by parent and marker (see
+  # R/background.R). They replace the sample's own cut, which is kept beside
+  # them as the derived one.
+  .bmap <- background_map(smap, names(gates))
+  .scope_sample <- function(s, pn, tmat, thr, tdet, cd45, hi, floors, pair_pp, contour_fit,
+                            bg = NULL, peer = NULL) {
     scoped <- derive_scoped_cuts(
       tmat, thr, cd45, spec, hi_thr = hi,
-      resolve = function(k, x) resolve_threshold(
-        k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
-        floor = if (k %in% names(floors)) floors[[k]] else -Inf))
+      resolve = function(k, x, P) {
+        rr <- resolve_threshold(
+          k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
+          floor = if (k %in% names(floors)) floors[[k]] else -Inf)
+        if (k %in% names(bg[[P]])) {
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- bg[[P]][[k]]; rr$source <- "background_q999"
+          rr$needs_review <- FALSE
+        } else if (k %in% names(peer[[P]])) {
+          # the median of the minima the other samples found within the same
+          # parent; see peer_scoped_replacements()
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- peer[[P]][[k]]; rr$source <- "peer_median"
+          rr$needs_review <- TRUE
+        } else if (no_minimum(rr$source) && k %in% names(thr) && is.finite(thr[[k]]) &&
+                   startsWith(as.character(tdet[[k]]$source %||% ""), "valley")) {
+          # A WITHIN-PARENT CUT WITH NO MINIMUM DOES NOT REPLACE A CD45+ ONE
+          # THAT HAS ONE. A parent of a few hundred cells often shows no
+          # significant dip where the CD45+ cells do, and the tail gate then
+          # goes above the parent's dominant mode, which inside T cells is the
+          # CD4+ one: CD4 T cells came out at 0% in all six files of one
+          # public CyTOF data set, whose CD45+ cells had a CD4 valley in
+          # every file. The CD45+ minimum separates the same two populations.
+          # Flagged where that minimum leaves (almost) the whole parent on one
+          # side: in lung T cells the CD45+ CD4 minimum lay below a small group
+          # of autofluorescent events bright in eleven channels, above every T
+          # cell, and CD4 T cells came out at 0%.
+          .fa <- mean(x > thr[[k]], na.rm = TRUE)
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- thr[[k]]; rr$source <- "cd45_valley_fallback"
+          rr$needs_review <- !(.fa >= 0.01 && .fa <= 0.99)
+        } else if (no_minimum(rr$source) && k %in% names(thr) && is.finite(thr[[k]]) &&
+                   is.finite(rr$threshold) &&
+                   !((.fr <- mean(x > rr$threshold, na.rm = TRUE)) >= 0.01 && .fr <= 0.99)) {
+          # A TAIL GATE THAT LEAVES 99% OF THE PARENT ON ONE SIDE IS NOT A GATE.
+          # Inside CD4 T cells CD127 has one mode and no minimum; the tail gate
+          # went to 3.92, above 99.2% of the parent, so `CD127: below` removed
+          # nothing and regulatory T cells came out at 31% of CD4 T cells. In
+          # the same way CD4 within lung T cells was cut above the CD4+ mode and
+          # CD4 T cells were 0%. The marker's CD45+ cut is used instead. The 1%
+          # lies outside both cases (99.2% and 100% on one side). Cytokines in
+          # ICS are often under 1% of their parent and take this path too; on
+          # an open ICS set the cut on all cells then agreed with the manual
+          # IFNg and TNFa gates within CD4 T cells at F1 0.97 and 1.00 in the
+          # responding well (598 and 288 manual events), 0.75-1.00 in the two
+          # wells with 4-28.
+          .fa <- mean(x > thr[[k]], na.rm = TRUE)
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- thr[[k]]; rr$source <- "cd45_cut_fallback"
+          # still flagged when the CD45+ cut splits the parent no better
+          rr$needs_review <- !(.fa >= 0.01 && .fa <= 0.99)
+        }
+        rr
+      },
+      # A parent too small to derive a cut in takes the marker's CD45+ cut
+      # where that one is a density minimum; see the fallback above.
+      small_parent = function(k, P, n) {
+        if (!k %in% names(thr) || !is.finite(thr[[k]]) ||
+            !startsWith(as.character(tdet[[k]]$source %||% ""), "valley")) return(NULL)
+        list(threshold = thr[[k]], source = "cd45_valley_fallback", needs_review = FALSE,
+             derived_threshold = NA_real_,
+             derived_source = sprintf("none: %s holds %d event(s)", P, as.integer(n)))
+      })
     for (.k in names(attr(scoped, "pair_columns"))) {
       pair_pp[[.k]] <- attr(scoped, "pair_columns")[[.k]]
       tmat[, .k] <- pair_pp[[.k]]$values
@@ -1202,6 +1340,13 @@ run_cyraven_impl <- function(opt) {
         needs_review = isTRUE(.d$needs_review),
         cd45_threshold = if (.k %in% names(thr)) thr[[.k]] else NA_real_,
         stringsAsFactors = FALSE)
+      # what the parent's own data gave, where a background well or the other
+      # samples set the cut
+      .rep_by <- isTRUE(.d$source %in% c("background_q999", "peer_median"))
+      scoped_rows[[length(scoped_rows)]]$derived_threshold <-
+        if (.rep_by) .d$derived_threshold %||% NA_real_ else NA_real_
+      scoped_rows[[length(scoped_rows)]]$derived_source <-
+        if (.rep_by) .d$derived_source %||% NA_character_ else NA_character_
     }
     list(scoped = scoped, tmat = tmat, pair_pp = pair_pp, contour_fit = contour_fit,
          pair_rows = pair_rows, contour_rows = contour_rows, scoped_rows = scoped_rows)
@@ -1285,7 +1430,7 @@ run_cyraven_impl <- function(opt) {
       colnames(tmat)[ncol(tmat)] <- .k
     }
     thr <- setNames(rep(NA_real_, length(avail)), avail)
-    tdet <- list(); qdens <- list()
+    tdet <- list(); qdens <- list(); .valley_alt <- list(); .lowpeak_alt <- list()
     for (m in avail) {
       # A contour's cut is its declared level, not a density valley; like a
       # pair channel it is kept out of thresholds_used.csv (contour_cuts.csv
@@ -1352,16 +1497,34 @@ run_cyraven_impl <- function(opt) {
             reason = .cc$verdict, stringsAsFactors = FALSE)
       }
       .cc_ok <- !is.null(.cc) && is.finite(.cc$threshold)
-      rr <- resolve_threshold(m, tmat[g$masks$cd45_pos, m], cfg_threshold(cfg_thr[[m]]),
-                              if (.cc_ok) cx else NULL, override = .ov,
-                              control_kind = .kind,
-                              control_threshold = if (.cc_ok) .cc$threshold else NULL,
-                              adaptive = isTRUE(opt$adaptive_gates),
-                              fmo_sets_cut = isTRUE(opt$fmo_sets_cut),
-                              tail = cfg_tail(cfg_thr[[m]]),
-                              # zero signal on this marker's scale; scatter is
-                              # log10 and strictly positive, so it has no floor
-                              floor = if (m %in% names(rd$marker_cols)) tr$fn(0, m) else -Inf)
+      .rargs <- list(m, tmat[g$masks$cd45_pos, m], cfg_threshold(cfg_thr[[m]]),
+                     if (.cc_ok) cx else NULL, override = .ov,
+                     control_kind = .kind,
+                     control_threshold = if (.cc_ok) .cc$threshold else NULL,
+                     adaptive = isTRUE(opt$adaptive_gates),
+                     fmo_sets_cut = isTRUE(opt$fmo_sets_cut),
+                     tail = cfg_tail(cfg_thr[[m]]),
+                     # zero signal on this marker's scale; scatter is
+                     # log10 and strictly positive, so it has no floor
+                     floor = if (m %in% names(rd$marker_cols)) tr$fn(0, m) else -Inf,
+                     tail_gate = TRUE)
+      # A lineage-defining cut tries the valley next to the negative mode; when
+      # the deepest valley is another one, the choice is made after this loop,
+      # once the cuts of the excluding markers exist: see valley_by_reference().
+      rr <- do.call(resolve_threshold,
+                    c(.rargs, list(prefer = if (m %in% .lowest_mk) "lowest" else "deepest")))
+      if (m %in% .lowest_mk && identical(rr$source, "valley_low_peak")) {
+        .rl <- do.call(resolve_threshold,
+                       c(.rargs, list(prefer = "lowest", low_peak = FALSE)))
+        if (is.finite(.rl$threshold) && .rl$threshold < rr$threshold)
+          .lowpeak_alt[[m]] <- .rl
+      }
+      if (m %in% .lowest_mk && identical(rr$source, "valley")) {
+        .rd <- do.call(resolve_threshold, c(.rargs, list(prefer = "deepest")))
+        if (identical(.rd$source, "valley") && is.finite(.rd$threshold) &&
+            abs(.rd$threshold - rr$threshold) > 1e-6)
+          .valley_alt[[m]] <- .rd
+      }
       # A pair channel: no valley gives the corner of its two markers' cuts,
       # resolved earlier in this loop (pair channels come last in avail). Its
       # values are standardised per sample, so it is not compared across
@@ -1394,6 +1557,141 @@ run_cyraven_impl <- function(opt) {
         override_reason = rr$override_reason %||% NA_character_,
         override_by = rr$override_by %||% NA_character_,
         stringsAsFactors = FALSE)
+    }
+    # Two density minima on a lineage-defining marker: cells the configuration
+    # excludes from every population positive for it decide which one
+    # separates the negatives (see valley_by_reference()).
+    for (m in names(.valley_alt)) {
+      .ch <- valley_by_reference(m, tmat[g$masks$cd45_pos, , drop = FALSE], thr, spec,
+                                 low = thr[[m]], deep = .valley_alt[[m]]$threshold)
+      .pc <- function(z) if (is.finite(z)) paste0(round(100 * z, 1), "%") else "NA"
+      if (identical(.ch$choice, "lowest")) {
+        log_msg("  ", s, " / ", m, ": two density minima (", round(thr[[m]], 2), " and ",
+                round(.ch$threshold, 2), " is lower); the lower one is kept: ",
+                .pc(.ch$ref_above_low), " of ", .ch$n_reference, " cells positive for ",
+                paste(.ch$from, collapse = " or "), " lie above it, against ",
+                .pc(.ch$other_above_low), " of the other cells")
+        next
+      }
+      .why <- if (is.finite(.ch$ref_above_low))
+        paste0(.pc(.ch$ref_above_low), " of ", .ch$n_reference, " cells positive for ",
+               paste(.ch$from, collapse = " or "), ", which the configuration excludes from ",
+               "every population positive for ", m, ", lie above the lower one, against ",
+               .pc(.ch$other_above_low), " of the other cells")
+      else "no reference of cells known to be negative, so the deepest minimum is kept"
+      log_msg("  ", s, " / ", m, ": two density minima, ", round(thr[[m]], 2), " and ",
+              round(.ch$threshold, 2), "; the upper (deepest) one is taken: ", .why)
+      .old <- thr[[m]]
+      tdet[[m]] <- .valley_alt[[m]]
+      tdet[[m]]$lower_valley <- .old
+      thr[[m]] <- .ch$threshold
+      .k <- which(vapply(thr_rows, function(r) identical(as.character(r$sample_id), s) &&
+                           identical(as.character(r$marker), m), logical(1)))
+      if (length(.k)) {
+        .k <- max(.k)
+        thr_rows[[.k]]$threshold <- .ch$threshold
+        thr_rows[[.k]]$needs_review <- tdet[[m]]$needs_review %||% FALSE
+      }
+    }
+    # A minimum below a weak bright population is kept only where that
+    # population is the marker's own positives, not cells the configuration
+    # excludes (see reference_share_above()).
+    for (m in names(.lowpeak_alt)) {
+      .alt <- .lowpeak_alt[[m]]
+      .sh <- reference_share_above(m, tmat[g$masks$cd45_pos, , drop = FALSE], thr, spec,
+                                   c(thr[[m]], .alt$threshold))
+      if (is.null(.sh) || !all(is.finite(.sh)) || .sh[1] < .sh[2]) next
+      log_msg("  ", s, " / ", m, ": the minimum below a weak bright population (",
+              round(thr[[m]], 2), ") is not used: ", round(100 * .sh[1]), "% of the events ",
+              "above it are cells the configuration excludes from every population ",
+              "positive for ", m, ", against ", round(100 * .sh[2]), "% above ",
+              round(.alt$threshold, 2), " (", .alt$source, "), which is taken")
+      tdet[[m]] <- .alt
+      thr[[m]] <- .alt$threshold
+      .k <- which(vapply(thr_rows, function(r) identical(as.character(r$sample_id), s) &&
+                           identical(as.character(r$marker), m), logical(1)))
+      if (length(.k)) {
+        .k <- max(.k)
+        thr_rows[[.k]]$threshold <- .alt$threshold
+        thr_rows[[.k]]$source <- .alt$source
+        thr_rows[[.k]]$needs_review <- .alt$needs_review %||% FALSE
+      }
+    }
+    # ION COUNTS: a cut with no density minimum is raised to the negative
+    # limit that cells the configuration excludes from the positive
+    # population show; see negative_reference_cut().
+    if (identical(rd$platform, "mass")) {
+      .xc <- tmat[g$masks$cd45_pos, , drop = FALSE]
+      for (m in intersect(names(thr), colnames(.xc))) {
+        .src <- as.character(tdet[[m]]$source %||% "")
+        # Not a count_background cut: that rule found most of the parent above
+        # the background limit, i.e. most cells carry the tag, and conjugates at
+        # the top of a reference then decide the quantile (on an open marrow
+        # file CD3 went from 10 counts to 6.51 and the T cells from 48% to 0.7%).
+        if (is_derived_key(m) || !no_minimum(.src) || .src == "count_background") next
+        .nr <- negative_reference_cut(m, .xc, thr, spec, current = thr[[m]])
+        if (is.null(.nr) || !is.finite(.nr$threshold) || .nr$threshold <= thr[[m]]) next
+        .pc <- function(z) paste0(round(100 * z), "%")
+        if (!isTRUE(.nr$accepted)) {
+          if (!(is.finite(.nr$ref_share_raised) && is.finite(.nr$ref_share_current) &&
+                .nr$ref_share_raised < .nr$ref_share_current)) {
+            log_msg("  ", s, " / ", m, ": no density minimum; cut kept at ", round(thr[[m]], 2),
+                    " (", .src, "), not raised to ", round(.nr$threshold, 2), ", the 99.5th ",
+                    "percentile of ", .nr$n, " cells positive for ",
+                    paste(.nr$from, collapse = " or "), ": ", .pc(.nr$ref_share_raised),
+                    " of the events above that would be such cells, against ",
+                    .pc(.nr$ref_share_current), " above the current cut, so the top of ",
+                    "the reference is cell conjugates carrying ", m, ", not negative cells")
+          } else {
+            log_msg("  ", s, " / ", m, ": no density minimum; cut kept at ", round(thr[[m]], 2),
+                    " (", .src, "), not raised to ", round(.nr$threshold, 2), ", the 99.5th ",
+                    "percentile of ", .nr$n, " cells positive for ",
+                    paste(.nr$from, collapse = " or "), ": the events between the two cuts ",
+                    "are ", .pc(.nr$ref_share_band), " such cells, against ",
+                    .pc(.nr$ref_share_below), " below the current cut and ",
+                    .pc(.nr$ref_share_raised), " above the raised one, so an estimated ",
+                    .pc(if (is.finite(.nr$negative_frac_band)) .nr$negative_frac_band else 0), " of them are negatives and the ",
+                    "raise would remove more positive cells than negative ones")
+          }
+          next
+        }
+        log_msg("  ", s, " / ", m, ": no density minimum; cut raised from ",
+                round(thr[[m]], 2), " (", .src, ") to ", round(.nr$threshold, 2),
+                ", the 99.5th percentile of ", .nr$n, " cells positive for ",
+                paste(.nr$from, collapse = " or "), ", which the configuration excludes ",
+                "from every population positive for ", m, " (", .pc(.nr$ref_share_raised),
+                " of the events above it are such cells, against ",
+                .pc(.nr$ref_share_current), " above the old cut; an estimated ",
+                .pc(.nr$negative_frac_band), " of the events between the cuts are negatives)")
+        .k <- which(vapply(thr_rows, function(r) identical(as.character(r$sample_id), s) &&
+                             identical(as.character(r$marker), m), logical(1)))
+        if (!length(.k)) next
+        .k <- max(.k)
+        thr_rows[[.k]]$derived_threshold <- thr[[m]]
+        thr_rows[[.k]]$derived_source <- .src
+        thr_rows[[.k]]$threshold <- .nr$threshold
+        thr_rows[[.k]]$source <- "negative_reference"
+        thr_rows[[.k]]$needs_review <- FALSE
+        tdet[[m]]$derived_threshold <- thr[[m]]; tdet[[m]]$derived_source <- .src
+        tdet[[m]]$threshold <- .nr$threshold; tdet[[m]]$source <- "negative_reference"
+        tdet[[m]]$needs_review <- FALSE
+        thr[[m]] <- .nr$threshold
+      }
+    }
+    # Which cells the events removed at the margins were (see margin_events()).
+    if (!is.null(rd$margin_removed) && nrow(rd$margin_removed) >= 20L) {
+      for (m in intersect(.lowest_mk, intersect(names(thr), names(rd$marker_cols)))) {
+        if (!is.finite(thr[[m]])) next
+        .xr <- tr$fn(rd$margin_removed[, rd$marker_cols[[m]]], m)
+        .pr <- mean(.xr > thr[[m]], na.rm = TRUE)
+        .pk <- mean(tmat[, m] > thr[[m]], na.rm = TRUE)
+        .margin_comp[[length(.margin_comp) + 1L]] <- data.frame(
+          sample_id = s, marker = m, n_removed = rd$margin$n %||% nrow(rd$margin_removed),
+          n_removed_examined = nrow(rd$margin_removed),
+          pct_removed_positive = round(100 * .pr, 2), pct_kept_positive = round(100 * .pk, 2),
+          enrichment = if (.pk > 0) round(.pr / .pk, 2) else NA_real_,
+          stringsAsFactors = FALSE)
+      }
     }
     hi <- derive_intermediate_bounds(tmat, thr, g$masks$cd45_pos, spec)
     # Cuts a population places within its parent, derived on the parent's
@@ -1430,14 +1728,47 @@ run_cyraven_impl <- function(opt) {
     # loop is the whole point: releasing it at the end would be after the peak,
     # not before it.
     #
-    # TWO EXCEPTIONS, both required for correctness rather than tidiness:
+    # THREE EXCEPTIONS, all required for correctness rather than tidiness:
     #   - an unstained control is still read by LATER samples in this panel, as
     #     the reference for unimodal markers (see resolve_threshold above), so
     #     its matrix must outlive its own iteration;
+    #   - so is every FMO named in `fmo_for`: freeing it here left later samples
+    #     an empty control, and every FMO after the first sample of the loop
+    #     was refused as "too few control events", so the cut depended on the
+    #     order of the files;
     #   - --keep-exprs asks for these matrices in session_state.RData.
-    if (!isTRUE(opt$keep_exprs) && !identical(s, ctrl_s)) {
+    reads[[s]]$margin_removed <- NULL
+    if (!isTRUE(opt$keep_exprs) && !identical(s, ctrl_s) &&
+        !(s %in% (.fmo_map$sample_id %||% character(0)))) {
       reads[[s]]$exprs <- NULL
       rd <- NULL
+    }
+  }
+  if (length(.margin_comp)) {
+    .mc <- do.call(rbind, .margin_comp)
+    write.csv(.mc, file.path(opt$outdir, "margin_composition.csv"), row.names = FALSE)
+    log_msg("wrote margin_composition.csv (the events removed at the margins, by marker)")
+    # Warned at more than twice the kept share and at least 5% of the removed
+    # events. On an open bone-marrow set, before events saturated only in
+    # scatter were kept, 26% of the removed events were CD41+ against 3.9% of
+    # the kept (6.7-fold, megakaryocytes in a study of them); on an open ICS
+    # set the removed events hold fewer CD3+ events than the kept (0.2-0.3).
+    # Fewer than 20 removed events (the detection limit used for counts) are
+    # not examined.
+    .mb <- .mc[is.finite(.mc$enrichment) & .mc$enrichment > 2 &
+                 .mc$pct_removed_positive >= 5, , drop = FALSE]
+    if (nrow(.mb)) {
+      log_msg("WARNING the events removed as saturated are not a random subset: ",
+              "markers positive more than twice as often among them as among the kept ",
+              "events. Populations positive for these markers are under-counted:")
+      for (i in seq_len(min(nrow(.mb), 12L)))
+        log_msg("    ", .mb$sample_id[i], " / ", .mb$marker[i], ": ",
+                .mb$pct_removed_positive[i], "% of ", .mb$n_removed[i], " removed against ",
+                .mb$pct_kept_positive[i], "% of kept",
+                {.pu <- populations_using_cut(spec, .mb$marker[i])
+                 if (length(.pu)) paste0(" (", paste(utils::head(.pu, 4), collapse = ", "), ")")
+                 else ""})
+      if (nrow(.mb) > 12L) log_msg("    ... and ", nrow(.mb) - 12L, " more")
     }
   }
   # Most often the files name their dyes and not their markers. Nothing after
@@ -1450,6 +1781,46 @@ run_cyraven_impl <- function(opt) {
          ". Use these names in the configuration, or export the files with marker ",
          "names. --explore-only clusters the cells without a configuration",
          call. = FALSE)
+  # Score a sample again after its cuts changed: the cuts, pairs and contours
+  # found within parents are derived again (with `peer`, the within-parent cuts
+  # set from the other samples), and its rows in thresholds_within_parents.csv,
+  # pair_cuts.csv and contour_cuts.csv replace the old ones where they stood.
+  .rescore_sample <- function(s, peer = NULL) {
+    P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
+    pn <- fpr$assignment[[s]]
+    # what was found within the old parents goes, so a parent now too small
+    # leaves no fit behind
+    .within <- c(names(.pair_scopes)[!is.na(unlist(.pair_scopes))],
+                 names(.contour_scopes)[!is.na(unlist(.contour_scopes))])
+    .within <- intersect(.within, colnames(P$tmat))
+    P$tmat[, .within] <- NA_real_
+    P$pairs <- P$pairs[setdiff(names(P$pairs), .within)]
+    P$contours <- P$contours[setdiff(names(P$contours), .within)]
+    hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
+    .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
+                         P$pairs, P$contours, peer = peer)
+    sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec,
+                            hi_thr = hi, scoped = .sc$scoped)
+    # the sample's rows are replaced where they stood
+    .swap <- function(rows, new) {
+      is_s <- vapply(rows, function(r) identical(r$sample_id, s), logical(1))
+      if (!any(is_s)) return(c(rows, new))
+      i <- seq_along(rows); first <- which(is_s)[1]
+      c(rows[i < first], new, rows[i > first & !is_s])
+    }
+    .pair_rows <<- .swap(.pair_rows, .sc$pair_rows)
+    .contour_rows <<- .swap(.contour_rows,
+                           .contour_inside(.sc$contour_rows, sp$masks, .sc$tmat))
+    .scoped_rows <<- .swap(.scoped_rows, .sc$scoped_rows)
+    pops[[s]]$scored <<- sp
+    pops[[s]]$hi_thresholds <<- hi
+    pops[[s]]$tmat <<- .sc$tmat
+    pops[[s]]$scoped <<- .sc$scoped
+    pops[[s]]$pairs <<- .sc$pair_pp
+    pops[[s]]$contours <<- .sc$contour_fit
+    pops[[s]]$peer <<- peer
+    invisible(NULL)
+  }
   # ---- --peer-cuts: population cuts the sample could not measure -------------
   # A cut the sample's own density could not support is replaced by what the
   # other samples' cuts say, and the sample is scored again. See
@@ -1460,6 +1831,21 @@ run_cyraven_impl <- function(opt) {
     # different experiment, and as a peer they would move the median that a
     # sample's unsupported cut is replaced by.
     .thr_df <- .thr_df[!.thr_df$sample_id %in% declared_controls(smap), , drop = FALSE]
+    # Peers are the samples of the same tissue, across groups and conditions:
+    # autofluorescence and the negative populations differ between tissues,
+    # while samples that are compared with each other need the same cut.
+    # See peer_cut_replacements().
+    .tcol <- opt[["tissue_column", exact = TRUE]] %||% "tissue"
+    .peer_grp <- sample_tissues(smap, .tcol)
+    if (!is.null(.peer_grp)) {
+      log_msg("--peer-cuts: peers are taken within each tissue ('", .tcol, "': ",
+              paste(sort(unique(.peer_grp)), collapse = ", "), ")")
+    } else if (!is.null(opt[["tissue_column", exact = TRUE]])) {
+      log_msg("NOTE --peer-cuts: --tissue-column '", .tcol, "' is not in the sample ",
+              "sheet, so all samples are peers")
+    }
+    .thr_df$group <- if (!is.null(.peer_grp)) unname(.peer_grp[as.character(.thr_df$sample_id)])
+                     else NA_character_
     .rep <- if (nrow(.thr_df)) peer_cut_replacements(.thr_df) else NULL
     if (!is.null(.rep)) {
       # Keyed on thr_rows itself, not on .thr_df: the controls were taken out of
@@ -1481,40 +1867,7 @@ run_cyraven_impl <- function(opt) {
       # contours found within them are derived again on the new parents, and
       # the sample's rows in thresholds_within_parents.csv, pair_cuts.csv and
       # contour_cuts.csv are replaced.
-      for (s in unique(.rep$sample_id)) {
-        P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos
-        pn <- fpr$assignment[[s]]
-        # what was found within the old parents goes, so a parent now too small
-        # leaves no fit behind
-        .within <- c(names(.pair_scopes)[!is.na(unlist(.pair_scopes))],
-                     names(.contour_scopes)[!is.na(unlist(.contour_scopes))])
-        .within <- intersect(.within, colnames(P$tmat))
-        P$tmat[, .within] <- NA_real_
-        P$pairs <- P$pairs[setdiff(names(P$pairs), .within)]
-        P$contours <- P$contours[setdiff(names(P$contours), .within)]
-        hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
-        .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
-                             P$pairs, P$contours)
-        sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec,
-                                hi_thr = hi, scoped = .sc$scoped)
-        # the sample's rows are replaced where they stood
-        .swap <- function(rows, new) {
-          is_s <- vapply(rows, function(r) identical(r$sample_id, s), logical(1))
-          if (!any(is_s)) return(c(rows, new))
-          i <- seq_along(rows); first <- which(is_s)[1]
-          c(rows[i < first], new, rows[i > first & !is_s])
-        }
-        .pair_rows <- .swap(.pair_rows, .sc$pair_rows)
-        .contour_rows <- .swap(.contour_rows,
-                               .contour_inside(.sc$contour_rows, sp$masks, .sc$tmat))
-        .scoped_rows <- .swap(.scoped_rows, .sc$scoped_rows)
-        pops[[s]]$scored <- sp
-        pops[[s]]$hi_thresholds <- hi
-        pops[[s]]$tmat <- .sc$tmat
-        pops[[s]]$scoped <- .sc$scoped
-        pops[[s]]$pairs <- .sc$pair_pp
-        pops[[s]]$contours <- .sc$contour_fit
-      }
+      for (s in unique(.rep$sample_id)) .rescore_sample(s)
       .padj <- do.call(rbind, lapply(seq_len(nrow(.rep)), function(r)
         gate_adjustment_row(.rep$sample_id[r], "population cut", .rep$marker[r],
                             .rep$old_source[r], .rep$old_threshold[r],
@@ -1529,6 +1882,80 @@ run_cyraven_impl <- function(opt) {
         log_msg("    ", .rep$sample_id[r], " / ", .rep$marker[r], ": ",
                 round(.rep$old_threshold[r], 3), " (", .rep$old_source[r], ") -> ",
                 round(.rep$threshold[r], 3))
+    }
+    # Cuts within parents, once the parents themselves are final: a sample
+    # with no minimum where most of its panel found one takes the median of
+    # those minima. See peer_scoped_replacements().
+    .sr_df <- if (length(.scoped_rows)) do.call(rbind, lapply(.scoped_rows, function(r)
+      r[, c("sample_id", "panel", "marker", "within", "threshold", "source", "needs_review")]))
+    if (!is.null(.sr_df)) {
+      .sr_df <- .sr_df[!.sr_df$sample_id %in% declared_controls(smap), , drop = FALSE]
+      .sr_df$group <- if (!is.null(.peer_grp) && nrow(.sr_df))
+        unname(.peer_grp[as.character(.sr_df$sample_id)]) else rep(NA_character_, nrow(.sr_df))
+    }
+    .srep <- if (!is.null(.sr_df) && nrow(.sr_df)) peer_scoped_replacements(.sr_df) else NULL
+    if (!is.null(.srep)) {
+      for (s in unique(.srep$sample_id)) {
+        .ps <- .srep[.srep$sample_id == s, , drop = FALSE]
+        .peer <- list()
+        for (r in seq_len(nrow(.ps))) .peer[[.ps$within[r]]][[.ps$marker[r]]] <- .ps$threshold[r]
+        .rescore_sample(s, peer = .peer)
+      }
+      .padj <- do.call(rbind, lapply(seq_len(nrow(.srep)), function(r)
+        gate_adjustment_row(.srep$sample_id[r], paste("cut within", .srep$within[r]),
+                            .srep$marker[r], .srep$old_source[r], .srep$old_threshold[r],
+                            sprintf("replaced by %.3f", .srep$threshold[r]),
+                            .srep$reason[r], NA_real_, NA_real_)))
+      .gadj <- if (!is.null(.gadj) && nrow(.gadj)) rbind(.gadj, .padj) else .padj
+      write.csv(.gadj, file.path(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
+      log_msg("--peer-cuts: ", nrow(.srep), " cut(s) within parents in ",
+              length(unique(.srep$sample_id)), " sample(s) replaced by the median of the ",
+              "minima the other samples found within the same parent (gate_adjustments.csv):")
+      for (r in seq_len(nrow(.srep)))
+        log_msg("    ", .srep$sample_id[r], " / ", .srep$marker[r], " within ",
+                .srep$within[r], ": ", round(.srep$old_threshold[r], 3), " (",
+                .srep$old_source[r], ") -> ", round(.srep$threshold[r], 3))
+    }
+  }
+
+  # ---- unstimulated background wells (R/background.R) -----------------------
+  # Each functional-block marker cut within a parent is set, in the wells that
+  # name a background and in the background well itself, at the 99.9th
+  # percentile of the same parent in the background well. The background well
+  # is scored first, as it stands; then every well of its set is scored again
+  # with those cuts.
+  if (length(.bmap)) {
+    .fmk <- unique(unlist(lapply(blocks, `[[`, "markers")))
+    .bg_cuts <- list()
+    for (b in unique(.bmap)) {
+      if (is.null(pops[[b]])) next
+      .bg_cuts[[b]] <- background_cuts(pops[[b]]$tmat, pops[[b]]$scored$masks, spec, .fmk)
+      .nb <- sum(lengths(.bg_cuts[[b]]))
+      log_msg("background well ", b, ": ", .nb, " functional cut(s) within ",
+              length(.bg_cuts[[b]]), " parent(s) set at its 99.9th percentile, for ",
+              sum(.bmap == b), " well(s): ", paste(names(.bmap)[.bmap == b], collapse = ", "))
+      if (!.nb)
+        log_msg("  WARNING no cut could be set: no functional-block marker is cut within a ",
+                "parent of at least 1,000 events in ", b)
+    }
+    for (s in names(.bmap)) {
+      .bc <- .bg_cuts[[.bmap[[s]]]]
+      if (!length(.bc) || is.null(pops[[s]])) next
+      P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos; pn <- fpr$assignment[[s]]
+      hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
+      .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
+                           P$pairs, P$contours, bg = .bc, peer = P$peer)
+      sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec, hi_thr = hi,
+                              scoped = .sc$scoped)
+      .is_s <- vapply(.scoped_rows, function(r) identical(r$sample_id, s), logical(1))
+      .first <- which(.is_s)[1]
+      if (is.na(.first)) .scoped_rows <- c(.scoped_rows, .sc$scoped_rows) else {
+        .i <- seq_along(.scoped_rows)
+        .scoped_rows <- c(.scoped_rows[.i < .first], .sc$scoped_rows,
+                          .scoped_rows[.i > .first & !.is_s])
+      }
+      pops[[s]]$scored <- sp; pops[[s]]$hi_thresholds <- hi
+      pops[[s]]$tmat <- .sc$tmat; pops[[s]]$scoped <- .sc$scoped
     }
   }
 
@@ -1557,6 +1984,67 @@ run_cyraven_impl <- function(opt) {
         kk <- thr_row_index(thr_rows)[[paste(.bad$sample_id[r], .bad$marker[r], sep = "\r")]]
         if (!is.null(kk)) thr_rows[[kk]]$needs_review <- TRUE
       }
+    }
+    .cs_all <- attr(spec, "cut_scope") %||% list()
+    .none <- markers_positive_nowhere(.lst, controls = declared_controls(smap),
+      n_cd45 = vapply(gates, function(g) sum(g$masks$cd45_pos %||% FALSE), numeric(1)),
+      lod_events = opt$lod_events %||% 20L,
+      markers = unique(unlist(lapply(names(spec), function(P) {
+        d <- spec[[P]]
+        names(d)[vapply(names(d), function(k) identical(d[[k]], "above") &&
+                          is.na(.cs_all[[P]][[k]] %||% NA_character_), logical(1))]
+      }))))
+    for (r in seq_len(nrow(.none)))
+      log_msg("WARNING ", .none$marker[r], " is above its cut in fewer than ",
+              opt$lod_events %||% 20L, " events (at most ", .none$max_pct[r],
+              "% of CD45+) in every sample (", .none$n_samples[r], "), and every population that needs it ",
+              "above its cut is nearly empty. Either no cell in this run carries it, or its ",
+              "cut lies above the stained cells (cuts: ", .none$sources[r], "). Check its ",
+              "gating page; a thresholds: entry or a control sets the cut")
+  }
+
+  # ---- events positive for lineages the configuration keeps apart -----------
+  # Conjugates, missed doublets or unresolved autofluorescent cells; they enter
+  # several definitions at once. Counted, not removed. See lineage_conflicts().
+  # Warned above 2% of CD45+: on the open data sets, pairs of measured cuts
+  # gave at most 0.62% where nothing was wrong, and 2.7-4.7% where conjugates
+  # or a donor's CD66 background were found.
+  .lcf <- tryCatch(lineage_conflicts(pops, gates, spec,
+                                     saturated = lapply(reads, function(r) {
+                                       z <- r$scatter_saturated
+                                       if (is.null(z)) NULL else z$fsc | z$ssc
+                                     })),
+                   error = function(e) { log_msg("NOTE lineage_conflicts.csv not written: ",
+                                                 conditionMessage(e)); NULL })
+  if (!is.null(.lcf) && nrow(.lcf)) {
+    write.csv(.lcf, file.path(opt$outdir, "lineage_conflicts.csv"), row.names = FALSE)
+    .lcs <- .lcf[!.lcf$sample_id %in% declared_controls(smap), , drop = FALSE]
+    .lw <- .lcs[is.finite(.lcs$pct_two_plus_measured) & .lcs$pct_two_plus_measured > 2, ,
+                drop = FALSE]
+    .ln <- .lcs[.lcs$pct_two_plus > 2 & !.lcs$sample_id %in% .lw$sample_id &
+                  nzchar(.lcs$cuts_not_measured), , drop = FALSE]
+    if (nrow(.ln))
+      log_msg("NOTE ", nrow(.ln), " sample(s) have more than 2% of CD45+ events above the ",
+              "cuts of two markers that the configuration keeps apart, but over pairs with ",
+              "a cut placed without a density minimum (", paste(unique(unlist(strsplit(
+                .ln$cuts_not_measured, ", "))), collapse = ", "), "): such a cut can lie in ",
+              "the negatives' tail, and those events are then in no population ",
+              "(lineage_conflicts.csv)")
+    if (nrow(.lw)) {
+      log_msg("WARNING ", nrow(.lw), " sample(s) have more than 2% of CD45+ events above ",
+              "the cuts, at density minima, of two markers that the configuration keeps apart ",
+              "(lineage_conflicts.csv), so no population holds them. They are cell ",
+              "conjugates, doublets the singlet gate missed, large autofluorescent cells, ",
+              "or a cell type the configuration does not define (CD3+ NK1.1+ NKT cells, ",
+              "for instance):")
+      for (r in seq_len(nrow(.lw)))
+        log_msg("    ", .lw$sample_id[r], ": ", .lw$pct_two_plus_measured[r], "% (all pairs: ",
+                .lw$pct_two_plus[r], "%; three or more: ",
+                .lw$pct_three_plus[r], "%; most often ", .lw$top_pair[r], ", ",
+                .lw$pct_top_pair[r], "%",
+                if (is.finite(.lw$pct_scatter_saturated[r]))
+                  paste0("; ", .lw$pct_scatter_saturated[r], "% saturated in scatter") else "",
+                ")")
     }
   }
 
@@ -1652,7 +2140,8 @@ run_cyraven_impl <- function(opt) {
   # The controls held back above are released now that every sample that could
   # reference them has been scored.
   if (!isTRUE(opt$keep_exprs))
-    for (.cs in unlist(ctrl_by_panel)) if (!is.null(.cs)) reads[[.cs]]$exprs <- NULL
+    for (.cs in c(unlist(ctrl_by_panel), unique(.fmo_map$sample_id)))
+      if (!is.null(.cs) && !is.null(reads[[.cs]])) reads[[.cs]]$exprs <- NULL
   .tr_lab <- unique(vapply(transforms, function(t) t$label %||% "transformed intensity", ""))
   fig_gating_qc(qc_recon, file.path(opt$outdir, "gating_qc.png"),
                 x_label = if (length(.tr_lab) == 1L) .tr_lab else "transformed intensity")
@@ -2395,6 +2884,20 @@ run_cyraven_impl <- function(opt) {
       100 * .mg / max(1L, (reads[[s]]$n_events %||% 0L) + .mg) > 1
     },
     stringsAsFactors = FALSE)))
+  # compared within a panel and a tissue: digests differ in viability
+  .qt <- sample_tissues(smap, opt[["tissue_column", exact = TRUE]] %||% "tissue")
+  .qt <- if (!is.null(.qt)) unname(.qt[as.character(qc$sample_id)])
+  qc$live_share_outlier <- live_share_outliers(qc$pct_live_of_singlets, qc$panel, .qt)
+  for (i in which(qc$live_share_outlier %in% TRUE)) {
+    .same <- qc$panel == qc$panel[i] &
+      (if (is.null(.qt)) TRUE else (.qt %in% .qt[i]))
+    log_msg("WARNING ", qc$sample_id[i], ": ", round(qc$pct_live_of_singlets[i], 1),
+            "% of singlets live, more than 15 points from the median of its panel",
+            if (!is.null(.qt) && !is.na(.qt[i])) paste0(" and tissue (", .qt[i], ")") else "",
+            " (", round(stats::median(qc$pct_live_of_singlets[.same], na.rm = TRUE), 1),
+            "%). Check the viability dye's plot: a dim mode of damaged cells on the live ",
+            "side of the cut, or a real difference in viability")
+  }
   write.csv(qc, file.path(opt$outdir, "staining_qc.csv"), row.names = FALSE)
 
   # ---- cross-sample threshold consistency -----------------------------------
@@ -2456,6 +2959,7 @@ run_cyraven_impl <- function(opt) {
     if (!"panel" %in% names(thr_all))
       thr_all$panel <- unlist(fpr$assignment[thr_all$sample_id], use.names = FALSE)
     .ctl_ids <- declared_controls(smap)
+    .split_rows <- list()
     for (key in unique(paste(thr_all$panel, thr_all$marker, sep = "\r"))) {
       idx <- which(paste(thr_all$panel, thr_all$marker, sep = "\r") == key)
       v <- thr_all$threshold[idx]
@@ -2464,32 +2968,94 @@ run_cyraven_impl <- function(opt) {
       # every other cohort-wide estimate. See declared_controls().
       peer <- !thr_all$sample_id[idx] %in% .ctl_ids &
         (thr_all$qc_status[idx] %||% "pass") %in% "pass"
-      # Need enough peers for "the others" to mean anything.
-      if (sum(is.finite(v[peer])) < 4L) next
-      for (j in seq_along(idx)) {
-        others <- v[-j][peer[-j]]; others <- others[is.finite(others)]
-        if (length(others) < 3L || !is.finite(v[j])) next
-        med <- median(others)
-        # MAD floored so a marker with near-identical peer thresholds does not
-        # divide by ~0 and flag every trivial difference.
-        s <- max(mad(others), 0.25)
-        z <- abs(v[j] - med) / s
-        thr_all$peer_median[idx[j]] <- round(med, 4)
-        thr_all$robust_z[idx[j]]    <- round(z, 2)
-        thr_all$scale_outlier[idx[j]] <- z > 3.5
+      # Need enough peers for "the others" to mean anything: see
+      # cut_scale_outliers().
+      so <- cut_scale_outliers(v, peer)
+      thr_all$peer_median[idx] <- so$peer_median
+      thr_all$robust_z[idx] <- so$robust_z
+      thr_all$scale_outlier[idx] <- so$scale_outlier
+      tg <- cut_two_groups(stats::setNames(v[peer], thr_all$sample_id[idx][peer]))
+      if (!is.null(tg))
+        .split_rows[[length(.split_rows) + 1L]] <- list(
+          panel = thr_all$panel[idx[1]], marker = thr_all$marker[idx[1]], within = NA_character_,
+          tg = tg, v = stats::setNames(v, thr_all$sample_id[idx]))
+    }
+    # The cuts populations defined within a parent actually use: the same check.
+    if (length(.scoped_rows)) {
+      .sr0 <- do.call(rbind, .scoped_rows)
+      if (!"panel" %in% names(.sr0))
+        .sr0$panel <- unlist(fpr$assignment[.sr0$sample_id], use.names = FALSE)
+      .sr0 <- .sr0[!is_derived_key(.sr0$marker), , drop = FALSE]
+      .sk <- paste(.sr0$panel, .sr0$marker, .sr0$within, sep = "\r")
+      .sc_out <- list()
+      for (key in unique(.sk)) {
+        idx <- which(.sk == key)
+        v <- .sr0$threshold[idx]
+        peer <- !.sr0$sample_id[idx] %in% .ctl_ids &
+          vapply(.sr0$sample_id[idx], function(s)
+            identical(verdicts[[s]]$qc_status %||% "pass", "pass"), logical(1))
+        so <- cut_scale_outliers(v, peer)
+        if (any(so$scale_outlier))
+          .sc_out[[length(.sc_out) + 1L]] <- cbind(.sr0[idx[so$scale_outlier],
+            c("sample_id", "marker", "within", "threshold"), drop = FALSE],
+            so[so$scale_outlier, c("peer_median", "robust_z", "n_peers")])
+        tg <- cut_two_groups(stats::setNames(v[peer], .sr0$sample_id[idx][peer]))
+        if (!is.null(tg))
+          .split_rows[[length(.split_rows) + 1L]] <- list(
+            panel = .sr0$panel[idx[1]], marker = .sr0$marker[idx[1]], within = .sr0$within[idx[1]],
+            tg = tg, v = stats::setNames(v, .sr0$sample_id[idx]))
+      }
+      if (length(.sc_out)) {
+        .so <- do.call(rbind, .sc_out)
+        log_msg("WARNING ", nrow(.so), " cut(s) derived within a parent are inconsistent ",
+                "with the same cut in the other samples of the panel:")
+        for (i in seq_len(min(nrow(.so), 12L))) {
+          .pu <- populations_using_cut(spec, .so$marker[i], .so$within[i])
+          log_msg("    ", .so$sample_id[i], " / ", .so$marker[i], " within ", .so$within[i],
+                  ": ", round(.so$threshold[i], 2), " vs median ", .so$peer_median[i],
+                  " of ", .so$n_peers[i], " other sample(s) (robust z ", .so$robust_z[i], ")",
+                  if (length(.pu)) paste0("; used by ", paste(.pu, collapse = ", ")))
+        }
+        if (nrow(.so) > 12L) log_msg("    ... and ", nrow(.so) - 12L, " more")
       }
     }
-    n_out <- sum(thr_all$scale_outlier, na.rm = TRUE)
+    # A cut no population uses (an all-cell cut of a marker every definition
+    # cuts within a parent) is recorded but not warned about: its spread
+    # changes no reported number.
+    .unused <- character(0)
+    for (r in .split_rows) {
+      .pu <- populations_using_cut(spec, r$marker, r$within)
+      if (!length(.pu)) { .unused <- c(.unused, r$marker); next }
+      .fmt <- function(ids) paste0(ids, " (", round(r$v[ids], 2), ")", collapse = ", ")
+      log_msg("WARNING the ", r$marker, " cuts", if (!is.na(r$within)) paste0(" within ", r$within)
+              else " on all cells", " fall into two groups ", round(r$tg$gap, 2),
+              " apart: ", .fmt(r$tg$low), " against ", .fmt(r$tg$high),
+              ". The density minimum chosen differs between files, so no single sample is ",
+              "the outlier; check which minimum is right",
+              if (length(.pu)) paste0(". Used by ", paste(.pu, collapse = ", ")))
+    }
+    .used_all <- vapply(thr_all$marker, function(k)
+      length(populations_using_cut(spec, k)) > 0L, logical(1))
+    .unused <- unique(c(.unused, thr_all$marker[which(thr_all$scale_outlier & !.used_all)]))
+    if (length(.unused))
+      log_msg("NOTE the all-cell cuts of ", paste(.unused, collapse = ", "), " differ ",
+              "between samples (two groups or a scale outlier, see thresholds_used.csv), ",
+              "but no population definition uses them (functional_markers.csv shows them only in ",
+              "pct_positive_cd45_cut; its pct_positive uses cuts within each population)")
+    n_out <- sum(thr_all$scale_outlier & .used_all, na.rm = TRUE)
     if (n_out) {
-      bad <- thr_all[which(thr_all$scale_outlier), ]
-      log_msg("WARNING ", n_out, " threshold(s) inconsistent with the same marker ",
-              "in other samples of the same panel, per-sample frequencies for the ",
-              "affected populations are NOT comparable. See scale_outlier in ",
+      bad <- thr_all[which(thr_all$scale_outlier & .used_all), ]
+      log_msg("WARNING ", n_out, " all-cell threshold(s) inconsistent with the same marker ",
+              "in other samples of the same panel; per-sample frequencies of the ",
+              "populations that use them are NOT comparable. See scale_outlier in ",
               "thresholds_used.csv:")
-      for (i in seq_len(min(nrow(bad), 12L)))
+      for (i in seq_len(min(nrow(bad), 12L))) {
+        .pu <- populations_using_cut(spec, bad$marker[i])
         log_msg("    ", bad$sample_id[i], " / ", bad$marker[i], ": ",
                 round(bad$threshold[i], 2), " vs peer median ",
-                bad$peer_median[i], " (robust z ", bad$robust_z[i], ")")
+                bad$peer_median[i], " (robust z ", bad$robust_z[i], ")",
+                if (length(.pu)) paste0("; used by ", paste(.pu, collapse = ", ")))
+      }
       if (nrow(bad) > 12L) log_msg("    ... and ", nrow(bad) - 12L, " more")
       # Per-marker summary: which markers are unstable, and over what range.
       sm <- do.call(rbind, lapply(split(thr_all, paste(thr_all$panel, thr_all$marker)),
@@ -2760,6 +3326,7 @@ run_cyraven_impl <- function(opt) {
                 row.names = FALSE)
       write.csv(.sp$receivers, file.path(opt$outdir, "spreading_receivers.csv"),
                 row.names = FALSE)
+      .spread_receivers <- .sp$receivers
       .nb <- sum(grepl("^unresolved and heavily spread", .sp$receivers$verdict))
       log_msg("wrote spreading_pairs.csv and spreading_receivers.csv (",
               sum(.sp$pairs$substantial, na.rm = TRUE), " of ", nrow(.sp$pairs),
@@ -3262,6 +3829,75 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  if (!is.null(freq) && nrow(freq)) {
+    freq$cuts_without_minimum <- population_cuts_without_minimum(
+      freq, spec, thr_all, if (exists(".sr", inherits = FALSE)) .sr else NULL)
+    # A skipped CD45 gate makes every live cell the parent (--auto-fix-gates
+    # in tissue with few leukocytes, or a panel without CD45): the percentages
+    # are then of live cells, not of leukocytes.
+    freq$parent_is_all_live <- vapply(as.character(freq$sample_id), function(s)
+      isTRUE(startsWith(as.character(gates[[s]]$cd45_source %||% ""), "skipped")), logical(1))
+    if (any(freq$parent_is_all_live[!freq$sample_id %in% declared_controls(smap)]))
+      log_msg("WARNING the CD45 gate was skipped in ",
+              length(unique(freq$sample_id[freq$parent_is_all_live])), " sample(s): their ",
+              "percentages are of all live cells, not of leukocytes (parent_is_all_live in ",
+              "population_frequencies.csv)")
+    .po <- population_overlaps(freq, if (exists(".ovl", inherits = FALSE)) .ovl else NULL)
+    freq$overlaps_with <- .po$text
+    freq$cut_unstable <- population_unstable_cuts(
+      freq, spec, if (exists("unc", inherits = FALSE) && !is.null(unc)) unc$thresholds else NULL)
+    # Named per population as the other notes are: the per-threshold NOTE names
+    # a marker, and a reader of the frequency table looks for a population.
+    # "Most samples" counts the samples of the study only: in a set with many
+    # FMO or background controls (11 of 17 samples in an open OMIP set) the
+    # controls would otherwise decide which populations are named.
+    .in_most <- function(flag) {
+      k <- !freq$sample_id %in% declared_controls(smap)
+      if (!any(k)) k <- rep(TRUE, nrow(freq))
+      m <- tapply(flag[k], freq$population[k], mean)
+      names(m)[!is.na(m) & m >= 0.5]
+    }
+    .cun <- .in_most(nzchar(freq$cut_unstable))
+    if (length(.cun))
+      log_msg("NOTE ", length(.cun), " population(s) rest on a cut found in fewer than 80% ",
+              "of resamples in most samples: ", paste(utils::head(.cun, 12), collapse = ", "),
+              if (length(.cun) > 12) ", ..." else "",
+              ". The data barely determine where they start (see cut_unstable in ",
+              "population_frequencies.csv)")
+    # More than a third: in the open data sets whose definitions are clean the
+    # median largest share per population was 2-4.5%, and the populations
+    # above a third were real ambiguities (pDC against non-classical
+    # monocytes 80-87%, lung CD11c+ Siglec F+ CD64+ cells against B cells).
+    .pov <- .in_most(.po$max_share > 1 / 3)
+    if (length(.pov))
+      log_msg("WARNING ", length(.pov), " population(s) share more than a third of their events ",
+              "with a definition of another lineage in most samples: ",
+              paste(utils::head(.pov, 12), collapse = ", "),
+              ". Their frequencies are not a count of one cell type (see overlaps_with in ",
+              "population_frequencies.csv)")
+    freq$cut_on_spread_receiver <- population_cuts_on_spread_receivers(
+      freq, spec, if (exists(".spread_receivers", inherits = FALSE)) .spread_receivers else NULL)
+    .csr <- .in_most(nzchar(freq$cut_on_spread_receiver))
+    if (length(.csr))
+      log_msg("NOTE ", length(.csr), " population(s) are defined by a tail-gate cut on a ",
+              "channel that receives substantial spillover spreading: ",
+              paste(utils::head(.csr, 12), collapse = ", "), if (length(.csr) > 12) ", ..." else "",
+              ". Spread negative cells land above such a cut, so for an 'above' condition ",
+              "the frequency is an upper bound (see cut_on_spread_receiver in ",
+              "population_frequencies.csv and spreading_receivers.csv)")
+    if (length(.bmap))
+      freq <- background_frequencies(freq, .bmap,
+                                     if (exists(".sr", inherits = FALSE)) .sr else NULL, spec)
+    # Named in the log where most of a population's samples rest on such a cut.
+    .cwm <- .in_most(nzchar(freq$cuts_without_minimum))
+    if (length(.cwm))
+      log_msg("NOTE ", length(.cwm), " population(s) rest on a cut with no density minimum ",
+              "(a tail gate) in most samples: ", paste(utils::head(.cwm, 12), collapse = ", "),
+              if (length(.cwm) > 12) ", ..." else "",
+              ". Their frequencies depend on where that convention puts the cut; for rare ",
+              "functional populations set the cut on a control (see cuts_without_minimum ",
+              "in population_frequencies.csv)")
+  }
   write.csv(freq, file.path(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
   # The anchors' own frequencies: the technical error of staining, measurement
   # and gating together.
@@ -5047,7 +5683,8 @@ run_cyraven_impl <- function(opt) {
                             stringsAsFactors = FALSE)
           write.csv(out, file.path(opt$outdir,
                     paste0("unsupervised_clusters", sfx2, ".csv")), row.names = FALSE)
-          ag <- cluster_gate_agreement(ec, uc$cluster)
+          ag <- cluster_gate_agreement(ec, uc$cluster, spec = spec,
+                                       cluster_markers = uc$markers)
           if (!is.null(ag)) {
             write.csv(ag$per_cluster, file.path(opt$outdir,
                       paste0("cluster_gate_agreement_clusters", sfx2, ".csv")),

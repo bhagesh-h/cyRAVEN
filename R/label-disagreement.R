@@ -124,7 +124,7 @@ label_disagreement <- function(cells, features, donor, k = 15L, prob = 0.8,
   }
   cores <- if (identical(.Platform$OS.type, "windows")) 1L else max(1L, as.integer(cores))
   rows <- if (cores > 1L)
-    parallel::mclapply(seq_along(ds), one_donor, mc.cores = min(cores, length(ds)),
+    parallel::mclapply(seq_along(ds), one_donor, mc.cores = memory_safe_cores(min(cores, length(ds)), "label disagreement"),
                        mc.preschedule = FALSE)
   else lapply(seq_along(ds), one_donor)
   bad <- vapply(rows, inherits, logical(1), "try-error")

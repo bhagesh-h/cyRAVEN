@@ -205,6 +205,37 @@ test_that("a population cut the sample could not measure is taken from its peers
   expect_null(cyRAVEN:::peer_cut_replacements(thr))
 })
 
+test_that("a cut within a parent the sample could not measure is taken from its peers", {
+  # CD41 within lineage-negative cells: a minimum in three of six samples
+  sr <- data.frame(
+    sample_id = c("V1", "V2", "V3", "C1", "C2", "C3"), panel = "P1", marker = "CD41",
+    within = "Lin- cells", threshold = c(3.86, 0.56, 4.06, 0.73, 0.61, 3.90),
+    source = c("valley_low_peak", "tailgate", "valley_s8", "tailgate", "tailgate", "otsu"),
+    needs_review = c(FALSE, TRUE, FALSE, TRUE, TRUE, FALSE), stringsAsFactors = FALSE)
+  r <- cyRAVEN:::peer_scoped_replacements(sr)
+  expect_setequal(r$sample_id, c("V2", "C1", "C2"))
+  expect_equal(unique(r$threshold), 3.90)
+  expect_identical(unique(r$within), "Lin- cells")
+  expect_true(all(r$n_peers == 3L))
+  # two minima are not enough
+  sr$source[6] <- "tailgate"
+  expect_null(cyRAVEN:::peer_scoped_replacements(sr))
+  # a fallback to the CD45+ cut is replaced only where it was flagged: there
+  # it left 99% of the parent on one side
+  sr$source <- c("valley_s4", "cd45_valley_fallback", "valley_s4", "cd45_valley_fallback",
+                 "valley_s8", "otsu")
+  sr$needs_review <- c(FALSE, TRUE, FALSE, FALSE, FALSE, FALSE)
+  expect_identical(cyRAVEN:::peer_scoped_replacements(sr)$sample_id, "V2")
+  # the same marker within another parent is another comparison
+  sr$within[1:3] <- "T cells"
+  expect_null(cyRAVEN:::peer_scoped_replacements(sr))
+  # pair channels and cuts from a background well are not touched
+  sr$within <- "T cells"; sr$marker <- "pair(CD25,CD127)"
+  expect_null(cyRAVEN:::peer_scoped_replacements(sr))
+  sr$marker <- "IFNg"; sr$source[2] <- "background_q999"
+  expect_null(cyRAVEN:::peer_scoped_replacements(sr))
+})
+
 test_that("a borrowed cut reports no resampling uncertainty rather than a fake one", {
   u <- threshold_uncertainty(stats::rnorm(2000), source = "peer_median")
   expect_true(is.na(u$u_combined))

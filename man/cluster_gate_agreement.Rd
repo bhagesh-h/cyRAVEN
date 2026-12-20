@@ -4,7 +4,13 @@
 \alias{cluster_gate_agreement}
 \title{Cross-tabulate unsupervised clusters against gate labels}
 \usage{
-cluster_gate_agreement(cells, cluster, other_pattern = "^Other|unclassified")
+cluster_gate_agreement(
+  cells,
+  cluster,
+  other_pattern = "^Other|unclassified",
+  spec = NULL,
+  cluster_markers = NULL
+)
 }
 \arguments{
 \item{cells}{embedding cell table with population_label}
@@ -12,10 +18,24 @@ cluster_gate_agreement(cells, cluster, other_pattern = "^Other|unclassified")
 \item{cluster}{integer vector from run_unsupervised_clusters()}
 
 \item{other_pattern}{regex identifying the catch-all label}
+
+\item{spec}{resolved population specification, or NULL. Nesting is read
+from it: B is nested in A when B carries every condition of A.}
+
+\item{cluster_markers}{the markers the clustering used, or NULL.}
 }
 \value{
 list(per_cluster, per_population)
 }
 \description{
-Cross-tabulate unsupervised clusters against gate labels
+A population is judged together with the populations nested in it. The
+single label per cell goes to the most specific population, so a parent
+label such as "T cells" keeps only the cells that none of its children
+took, and that remainder cannot hold most of any cluster. The share of a
+cluster a population captures is therefore counted over its whole subtree
+and its siblings' subtrees (populations under the same parent): a cluster
+shared by naive and memory B cells is not split by a gate. A population
+told apart by a marker the clustering did not use cannot form a cluster of
+its own and is reported as not testable; its nearest ancestor is judged
+instead, in that ancestor's own row.
 }

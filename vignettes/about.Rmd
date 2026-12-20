@@ -145,8 +145,11 @@ the histogram was under-smoothed (the viability dye showed 32 peaks in one
 sample). The ladder brought fallbacks under 1%.
 
 **Peer cuts** (`--peer-cuts`). Where a marker has a minimum in most samples of
-a panel but not in this one, the sample takes their median. Each change is a
-row of `gate_adjustments.csv`. A replaced cut changes the cells of every
+a panel but not in this one, the sample takes their median. Peers are the
+samples of the same tissue (`--tissue-column`, by default a column named
+`tissue`), across groups and conditions: autofluorescence and the negative
+populations differ between tissues, while samples compared with each other
+need the same cut. Each change is a row of `gate_adjustments.csv`. A replaced cut changes the cells of every
 population it gates, so the cuts, pairs and contours within those populations
 are found again on the new parent before the sample is scored. Every cut is
 also compared with its panel's median (`peer_median`, `robust_z`,

@@ -180,7 +180,7 @@ Notes:
 |---|---|
 | `gating_qc.png` | every cut on its sample's density |
 | `recon_diagnostics.png` | scatter, singlet and hierarchy gates per sample |
-| `staining_qc.csv` | per sample: verdict and reason, CD45+ share of live, live share of singlets (`pct_live_of_singlets`), `pct_live_if_dominant_dead`, `pct_margin_removed`, `margin_flag` |
+| `staining_qc.csv` | per sample: verdict and reason, CD45+ share of live, live share of singlets (`pct_live_of_singlets`), `pct_live_if_dominant_dead`, `pct_margin_removed`, `margin_flag`; `live_share_outlier` where the live share is more than 15 points from the median of the same panel and tissue |
 | `lineage_staining.csv` | per sample and lineage marker: share above the panel's reference cut, cohort median, `suspect_failed_stain` |
 | `margin_events.csv` | per file: saturated events removed or capped, events above a declared range that is too low (kept), events below range (counted, not removed), linearised channels, compensation applied |
 | `mass_events.csv` | `--platform mass`: per file, whether it says it was normalised, beads found and their drift, cells, events removed by DNA and by the pulse parameters, singlets |
@@ -242,7 +242,7 @@ an FMO put it lower.
 
 | File | Content |
 |---|---|
-| `population_frequencies.csv` | per sample and population: `count`, `pct_of_cd45_pos`, uncertainty, detection; `cells_per_ul` with a white cell count; `cells_absolute`, `cells_per_ml` with `--total-counts` |
+| `population_frequencies.csv` | per sample and population: `count`, `pct_of_cd45_pos`, uncertainty, detection; `cuts_without_minimum`, the cuts behind it that no density minimum placed; `cut_on_spread_receiver`, those of them on a channel that receives substantial spreading; `overlaps_with`, definitions of other lineages that match the same cells; `cut_unstable`, defining cuts the resampling barely found; `cells_per_ul` with a white cell count; `cells_absolute`, `cells_per_ml` with `--total-counts` |
 | `gate_counts.csv` | events at each gate level |
 | `population_marker_mfi.csv` | per sample, population and marker: `median_asinh` (analysis scale, also under logicle), `mfi` (instrument units), `pct_positive` (cut derived inside the population), `positive_cut`, `cut_scope`, `cut_source`, `cut_needs_review` |
 | `population_mfi_summary.csv` | median over donors of each sample's median, with IQR, overall and per group |
@@ -438,6 +438,7 @@ embedding and cuts, with no tests drawn. The paired views
 | File | Content |
 |---|---|
 | `run_manifest.txt` | versions, commit, command, options, input files, status |
+| `run_outputs.txt` | the files this run wrote in the folder. A completed rerun in the same folder removes the files on the previous list that it does not write again, and logs them; files no run listed are left alone |
 | `miflowcyt.md` | the run against the ISAC MIFlowCyt checklist; instrument details from the FCS keywords, missing ones written as `not recorded in the FCS file` |
 | `report.html` | every figure and table, numbered and searchable, self-contained; written for failed runs too, with the error first |
 | `patient_metadata_english.csv` | patient table after translation |

@@ -16,7 +16,9 @@ apply_gate_hierarchy(
   overrides = NULL,
   autofix = FALSE,
   adaptive = FALSE,
-  dead_side = c("upper", "lower")
+  dead_side = c("upper", "lower"),
+  lineage_markers = NULL,
+  viability_fmo = NULL
 )
 }
 \arguments{
@@ -56,6 +58,15 @@ before falling back to a quantile, for both hierarchy gates. See
 
 \item{dead_side}{\code{"upper"} (dead cells bright, the default: amine-reactive
 and DNA dyes) or \code{"lower"} (a live-cell dye, bright on the living).}
+
+\item{lineage_markers}{markers the configuration gates on, for the scatter
+gate's debris test where the panel has no CD45. See
+\code{\link[=scatter_debris_test]{scatter_debris_test()}}. NULL by default.}
+
+\item{viability_fmo}{untransformed viability-dye values of the singlets of
+an FMO declared for the dye (\code{fmo_for}), or NULL. Where the dye shows no
+minimum it sets the cut at its 99.5th percentile: dead cells that are few
+and dim make no mode of their own.}
 }
 \value{
 list of masks, derived geometry, thresholds, and a tidy counts table

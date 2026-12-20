@@ -93,12 +93,41 @@ is_mass_cytometry <- function(nm, kw = list()) {
 #' The isotope a channel measures, written as element and mass ("Yb176")
 #'
 #' Reads `Yb176Di`, `(Yb176)Dd`, `X.Yb176.Di` (the same after R made the name
-#' valid), `Yb176` and `176Yb`.
+#' valid), `Yb176` and `176Yb`, and the names of the first CyTOF software,
+#' `Ir(190.960)-Dual`, which give the exact mass (the nominal mass is its
+#' rounded value). A channel that software summed over several isotopes,
+#' `Cd(110,111,112,114)`, reads as `Cd110_114`. Without these, an open
+#' bone-marrow file showed no isotope at all: its DNA channels were not found
+#' and debris and doublets stayed in.
 #' @param x channel names.
-#' @param strict TRUE to accept only names with the `Di`/`Dd` suffix.
+#' @param strict TRUE to accept only names with an acquisition suffix (`Di`,
+#'   `Dd`) or in the first software's form.
 #' @return character vector, NA where the name is no isotope.
 #' @keywords internal
 mass_isotope <- function(x, strict = FALSE) {
+  x0 <- trimws(as.character(x))
+  one <- "^([A-Z][a-z]?)\\(([0-9]{2,3}(\\.[0-9]+)?)\\)(-?(Dual|Pulse|Di|Dd))?$"
+  many <- "^([A-Z][a-z]?)\\(([0-9]{2,3})((,[0-9]{2,3})+)\\)(-?(Dual|Pulse|Di|Dd))?$"
+  v1 <- grepl(one, x0); vm <- grepl(many, x0)
+  old <- rep(NA_character_, length(x0))
+  old[v1] <- paste0(sub(one, "\\1", x0[v1]),
+                    round(as.numeric(sub(one, "\\2", x0[v1]))))
+  old[vm] <- paste0(sub(many, "\\1", x0[vm]), sub(many, "\\2", x0[vm]), "_",
+                    sub(".*,", "", sub(many, "\\3", x0[vm])))
+  # The same after read.FCS(alter.names = TRUE): "Ir.190.960..Dual" and
+  # "Cd.110.111.112.114.". Two number groups are a mass and its decimals,
+  # three or more the isotopes of a summed channel.
+  alt <- "^([A-Z][a-z]?)[.]([0-9]{2,3}(?:[.][0-9]+)+)[.]*(Dual|Pulse|Di|Dd)?$"
+  va <- is.na(old) & grepl(alt, x0, perl = TRUE)
+  if (any(va)) {
+    el <- sub(alt, "\\1", x0[va], perl = TRUE)
+    g <- strsplit(sub(alt, "\\2", x0[va], perl = TRUE), ".", fixed = TRUE)
+    old[va] <- vapply(seq_along(g), function(i) {
+      n <- g[[i]]
+      if (length(n) == 2L) paste0(el[i], round(as.numeric(paste0(n[1], ".", n[2]))))
+      else paste0(el[i], n[1], "_", n[length(n)])
+    }, character(1))
+  }
   # "(Yb176)Di" reads as "X.Yb176.Di" once R has made the name valid
   x <- gsub("[^A-Za-z0-9]", "", sub("^X[.]", "", as.character(x)))
   suf <- if (strict) "(Di|Dd)$" else "(Di|Dd)?$"
@@ -108,6 +137,7 @@ mass_isotope <- function(x, strict = FALSE) {
   out <- rep(NA_character_, length(x))
   out[a] <- core[a]
   out[b & !a] <- sub("^([0-9]+)([A-Za-z]+)$", "\\2\\1", core[b & !a])
+  out[!is.na(old)] <- old[!is.na(old)]
   out
 }
 
@@ -346,14 +376,45 @@ mass_event_gates <- function(rd, k = 3) {
 #' @param rd a list from [read_fcs_resolved()].
 #' @param k see [derive_singlet_band()] and [mass_event_gates()].
 #' @param autofix see [derive_scatter_gate()].
+#' @param lineage_markers markers for the debris test where the panel has no
+#'   CD45; see [scatter_debris_test()].
+#' @param tf `function(marker)` returning that marker's values on the analysis
+#'   scale, or NULL for the raw values.
 #' @return list(scatter, singlet).
 #' @keywords internal
-cell_and_singlet_gates <- function(rd, k = 3, autofix = FALSE) {
+cell_and_singlet_gates <- function(rd, k = 3, autofix = FALSE, lineage_markers = NULL,
+                                   tf = NULL) {
   if (identical(rd$platform, "mass")) return(mass_event_gates(rd, k = k))
   .c45 <- rd$marker_cols[match("CD45", toupper(names(rd$marker_cols)))]
+  .lin <- intersect(lineage_markers, names(rd$marker_cols))
+  .linx <- if (length(.lin)) {
+    if (is.null(tf)) rd$exprs[, unlist(rd$marker_cols[.lin]), drop = FALSE]
+    else vapply(stats::setNames(.lin, .lin), function(m) as.numeric(tf(m)),
+                numeric(nrow(rd$exprs)))
+  }
+  if (!is.null(.linx)) .linx <- matrix(.linx, nrow = nrow(rd$exprs),
+                                       dimnames = list(NULL, .lin))
+  .sat <- rd$scatter_saturated
+  .any <- if (!is.null(.sat)) .sat$fsc | .sat$ssc
+  # CD45 on the analysis scale where there is one: the debris test then also
+  # compares the share of CD45+ events below and above the cut.
   sg <- derive_scatter_gate(rd$exprs, rd$scatter_cols, autofix = autofix,
-                            cd45 = if (!is.na(.c45)) rd$exprs[, .c45])
-  list(scatter = sg, singlet = derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask, k = k))
+                            cd45 = if (!is.na(.c45)) {
+                              if (is.null(tf)) rd$exprs[, .c45]
+                              else as.numeric(tf(names(.c45)))
+                            },
+                            lineage = .linx, saturated = .any,
+                            cd45_on_scale = !is.na(.c45) && !is.null(tf))
+  # The FSC-H/FSC-A ratio means nothing at the ceiling: the band is found on
+  # the other events, and an event saturated in FSC is not judged by it.
+  if (is.null(.sat) || !any(.sat$fsc))
+    return(list(scatter = sg, singlet = derive_singlet_band(rd$exprs, rd$scatter_cols,
+                                                            sg$mask, k = k)))
+  sb <- derive_singlet_band(rd$exprs, rd$scatter_cols, sg$mask & !.sat$fsc, k = k)
+  sb$mask <- sb$mask | (sg$mask & .sat$fsc)
+  sb$unjudged <- .sat$fsc
+  sb$n_saturated_unjudged <- sum(sg$mask & .sat$fsc)
+  list(scatter = sg, singlet = sb)
 }
 
 #' How much the beads' signal changed during an acquisition

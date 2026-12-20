@@ -357,7 +357,7 @@ run_residual_spillover_report <- function(pops, gates, transforms = NULL,
   }
   cores <- if (identical(.Platform$OS.type, "windows")) 1L else max(1L, as.integer(cores))
   rows <- if (cores > 1L && length(sids) > 1L)
-    parallel::mclapply(sids, one_sample, mc.cores = min(cores, length(sids)))
+    parallel::mclapply(sids, one_sample, mc.cores = memory_safe_cores(min(cores, length(sids)), "residual spillover"))
   else lapply(sids, one_sample)
   # A worker killed for memory returns NULL or an error, not a table.
   lost <- sids[!vapply(rows, is.data.frame, logical(1))]

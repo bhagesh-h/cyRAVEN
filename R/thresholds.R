@@ -258,10 +258,19 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 #'   applied by default, since that errs towards fewer false positives. Never
 #'   applied to an unstained or minus-multiple tube: their negatives lack the
 #'   panel's spreading and sit too low to argue a cut down.
+#' @param tail_gate whether a cut with no density minimum may be a tail gate
+#'   above the dominant mode. Default: not under `prefer = "lowest"`, since
+#'   for CD45 the dominant mode may be the positive cells. The viability gate
+#'   passes `TRUE`: its floor is the live mode, so a tail gate sits above the
+#'   living cells.
+#' @param min_rel_depth passed to [density_valley()]. Default `0.30`; the
+#'   viability gate passes a lower value (see [apply_gate_hierarchy()]).
 #' @param tail which side of the dominant mode a tail gate goes, where one is
 #'   needed: `"upper"` (default) takes the mode to be the negative population;
 #'   `"lower"` is the analyst's declaration that it is the positive one, read
 #'   from `thresholds: <marker>: {tail: lower}`. See [tail_gate_cut()].
+#' @param low_peak search for a minimum below a weak bright population when
+#'   the usual search finds none ([low_peak_valley()]). Default TRUE.
 #' @export
 resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
                               control_x = NULL, control_q = 0.995,
@@ -271,10 +280,19 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
                               control_threshold = NULL,
                               adaptive = FALSE, floor = -Inf,
                               prefer = c("deepest", "lowest"),
-                              fmo_sets_cut = FALSE, tail = c("upper", "lower")) {
+                              fmo_sets_cut = FALSE, tail = c("upper", "lower"),
+                              tail_gate = !identical(prefer, "lowest"),
+                              min_rel_depth = 0.30, low_peak = TRUE) {
   prefer <- match.arg(prefer)
   tail <- match.arg(tail)
   control_kind <- match.arg(control_kind)
+  # A pair projection or contour level is not an ion count, even on a mass
+  # run: it is centred on the parent's median, and the count rules (values at
+  # or below one count dropped, the background limit) removed half its cells.
+  # On one public bone-marrow CyTOF set pair(CD4, -CD8) within T cells went
+  # from a valley with 0.996 agreement with the manual gates to a tail gate
+  # with 0.438.
+  if (isTRUE(is_derived_key(marker[1]))) withr::local_options(list(cyraven.count_scale = NULL))
   out <- function(threshold, source, needs_review,
                   reason = NA_character_, by = NA_character_,
                   derived = NA_real_, derived_source = NA_character_)
@@ -289,7 +307,7 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
          # diagnostic compares the control against itself and reports zero.
          derived_threshold = derived, derived_source = derived_source,
          # Kept so threshold_uncertainty() re-derives the cut under the same rule.
-         floor = floor, prefer = prefer, tail = tail)
+         floor = floor, prefer = prefer, tail = tail, min_rel_depth = min_rel_depth)
 
   ov <- suppressWarnings(as.numeric(override$threshold %||% NA_real_))
   if (is.finite(ov))
@@ -341,7 +359,7 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     if (!is.finite(ctrl)) return(NULL)
     # No density minimum: the quantile and the tail gate both stand in for a
     # cut the data did not show, and an independent control beats either.
-    blind <- b$source %in% c("quantile_fallback", "tailgate")
+    blind <- b$source %in% c("quantile_fallback", "tailgate", "count_background")
     lower <- isTRUE(fmo_sets_cut) && identical(control_kind, "fmo_q995") &&
       b$threshold > ctrl
     if (!blind && !(b$threshold < ctrl) && !lower) return(NULL)
@@ -351,9 +369,18 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
         FALSE, derived = b$threshold, derived_source = b$source)
   }
 
+  # A WEAK BRIGHT POPULATION. A mode under 2% of the negative mode's height is
+  # not a peak to density_valley(), so a rare bright population next to a
+  # shoulder got a tail gate in the shoulder: see low_peak_valley().
+  lp <- if (isTRUE(low_peak) && identical(tail, "upper")) low_peak_valley(x_parent, floor = floor, prefer = prefer,
+                                                       min_rel_depth = min_rel_depth)
+        else NA_real_
   if (isTRUE(adaptive)) {
     b <- best_threshold(x_parent, fallback_q = fallback_q, floor = floor, prefer = prefer,
                         tail = tail)
+    if (is.finite(lp) && (identical(b$source, "quantile_fallback") ||
+                          startsWith(b$source %||% "", "tailgate") || !is.finite(b$threshold)))
+      b <- list(threshold = lp, source = "valley_low_peak")
     if (is.finite(b$threshold)) {
       tc <- take_control(b)
       if (!is.null(tc)) return(tc)
@@ -366,16 +393,52 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     }
   }
 
-  v <- density_valley(x_parent, floor = floor, prefer = prefer)
+  v <- density_valley(x_parent, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth)
   if (is.finite(v)) {
     tc <- take_control(list(threshold = v, source = "valley"))
     if (!is.null(tc)) return(tc)
     return(out(v, "valley", FALSE))
   }
+  if (is.finite(lp)) {
+    tc <- take_control(list(threshold = lp, source = "valley_low_peak"))
+    if (!is.null(tc)) return(tc)
+    return(out(lp, "valley_low_peak", FALSE))
+  }
   # No minimum. The tail gate above the dominant mode, where it can be placed
   # sensibly; see tail_gate_cut(). The quantile it used to fall through to
   # reported 10% positive whatever the sample held.
-  tg <- if (identical(prefer, "lowest")) NA_real_ else tail_gate_cut(x_parent, floor, tail)
+  tg <- if (!isTRUE(tail_gate)) NA_real_ else tail_gate_cut(x_parent, floor, tail)
+  # ION COUNTS HAVE A TRUE ZERO. Mass cytometry counts the metal ions of the
+  # antibody tags (Bandura et al. 2009, https://doi.org/10.1021/ac901049w): a
+  # cell without the tag reads a few counts at most, from oxide and isotope
+  # spillover, with no autofluorescence to lift it. So where a marker shows
+  # no minimum but most events are above the background limit, most cells
+  # carry the tag, and the boundary is the background limit, as for CD45 on
+  # --platform mass. The tail gate would go above the positive cells: on one
+  # public PBMC data set it put CD3 above every event in all eight files and
+  # emptied the T cells. The smoothed mode is not asked for: with two modes
+  # of similar size and no significant dip it can sit between them. The same
+  # holds where the tail gate would leave no event above it while a quarter
+  # or more are above the background limit: those are a population, not a
+  # tail (on an open bone-marrow file each single CD3 isotope had 34-46% of
+  # events above 10 counts, with T cells about half the cells). Where fewer are above it, or the negative cells themselves reach
+  # far past 10 counts (a channel with spillover), the tail gate stands.
+  # A caller that floors the cut above the background limit has said the
+  # dominant mode is negative: the viability gate floors it at the live mode,
+  # and live cells take up some intercalator. On an open bone-marrow file
+  # (rhodium viability stain) 80% of the authors' singlets were above 10
+  # counts and this rule called them dead.
+  .cs <- count_scale()
+  if (!is.null(.cs) && is.finite(.cs$background %||% NA_real_) && isTRUE(tail_gate) &&
+      identical(tail, "upper") && !(is.finite(floor) && floor >= .cs$background)) {
+    .above <- mean(x_parent > .cs$background, na.rm = TRUE)
+    if (.above > 0.5 ||
+        (.above >= 0.25 && is.finite(tg) && !any(x_parent > tg, na.rm = TRUE))) {
+      tc <- take_control(list(threshold = .cs$background, source = "count_background"))
+      if (!is.null(tc)) return(tc)
+      return(out(.cs$background, "count_background", TRUE))
+    }
+  }
   if (is.finite(tg)) {
     tc <- take_control(list(threshold = tg, source = "tailgate"))
     if (!is.null(tc)) return(tc)
@@ -423,12 +486,13 @@ no_minimum <- function(source) as.character(source) %in% c("quantile_fallback", 
 #' Whether a cut was placed from a control tube rather than the sample's data
 #'
 #' True for every source a control produced: `control_q995`, `fmo_q995`,
-#' `fmm_q995` and their `_valley_rejected` / `_valley_lowered` variants.
+#' `fmm_q995` and their `_valley_rejected` / `_valley_lowered` variants, and
+#' `background_q999`, a cut set on an unstimulated well (R/background.R).
 #' @param source the `source` column of thresholds_used.csv
 #' @return logical vector
 #' @noRd
 control_anchored <- function(source)
-  grepl("^(control|fmo|fmm)_q995", as.character(source))
+  grepl("^(control|fmo|fmm)_q995|^background_q999", as.character(source))
 
 #' Move a cut off a block of identical values
 #'
@@ -528,3 +592,318 @@ report_unused_overrides <- function(overrides, applied) {
 }
 
 # =============================================================================
+
+#' Compare each sample's cut with the same cut in the other samples
+#'
+#' A cut far from those of the other samples of the panel (robust z above
+#' `z_max` against the median of the others, scaled by their MAD floored at
+#' `mad_floor`) is a scale outlier. The other samples must number at least
+#' `min_peers`: with two donors measured twice each, the median of the other
+#' three is the other donor's cut, and the check only says that the donors
+#' differ (on an open mass cytometry set it flagged all four CD66 cuts and a
+#' MIP1b cut at robust z 18.5).
+#' @param v cuts, one per sample.
+#' @param peer logical, which samples are peers (controls and samples that
+#'   failed staining QC are judged but are not peers).
+#' @param min_peers fewest other peer samples a sample is compared with.
+#'   Default 4.
+#' @param z_max,mad_floor see above. Defaults 3.5 and 0.25.
+#' @return data.frame(peer_median, robust_z, scale_outlier, n_peers).
+#' @keywords internal
+cut_scale_outliers <- function(v, peer, min_peers = 4L, z_max = 3.5, mad_floor = 0.25) {
+  n <- length(v)
+  out <- data.frame(peer_median = rep(NA_real_, n), robust_z = NA_real_,
+                    scale_outlier = FALSE, n_peers = NA_integer_)
+  if (sum(is.finite(v[peer])) < min_peers + 1L) return(out)
+  for (j in seq_len(n)) {
+    others <- v[-j][peer[-j]]; others <- others[is.finite(others)]
+    if (length(others) < min_peers || !is.finite(v[j])) next
+    med <- stats::median(others)
+    z <- abs(v[j] - med) / max(stats::mad(others), mad_floor)
+    out$peer_median[j] <- round(med, 4); out$robust_z[j] <- round(z, 2)
+    out$scale_outlier[j] <- z > z_max; out$n_peers[j] <- length(others)
+  }
+  out
+}
+
+#' Do the cuts of one marker fall into two groups?
+#'
+#' When the valley search picks a different minimum in different files, the
+#' cuts fall into two groups, and the spread of the peers is itself widened by
+#' the split, so the per-sample robust z flags at most one of them: on an open
+#' data set the all-cell CD45RA cuts were 1.58-1.76 in three files and
+#' 2.87-4.37 in seven, and only one of the three was flagged. Here the sorted
+#' cuts are split at their largest gap; a gap of at least `min_gap` with at
+#' least `min_side` samples on each side is reported as two groups, since then
+#' no single sample is the outlier. Over the open data sets the largest gap
+#' between the cuts of one marker had a median of 0.1-0.7 per set, and the
+#' splits that were real (two staining groups, as above) 1.1-1.6.
+#' @param v cuts, named by sample.
+#' @param min_gap smallest gap on the analysis scale. Default 1.
+#' @param min_side fewest samples on each side. Default 2.
+#' @return NULL, or list(low, high, gap) with `low` and `high` the sample
+#'   names of the two groups.
+#' @keywords internal
+cut_two_groups <- function(v, min_gap = 1, min_side = 2L) {
+  v <- v[is.finite(v)]
+  if (length(v) < 2L * min_side) return(NULL)
+  o <- sort(v); g <- diff(o)
+  ok <- seq_along(g) >= min_side & seq_along(g) <= length(o) - min_side
+  if (!any(ok)) return(NULL)
+  i <- which(ok)[which.max(g[ok])]
+  if (g[i] < min_gap) return(NULL)
+  list(low = names(o)[seq_len(i)], high = names(o)[-seq_len(i)], gap = unname(g[i]))
+}
+
+#' The populations whose definition uses one cut
+#' @param spec resolved specification (attribute `cut_scope`).
+#' @param marker the marker.
+#' @param within the parent the cut is derived in, or NA for the all-cell cut.
+#' @return character vector of population names.
+#' @keywords internal
+populations_using_cut <- function(spec, marker, within = NA_character_) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  Filter(function(P) {
+    if (!marker %in% names(spec[[P]])) return(FALSE)
+    sc <- cs[[P]][[marker]] %||% NA_character_
+    if (is.na(within)) is.na(sc) else identical(sc, within)
+  }, names(spec))
+}
+
+#' Upper limit of a marker's negative population from cells known to lack it
+#'
+#' On ion counts the negative population has a long right tail, so a tail gate
+#' from the spread of the mode's core falls inside it. On an open bone-marrow
+#' mass cytometry file CD34 had no density minimum (the bright mode was 2% of
+#' the negative mode's height), the cut fell to the background limit of 10
+#' counts, and 14.8% of cells were called CD34+ progenitors. Cells that the
+#' configuration itself places outside every population defined as positive
+#' for the marker are a negative reference measured in the same tube: when
+#' every population with `marker: above` requires CD3 `below`, CD3+ cells are
+#' negative for the marker. The cut is the 99.5th percentile of the marker on
+#' them, as for a fluorescence-minus-one control, and replaces the sample's
+#' own cut only when it is higher.
+#'
+#' Cell conjugates that pass the singlet gate carry both markers, so the top
+#' of the reference can be the positive population itself: in one whole-blood
+#' donor of the same data set, 0.5-1% of CD3+ or CD66+ singlets were CD19
+#' bright, the 99.5th percentile rose from 2.0 (99th) to 3.2, and 88% of the
+#' events above it were reference cells, which leaves almost no B cell. So
+#' the raised cut is `accepted` only when the events above it hold a smaller
+#' share of reference cells than the events above the current cut: a cut in
+#' the negatives' tail makes the positives purer, a cut in the conjugates
+#' makes them less pure.
+#'
+#' A smaller share alone is not enough. In an open whole-blood data set 4-9%
+#' of the CD66+ reference cells sat on the CD3+ T-cell mode (conjugates, or T
+#' cells with some CD66 background), so the 99.5th percentile (about 5) lay
+#' inside the T cells in every batch. The share above the cut fell only from
+#' 19% to 18%, and the T cells fell from 22% to 1.5% of the cells. The events
+#' between the two cuts are a mixture of negatives and positives. Their share
+#' of reference cells sits between the share among the negatives (events below
+#' the current cut) and the share among the positives (events above the raised
+#' cut), and its position estimates the fraction of negatives in that band:
+#' `(band - above) / (below - above)`. The raise is accepted only when that
+#' fraction is at least one half, i.e. it moves more negatives out of the
+#' positive population than positives out of it (the cut with fewest
+#' misclassified events, with both errors weighed the same). Where the
+#' negatives hold no larger share of reference cells than the events above the
+#' raised cut, the mixture cannot be read, and the raise is accepted only when
+#' the band is richer in reference cells than both sides (the reference's own
+#' tail); `negative_frac_band` is then 1.
+#' @param m the marker.
+#' @param x matrix of the parent's events, on the analysis scale, with a
+#'   column for `m` and for each excluding marker.
+#' @param thr named cuts of this sample.
+#' @param spec resolved specification.
+#' @param q quantile of the reference. Default 0.995, as for an FMO.
+#' @param min_events fewest reference events. Default 500, the fewest values
+#'   [density_valley()] places a cut on.
+#' @param current the sample's own cut, or NULL (then `accepted` is TRUE).
+#' @return NULL, or list(threshold, n, from, ref_share_current,
+#'   ref_share_raised, ref_share_below, ref_share_band, negative_frac_band,
+#'   accepted): `from` the excluding markers; the shares are the fraction of
+#'   reference cells among the events above each cut, below the current cut
+#'   and between the two cuts; `negative_frac_band` the estimated fraction of
+#'   negatives among the events between the cuts.
+#' @keywords internal
+negative_reference_cut <- function(m, x, thr, spec, q = 0.995, min_events = 500L,
+                                   current = NULL) {
+  r <- negative_reference_cells(m, x, thr, spec)
+  if (is.null(r)) return(NULL)
+  ok <- is.finite(x[, m])
+  v <- x[r$ref & ok, m]
+  if (length(v) < min_events) return(NULL)
+  cut <- as.numeric(stats::quantile(v, q, names = FALSE))
+  share <- function(z) {
+    a <- ok & x[, m] > z
+    if (!any(a)) NA_real_ else mean(r$ref[a])
+  }
+  out <- list(threshold = cut, n = length(v), from = r$from,
+              ref_share_current = NA_real_, ref_share_raised = NA_real_,
+              ref_share_below = NA_real_, ref_share_band = NA_real_,
+              negative_frac_band = NA_real_, accepted = TRUE)
+  if (!is.null(current) && is.finite(current)) {
+    out$ref_share_current <- share(current); out$ref_share_raised <- share(cut)
+    below <- ok & x[, m] <= current
+    band <- ok & x[, m] > current & x[, m] <= cut
+    if (any(below)) out$ref_share_below <- mean(r$ref[below])
+    if (any(band)) out$ref_share_band <- mean(r$ref[band])
+    sb <- out$ref_share_below; sa <- out$ref_share_raised; sd <- out$ref_share_band
+    if (is.finite(sb) && is.finite(sa) && is.finite(sd) && sb > sa)
+      out$negative_frac_band <- min(1, max(0, (sd - sa) / (sb - sa)))
+    # Where the negatives hold no larger share of reference cells than the
+    # events above the raised cut, the mixture cannot be read; a band richer
+    # in reference cells than both sides is then the reference's own tail.
+    band_is_tail <- is.finite(sb) && is.finite(sa) && is.finite(sd) && sb <= sa && sd > sa
+    if (band_is_tail) out$negative_frac_band <- 1
+    out$accepted <- is.finite(out$ref_share_current) && is.finite(sa) &&
+      sa < out$ref_share_current && is.finite(out$negative_frac_band) &&
+      out$negative_frac_band >= 0.5
+  }
+  out
+}
+
+#' Cells the configuration places outside every population positive for a marker
+#'
+#' When every population defined with `m: above` (at the scope of all cells)
+#' requires CD3 `below`, CD3+ cells are negative for `m`. Used by
+#' [negative_reference_cut()] and [valley_by_reference()].
+#' @param m the marker.
+#' @param x matrix of the parent's events, on the analysis scale.
+#' @param thr named cuts of this sample.
+#' @param spec resolved specification.
+#' @return NULL, or list(ref, from): a logical vector over the rows of `x` and
+#'   the excluding markers.
+#' @keywords internal
+negative_reference_cells <- function(m, x, thr, spec) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  ps <- Filter(function(P) identical(spec[[P]][[m]], "above") &&
+                 is.na(cs[[P]][[m]] %||% NA_character_), names(spec))
+  if (!length(ps)) return(NULL)
+  ex <- Reduce(intersect, lapply(ps, function(P) {
+    d <- spec[[P]]
+    names(d)[vapply(names(d), function(k) identical(d[[k]], "below") &&
+                      is.na(cs[[P]][[k]] %||% NA_character_), logical(1))]
+  }))
+  ex <- setdiff(ex[!is_derived_key(ex)], m)
+  ex <- ex[ex %in% colnames(x) & ex %in% names(thr)]
+  ex <- ex[is.finite(unlist(thr[ex]))]
+  if (!length(ex) || !m %in% colnames(x)) return(NULL)
+  list(ref = Reduce(`|`, lapply(ex, function(k) is.finite(x[, k]) & x[, k] > thr[[k]])),
+       from = ex)
+}
+
+#' Choose between the lowest and the deepest density minimum
+#'
+#' A marker with a negative, an intermediate and a bright mode has two minima,
+#' and the intermediate cells may belong to either side. On an open mass
+#' cytometry data set of whole blood, CD66 had three modes in one donor: the
+#' intermediate cells (asinh 1 to 2.3) were half CD3+ T cells with low CD11b,
+#' so they were negatives with a raised background and the upper minimum was
+#' right; the lower one called 45% of the cells granulocytes instead of 35%.
+#' The data decide: cells positive for a marker that the configuration
+#' excludes from every population positive for `m` (see
+#' [negative_reference_cells()]) are negative for `m`. If they lie above the
+#' lower minimum at least as often as the other cells do, that minimum is
+#' inside the negative population and the deepest one is taken. Without
+#' enough reference cells the deepest minimum is kept, as for any cut.
+#' @param m the marker.
+#' @param x matrix of the parent's events, on the analysis scale.
+#' @param thr named cuts of this sample.
+#' @param spec resolved specification.
+#' @param low,deep the lowest and the deepest density minimum.
+#' @param min_events fewest events among the reference cells and among the
+#'   others. Default 500.
+#' @return list(choice ("lowest" or "deepest"), threshold, n_reference,
+#'   ref_above_low, other_above_low, ref_above_deep, other_above_deep, from);
+#'   the shares are NA without a reference.
+#' @keywords internal
+valley_by_reference <- function(m, x, thr, spec, low, deep, min_events = 500L) {
+  r <- negative_reference_cells(m, x, thr, spec)
+  v <- if (m %in% colnames(x)) x[, m] else numeric(0)
+  ok <- is.finite(v)
+  out <- list(choice = "deepest", threshold = deep, n_reference = 0L,
+              ref_above_low = NA_real_, other_above_low = NA_real_,
+              ref_above_deep = NA_real_, other_above_deep = NA_real_,
+              from = if (is.null(r)) character(0) else r$from)
+  if (is.null(r)) return(out)
+  ref <- r$ref & ok; oth <- !r$ref & ok
+  out$n_reference <- sum(ref)
+  if (sum(ref) < min_events || sum(oth) < min_events) return(out)
+  out$ref_above_low <- mean(v[ref] > low); out$other_above_low <- mean(v[oth] > low)
+  out$ref_above_deep <- mean(v[ref] > deep); out$other_above_deep <- mean(v[oth] > deep)
+  if (out$ref_above_low < out$other_above_low) {
+    out$choice <- "lowest"; out$threshold <- low
+  }
+  out
+}
+
+#' Share of reference cells among the events above each cut
+#'
+#' The reference cells are those the configuration excludes from every
+#' population positive for `m` ([negative_reference_cells()]). A cut that
+#' separates the marker's own positives leaves few of them above it; a cut
+#' between the negatives and a bright population of excluded cells leaves
+#' mostly them. On an open whole-blood mass cytometry file a weak bright CD16
+#' mode at asinh 4-5 was CD66+ neutrophils; the minimum below it (3.86) left
+#' 0.02% CD16+ NK cells where the other files had about 1%.
+#' @param m the marker.
+#' @param x matrix of the parent's events, on the analysis scale.
+#' @param thr named cuts of this sample.
+#' @param spec resolved specification.
+#' @param cuts numeric vector of cuts.
+#' @param min_events fewest reference events. Default 500.
+#' @return numeric vector, one share per cut (NA where no event is above), or
+#'   NULL without a reference.
+#' @keywords internal
+reference_share_above <- function(m, x, thr, spec, cuts, min_events = 500L) {
+  r <- negative_reference_cells(m, x, thr, spec)
+  if (is.null(r)) return(NULL)
+  ok <- is.finite(x[, m])
+  if (sum(r$ref & ok) < min_events) return(NULL)
+  vapply(cuts, function(z) {
+    a <- ok & x[, m] > z
+    if (!any(a)) NA_real_ else mean(r$ref[a])
+  }, numeric(1))
+}
+
+#' A density minimum below a weak bright population
+#'
+#' [density_valley()] counts a mode only above 2% of the tallest one's height.
+#' A rare bright population beside a broad shoulder of the negatives is then
+#' no peak, and the tail gate that follows lands in the shoulder: on an open
+#' spectral data set CD41 had a flat bright population from 3 to 7 at 0.5% of
+#' the negative mode's height, the tail gate (0.6-1.2) cut into the shoulder,
+#' and megakaryocytes came out 10 to 30 times the authors' counts. This
+#' searches again with modes down to 0.5% of the tallest, and accepts the
+#' minimum only when the events above it are a population: at least
+#' `min_upper` of all events, reaching at least `min_extent` units above the
+#' minimum (their 90th percentile), so a ripple at the end of the negative
+#' tail does not qualify. The noise test of [density_valley()] still applies.
+#' The three limits were set on that case: the authors' megakaryocyte counts
+#' are 0.3-1.0% of events, above `min_upper`, and the plateau reaches 4 units
+#' above its minimum. Unchanged, they also placed the CD25 cut in an open
+#' mouse spleen at 2.92, giving 8.8% CD25+ CD127- cells among CD4 T cells
+#' where an ordinary minimum in lymph node of the same panel gave 10.3%.
+#' @param x values on the analysis scale.
+#' @param floor,prefer,min_rel_depth as [density_valley()].
+#' @param peak_frac smallest mode height, relative to the tallest. Default 0.005.
+#' @param min_upper smallest share of events above the minimum. Default 0.002.
+#' @param min_extent smallest reach of the upper population above the minimum,
+#'   in units of the analysis scale. Default 1.5.
+#' @return the cut, or `NA_real_`.
+#' @keywords internal
+low_peak_valley <- function(x, floor = -Inf, prefer = "deepest", min_rel_depth = 0.30,
+                            peak_frac = 0.005, min_upper = 0.002, min_extent = 1.5) {
+  x <- x[is.finite(x)]
+  if (length(x) < 500L) return(NA_real_)
+  v <- density_valley(x, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth,
+                      peak_frac = peak_frac)
+  if (!is.finite(v)) return(NA_real_)
+  up <- x[x > v]
+  if (length(up) < min_upper * length(x)) return(NA_real_)
+  if (as.numeric(stats::quantile(up, 0.9, names = FALSE)) - v < min_extent) return(NA_real_)
+  v
+}
+

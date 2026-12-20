@@ -171,6 +171,7 @@ fmo_CD25.fcs,fmo_CD25,,TRUE,CD25,,2025-03-04,,,,
 | `is_control` | `TRUE` for unstained and FMO tubes, `FALSE` for samples. Write it on every row: a sheet without it declares no controls |
 | `fmo_for` | Markers an FMO tube lacks, comma-separated |
 | `control_group` | Limits a control to the samples with the same value (a batch or reagent lot) |
+| `background_sample` | For a stimulated well, the `sample_id` of its unstimulated well (same donor and stain). Functional cuts are set on that well; see below |
 | `blood_volume_ml` | Volume of this draw; with `--total-counts` adds `cells_per_ml` |
 | `anchor` | `TRUE` for a batch anchor: cells of one donor, stained and measured again in every batch. Gated and embedded, kept out of every statistic |
 | `anchor_set` | Names the donor set, for example `A` and `B`. The maps of `--batch-method anchor` are learned from `A` and tested on the others |
@@ -396,6 +397,23 @@ density minimum (its 99.5th percentile) and is left out of every test.
 | `--fmo-sets-cut` | an FMO may lower a sample's cut, so dim positives count as positive |
 | `--discover-controls` | a sample failing staining QC may become the unstained reference when the sheet declares no control. Off: a stained sample used as reference removes the population above it |
 
+### Unstimulated wells (intracellular cytokine staining)
+
+A cytokine in a mostly unresponsive population has no density minimum, so its
+cut is a tail gate above the negative cells, and the frequency depends on
+where that rule puts it. `population_frequencies.csv` names such cuts in
+`cuts_without_minimum`. ICS subtracts the frequency in the unstimulated well
+of the same donor, and in a multi-site study most such backgrounds were 0.1%
+or lower (Maecker et al. 2005,
+[doi:10.1186/1471-2172-6-13](https://doi.org/10.1186/1471-2172-6-13)). To set
+the cut on that well, give each stimulated well's row the unstimulated well's `sample_id` in
+`background_sample`. Every functional-block marker cut within a parent is
+then set, in those wells and in the unstimulated well, at the 99.9th
+percentile of the same parent in the unstimulated well (at least 1,000
+events). `thresholds_within_parents.csv` keeps the cut the well's own data
+gave as `derived_threshold`, and `population_frequencies.csv` adds
+`pct_background` and `pct_minus_background`.
+
 ### Compensation
 
 The file's `$SPILLOVER` matrix is applied by default; the log line says
@@ -460,13 +478,18 @@ each cut was placed:
 
 | `source` | Placed by | Review |
 |---|---|---|
-| `valley`, `valley_s<k>` | density minimum between negative and positive (`s<k>`: smoothing step under `--adaptive-gates`) | no |
+| `valley`, `valley_s<k>` | density minimum between negative and positive (`s<k>`: smoothing step under `--adaptive-gates`). Where a marker that defines a population has two minima, the lower one is used only if cells the configuration excludes from that population lie above it less often than the other cells; otherwise the deepest | no |
+| `valley_low_peak` | density minimum below a weak bright population (a mode down to 0.5% of the main one's height, at least 0.2% of events, reaching 1.5 units above the minimum), found where the usual search found none | no |
 | `otsu` | Otsu's split, `--adaptive-gates` | no |
 | `tailgate`, `tailgate_upper`, `tailgate_lower` | no minimum: 3.5 robust SD above the main peak (below it with `tail: lower`) | yes |
 | `quantile_fallback` | no minimum and no tail gate: a fixed percentile | yes |
-| `count_background` | 10 ion counts, the CD45 cut of `--platform mass` without a usable minimum | yes |
+| `count_background` | 10 ion counts, on `--platform mass`: the CD45 cut without a usable minimum, and the cut of any marker with no minimum whose main peak lies above 10 counts with most events above them | yes |
+| `negative_reference` | `--platform mass`, no minimum: 99.5th percentile of the marker on cells the configuration excludes from every population positive for it (e.g. CD3+ cells, when each such population requires CD3 `below`), where that is higher than the cut the sample gave and leaves fewer such cells among the events above it (otherwise the top of the reference is cell conjugates) | no |
 | `control_q995`, `fmo_q995` | 99.5th percentile of the declared control | no |
-| `peer_median` | median of the other samples' cuts, `--peer-cuts` | yes |
+| `peer_median` | median of the other samples' cuts, `--peer-cuts`; within a parent, the median of the minima the other samples found there | yes |
+| `cd45_valley_fallback` | within a parent with no minimum: the marker's CD45+ cut, which is a density minimum | if that cut leaves 99% of the parent on one side |
+| `cd45_cut_fallback` | within a parent, a tail gate that left more than 99% of the parent on one side: the marker's CD45+ cut | if that cut also leaves 99% on one side |
+| `background_q999` | 99.9th percentile of the same parent in the unstimulated well (`background_sample`) | no |
 | `config` | `thresholds:` in the config | no |
 | `manual` | `sample_overrides:` in the config | no |
 
@@ -481,6 +504,7 @@ The common fixes, with the config entries, are in the Quick start under
 |---|---|---|
 | `--adaptive-gates` | off | try several smoothing widths, the tail rule and Otsu; keep the cut in the deepest gap |
 | `--peer-cuts` | off | a sample that cannot place a cut the others can takes their median; each change in `gate_adjustments.csv` |
+| `--tissue-column` | a column named `tissue` | peers for `--peer-cuts` are the samples of the same tissue, across groups; the live-share check compares samples of the same tissue |
 | `--auto-fix-gates` | off | skip a scatter, live or CD45 gate that found no minimum (it would keep a fixed share); implies `--peer-cuts` |
 | `--transform` | `arcsinh` | `arcsinh`, `logicle` or `none` |
 | `--cofactor` | derived per panel | fixed arcsinh cofactor |

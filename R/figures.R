@@ -1140,6 +1140,13 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
 
     # --- row 1: scatter occupancy + derived leukocyte gate
     d1 <- data.frame(fsc = r$fsc_log10[idx], ssc = r$ssc_log10[idx])
+    # A file without one of the two axes (a mass cytometry file with no event
+    # length, say) has nothing to bin; stat_bin_hex() would fail with a
+    # warning and leave an empty panel without saying why.
+    if (!hex_drawable(d1$fsc, d1$ssc)) {
+      row1[[length(row1) + 1L]] <- empty_panel(paste0(lab, "\nno values on one of the two axes"),
+                                               colors = colors)
+    } else {
     p1 <- ggplot(d1, aes(fsc, ssc)) +
       stat_bin_hex(bins = 80, aes(fill = after_stat(count))) +
       scale_fill_viridis_c(option = colors$density_viridis, trans = "log10", guide = "none") +
@@ -1153,9 +1160,14 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
                           ymin = g$ssc_lo, ymax = g$ssc_hi,
                           fill = NA, colour = colors$gate_highlight, linewidth = 0.7)
     row1[[length(row1) + 1L]] <- p1
+    }
 
     # --- row 2: CD45 vs SSC with the derived cutoff
-    if (!is.null(r$cd45) && length(r$cd45)) {
+    if (!is.null(r$cd45) && length(r$cd45) &&
+        !hex_drawable(r$cd45[idx], r$ssc_log10[idx])) {
+      row2[[length(row2) + 1L]] <- empty_panel("CD45 or the second axis has no values",
+                                               colors = colors)
+    } else if (!is.null(r$cd45) && length(r$cd45)) {
       d2 <- data.frame(cd45 = r$cd45[idx], ssc = r$ssc_log10[idx])
       p2 <- ggplot(d2, aes(cd45, ssc)) +
         stat_bin_hex(bins = 80, aes(fill = after_stat(count))) +
@@ -1266,6 +1278,17 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
   message("[fig] wrote ", outfile, " (", n, " sample(s)",
           if (n_bands > 1) paste0(" in ", n_bands, " band(s)") else "", ")")
   invisible(fig)
+}
+
+#' Whether two vectors give a hexbin anything to bin
+#' @param x,y numeric vectors of equal length.
+#' @return TRUE where both have at least two distinct finite values on rows
+#'   where both are finite.
+#' @keywords internal
+hex_drawable <- function(x, y) {
+  if (is.null(x) || is.null(y) || length(x) != length(y)) return(FALSE)
+  ok <- is.finite(x) & is.finite(y)
+  sum(ok) >= 2L && length(unique(x[ok])) >= 2L && length(unique(y[ok])) >= 2L
 }
 
 #' Placeholder panel used when a diagnostic cannot be drawn

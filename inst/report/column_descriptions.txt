@@ -102,6 +102,14 @@ n_parent_events | Number of events in the parent gate.
 lod_pct | Limit of detection: the smallest percentage with enough events to be detected (20 events).
 loq_pct | Limit of quantification: the smallest percentage with enough events to be quantified (50 events).
 detection | below LOD: fewer than 20 events. detected, below LOQ: 20 to 49 events. quantified: 50 or more.
+cuts_without_minimum | Cuts in the population's definition that no density minimum placed (a tail gate or a fixed quantile), with their source. The frequency depends on where that rule puts the cut. Empty if every cut sits in a density minimum or comes from a control.
+cut_on_spread_receiver | Cuts listed in cuts_without_minimum whose channel receives substantial spillover spreading (spreading_receivers.csv), with the condition and the channel that spreads into it most. Spread negative cells fall above such a cut, so for an "above" condition the frequency is an upper bound. Empty otherwise.
+overlaps_with | Definitions of other lineages (no common ancestor) that match the same cells, with the share of this population's events they also match. Above a third, the value is not a count of one cell type: a definition probably lacks a condition.
+cut_unstable | Defining cuts found in fewer than 80% of resamples (threshold_uncertainty.csv): the data barely determine them.
+parent_is_all_live | TRUE where the CD45 gate was skipped (or the panel has no CD45): the percentages are of all live cells, not of leukocytes.
+background_sample | The unstimulated well whose 99.9th percentile set this population's functional cuts.
+pct_background | The same population in the unstimulated well, percent of CD45+.
+pct_minus_background | pct_of_cd45_pos minus pct_background. Empty in the unstimulated well itself.
 total_cells | Total cell count from --total-counts.
 cells_absolute | Number of cells: percentage times total cell count.
 batch_group_cramers_v | Association between batch and group, from 0 (none) to 1 (complete).
@@ -141,17 +149,18 @@ n_events | Number of events in the file.
 pct_cd45_of_live | Percent of live cells that are CD45+.
 pct_live_of_singlets | Percent of single cells that are live.
 pct_live_if_dominant_dead | The same percentage if the largest viability-dye peak were the dead cells. Empty if this question does not arise.
+live_share_outlier | TRUE if the live share is more than 15 points from the median of the samples of the same panel and tissue. Check the viability-dye plot.
 verdict | Result of the staining check, with the reason.
 included | TRUE if the sample is used in the tests.
 pct_margin_removed | Percent of events removed because they were at the maximum of a channel.
 margin_flag | TRUE if more than 1% of the events were removed for this reason.
 
 [thresholds_used.csv]
-source | How the cut was placed. valley_s4 to valley_s32: at the density minimum; the number is the smoothing. tailgate: at the edge of the main peak. quantile_fallback: at a fixed quantile. otsu: with another rule that separates two groups. fmo, fmm or control_q995: at the 99.5th percentile of a control tube (FMO, a tube without several stains, or unstained). _valley_rejected: the valley lay below the control, so the control was used. peer_median: median cut of the other samples. manual: set by the user.
+source | How the cut was placed. valley_s4 to valley_s32: at the density minimum; the number is the smoothing. valley_low_peak: at the density minimum below a weak bright population (at least 0.2% of events), where the usual search found none. tailgate: at the edge of the main peak. quantile_fallback: at a fixed quantile. otsu: with another rule that separates two groups. fmo, fmm or control_q995: at the 99.5th percentile of a control tube (FMO, a tube without several stains, or unstained). _valley_rejected: the valley lay below the control, so the control was used. peer_median: median cut of the other samples; within a parent, the median of the density minima the other samples found within the same parent. background_q999: at the 99.9th percentile of the same parent in the unstimulated well. cd45_valley_fallback: within a parent with no density minimum, the marker's cut on all CD45+ cells, which has one (needs_review where it leaves more than 99% of the parent on one side). cd45_cut_fallback: within a parent, the tail gate left more than 99% of the parent on one side, so the marker's cut on all CD45+ cells is used. count_background: at 10 ion counts (mass cytometry), where a marker has no minimum and most cells are above that. negative_reference: mass cytometry, no minimum: at the 99.5th percentile of the marker on cells the configuration excludes from every population positive for it, used only where it is higher than the sample's own cut and leaves fewer such cells among the events above it. manual: set by the user.
 cofactor | Divisor of the arcsinh transformation. Smaller values stretch dim signals more.
 derived_threshold | The cut calculated from the sample itself, if another one was used instead.
 derived_source | How that first cut was placed.
-scale_outlier | TRUE if the cut is far from the cuts of the other samples (robust_z above 3.5).
+scale_outlier | TRUE if the cut is far from the cuts of the other samples (robust_z above 3.5). Checked only where at least four other samples of the panel passed staining QC.
 peer_median | Median cut of the other samples for this marker.
 robust_z | Distance from the median cut of all samples, in robust standard deviations.
 override_reason | Reason given for a manual cut.
@@ -162,6 +171,8 @@ within | The parent population whose cells were used to place the cut.
 upper_bound | Second cut above the first one, for markers with a low and a high range.
 source | How the cut was placed (see thresholds_used.csv).
 cd45_threshold | The cut for the same marker on all CD45+ cells.
+derived_threshold | Where the cut was set from outside the parent (source background_q999 or peer_median), the cut the parent's own events gave; empty otherwise.
+derived_source | How that cut had been placed.
 
 [pair_cuts.csv]
 pair | Name of the two-marker cut.
@@ -230,9 +241,24 @@ pct_above_reference | Percent of CD45+ cells above the reference cut.
 cohort_median_pct | Median of this percentage over all samples.
 suspect_failed_stain | TRUE if the stain may have failed.
 
+[lineage_conflicts.csv]
+n_cd45 | Number of CD45+ events.
+pct_two_plus | Percent of CD45+ events above the cuts of two markers that the configuration keeps apart (one population needs A above and B below, another B above and A below).
+pct_three_plus | Percent of CD45+ events above the cuts of three or more such markers.
+top_pair | The pair of markers most often both above their cuts.
+pct_top_pair | Percent of CD45+ events above the cuts of both markers of top_pair.
+pct_two_plus_measured | As pct_two_plus, over the pairs whose two cuts lie at a density minimum or come from a control. Only this share is warned about: above a cut placed without a minimum the events can be negatives.
+cuts_not_measured | Markers of these pairs whose cut has no density minimum and no control.
+pct_scatter_saturated | Percent of the pct_two_plus events that are saturated in forward or side scatter. Empty when the files have no scatter.
+
 [scatter_core.csv]
 log10_core_area | log10 area of the smallest ellipse that holds a quarter of the events. Low values mean a tight cluster, as for beads.
 bead_like | TRUE if the file looks like beads.
+fsc_cut_source | How the FSC-A cut was placed: at a density minimum (valley), at the 60th percentile without one (quantile_fallback), or not applied because the events below it are cells (skipped_no_debris).
+debris_test_signal | What the test of the events below the FSC-A cut compared: CD45, CD45+ shares, or the share stained for any lineage marker.
+debris_test_share | For CD45: the share of events below the cut brighter than the median of those above. For stained shares: the share below divided by the share above. Debris gives low values; at 0.8 or more the events below are taken as cells.
+stained_below | Share of events below the FSC-A cut stained for any of the markers named in debris_test_signal.
+stained_above | The same share above the cut.
 
 [detector_settings.csv]
 voltage | Detector voltage ($PnV).
@@ -291,10 +317,20 @@ n_explained | Positive cells that would fall below the cut without spillover.
 pct_explained | The same as percent of the positive cells.
 basis | upper bound: the largest possible effect. supplied matrix: calculated with the matrix from --spillover.
 
+[margin_composition.csv]
+sample_id | Sample.
+marker | A marker that defines a population as positive.
+n_removed | Events removed at the maximum of a channel (saturated).
+n_removed_examined | Of these, the events examined (at most 50,000).
+pct_removed_positive | Percent of the removed events above the sample's cut for this marker.
+pct_kept_positive | Percent of the kept events above the same cut.
+enrichment | pct_removed_positive / pct_kept_positive. Above 2, the removal took cells of the populations positive for this marker more than other cells, and those populations are under-counted.
+
 [margin_events.csv]
 events_kept | Events used for the analysis.
 margin_events | Events at the maximum of a channel (saturated).
-margin_removed | TRUE if these events were removed.
+margin_removed | Saturated events removed: those at the maximum of a fluorescence channel.
+scatter_saturated_kept | Events at the maximum of a scatter channel only. Their fluorescence is on scale, so they are kept: the scatter gate keeps them above its window, and the singlet gate does not judge an event saturated in FSC.
 pct_margin | Percent of events at the maximum.
 margin_channels | Channels in which this happened.
 above_declared_range | Events above the range written in the file. They are kept.
@@ -398,7 +434,7 @@ applied_threshold | The cut that was used.
 applied_source | How the used cut was placed.
 fmo_threshold | The cut from the FMO control (99.5th percentile).
 fmo_sample | The control tube.
-fmo_verdict | Whether the control could be used. ok: used as measured. tail trimmed: a few very bright events were left out first. control brighter than the sample, or too few control events: not used.
+fmo_verdict | Whether the control could be used. ok: used as measured. tail trimmed: the control held a separate bright population (a density minimum above its mode), which was left out. A broad tail of spreading is kept, since it is what the control measures. control brighter than the sample, or too few control events: not used.
 distance | Cut of the sample minus cut of the control.
 threshold_u | Uncertainty of the cut.
 distance_in_u | Distance divided by this uncertainty. Values up to about 1 mean agreement.
@@ -859,7 +895,7 @@ n_cells_compared | Number of cells used.
 emd_max | Largest distance between the distributions of two batches (Earth Mover's distance), on the analysis scale. 0: identical.
 worst_pair | The two batches with this distance.
 within_batch_mad | Typical spread of the marker within a batch.
-emd_over_mad | The distance divided by this spread. Large values mean a batch effect.
+emd_over_mad | The distance divided by this spread (on mass cytometry at least one ion count). Large values mean a batch effect.
 medians_by_batch | Median per batch.
 
 [anchor_qc.csv]
@@ -907,7 +943,9 @@ pct_in_dominant_cluster | Percent of the population in it.
 effective_n_clusters | Over how many clusters the population is spread. 1: all cells in one cluster.
 dominant_cluster_total_cells | Number of cells in that cluster.
 pct_of_dominant_cluster_captured | Percent of that cluster that belongs to the population.
-interpretation | SUSPECT THRESHOLD: most cells of the cluster look alike but fail the gate, so a cut may be wrong.
+n_nested_populations | Number of populations defined inside this one, counted with it.
+pct_captured_with_siblings | Percent of the dominant cluster that belongs to the population, the populations inside it, or its sibling populations under the same parent.
+interpretation | coherent: the population sits in one cluster. SUSPECT THRESHOLD: most cells of the cluster look alike but fall outside the population and its siblings, so a cut may be wrong. fragmented: the population spans several clusters. not testable: it is told apart by markers the clustering did not use. not a definition: the cells no definition took, or that two definitions claim.
 
 [subcluster_k_selection.csv]
 k | Number of subclusters tried.

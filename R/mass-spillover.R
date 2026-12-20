@@ -41,7 +41,9 @@ MASS_SPILL_WIDEN <- 3
 #'   routes has the one with the higher maximum.
 #' @keywords internal
 mass_spill_routes <- function(iso) {
-  iso <- unique(iso[!is.na(iso)])
+  # one isotope per channel; a channel summed over several (Cd110_114) has no
+  # single neighbour mass
+  iso <- unique(iso[!is.na(iso) & grepl("^[A-Z][a-z]?[0-9]{2,3}$", iso)])
   m <- as.integer(gsub("[^0-9]", "", iso)); el <- gsub("[0-9]", "", iso)
   g <- expand.grid(s = seq_along(iso), r = seq_along(iso))
   g <- g[g$s != g$r, , drop = FALSE]

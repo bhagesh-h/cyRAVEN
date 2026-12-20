@@ -74,6 +74,38 @@ test_that("gate/cluster agreement identifies undescribed and suspect populations
   if (nrow(oth)) expect_true(all(grepl("^UNDESCRIBED", oth$interpretation)))
 })
 
+test_that("a parent remainder, siblings and unclustered markers raise no suspect flag", {
+  spec <- list(`T cells` = list(CD3 = "above"),
+               `CD4 T cells` = list(CD3 = "above", CD4 = "above"),
+               `B cells` = list(CD19 = "above"),
+               `Naive B cells` = list(CD19 = "above", CD27 = "below"),
+               `Memory B cells` = list(CD19 = "above", CD27 = "above"))
+  # cluster 1: T cells, most of them labelled CD4 T cells; cluster 2: B cells,
+  # split by CD27 (not clustered on) into naive and memory; cluster 3: a real
+  # loss, where most cells are left unlabelled.
+  lab <- c(rep("T cells", 150), rep("CD4 T cells", 850),
+           rep("B cells", 100), rep("Naive B cells", 500), rep("Memory B cells", 400),
+           rep("Other CD45+", 700), rep("CD4 T cells", 300))
+  cl <- c(rep(1L, 1000), rep(2L, 1000), rep(3L, 1000))
+  cells <- data.frame(population_label = lab)
+  old <- cluster_gate_agreement(cells, cl)$per_population
+  expect_true(any(grepl("^SUSPECT", old$interpretation[old$population %in% c("T cells", "B cells")])))
+  ag <- cluster_gate_agreement(cells, cl, spec = spec,
+                               cluster_markers = c("CD3", "CD4", "CD19"))$per_population
+  it <- stats::setNames(ag$interpretation, ag$population)
+  expect_match(it[["T cells"]], "^coherent \\(judged with")
+  expect_match(it[["B cells"]], "^coherent")
+  expect_match(it[["Naive B cells"]], "^not testable - told apart by CD27")
+  expect_match(it[["Memory B cells"]], "^not testable")
+  expect_identical(ag$n_nested_populations[ag$population == "B cells"], 2L)
+  expect_match(it[["Other CD45+"]], "^not a definition")
+  # the label of cells two definitions claim is not judged either
+  lab2 <- replace(lab, 2101:2130, "Several definitions")
+  ag2 <- cluster_gate_agreement(data.frame(population_label = lab2), cl, spec = spec,
+                                cluster_markers = c("CD3", "CD4", "CD19"))$per_population
+  expect_match(ag2$interpretation[ag2$population == "Several definitions"], "^not a definition")
+})
+
 test_that("silhouette k-selection returns one choice per population", {
   withr::local_seed(2)
   n <- 400L

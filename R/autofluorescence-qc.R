@@ -95,7 +95,7 @@ autofluorescence_spill <- function(reads, gates, pops, transforms, panel_of, cof
   }
   cores <- if (identical(.Platform$OS.type, "windows")) 1L else max(1L, as.integer(cores))
   rows <- if (cores > 1L && length(ids) > 1L)
-    parallel::mclapply(ids, one, mc.cores = min(cores, length(ids))) else lapply(ids, one)
+    parallel::mclapply(ids, one, mc.cores = memory_safe_cores(min(cores, length(ids)), "autofluorescence QC")) else lapply(ids, one)
   rows <- rows[vapply(rows, is.data.frame, logical(1))]
   if (!length(rows)) return(NULL)
   d <- do.call(rbind, rows)
