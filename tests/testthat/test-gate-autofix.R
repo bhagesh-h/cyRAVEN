@@ -278,19 +278,19 @@ test_that("CD45+ cells smaller and dimmer than those above a minimum are not deb
   cd45 <- ifelse(pos, stats::rnorm(n, ifelse(big, 4.6, 3.6), 0.4), stats::rnorm(n, 0.2, 0.4))
   v <- 6.36
   # on ranks alone few of the small cells reach the median of the large ones
-  expect_true(scatter_debris_test(lf, v, cd45 = cd45, min_share = 0.25)$debris)
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45)$debris)
   # on the stained shares they are cells
-  d <- scatter_debris_test(lf, v, cd45 = cd45, min_share = 0.25, cd45_on_scale = TRUE)
+  d <- scatter_debris_test(lf, v, cd45 = cd45, cd45_on_scale = TRUE)
   expect_false(d$debris)
   expect_identical(d$signal, "CD45+")
   expect_gt(d$share, 0.85)
   # real debris below still is: CD45-negative events
   cd45d <- ifelse(big, cd45, stats::rnorm(n, 0.2, 0.4))
-  expect_true(scatter_debris_test(lf, v, cd45 = cd45d, min_share = 0.25,
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45d,
                                   cd45_on_scale = TRUE)$debris)
   # and so is debris with a fifth of cells among it
   cd45m <- ifelse(big | stats::runif(n) < 0.2, cd45, stats::rnorm(n, 0.2, 0.4))
-  expect_true(scatter_debris_test(lf, v, cd45 = cd45m, min_share = 0.25,
+  expect_true(scatter_debris_test(lf, v, cd45 = cd45m,
                                   cd45_on_scale = TRUE)$debris)
 })
 
@@ -583,6 +583,15 @@ test_that("events above the cuts of lineages kept apart are counted per sample",
     `CD27+ T cells` = list(CD3 = "above", CD27 = "above", CD19 = "below")))
   expect_identical(paste(lineages_kept_apart(mem)[, "a"], lineages_kept_apart(mem)[, "b"]),
                    "CD19 CD3")
+  # a definition that needs one above and leaves the other free holds both
+  mono <- resolve_population_parents(list(
+    `Classical monocytes` = list(CD3 = "below", CD14 = "above"),
+    `HLA-DR low monocytes` = list(CD3 = "below", CD14 = "above", `HLA-DR` = "below"),
+    `Non-classical monocytes` = list(CD3 = "below", CD14 = "below", `HLA-DR` = "above"),
+    `T cells` = list(CD3 = "above", CD14 = "below")))
+  mp <- lineages_kept_apart(mono)
+  expect_false(any(paste(mp[, "a"], mp[, "b"]) == "CD14 HLA-DR"))
+  expect_true(any(paste(mp[, "a"], mp[, "b"]) == "CD14 CD3"))
   withr::local_seed(7)
   n <- 10000L
   grp <- sample(c("T", "B", "G", "TB", "TBG"), n, TRUE, prob = c(0.4, 0.2, 0.35, 0.04, 0.01))
@@ -630,8 +639,29 @@ test_that("peers are the samples of the same tissue", {
   sr <- transform(thr, within = "T cells", needs_review = FALSE)
   rs <- peer_scoped_replacements(sr)
   expect_equal(rs$threshold, 2.5)
-  # a tissue with too few minima of its own borrows nothing
+  # a tissue with too few minima of its own takes the panel's
   sr$source[sr$sample_id %in% c("spleen2", "spleen3")] <- "tailgate"
   expect_null(peer_scoped_replacements(sr[sr$group == "spleen", ]))
-  expect_false("spleen4" %in% (peer_scoped_replacements(sr)$sample_id %||% character(0)))
+  rp <- peer_scoped_replacements(sr)
+  expect_setequal(rp$sample_id, c("spleen2", "spleen3", "spleen4"))
+  expect_equal(unique(rp$threshold), stats::median(c(1.3, 1.25, 1.35, 1.3, 2.5)))
+  expect_true(all(grepl("panel's samples", rp$reason)))
+  # a tissue of one sample: the panel's cuts are the reference
+  one <- data.frame(sample_id = c("thymus", paste0("t", 1:5)), panel = "p", marker = "CD4",
+                    threshold = c(5, 2.9, 3, 3.1, 2.95, 3.05),
+                    source = c("tailgate", rep("valley_s4", 5)),
+                    group = c("thymus", paste0("tissue", 1:5)), stringsAsFactors = FALSE)
+  r1 <- peer_cut_replacements(one)
+  expect_identical(r1$sample_id, "thymus")
+  expect_equal(r1$threshold, 3)
+  expect_match(r1$reason, "too few samples of its tissue \\(thymus\\)")
+  # a tissue that can set its own reference keeps it, even when the panel would differ:
+  # brains without a minimum, at 0.77 like each other, are not moved to lung minima
+  br <- data.frame(sample_id = c(paste0("brain", 1:4), paste0("lung", 1:4)), panel = "p",
+                   marker = "CD11c", threshold = c(0.76, 0.77, 0.77, 0.76, 2.3, 2.4, 2.35, 2.4),
+                   source = c(rep("tailgate", 4), rep("valley_s4", 4)),
+                   group = rep(c("brain", "lung"), each = 4), stringsAsFactors = FALSE)
+  expect_null(peer_cut_replacements(br))
+  # without tissues the same brains take the pooled minima
+  expect_equal(nrow(peer_cut_replacements(br[, names(br) != "group"])), 4L)
 })

@@ -27,6 +27,12 @@ cuts are split at their largest gap; a gap of at least \code{min_gap} with at
 least \code{min_side} samples on each side is reported as two groups, since then
 no single sample is the outlier. Over the open data sets the largest gap
 between the cuts of one marker had a median of 0.1-0.7 per set, and the
-splits that were real (two staining groups, as above) 1.1-1.6.
+splits that were real (two staining groups, as above) 1.1-1.6. Retested on
+the final runs of all 19 setups: of 189 panel and marker pairs with at
+least four samples, the largest gap with two samples on each side had a
+median of 0.2, and 27 reached 1. Of those, 22 separate tissues or a cut
+without a minimum from minima, and the other 5 separate different minima
+(CD45RA, CD4 with its monocyte mode, CD66 with one donor's background):
+each is a difference the warning should name.
 }
 \keyword{internal}

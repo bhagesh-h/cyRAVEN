@@ -29,4 +29,17 @@ three is the other donor's cut, and the check only says that the donors
 differ (on an open mass cytometry set it flagged all four CD66 cuts and a
 MIP1b cut at robust z 18.5).
 }
+\details{
+The robust z is the modified z-score of Iglewicz and Hoaglin (1993, How to
+Detect and Handle Outliers, ASQC Quality Press): \code{\link[stats:mad]{stats::mad()}} already
+scales the MAD by 1.4826, so |cut - median| / mad equals their
+0.6745 |cut - median| / MAD, and 3.5 is the limit they recommend. The
+floor of 0.25 keeps peers that agree closely from flagging a cut that
+differs only by its own sampling error: on the final runs of the open
+data, the peers' MAD was under 0.25 in 63\% of 193 panel-marker sets with
+five or more samples, and with the floor a cut is flagged only beyond
+3.5 x 0.25 = 0.875 units, the 99th percentile of the standard uncertainty
+of a single cut (0.88; median 0.12, 3,689 cuts in
+\code{threshold_uncertainty.csv}).
+}
 \keyword{internal}

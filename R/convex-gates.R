@@ -347,7 +347,7 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
     # denominator from a larger set and understates recall by exactly the
     # subsample ratio -- 0.5 at the default ceiling against 40,000 cells, which
     # reads as "the gate loses half the population" and is entirely an artefact.
-    if (n_before > 0L) n_target_total <- n_target_total * sum(y == 1) / n_before
+    if (n_before > 0L) n_target_total <- as.numeric(n_target_total) * sum(y == 1) / n_before
   }
 
   # Scale to the unit square on robust limits. The sigmoid steepness s is a

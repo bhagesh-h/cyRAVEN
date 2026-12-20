@@ -206,18 +206,20 @@ Notes:
 | `recon_diagnostics.png` | scatter, singlet and hierarchy gates per sample |
 | `staining_qc.csv` | per sample: verdict and reason, CD45+ share of live, live share of singlets (`pct_live_of_singlets`), `pct_live_if_dominant_dead`, `pct_margin_removed`, `margin_flag`; `live_share_outlier` where the live share is more than 15 points from the median of the same panel and tissue |
 | `lineage_staining.csv` | per sample and lineage marker: share above the panel's reference cut, cohort median, `suspect_failed_stain` |
-| `margin_events.csv` | per file: saturated events removed or capped, events above a declared range that is too low (kept), events below range (counted, not removed), linearised channels, compensation applied |
+| `margin_events.csv` | per file: saturated events removed or capped, events saturated in scatter only (`scatter_saturated_kept`, kept), events above a declared range that is too low (kept), events below range (counted, not removed), linearised channels, compensation applied |
+| `margin_composition.csv` | per sample and lineage marker, where 20 or more events were removed as saturated: the share above the cut among removed and among kept events, and `enrichment`; above 2 the removal took one kind of cell |
+| `lineage_conflicts.csv` | per sample: events above the cuts of two or three lineages the config keeps apart (`pct_two_plus`, `pct_three_plus`), the most frequent pair, the share over pairs whose cuts are at a density minimum or from a control (`pct_two_plus_measured`, warned above 2%), and the share saturated in scatter |
 | `mass_events.csv` | `--platform mass`: per file, whether it says it was normalised, beads found and their drift, cells, events removed by DNA and by the pulse parameters, singlets |
 | `mass_cuts.csv` | `--platform mass`: every bead, DNA, event length and Gaussian parameter cut, in ion counts, with the rule that placed it |
 | `mass_spillover_positive.csv` | `--platform mass`: per sample, population and marker, the positive cells that would fall below the cut without spillover (`pct_explained`), the channel adding most of it, and `basis`: `upper bound`, or `supplied matrix` with `--spillover` |
 | `mass_spillover_pairs.csv` | `--platform mass`: per channel pair that can exchange spillover, its route, the route's maximum on beads, the slope in the cells and the limit used |
 | `compensation_status.csv` | per file: `method` (`unmixing` for spectral instruments, `compensation` when a spillover matrix was applied, `not known` otherwise), `status` (`applied`, `no effect` when the matrix is zero off its diagonal, `declared unmixed`, `not applied`, `unknown`), largest coefficient and its pair, negative coefficients, coefficients above 1, condition number, `matrix_id` (files with the same matrix) with `matrix_n_dates` and `matrix_span_days`, largest difference from the median matrix; `flags` names what to check |
 | `thresholds_used.csv` | per sample and marker: `threshold`, `source`, `needs_review`, cofactor, `derived_threshold`, `derived_source`, `peer_median`, `robust_z`, `scale_outlier`; `override_reason`, `override_by` when overrides exist |
-| `thresholds_within_parents.csv` | cuts for populations with `parent:` |
+| `thresholds_within_parents.csv` | cuts for populations with `parent:`, with `source`; where the cut was taken from outside the parent (`background_q999`, `peer_median`), `derived_threshold` is the cut the parent's own events gave |
 | `threshold_scale_qc.csv` | per panel and marker: median, range, outliers, fallbacks (when any cut is an outlier) |
 | `gate_adjustments.csv` | each gate skipped and cut replaced by `--auto-fix-gates` / `--peer-cuts`: `threshold_not_applied`, `action`, `pct_of_parent_kept`, `reason` |
 | `detector_settings.csv` | per file and channel: voltage, gain, cytometer, serial; the log notes files whose settings differ |
-| `scatter_core.csv` | per file: area of the FSC-A/SSC-A core; a control as tight as beads is refused as a reference |
+| `scatter_core.csv` | per file: area of the FSC-A/SSC-A core (a control as tight as beads is refused as a reference); how the FSC-A cut was placed (`fsc_cut_source`, `skipped_no_debris` where the events below it are cells) and the debris test's signal and numbers |
 | `definition_overlaps.csv` | per sample: cells meeting two definitions neither inside the other; `kind` `cross_cut` (a declared population is contained in both) or `competing` (none is) |
 | `overlap_resolution.csv` | per sample and set of competing definitions: how many shared cells got which label |
 | `population_purity.csv` | per sample, population and lineage marker of a definition that could claim its cells: share above the cut, `valley_inside` (a density minimum inside the population) |
@@ -242,7 +244,7 @@ Notes:
 | `single_stain_controls.csv` | `--single-stains`: per control, `status` `used` or `refused` with the `reason` (fewer than 200 positive or negative events, no signal, saturated), `warnings`, and `particle` (`bead-like` when its scatter core is ten times tighter than the samples') |
 | `calibration.csv` | `--calibration-beads`: bead fit per channel |
 
-`source` values: see [Inputs and options](cyRAVEN.html). Control-based
+`source` values: see [Inputs and options](cyRAVEN.html#adjust-the-gating). Control-based
 sources: `control_q995` (unstained), `fmo_q995` (FMO), `fmm_q995`
 (minus-multiple); `_valley_rejected` means the sample had a minimum and the
 control put the cut higher; `fmo_q995_valley_lowered` (`--fmo-sets-cut`) that
@@ -266,7 +268,7 @@ an FMO put it lower.
 
 | File | Content |
 |---|---|
-| `population_frequencies.csv` | per sample and population: `count`, `pct_of_cd45_pos`, uncertainty, detection; `cuts_without_minimum`, the cuts behind it that no density minimum placed; `cut_on_spread_receiver`, those of them on a channel that receives substantial spreading; `overlaps_with`, definitions of other lineages that match the same cells; `cut_unstable`, defining cuts the resampling barely found; `cells_per_ul` with a white cell count; `cells_absolute`, `cells_per_ml` with `--total-counts` |
+| `population_frequencies.csv` | per sample and population: `count`, `pct_of_cd45_pos`, uncertainty, detection; `cuts_without_minimum`, the cuts behind it that no density minimum placed; `cut_on_spread_receiver`, those of them on a channel that receives substantial spreading; `overlaps_with`, definitions of other lineages that match the same cells; `cut_unstable`, defining cuts the resampling barely found; `parent_is_all_live`, the CD45 gate was skipped and the percentage is of live cells; `pct_background` and `pct_minus_background` with `background_sample`; `cells_per_ul` with a white cell count; `cells_absolute`, `cells_per_ml` with `--total-counts` |
 | `gate_counts.csv` | events at each gate level |
 | `population_marker_mfi.csv` | per sample, population and marker: `median_asinh` (analysis scale, also under logicle), `mfi` (instrument units), `pct_positive` (cut derived inside the population), `positive_cut`, `cut_scope`, `cut_source`, `cut_needs_review` |
 | `population_mfi_summary.csv` | median over donors of each sample's median, with IQR, overall and per group |

@@ -153,22 +153,41 @@ gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
 #' et al. 2023, doi:10.1152/ajplung.00317.2022; Baumann et al. 2024,
 #' doi:10.1016/j.crmeth.2024.100885), so the upper limit of a negative
 #' population differs too: in mouse brain, lung and spleen run together, the
-#' brain cuts of CD4, CD8a and TCRgd within T cells were otherwise set from
-#' lung and spleen minima. Samples that are compared with each other, on the
-#' other hand, need the same cut, or the cut absorbs or creates the difference
-#' being tested; OpenCyto pools the stimulations and controls of one subject
-#' and visit for the cytokine gates for this reason (Finak et al. 2014,
-#' doi:10.1371/journal.pcbi.1003806). Samples without a tissue are peers of
-#' each other.
+#' four brains' CD11c tail cuts (0.76-0.77) were replaced by the lung and
+#' spleen median (2.37) when all samples were peers, and eosinophils (CD11c
+#' below) came to 0.6-2.6% of CD45+ cells instead of 0.004-0.02%. Samples that
+#' are compared with each other, on the other hand, need the same cut, or the
+#' cut absorbs or creates the difference being tested; OpenCyto pools the
+#' stimulations and controls of one subject and visit for the cytokine gates
+#' for this reason (Finak et al. 2014, doi:10.1371/journal.pcbi.1003806).
+#' Samples without a tissue are peers of each other.
+#'
+#' Where the samples of a tissue cannot set a reference (fewer than
+#' `min_peers` other cuts), the peers are all samples of the panel, and the
+#' reason says so. An imperfect measured cut from other tissues is closer than
+#' a tail rule on a marker that is mostly positive: in six mouse tissues with
+#' one sample each, the thymus's CD4 tail cut (5.0, against 2.97 from the
+#' other tissues) counted 1.3% of CD45+ cells as CD4+ CD8+ thymocytes instead
+#' of 85.7%.
 #'
 #' @param thr Data frame with `sample_id`, `panel`, `marker`, `threshold`,
 #'   `source`, one row per sample and marker, and optionally `group`, the
 #'   sample's tissue.
 #' @param z_max Robust z beyond which a tail cut is replaced when the marker has
 #'   no majority of density minima.
-#' @param min_peers Minimum number of reference cuts.
+#' @param min_peers Minimum number of reference cuts. Default 3, the smallest
+#'   set whose median one wrong cut cannot move. On the open data, hiding a
+#'   sample's own density minimum and predicting it from the median of k other
+#'   samples' minima (2,578 cuts in 133 panel, marker and tissue groups) gave
+#'   a median error of 0.298 asinh units for one peer, 0.262 for three and
+#'   0.251-0.253 for four to six: three peers take most of the gain, and more
+#'   would leave more small tissues without a reference.
 #' @param min_peer_frac Minimum share of the panel's samples the reference must
-#'   cover.
+#'   cover. Default 0.5: the minima are taken as the marker's shape only when
+#'   at least half the samples found one. On the open data the share of
+#'   samples with a minimum is U-shaped: of 179 panel and marker pairs with at
+#'   least four samples, 107 lie below 0.1 or above 0.9 and 7 between 0.4 and
+#'   0.6, so the limit sits where few markers are.
 #' @return A data frame of replacements (`sample_id`, `panel`, `marker`,
 #'   `old_threshold`, `old_source`, `threshold`, `n_peers`, `robust_z`,
 #'   `reason`), or `NULL` when nothing is replaced.
@@ -180,37 +199,43 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
   measured <- (grepl("^valley", thr$source) | thr$source == "otsu") & ok
   fallback <- thr$source == "quantile_fallback"
   tail <- startsWith(thr$source, "tailgate")
-  key <- paste(thr$panel, thr$marker, peer_group(thr), sep = "\r")
-  out <- list()
-  for (k in unique(key)) {
-    i <- which(key == k)
+  pm <- paste(thr$panel, thr$marker, sep = "\r")
+  grp <- peer_group(thr)
+  # NULL when the samples i cannot set a reference for sample j; otherwise a
+  # list whose `row` is the replacement, or NULL when the cut is kept.
+  decide <- function(j, i, across) {
     need <- max(min_peers, ceiling(min_peer_frac * length(i)))
     bimodal <- sum(measured[i]) >= need
-    for (j in i) {
-      if (!fallback[j] && !tail[j]) next
-      others <- setdiff(i, j)
-      ref <- if (bimodal) thr$threshold[i][measured[i]]
-             else thr$threshold[others][ok[others] & !fallback[others]]
-      if (length(ref) < max(min_peers, ceiling(min_peer_frac * length(others)))) next
-      med <- stats::median(ref)
-      z <- if (ok[j]) abs(thr$threshold[j] - med) / max(stats::mad(ref), 0.25) else NA_real_
-      if (!bimodal && tail[j] && !(is.finite(z) && z > z_max)) next
-      out[[length(out) + 1L]] <- data.frame(
-        sample_id = thr$sample_id[j], panel = thr$panel[j], marker = thr$marker[j],
-        old_threshold = thr$threshold[j], old_source = thr$source[j], threshold = med,
-        n_peers = length(ref), robust_z = round(z, 2),
-        reason = if (bimodal)
-          sprintf(paste("%d of %d samples found a density minimum for this marker and",
-                        "this one did not (%s); replaced by the median of those minima"),
-                  sum(measured[i]), length(i), thr$source[j])
-        else if (fallback[j])
-          sprintf(paste("no density minimum, so the cut was the fallback quantile;",
-                        "replaced by the median of the other %d samples' cuts"), length(ref))
-        else
-          sprintf(paste("tail-rule cut %.2f robust SDs from the other %d samples' cuts;",
-                        "replaced by their median"), z, length(ref)),
-        stringsAsFactors = FALSE)
-    }
+    others <- setdiff(i, j)
+    ref <- if (bimodal) thr$threshold[i][measured[i]]
+           else thr$threshold[others][ok[others] & !fallback[others]]
+    if (length(ref) < max(min_peers, ceiling(min_peer_frac * length(others)))) return(NULL)
+    med <- stats::median(ref)
+    z <- if (ok[j]) abs(thr$threshold[j] - med) / max(stats::mad(ref), 0.25) else NA_real_
+    if (!bimodal && tail[j] && !(is.finite(z) && z > z_max)) return(list(row = NULL))
+    reason <- if (bimodal)
+      sprintf(paste("%d of %d samples found a density minimum for this marker and",
+                    "this one did not (%s); replaced by the median of those minima"),
+              sum(measured[i]), length(i), thr$source[j])
+    else if (fallback[j])
+      sprintf(paste("no density minimum, so the cut was the fallback quantile;",
+                    "replaced by the median of the other %d samples' cuts"), length(ref))
+    else
+      sprintf(paste("tail-rule cut %.2f robust SDs from the other %d samples' cuts;",
+                    "replaced by their median"), z, length(ref))
+    if (across) reason <- paste0(reason, "; too few samples of its tissue (", grp[j],
+                                 ") to set the cut, so the peers are the panel's samples")
+    list(row = data.frame(
+      sample_id = thr$sample_id[j], panel = thr$panel[j], marker = thr$marker[j],
+      old_threshold = thr$threshold[j], old_source = thr$source[j], threshold = med,
+      n_peers = length(ref), robust_z = round(z, 2), reason = reason,
+      stringsAsFactors = FALSE))
+  }
+  out <- list()
+  for (j in which(fallback | tail)) {
+    d <- decide(j, which(pm == pm[j] & grp == grp[j]), FALSE)
+    if (is.null(d) && nzchar(grp[j])) d <- decide(j, which(pm == pm[j]), TRUE)
+    if (!is.null(d$row)) out[[length(out) + 1L]] <- d$row
   }
   if (length(out)) do.call(rbind, out) else NULL
 }
@@ -232,7 +257,9 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
 #'
 #' Pair and contour channels, cuts from a background well, a control or the
 #' configuration are not touched.
-#' Peers are the samples of the same tissue, as for [peer_cut_replacements()].
+#' Peers are the samples of the same tissue, as for [peer_cut_replacements()],
+#' and all samples of the panel where too few of them have a minimum: that
+#' lung example is one tissue, where 2 of 4 minima are too few.
 #' @param sr Data frame of within-parent cuts with `sample_id`, `panel`,
 #'   `marker`, `within`, `threshold`, `source`, `needs_review`, and
 #'   optionally `group`, the sample's tissue.
@@ -248,21 +275,27 @@ peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
   measured <- (grepl("^valley", src) | src == "otsu") & ok
   unsupported <- no_minimum(src) |
     (src %in% c("cd45_valley_fallback", "cd45_cut_fallback") & sr$needs_review %in% TRUE)
-  key <- paste(sr$panel, sr$within, sr$marker, peer_group(sr), sep = "\r")
+  pm <- paste(sr$panel, sr$within, sr$marker, sep = "\r")
+  grp <- peer_group(sr)
   out <- list()
-  for (k in unique(key[keep])) {
-    i <- which(key == k)
-    need <- max(min_peers, ceiling(min_peer_frac * length(i)))
-    if (sum(measured[i]) < need) next
-    med <- stats::median(sr$threshold[i][measured[i]])
-    for (j in i[unsupported[i]]) out[[length(out) + 1L]] <- data.frame(
+  for (j in which(keep & unsupported)) {
+    across <- FALSE
+    i <- which(pm == pm[j] & grp == grp[j])
+    if (sum(measured[i]) < max(min_peers, ceiling(min_peer_frac * length(i))) &&
+        nzchar(grp[j])) {
+      i <- which(pm == pm[j]); across <- TRUE
+    }
+    if (sum(measured[i]) < max(min_peers, ceiling(min_peer_frac * length(i)))) next
+    out[[length(out) + 1L]] <- data.frame(
       sample_id = sr$sample_id[j], panel = sr$panel[j], marker = sr$marker[j],
       within = sr$within[j], old_threshold = sr$threshold[j], old_source = src[j],
-      threshold = med, n_peers = sum(measured[i]),
-      reason = sprintf(paste("%d of %d samples found a density minimum for this marker",
-                             "within %s and this one did not (%s); replaced by the",
-                             "median of those minima"),
-                       sum(measured[i]), length(i), sr$within[j], src[j]),
+      threshold = stats::median(sr$threshold[i][measured[i]]), n_peers = sum(measured[i]),
+      reason = paste0(sprintf(paste("%d of %d samples found a density minimum for this marker",
+                                    "within %s and this one did not (%s); replaced by the",
+                                    "median of those minima"),
+                              sum(measured[i]), length(i), sr$within[j], src[j]),
+                      if (across) paste0("; too few of them in its tissue (", grp[j],
+                                         "), so the peers are the panel's samples")),
       stringsAsFactors = FALSE)
   }
   if (length(out)) do.call(rbind, out) else NULL
