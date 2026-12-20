@@ -74,6 +74,9 @@ by running that data again.
 - A rerun into the same folder removes the files the previous run wrote and
   this one did not (`run_outputs.txt`).
 - Forked steps use fewer workers when memory would not hold them.
+- Gate proposals for a large cluster no longer fail: the recall rescale
+  multiplied two integer counts, which overflowed above about 2 billion
+  (a cluster of 123,322 cells got "no gate could be fitted").
 - Each limit added here names, in the code, the publication or the open data
   it comes from. The ICS background rule cited Maecker and others (2005) for
   setting the gate on the unstimulated well; the paper subtracts that well's
