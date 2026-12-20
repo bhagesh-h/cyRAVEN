@@ -174,3 +174,71 @@ test_that("CD45 is cut at the background limit where every cell carries it", {
   # the count rules end with the call
   expect_null(getOption("cyraven.count_scale"))
 })
+
+test_that("a marker with no minimum takes its negative limit from cells the config excludes", {
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above"),
+    `CD34+ progenitors` = list(CD3 = "below", CD14 = "below", CD34 = "above")))
+  set.seed(4)
+  n <- 20000
+  t_cell <- stats::runif(n) < 0.3
+  prog <- !t_cell & stats::runif(n) < 0.03
+  # negatives with a long right tail on ion counts, a small bright mode
+  cd34 <- ifelse(prog, stats::rnorm(n, 4, 0.4), abs(stats::rt(n, 3)) * 0.5)
+  x <- cbind(CD3 = ifelse(t_cell, stats::rnorm(n, 4, 0.3), stats::rnorm(n, 0.2, 0.3)),
+             CD14 = stats::rnorm(n, 0.2, 0.3), CD34 = cd34)
+  nr <- negative_reference_cut("CD34", x, list(CD3 = 2, CD14 = 2, CD34 = 1.44), spec)
+  expect_identical(nr$from, c("CD3", "CD14"))
+  expect_gt(nr$n, 5000)
+  expect_gt(nr$threshold, 1.44)
+  expect_lt(mean(x[, "CD34"] > nr$threshold & !t_cell), 0.05)
+  # the raised cut leaves purer positives, so it is accepted
+  nr2 <- negative_reference_cut("CD34", x, list(CD3 = 2, CD14 = 2), spec, current = 1.44)
+  expect_true(nr2$accepted)
+  expect_lt(nr2$ref_share_raised, nr2$ref_share_current)
+  # no population positive for the marker, or none excluding a marker: no reference
+  expect_null(negative_reference_cut("CD3", x, list(CD3 = 2, CD14 = 2), spec))
+})
+
+test_that("a negative reference topped by cell conjugates does not raise the cut", {
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above"),
+    `B cells` = list(CD3 = "below", CD19 = "above")))
+  set.seed(5)
+  n <- 40000
+  t_cell <- stats::runif(n) < 0.4
+  b_cell <- !t_cell & stats::runif(n) < 0.02
+  conj <- t_cell & stats::runif(n) < 0.01          # T-B conjugates, CD19 bright
+  cd19 <- ifelse(b_cell | conj, stats::rnorm(n, 3.5, 0.5), abs(stats::rnorm(n, 0, 0.35)))
+  x <- cbind(CD3 = ifelse(t_cell, stats::rnorm(n, 4, 0.3), stats::rnorm(n, 0.2, 0.3)),
+             CD19 = cd19)
+  nr <- negative_reference_cut("CD19", x, list(CD3 = 2), spec, current = 1.44)
+  expect_gt(nr$threshold, 2.5)                     # the conjugates set the 99.5th percentile
+  expect_false(nr$accepted)
+  expect_gt(nr$ref_share_raised, nr$ref_share_current)
+})
+
+test_that("a reference raise that would cut through the positive population is refused", {
+  spec <- resolve_population_parents(list(
+    `T cells` = list(CD3 = "above", CD66 = "below"),
+    Granulocytes = list(CD3 = "below", CD66 = "above")))
+  set.seed(6)
+  n <- 20000
+  gran <- stats::runif(n) < 0.6
+  t_cell <- !gran & stats::runif(n) < 0.4
+  # 5% of the CD66+ events carry CD3 like T cells (conjugates, CD66 background)
+  conj <- gran & stats::runif(n) < 0.05
+  cd3 <- ifelse(t_cell | conj, stats::rnorm(n, 4.5, 0.4), abs(stats::rnorm(n, 0, 0.3)))
+  x <- cbind(CD3 = cd3, CD66 = ifelse(gran, stats::rnorm(n, 4, 0.4), stats::rnorm(n, 0.3, 0.3)))
+  nr <- negative_reference_cut("CD3", x, list(CD66 = 1.44), spec, current = 1.44)
+  expect_gt(nr$threshold, 4)                       # the 99.5th percentile is inside the T cells
+  expect_lt(nr$ref_share_raised, nr$ref_share_current)  # the old test alone would accept it
+  expect_lt(nr$negative_frac_band, 0.5)
+  expect_false(nr$accepted)
+  # the same data with a genuine negative tail and no conjugates: accepted
+  cd3b <- ifelse(t_cell, stats::rnorm(n, 4.5, 0.4), abs(stats::rt(n, 3)) * 0.6)
+  xb <- cbind(CD3 = cd3b, CD66 = x[, "CD66"])
+  nb <- negative_reference_cut("CD3", xb, list(CD66 = 1.44), spec, current = 1.44)
+  expect_gt(nb$negative_frac_band, 0.5)
+  expect_true(nb$accepted)
+})
