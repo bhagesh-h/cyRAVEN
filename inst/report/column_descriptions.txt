@@ -859,7 +859,7 @@ n_cells_compared | Number of cells used.
 emd_max | Largest distance between the distributions of two batches (Earth Mover's distance), on the analysis scale. 0: identical.
 worst_pair | The two batches with this distance.
 within_batch_mad | Typical spread of the marker within a batch.
-emd_over_mad | The distance divided by this spread. Large values mean a batch effect.
+emd_over_mad | The distance divided by this spread (on mass cytometry at least one ion count). Large values mean a batch effect.
 medians_by_batch | Median per batch.
 
 [anchor_qc.csv]

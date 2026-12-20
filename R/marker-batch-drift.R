@@ -73,11 +73,18 @@ emd_1d <- function(a, b, n = 512L) {
 #' @param min_cells smallest batch worth comparing
 #' @param flag_at value of `emd_over_mad` at or above which a marker is flagged
 #' @param seed seed for the local RNG stream, which is restored on exit
+#' @param resolution smallest spread the ratio is divided by. A marker most
+#'   cells do not carry has a within-batch MAD near zero on ion counts, and any
+#'   difference divided by it is large: CD14 on one public CyTOF data set read
+#'   10.9 MADs apart with batch medians of 0.002, 0.002 and 0.000. Default: one
+#'   ion count on the analysis scale on `--platform mass` (see [count_scale()]),
+#'   0 otherwise.
 #' @return a data.frame ordered by `emd_over_mad`, or NULL
 #' @export
 marker_batch_drift <- function(cells, batch_col, markers = NULL,
                                max_cells = 20000L, min_cells = 200L,
-                               flag_at = 0.5, seed = 42L) {
+                               flag_at = 0.5, seed = 42L,
+                               resolution = count_scale()$spike %||% 0) {
   if (is.null(cells) || !nrow(cells) || !batch_col %in% names(cells)) return(NULL)
   b <- as.character(cells[[batch_col]])
   ok <- !is.na(b) & nzchar(trimws(b))
@@ -142,7 +149,10 @@ marker_batch_drift <- function(cells, batch_col, markers = NULL,
       emd_max = round(d[w], 4),
       worst_pair = paste(pairs[[w]], collapse = " vs "),
       within_batch_mad = round(mad, 4),
-      emd_over_mad = if (is.finite(mad) && mad > 0) round(d[w] / mad, 3) else NA_real_,
+      emd_over_mad = {
+        den <- max(mad, resolution, na.rm = TRUE)
+        if (is.finite(den) && den > 0) round(d[w] / den, 3) else NA_real_
+      },
       medians_by_batch = paste(sprintf("%s=%.3f", names(med), med), collapse = "; "),
       stringsAsFactors = FALSE)
   })
