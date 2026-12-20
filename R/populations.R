@@ -724,8 +724,12 @@ resolve_parent_chains <- function(spec) {
 #' @param hi_thr CD45+ upper bounds, from [derive_intermediate_bounds()].
 #' @param resolve `function(marker, x)` returning a [resolve_threshold()]
 #'   result for values `x`. Default: `resolve_threshold()` with its defaults.
+#'   A function of three arguments is passed the parent's name as the third.
 #' @param min_events fewest parent events a cut is derived from. Default 200,
 #'   the least the tail rule accepts.
+#' @param small_parent `function(marker, parent, n)` returning a
+#'   [resolve_threshold()]-like result to use where the parent holds fewer
+#'   than `min_events` events, or NULL to leave the cut out. Default NULL.
 #' @return list keyed by parent population, each `list(thr, hi, details,
 #'   n_parent)`, or NULL when the specification scopes nothing. Attribute
 #'   `pair_columns`: for each pair channel cut within a parent, its
@@ -735,7 +739,7 @@ resolve_parent_chains <- function(spec) {
 #'   [contour_fit()] with the contour level of every cell in `values`.
 #' @export
 derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
-                               resolve = NULL, min_events = 200L) {
+                               resolve = NULL, min_events = 200L, small_parent = NULL) {
   cs <- attr(spec, "cut_scope")
   scopes <- unique(stats::na.omit(unlist(cs, use.names = FALSE)))
   if (!length(scopes)) return(NULL)
@@ -762,6 +766,8 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
     thrP <- stats::setNames(rep(NA_real_, length(mk)), mk); det <- list()
     for (k in mk) {
       if (n < min_events) {
+        fb <- if (is.function(small_parent)) small_parent(k, P, n) else NULL
+        if (!is.null(fb)) { thrP[[k]] <- fb$threshold; det[[k]] <- fb; next }
         det[[k]] <- list(threshold = NA_real_, needs_review = TRUE,
                          source = sprintf("none: %s holds %d event(s), fewer than %d",
                                           P, n, as.integer(min_events)))
@@ -801,7 +807,8 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
         else list(threshold = NA_real_, needs_review = TRUE, source = paste("none:", cf$reason))
         next
       }
-      rr <- resolve(k, tmat[m, k])
+      rr <- if (length(formals(resolve)) >= 3L) resolve(k, tmat[m, k], P)
+            else resolve(k, tmat[m, k])
       if (is_pair_key(k) && !is.null(pair_cols[[k]])) {
         ab <- prs[[k]]$markers
         tv <- function(z) if (z %in% names(thr)) thr[[z]] else NA_real_

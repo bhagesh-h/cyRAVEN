@@ -1171,12 +1171,25 @@ run_cyraven_impl <- function(opt) {
   # and contours are found on change with them. `floors` is each channel's zero
   # on its own scale (-Inf for scatter and derived channels), kept per sample so
   # the second call does not need the sample's raw events.
-  .scope_sample <- function(s, pn, tmat, thr, tdet, cd45, hi, floors, pair_pp, contour_fit) {
+  # `bg`: cuts an unstimulated well sets, by parent and marker (see
+  # R/background.R). They replace the sample's own cut, which is kept beside
+  # them as the derived one.
+  .bmap <- background_map(smap, names(gates))
+  .scope_sample <- function(s, pn, tmat, thr, tdet, cd45, hi, floors, pair_pp, contour_fit,
+                            bg = NULL, peer = NULL) {
     scoped <- derive_scoped_cuts(
       tmat, thr, cd45, spec, hi_thr = hi,
-      resolve = function(k, x) resolve_threshold(
-        k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
-        floor = if (k %in% names(floors)) floors[[k]] else -Inf))
+      resolve = function(k, x, P) {
+        rr <- resolve_threshold(
+          k, x, adaptive = isTRUE(opt$adaptive_gates), tail = cfg_tail(cfg_thr[[k]]),
+          floor = if (k %in% names(floors)) floors[[k]] else -Inf)
+        if (k %in% names(bg[[P]])) {
+          rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
+          rr$threshold <- bg[[P]][[k]]; rr$source <- "background_q999"
+          rr$needs_review <- FALSE
+        }
+        rr
+      })
     for (.k in names(attr(scoped, "pair_columns"))) {
       pair_pp[[.k]] <- attr(scoped, "pair_columns")[[.k]]
       tmat[, .k] <- pair_pp[[.k]]$values
@@ -1745,6 +1758,47 @@ run_cyraven_impl <- function(opt) {
         log_msg("    ", .rep$sample_id[r], " / ", .rep$marker[r], ": ",
                 round(.rep$old_threshold[r], 3), " (", .rep$old_source[r], ") -> ",
                 round(.rep$threshold[r], 3))
+    }
+  }
+
+  # ---- unstimulated background wells (R/background.R) -----------------------
+  # Each functional-block marker cut within a parent is set, in the wells that
+  # name a background and in the background well itself, at the 99.9th
+  # percentile of the same parent in the background well. The background well
+  # is scored first, as it stands; then every well of its set is scored again
+  # with those cuts.
+  if (length(.bmap)) {
+    .fmk <- unique(unlist(lapply(blocks, `[[`, "markers")))
+    .bg_cuts <- list()
+    for (b in unique(.bmap)) {
+      if (is.null(pops[[b]])) next
+      .bg_cuts[[b]] <- background_cuts(pops[[b]]$tmat, pops[[b]]$scored$masks, spec, .fmk)
+      .nb <- sum(lengths(.bg_cuts[[b]]))
+      log_msg("background well ", b, ": ", .nb, " functional cut(s) within ",
+              length(.bg_cuts[[b]]), " parent(s) set at its 99.9th percentile, for ",
+              sum(.bmap == b), " well(s): ", paste(names(.bmap)[.bmap == b], collapse = ", "))
+      if (!.nb)
+        log_msg("  WARNING no cut could be set: no functional-block marker is cut within a ",
+                "parent of at least 1,000 events in ", b)
+    }
+    for (s in names(.bmap)) {
+      .bc <- .bg_cuts[[.bmap[[s]]]]
+      if (!length(.bc) || is.null(pops[[s]])) next
+      P <- pops[[s]]; cd45 <- gates[[s]]$masks$cd45_pos; pn <- fpr$assignment[[s]]
+      hi <- derive_intermediate_bounds(P$tmat, P$thresholds, cd45, spec)
+      .sc <- .scope_sample(s, pn, P$tmat, P$thresholds, P$details, cd45, hi, P$floors,
+                           P$pairs, P$contours, bg = .bc, peer = P$peer)
+      sp <- score_populations(.sc$tmat, P$thresholds, cd45, spec, hi_thr = hi,
+                              scoped = .sc$scoped)
+      .is_s <- vapply(.scoped_rows, function(r) identical(r$sample_id, s), logical(1))
+      .first <- which(.is_s)[1]
+      if (is.na(.first)) .scoped_rows <- c(.scoped_rows, .sc$scoped_rows) else {
+        .i <- seq_along(.scoped_rows)
+        .scoped_rows <- c(.scoped_rows[.i < .first], .sc$scoped_rows,
+                          .scoped_rows[.i > .first & !.is_s])
+      }
+      pops[[s]]$scored <- sp; pops[[s]]$hi_thresholds <- hi
+      pops[[s]]$tmat <- .sc$tmat; pops[[s]]$scoped <- .sc$scoped
     }
   }
 

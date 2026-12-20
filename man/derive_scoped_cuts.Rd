@@ -11,7 +11,8 @@ derive_scoped_cuts(
   spec,
   hi_thr = NULL,
   resolve = NULL,
-  min_events = 200L
+  min_events = 200L,
+  small_parent = NULL
 )
 }
 \arguments{
@@ -26,10 +27,15 @@ derive_scoped_cuts(
 \item{hi_thr}{CD45+ upper bounds, from \code{\link[=derive_intermediate_bounds]{derive_intermediate_bounds()}}.}
 
 \item{resolve}{\verb{function(marker, x)} returning a \code{\link[=resolve_threshold]{resolve_threshold()}}
-result for values \code{x}. Default: \code{resolve_threshold()} with its defaults.}
+result for values \code{x}. Default: \code{resolve_threshold()} with its defaults.
+A function of three arguments is passed the parent's name as the third.}
 
 \item{min_events}{fewest parent events a cut is derived from. Default 200,
 the least the tail rule accepts.}
+
+\item{small_parent}{\verb{function(marker, parent, n)} returning a
+\code{\link[=resolve_threshold]{resolve_threshold()}}-like result to use where the parent holds fewer
+than \code{min_events} events, or NULL to leave the cut out. Default NULL.}
 }
 \value{
 list keyed by parent population, each \code{list(thr, hi, details, n_parent)}, or NULL when the specification scopes nothing. Attribute
