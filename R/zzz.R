@@ -165,3 +165,52 @@ log_debug <- function(...) {
   if (fcs_verbosity() != "debug") return(invisible(NULL))
   message("[debug] ", ...)
 }
+
+#' How many forked workers fit in memory
+#'
+#' A forked R worker shares its parent's pages only until its garbage
+#' collector runs: R keeps the mark bit in each object's header, so a
+#' collection writes to every page that holds an object, and the worker gets
+#' its own copy of the parent's heap. Each worker therefore costs about the
+#' parent's resident size, whatever its own share of the work. On an open
+#' spectral data set of 17 files the gate-uncertainty step forked 16 workers
+#' of about 7 GB, and the residual-spillover screen two of 19 GB; a 40 GB
+#' container limit killed the run, and nothing after the step was written.
+#' This caps the workers at what the free memory holds: the container's
+#' limit less its use (cgroup v2 or v1), else `MemAvailable`, divided by the
+#' parent's resident size, with 20% kept free.
+#' @param cores workers asked for.
+#' @param label step name for the log line, or NULL for no log.
+#' @return integer, at least 1 and at most `cores`.
+#' @keywords internal
+memory_safe_cores <- function(cores, label = NULL) {
+  cores <- max(1L, as.integer(cores %||% 1L))
+  if (cores < 2L || .Platform$OS.type != "unix") return(cores)
+  rd1 <- function(f) tryCatch(trimws(readLines(f, n = 1L, warn = FALSE)),
+                              error = function(e) NA_character_)
+  num <- function(x) suppressWarnings(as.numeric(x))
+  kb <- function(key) {
+    l <- tryCatch(readLines("/proc/meminfo", warn = FALSE), error = function(e) character(0))
+    v <- num(sub("^[^:]+:\\s*([0-9]+).*$", "\\1", l[startsWith(l, paste0(key, ":"))]))
+    if (length(v)) v[1] * 1024 else NA_real_
+  }
+  free <- NA_real_
+  lim <- num(rd1("/sys/fs/cgroup/memory.max"))
+  if (is.finite(lim)) free <- lim - num(rd1("/sys/fs/cgroup/memory.current"))
+  if (!is.finite(free)) {
+    lim1 <- num(rd1("/sys/fs/cgroup/memory/memory.limit_in_bytes"))
+    if (is.finite(lim1) && lim1 < 2^60)
+      free <- lim1 - num(rd1("/sys/fs/cgroup/memory/memory.usage_in_bytes"))
+  }
+  avail <- kb("MemAvailable")
+  if (!is.finite(free) || (is.finite(avail) && avail < free)) free <- avail
+  st <- tryCatch(readLines("/proc/self/status", warn = FALSE), error = function(e) character(0))
+  rss <- num(sub("^VmRSS:\\s*([0-9]+).*$", "\\1", st[startsWith(st, "VmRSS:")])) * 1024
+  if (!length(rss) || !is.finite(rss[1]) || rss[1] <= 0 || !is.finite(free)) return(cores)
+  n <- max(1L, min(cores, as.integer(floor(0.8 * free / rss[1]))))
+  if (n < cores && !is.null(label))
+    log_msg("  ", label, ": ", n, " worker(s) instead of ", cores, ", as each forked worker ",
+            "can grow to the parent's ", round(rss[1] / 2^30, 1), " GB and ",
+            round(free / 2^30, 1), " GB are free")
+  n
+}

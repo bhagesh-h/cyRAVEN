@@ -1430,12 +1430,18 @@ run_cyraven_impl <- function(opt) {
     # loop is the whole point: releasing it at the end would be after the peak,
     # not before it.
     #
-    # TWO EXCEPTIONS, both required for correctness rather than tidiness:
+    # THREE EXCEPTIONS, all required for correctness rather than tidiness:
     #   - an unstained control is still read by LATER samples in this panel, as
     #     the reference for unimodal markers (see resolve_threshold above), so
     #     its matrix must outlive its own iteration;
+    #   - so is every FMO named in `fmo_for`: freeing it here left later samples
+    #     an empty control, and every FMO after the first sample of the loop
+    #     was refused as "too few control events", so the cut depended on the
+    #     order of the files;
     #   - --keep-exprs asks for these matrices in session_state.RData.
-    if (!isTRUE(opt$keep_exprs) && !identical(s, ctrl_s)) {
+    reads[[s]]$margin_removed <- NULL
+    if (!isTRUE(opt$keep_exprs) && !identical(s, ctrl_s) &&
+        !(s %in% (.fmo_map$sample_id %||% character(0)))) {
       reads[[s]]$exprs <- NULL
       rd <- NULL
     }
@@ -1652,7 +1658,8 @@ run_cyraven_impl <- function(opt) {
   # The controls held back above are released now that every sample that could
   # reference them has been scored.
   if (!isTRUE(opt$keep_exprs))
-    for (.cs in unlist(ctrl_by_panel)) if (!is.null(.cs)) reads[[.cs]]$exprs <- NULL
+    for (.cs in c(unlist(ctrl_by_panel), unique(.fmo_map$sample_id)))
+      if (!is.null(.cs) && !is.null(reads[[.cs]])) reads[[.cs]]$exprs <- NULL
   .tr_lab <- unique(vapply(transforms, function(t) t$label %||% "transformed intensity", ""))
   fig_gating_qc(qc_recon, file.path(opt$outdir, "gating_qc.png"),
                 x_label = if (length(.tr_lab) == 1L) .tr_lab else "transformed intensity")
