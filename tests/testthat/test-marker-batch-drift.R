@@ -140,3 +140,17 @@ test_that("the scaled distance grows with the shift instead of levelling off", {
   expect_gt(r20 / r5, 3)
   expect_true("within_batch_mad" %in% names(d5))
 })
+
+test_that("a marker at background is not called different on ion counts", {
+  set.seed(9)
+  cnt <- function(n, z) asinh(ifelse(stats::runif(n) < z, 0, stats::rexp(n, 1)) / 5)
+  cells <- data.frame(sample_id = rep(c("a", "b", "c", "d"), each = 500),
+                      batch = rep(c("1", "2"), each = 1000),
+                      CD14 = c(cnt(1000, 0.9), cnt(1000, 0.8)))
+  raw <- marker_batch_drift(cells, "batch", markers = "CD14", resolution = 0)
+  floored <- marker_batch_drift(cells, "batch", markers = "CD14", resolution = asinh(1 / 5))
+  # unfloored the MAD is 0 and the ratio cannot be formed at all
+  expect_identical(raw$verdict, "not comparable")
+  expect_true(is.finite(floored$emd_over_mad))
+  expect_identical(floored$verdict, "consistent")
+})
