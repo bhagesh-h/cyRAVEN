@@ -307,6 +307,23 @@ test_that("a live share far from the rest of its panel is flagged", {
                    c(FALSE, FALSE, NA, NA, TRUE))
 })
 
+test_that("population frequencies name the cuts no density minimum placed", {
+  spec <- list(`T cells` = list(CD3 = "above"),
+               `CD107a+ T cells` = list(CD3 = "above", CD107a = "above"))
+  attr(spec, "cut_scope") <- list(`T cells` = list(CD3 = NA_character_),
+                                  `CD107a+ T cells` = list(CD3 = NA_character_,
+                                                           CD107a = "T cells"))
+  freq <- data.frame(sample_id = c("a", "a", "b"),
+                     population = c("T cells", "CD107a+ T cells", "CD107a+ T cells"))
+  thr <- data.frame(sample_id = c("a", "b"), marker = "CD3", source = c("valley", "tailgate"))
+  scoped <- data.frame(sample_id = c("a", "b"), marker = "CD107a", within = "T cells",
+                       source = c("tailgate", "valley"))
+  expect_identical(population_cuts_without_minimum(freq, spec, thr, scoped),
+                   c("", "CD107a (tailgate)", "CD3 (tailgate)"))
+  expect_identical(population_cuts_without_minimum(freq, spec, thr, NULL),
+                   c("", "", "CD3 (tailgate)"))
+})
+
 test_that("lineage-defining markers take the valley next to the negative mode", {
   spec <- resolve_population_parents(list(
     `T cells` = list(CD3 = "above", CD66 = "below"),
@@ -374,6 +391,26 @@ test_that("cells the configuration excludes decide between two valleys", {
   nr <- negative_reference_cut("CD66", xa, thr, spec)
   expect_identical(nr$from, "CD3")
   expect_equal(nr$n, sum(xa[, "CD3"] > 2))
+})
+
+test_that("a tail-gate cut on a channel that receives spreading is named", {
+  spec <- list(pDC = list(CD123 = "above", CD3 = "below"), `T cells` = list(CD3 = "above"))
+  freq <- data.frame(panel = "p1", population = c("pDC", "T cells", "pDC"),
+                     cuts_without_minimum = c("CD123 (tailgate); CD3 (tailgate)",
+                                              "CD3 (tailgate)", ""))
+  rec <- data.frame(panel = "p1", receiver = c("CD123", "CD3"),
+                    n_substantial_sources = c(2L, 0L), worst_source = c("CD4", "CD16"))
+  expect_identical(population_cuts_on_spread_receivers(freq, spec, rec),
+                   c("CD123 (above; from CD4)", "", ""))
+  expect_identical(population_cuts_on_spread_receivers(freq, spec, NULL), rep("", 3))
+  # a marker name with brackets of its own
+  f2 <- data.frame(panel = "p1", population = "pDC",
+                   cuts_without_minimum = "CD123 (IL3RA) (tailgate)")
+  r2 <- data.frame(panel = "p1", receiver = "CD123 (IL3RA)", worst_source = "CD4",
+                   n_substantial_sources = 2)
+  s2 <- list(pDC = list(`CD123 (IL3RA)` = "above"))
+  expect_identical(population_cuts_on_spread_receivers(f2, s2, r2),
+                   "CD123 (IL3RA) (above; from CD4)")
 })
 
 test_that("an FSC-A valley between two groups of cells is not taken as the debris boundary", {
@@ -480,4 +517,18 @@ test_that("forked workers are capped by memory, never below one", {
   expect_true(n >= 1L && n <= 8L)
   expect_identical(memory_safe_cores(1), 1L)
   expect_identical(memory_safe_cores(NULL), 1L)
+})
+
+test_that("overlapping lineages and unstable cuts are named beside the frequency", {
+  freq <- data.frame(sample_id = c("b", "b", "l"), population = c("T cells", "Microglia", "T cells"),
+                     count = c(1000, 5000, 800))
+  ovl <- data.frame(sample_id = "b", definition_a = "T cells", definition_b = "Microglia",
+                    kind = "competing", cells_matching_both = 600)
+  po <- population_overlaps(freq, ovl)
+  expect_identical(po$text, c("Microglia (60%)", "T cells (12%)", ""))
+  expect_equal(po$max_share, c(0.6, 0.12, 0))
+  spec <- list(`T cells` = list(CD3 = "above"), Microglia = list(P2RY12 = "above"))
+  ut <- data.frame(sample_id = c("b", "l"), marker = "CD3", bootstrap_valley_rate = c(0.55, 0.95))
+  expect_identical(population_unstable_cuts(freq, spec, ut),
+                   c("CD3 (found in 55% of resamples)", "", ""))
 })

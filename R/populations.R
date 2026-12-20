@@ -843,6 +843,46 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
 # declared all of them covered -- including clusters that were 100% remainder --
 # on a run whose specification described under a tenth of the cells.
 
+#' The cuts behind each population that no density minimum placed
+#'
+#' WHY. A marker with one mode and no control gets a tail gate above the
+#' dominant mode (see [tail_gate_cut()]). That is a convention, not a boundary
+#' in the data. For a rare functional population such as cytokine-positive T
+#' cells it decides almost the whole result: on an open ICS data set the
+#' CD107a tail gate sat at asinh 2.2 where the manual gate started at 3.9, and
+#' the run reported 1,806 CD107a+ CD4 T cells where the manual gate had 68. In
+#' ICS the positivity cut is set on the unstimulated sample of the same donor
+#' and the background is subtracted (Maecker et al. 2005,
+#' https://doi.org/10.1186/1471-2172-6-13); without that control the
+#' frequency is not a measurement. This names, per sample and population, the
+#' cuts in its definition, inherited ones included, that had no density
+#' minimum, so the frequency table can say so beside the number.
+#' @param freq frequency table with `sample_id` and `population`.
+#' @param spec resolved specification (attribute `cut_scope`).
+#' @param thr cuts on the CD45+ cells: `sample_id`, `marker`, `source`.
+#' @param scoped cuts within parents: `sample_id`, `marker`, `within`,
+#'   `source`; or NULL.
+#' @return character per row of `freq`: `"marker (source); ..."`, or `""`.
+#' @keywords internal
+population_cuts_without_minimum <- function(freq, spec, thr, scoped = NULL) {
+  cs <- attr(spec, "cut_scope") %||% list()
+  key <- function(...) paste(..., sep = "\r")
+  src <- c(if (!is.null(thr) && nrow(thr))
+             stats::setNames(as.character(thr$source), key(thr$sample_id, thr$marker, NA)),
+           if (!is.null(scoped) && nrow(scoped))
+             stats::setNames(as.character(scoped$source),
+                             key(scoped$sample_id, scoped$marker, scoped$within)))
+  vapply(seq_len(nrow(freq)), function(i) {
+    P <- freq$population[i]; d <- spec[[P]]
+    if (is.null(d)) return("")
+    mk <- setdiff(names(d), "any_of")
+    sc <- vapply(mk, function(k) as.character(cs[[P]][[k]] %||% NA_character_), character(1))
+    so <- unname(src[key(freq$sample_id[i], mk, sc)])
+    hit <- !is.na(so) & no_minimum(so)
+    if (!any(hit)) "" else paste0(mk[hit], " (", so[hit], ")", collapse = "; ")
+  }, character(1))
+}
+
 #' Markers whose cut on all cells chooses between two valleys by a reference
 #'
 #' A marker with three modes (negative, intermediate, bright) has two valleys,
@@ -872,6 +912,52 @@ lowest_valley_markers <- function(spec) {
     }
   }
   setdiff(unique(up), lv)
+}
+
+#' Defining cuts with no density minimum on a channel that receives spreading
+#'
+#' A tail gate sits a fixed distance above the negative mode. On a channel that
+#' receives substantial spillover spreading, the negative population is wider
+#' than its core suggests, so negative cells spread above that cut and are
+#' counted as positive. On an open data set the plasmacytoid dendritic cells
+#' were reported at 2.4% of events, where 0.1 to 0.5% of PBMC is usual: the
+#' defining CD123 cut was a tail gate, and CD123 received spreading from
+#' HLA-DR and CD4. Spreading grows with the intensity in the source channel
+#' (Nguyen et al. 2013, https://doi.org/10.1002/cyto.a.22251), so a cut that
+#' does not see it cannot be right for all cells. For an `above` condition on
+#' such a cut the frequency is best read as an upper bound.
+#' @param freq frequency table with `panel`, `population` and the column
+#'   `cuts_without_minimum` from [population_cuts_without_minimum()].
+#' @param spec resolved specification.
+#' @param receivers `spreading_receivers.csv`: `panel`, `receiver`,
+#'   `n_substantial_sources`, `worst_source`.
+#' @return character per row of `freq`: `"marker (above; from source)"`
+#'   joined with `"; "`, or `""`.
+#' @keywords internal
+population_cuts_on_spread_receivers <- function(freq, spec, receivers) {
+  if (is.null(receivers) || !nrow(receivers) || is.null(freq$cuts_without_minimum))
+    return(rep("", nrow(freq)))
+  rec <- receivers[is.finite(receivers$n_substantial_sources) &
+                     receivers$n_substantial_sources > 0, , drop = FALSE]
+  rkey <- paste(rec$panel, rec$receiver, sep = "\r")
+  vapply(seq_len(nrow(freq)), function(i) {
+    cw <- freq$cuts_without_minimum[i]
+    if (is.na(cw) || !nzchar(cw)) return("")
+    # strip only the final "(source)": marker names carry brackets of their
+    # own, e.g. "CD123 (IL3RA) (tailgate)"
+    mk <- sub(" \\([^()]*\\)$", "", strsplit(cw, "; ", fixed = TRUE)[[1]])
+    pnl <- if (!is.null(freq$panel)) as.character(freq$panel[i]) else NA_character_
+    j <- match(paste(pnl, mk, sep = "\r"), rkey)
+    if (is.na(pnl)) j <- match(mk, rec$receiver)
+    hit <- !is.na(j)
+    if (!any(hit)) return("")
+    d <- spec[[freq$population[i]]]
+    dir <- vapply(mk[hit], function(k) {
+      v <- d[[k]]
+      if (is.character(v) && length(v) == 1L) v else "level"
+    }, character(1))
+    paste0(mk[hit], " (", dir, "; from ", rec$worst_source[j[hit]], ")", collapse = "; ")
+  }, character(1))
 }
 
 #' The label assigned to cells inside the parent gate matching no population
@@ -951,4 +1037,71 @@ within_population_cut <- function(x, cd45_cut, defining = FALSE, resolve,
     return(cd45("CD45+ (most of the population is positive)"))
   list(threshold = rr$threshold, scope = "within population",
        source = as.character(rr$source), needs_review = isTRUE(rr$needs_review))
+}
+
+#' Other lineages' definitions that claim a population's cells
+#'
+#' `definition_overlaps.csv` lists, per sample, pairs of definitions with no
+#' common ancestor that match the same cells. In brain, 77-92% of the
+#' CD45-low microglia were above the CD3 cut, the run warned that T cells and
+#' microglia overlapped, and `population_frequencies.csv` still reported T
+#' cells at 36% of CD45+ as "quantified". This names, beside each value, the
+#' competing definitions and the share of the population's own events they
+#' also match.
+#' @param freq frequency table with `sample_id`, `population`, `count`.
+#' @param ovl `definition_overlaps.csv` rows, or NULL.
+#' @return list(text = character per row, "B (45%)" joined with "; ", or "";
+#'   max_share = the largest share, 0 where none).
+#' @keywords internal
+population_overlaps <- function(freq, ovl) {
+  n <- nrow(freq)
+  if (is.null(ovl) || !nrow(ovl)) return(list(text = rep("", n), max_share = rep(0, n)))
+  ovl <- ovl[ovl$kind == "competing", , drop = FALSE]
+  both <- rbind(data.frame(s = ovl$sample_id, p = ovl$definition_a, q = ovl$definition_b,
+                           k = ovl$cells_matching_both),
+                data.frame(s = ovl$sample_id, p = ovl$definition_b, q = ovl$definition_a,
+                           k = ovl$cells_matching_both))
+  key <- paste(both$s, both$p, sep = "\r")
+  out <- lapply(seq_len(n), function(i) {
+    j <- which(key == paste(freq$sample_id[i], freq$population[i], sep = "\r"))
+    cnt <- suppressWarnings(as.numeric(freq$count[i]))
+    if (!length(j) || !is.finite(cnt) || cnt <= 0) return(list("", 0))
+    sh <- both$k[j] / cnt
+    o <- order(-sh); j <- j[o]; sh <- sh[o]
+    keep <- sh >= 0.01
+    if (!any(keep)) return(list("", 0))
+    list(paste0(both$q[j][keep], " (", round(100 * sh[keep]), "%)", collapse = "; "), max(sh))
+  })
+  list(text = vapply(out, `[[`, "", 1), max_share = vapply(out, `[[`, 0, 2))
+}
+
+#' Defining cuts the resampling barely found
+#' @param freq frequency table with `sample_id`, `population`.
+#' @param spec resolved specification (attribute `cut_scope`).
+#' @param ut `threshold_uncertainty.csv` rows: `sample_id`, `marker`,
+#'   `bootstrap_valley_rate`; or NULL.
+#' @param min_rate below this share of resamples the cut is unstable.
+#'   Default 0.8.
+#' @return character per row: "marker (found in 55% of resamples)" joined with
+#'   "; ", or "".
+#' @keywords internal
+population_unstable_cuts <- function(freq, spec, ut, min_rate = 0.8) {
+  if (is.null(ut) || !nrow(ut) || !"bootstrap_valley_rate" %in% names(ut))
+    return(rep("", nrow(freq)))
+  cs <- attr(spec, "cut_scope") %||% list()
+  r <- ut$bootstrap_valley_rate
+  bad <- ut[is.finite(r) & r < min_rate, , drop = FALSE]
+  if (!nrow(bad)) return(rep("", nrow(freq)))
+  rate <- stats::setNames(bad$bootstrap_valley_rate, paste(bad$sample_id, bad$marker, sep = "\r"))
+  vapply(seq_len(nrow(freq)), function(i) {
+    d <- spec[[freq$population[i]]]
+    if (is.null(d)) return("")
+    mk <- setdiff(names(d), "any_of")
+    mk <- mk[vapply(mk, function(k) is.na(cs[[freq$population[i]]][[k]] %||% NA_character_),
+                    logical(1))]
+    v <- rate[paste(freq$sample_id[i], mk, sep = "\r")]
+    hit <- !is.na(v)
+    if (!any(hit)) "" else
+      paste0(mk[hit], " (found in ", round(100 * v[hit]), "% of resamples)", collapse = "; ")
+  }, character(1))
 }

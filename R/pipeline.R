@@ -3192,6 +3192,7 @@ run_cyraven_impl <- function(opt) {
                 row.names = FALSE)
       write.csv(.sp$receivers, file.path(opt$outdir, "spreading_receivers.csv"),
                 row.names = FALSE)
+      .spread_receivers <- .sp$receivers
       .nb <- sum(grepl("^unresolved and heavily spread", .sp$receivers$verdict))
       log_msg("wrote spreading_pairs.csv and spreading_receivers.csv (",
               sum(.sp$pairs$substantial, na.rm = TRUE), " of ", nrow(.sp$pairs),
@@ -3694,6 +3695,66 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  if (!is.null(freq) && nrow(freq)) {
+    freq$cuts_without_minimum <- population_cuts_without_minimum(
+      freq, spec, thr_all, if (exists(".sr", inherits = FALSE)) .sr else NULL)
+    # A skipped CD45 gate makes every live cell the parent (--auto-fix-gates
+    # in tissue with few leukocytes, or a panel without CD45): the percentages
+    # are then of live cells, not of leukocytes.
+    freq$parent_is_all_live <- vapply(as.character(freq$sample_id), function(s)
+      isTRUE(startsWith(as.character(gates[[s]]$cd45_source %||% ""), "skipped")), logical(1))
+    if (any(freq$parent_is_all_live[!freq$sample_id %in% declared_controls(smap)]))
+      log_msg("WARNING the CD45 gate was skipped in ",
+              length(unique(freq$sample_id[freq$parent_is_all_live])), " sample(s): their ",
+              "percentages are of all live cells, not of leukocytes (parent_is_all_live in ",
+              "population_frequencies.csv)")
+    .po <- population_overlaps(freq, if (exists(".ovl", inherits = FALSE)) .ovl else NULL)
+    freq$overlaps_with <- .po$text
+    freq$cut_unstable <- population_unstable_cuts(
+      freq, spec, if (exists("unc", inherits = FALSE) && !is.null(unc)) unc$thresholds else NULL)
+    # Named per population as the other notes are: the per-threshold NOTE names
+    # a marker, and a reader of the frequency table looks for a population.
+    .cun <- tapply(nzchar(freq$cut_unstable), freq$population, mean)
+    .cun <- names(.cun)[.cun >= 0.5]
+    if (length(.cun))
+      log_msg("NOTE ", length(.cun), " population(s) rest on a cut found in fewer than 80% ",
+              "of resamples in most samples: ", paste(utils::head(.cun, 12), collapse = ", "),
+              if (length(.cun) > 12) ", ..." else "",
+              ". The data barely determine where they start (see cut_unstable in ",
+              "population_frequencies.csv)")
+    .pov <- tapply(.po$max_share > 1 / 3, freq$population, mean)
+    .pov <- names(.pov)[.pov >= 0.5]
+    if (length(.pov))
+      log_msg("WARNING ", length(.pov), " population(s) share more than a third of their events ",
+              "with a definition of another lineage in most samples: ",
+              paste(utils::head(.pov, 12), collapse = ", "),
+              ". Their frequencies are not a count of one cell type (see overlaps_with in ",
+              "population_frequencies.csv)")
+    freq$cut_on_spread_receiver <- population_cuts_on_spread_receivers(
+      freq, spec, if (exists(".spread_receivers", inherits = FALSE)) .spread_receivers else NULL)
+    .csr <- tapply(nzchar(freq$cut_on_spread_receiver), freq$population, mean)
+    .csr <- names(.csr)[.csr >= 0.5]
+    if (length(.csr))
+      log_msg("NOTE ", length(.csr), " population(s) are defined by a tail-gate cut on a ",
+              "channel that receives substantial spillover spreading: ",
+              paste(utils::head(.csr, 12), collapse = ", "), if (length(.csr) > 12) ", ..." else "",
+              ". Spread negative cells land above such a cut, so for an 'above' condition ",
+              "the frequency is an upper bound (see cut_on_spread_receiver in ",
+              "population_frequencies.csv and spreading_receivers.csv)")
+    if (length(.bmap))
+      freq <- background_frequencies(freq, .bmap,
+                                     if (exists(".sr", inherits = FALSE)) .sr else NULL, spec)
+    # Named in the log where most of a population's samples rest on such a cut.
+    .cwm <- tapply(nzchar(freq$cuts_without_minimum), freq$population, mean)
+    .cwm <- names(.cwm)[.cwm >= 0.5]
+    if (length(.cwm))
+      log_msg("NOTE ", length(.cwm), " population(s) rest on a cut with no density minimum ",
+              "(a tail gate) in most samples: ", paste(utils::head(.cwm, 12), collapse = ", "),
+              if (length(.cwm) > 12) ", ..." else "",
+              ". Their frequencies depend on where that convention puts the cut; for rare ",
+              "functional populations set the cut on a control (see cuts_without_minimum ",
+              "in population_frequencies.csv)")
+  }
   write.csv(freq, file.path(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
   # The anchors' own frequencies: the technical error of staining, measurement
   # and gating together.
