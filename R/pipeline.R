@@ -1974,14 +1974,17 @@ run_cyraven_impl <- function(opt) {
     }
     .cs_all <- attr(spec, "cut_scope") %||% list()
     .none <- markers_positive_nowhere(.lst, controls = declared_controls(smap),
+      n_cd45 = vapply(gates, function(g) sum(g$masks$cd45_pos %||% FALSE), numeric(1)),
+      lod_events = opt$lod_events %||% 20L,
       markers = unique(unlist(lapply(names(spec), function(P) {
         d <- spec[[P]]
         names(d)[vapply(names(d), function(k) identical(d[[k]], "above") &&
                           is.na(.cs_all[[P]][[k]] %||% NA_character_), logical(1))]
       }))))
     for (r in seq_len(nrow(.none)))
-      log_msg("WARNING ", .none$marker[r], " is under ", .none$max_pct[r], "% positive in every ",
-              "sample (", .none$n_samples[r], "), and every population that needs it ",
+      log_msg("WARNING ", .none$marker[r], " is above its cut in fewer than ",
+              opt$lod_events %||% 20L, " events (at most ", .none$max_pct[r],
+              "% of CD45+) in every sample (", .none$n_samples[r], "), and every population that needs it ",
               "above its cut is nearly empty. Either no cell in this run carries it, or its ",
               "cut lies above the stained cells (cuts: ", .none$sources[r], "). Check its ",
               "gating page; a thresholds: entry or a control sets the cut")

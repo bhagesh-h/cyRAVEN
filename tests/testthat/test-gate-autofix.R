@@ -420,16 +420,25 @@ test_that("a tail-gate cut on a channel that receives spreading is named", {
 
 test_that("a marker positive in no sample is named", {
   lst <- data.frame(sample_id = rep(c("a", "b", "c"), each = 2), marker = rep(c("CD3", "CD34"), 3),
-                    pct_above_cut = c(0, 0.01, 0, 0.2, 0, 0.6),
+                    pct_above_cut = c(0, 0.01, 0, 0.1, 0, 0.6),
                     cut_source = c("tailgate", "tailgate", "tailgate", "valley", "tailgate", "tailgate"))
-  r <- markers_positive_nowhere(lst)
+  n <- c(a = 10000, b = 10000, c = 10000)
+  # fewer than 20 events above the cut in every sample: CD3 (0) is named,
+  # CD34 (1, 10 and 60 events) is not
+  r <- markers_positive_nowhere(lst, n_cd45 = n)
   expect_identical(r$marker, "CD3")
   expect_identical(r$sources, "tailgate in 3")
-  expect_identical(markers_positive_nowhere(lst, controls = "c")$marker, c("CD3", "CD34"))
-  expect_equal(nrow(markers_positive_nowhere(lst[lst$marker == "CD34", ])), 0L)
+  expect_identical(markers_positive_nowhere(lst, controls = "c", n_cd45 = n)$marker, c("CD3", "CD34"))
+  expect_equal(nrow(markers_positive_nowhere(lst[lst$marker == "CD34", ], n_cd45 = n)), 0L)
+  # a rare population that is there (0.3% of 10,000 CD45+ cells, 30 events) is not named
+  rare <- data.frame(sample_id = c("a", "b"), marker = "GL7", pct_above_cut = c(0.3, 0.3),
+                     cut_source = "valley")
+  expect_equal(nrow(markers_positive_nowhere(rare, n_cd45 = n)), 0L)
+  # without counts only a marker with no event above its cut is named
+  expect_identical(markers_positive_nowhere(lst)$marker, "CD3")
   # a marker cut only within a parent (a cytokine) is not judged
-  expect_equal(nrow(markers_positive_nowhere(lst, markers = "CD34")), 0L)
-  expect_identical(markers_positive_nowhere(lst, markers = c("CD3", "IL2"))$marker, "CD3")
+  expect_equal(nrow(markers_positive_nowhere(lst, n_cd45 = n, markers = "CD34")), 0L)
+  expect_identical(markers_positive_nowhere(lst, n_cd45 = n, markers = c("CD3", "IL2"))$marker, "CD3")
 })
 
 test_that("an FSC-A valley between two groups of cells is not taken as the debris boundary", {

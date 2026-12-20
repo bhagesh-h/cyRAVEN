@@ -7,7 +7,8 @@
 markers_positive_nowhere(
   lst,
   controls = character(0),
-  max_pct = 0.5,
+  n_cd45 = NULL,
+  lod_events = 20L,
   markers = NULL
 )
 }
@@ -16,8 +17,11 @@ markers_positive_nowhere(
 
 \item{controls}{control sample ids, left out.}
 
-\item{max_pct}{the share of CD45+ cells, in percent, under which a sample
-counts as negative. Default 0.5.}
+\item{n_cd45}{named integer vector, CD45+ events per sample, or NULL. A
+sample without a count counts as negative only with no event above.}
+
+\item{lod_events}{events above the cut under which a sample counts as
+negative. Default 20, as \code{--lod-events}.}
 
 \item{markers}{markers to judge, or NULL for all. The pipeline passes the
 markers some population needs above a cut on all cells: a marker cut
@@ -37,5 +41,14 @@ flagged for review. On one public mass cytometry data set the CD3 tail gate
 sat above every event in all eight files and the T cells came out at 0\%.
 A marker no cell of the run carries looks the same, so the message names
 both readings.
+}
+\details{
+A sample counts as negative for the marker when fewer events than the
+limit of detection (\code{--lod-events}, the count the population tables use)
+lie above its cut. A share of CD45+ cells would not do: rare populations
+that are really there sit at 0.6-0.7\% of CD45+ cells at most in some open
+data sets (GL7+ germinal-centre B cells in a mouse spleen, FceRIa+
+basophils), and CD34+ progenitors in blood are rarer still, while the
+failure this check is for left no event at all above the cut.
 }
 \keyword{internal}

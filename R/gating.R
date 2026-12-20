@@ -1101,10 +1101,20 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
 #' sat above every event in all eight files and the T cells came out at 0%.
 #' A marker no cell of the run carries looks the same, so the message names
 #' both readings.
+#'
+#' A sample counts as negative for the marker when fewer events than the
+#' limit of detection (`--lod-events`, the count the population tables use)
+#' lie above its cut. A share of CD45+ cells would not do: rare populations
+#' that are really there sit at 0.6-0.7% of CD45+ cells at most in some open
+#' data sets (GL7+ germinal-centre B cells in a mouse spleen, FceRIa+
+#' basophils), and CD34+ progenitors in blood are rarer still, while the
+#' failure this check is for left no event at all above the cut.
 #' @param lst [lineage_staining_check()] result.
 #' @param controls control sample ids, left out.
-#' @param max_pct the share of CD45+ cells, in percent, under which a sample
-#'   counts as negative. Default 0.5.
+#' @param n_cd45 named integer vector, CD45+ events per sample, or NULL. A
+#'   sample without a count counts as negative only with no event above.
+#' @param lod_events events above the cut under which a sample counts as
+#'   negative. Default 20, as `--lod-events`.
 #' @param markers markers to judge, or NULL for all. The pipeline passes the
 #'   markers some population needs above a cut on all cells: a marker cut
 #'   only within a parent (a cytokine within CD4 T cells) is rare among all
@@ -1114,18 +1124,21 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
 #' @return data.frame(marker, n_samples, max_pct, sources), one row per such
 #'   marker; zero rows when there is none.
 #' @keywords internal
-markers_positive_nowhere <- function(lst, controls = character(0), max_pct = 0.5,
-                                     markers = NULL) {
+markers_positive_nowhere <- function(lst, controls = character(0), n_cd45 = NULL,
+                                     lod_events = 20L, markers = NULL) {
   empty <- data.frame(marker = character(0), n_samples = integer(0), max_pct = numeric(0),
                       sources = character(0), stringsAsFactors = FALSE)
   if (is.null(lst) || !nrow(lst)) return(empty)
   d <- lst[!lst$sample_id %in% controls & is.finite(lst$pct_above_cut), , drop = FALSE]
   if (!is.null(markers)) d <- d[d$marker %in% markers, , drop = FALSE]
   if (!nrow(d)) return(empty)
+  n <- if (is.null(n_cd45)) rep(NA_real_, nrow(d)) else unname(n_cd45[as.character(d$sample_id)])
+  ev <- d$pct_above_cut / 100 * as.numeric(n)
+  d$negative <- ifelse(is.finite(ev), ev < lod_events, d$pct_above_cut <= 0)
   rows <- lapply(split(d, d$marker), function(x) {
-    if (max(x$pct_above_cut) >= max_pct) return(NULL)
+    if (!all(x$negative)) return(NULL)
     tb <- table(x$cut_source)
-    data.frame(marker = x$marker[1], n_samples = nrow(x), max_pct = max_pct,
+    data.frame(marker = x$marker[1], n_samples = nrow(x), max_pct = round(max(x$pct_above_cut), 3),
                sources = paste0(names(tb), " in ", as.integer(tb), collapse = ", "),
                stringsAsFactors = FALSE)
   })
