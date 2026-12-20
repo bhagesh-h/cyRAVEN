@@ -15,6 +15,17 @@
 #' @param min_upper_frac the upper mode must hold at least this fraction of events,
 #'   so a cut cannot be placed out in the extreme tail where a handful of events
 #'   form a bump.
+#'
+#' Fewer than 500 finite values give no cut. Retested on the final runs of
+#' the open fluorescence sets: 92 sample-marker pairs with a minimum on at
+#' least 20,000 live cells were subsampled 40 times each. The minimum was
+#' found in 43% of subsamples of 100 events, 60% of 200, 69% of 300, 77% of
+#' 500, 88% of 1,000 and 94% of 2,000; where found, the positive share
+#' differed from the full data's by a median 2.1, 1.0, 0.73, 0.57, 0.45 and
+#' 0.37 points (90th percentile 23, 6.6, 4.1, 3.2, 2.5, 2.1). The curve has
+#' no break: at 500 events a subsample finds the minimum three times in four
+#' and misplaces the share by under a point in half of them, and below 300
+#' the 90th percentile error passes 4 points.
 #' @param x A vector of values.
 #' @param bins The bins. Default `220L`.
 #' @param smooth The smooth. Default `4`.
@@ -699,8 +710,20 @@ populations_using_cut <- function(spec, marker, within = NA_character_) {
 #' for the marker are a negative reference measured in the same tube: when
 #' every population with `marker: above` requires CD3 `below`, CD3+ cells are
 #' negative for the marker. The cut is the 99.5th percentile of the marker on
-#' them, as for a fluorescence-minus-one control, and replaces the sample's
-#' own cut only when it is higher.
+#' them, and replaces the sample's own cut only when it is higher.
+#'
+#' Why the 99.5th and not the 99.9th. Where a marker does have a density
+#' minimum, the 99.9th percentile of such a reference lies nearer to it: on
+#' the final runs of the open mass cytometry sets it was the nearest of 99th,
+#' 99.5th and 99.9th for 49 of 53 cuts at a minimum (median 2,640 reference
+#' events), changing the positive share by a median 0.8% against 2.9% for the
+#' 99.5th. But this rule acts only where there is no minimum, that is where
+#' the negatives' tail runs into the positive cells, and there the 99.9th cut
+#' into them. With it the six open mass sets in which the rule acts were run
+#' again: B cells fell from 4.21% to 3.49% of CD45+ cells (Crowell), CD16+ NK
+#' cells from 0.48% to 0.09% and CD16- NK cells from 2.16% to 0.92% (Levine),
+#' NK cells from 0.88% to 0.59% (CytoNorm controls) and CD16+ NK cells from
+#' 0.74% to 0.59% (Figure 2 CyTOF). The 99.5th percentile is kept.
 #'
 #' Cell conjugates that pass the singlet gate carry both markers, so the top
 #' of the reference can be the positive population itself: in one whole-blood
@@ -734,9 +757,12 @@ populations_using_cut <- function(spec, marker, within = NA_character_) {
 #'   column for `m` and for each excluding marker.
 #' @param thr named cuts of this sample.
 #' @param spec resolved specification.
-#' @param q quantile of the reference. Default 0.995, as for an FMO.
+#' @param q quantile of the reference. Default 0.995; see above.
 #' @param min_events fewest reference events. Default 500, the fewest values
-#'   [density_valley()] places a cut on.
+#'   [density_valley()] places a cut on (see there for the open-data retest).
+#'   On the 53 open mass cuts above, the 99.5th percentile of 500 reference
+#'   events changed the positive share by a median 3.4%, against 2.9% with
+#'   all of them.
 #' @param current the sample's own cut, or NULL (then `accepted` is TRUE).
 #' @return NULL, or list(threshold, n, from, ref_share_current,
 #'   ref_share_raised, ref_share_below, ref_share_band, negative_frac_band,

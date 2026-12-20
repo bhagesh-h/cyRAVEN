@@ -23,4 +23,13 @@ for the marker. Cuts within a parent split a population into subsets and
 keep the deepest valley, and so do markers with a \verb{bright:} or
 \verb{intermediate:} level, whose levels need both valleys.
 }
+\details{
+The rule was set on mass cytometry (CD66 in an open whole-blood set) and
+runs on every platform. On fluorescence it changes almost nothing: on the
+final runs of six open fluorescence setups the valley next to the negative
+mode and the deepest one were the same cut for 201 of 202 such markers and
+samples. The one difference was CD123 in a PBMC sample, where the lower
+cut was a minimum below the weak bright mode (3.61, 1.6\% positive) and the
+other search ended on a tail gate (1.01, 17\%).
+}
 \keyword{internal}

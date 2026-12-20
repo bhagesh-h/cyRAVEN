@@ -24,10 +24,13 @@ column for \code{m} and for each excluding marker.}
 
 \item{spec}{resolved specification.}
 
-\item{q}{quantile of the reference. Default 0.995, as for an FMO.}
+\item{q}{quantile of the reference. Default 0.995; see above.}
 
 \item{min_events}{fewest reference events. Default 500, the fewest values
-\code{\link[=density_valley]{density_valley()}} places a cut on.}
+\code{\link[=density_valley]{density_valley()}} places a cut on (see there for the open-data retest).
+On the 53 open mass cuts above, the 99.5th percentile of 500 reference
+events changed the positive share by a median 3.4\%, against 2.9\% with
+all of them.}
 
 \item{current}{the sample's own cut, or NULL (then \code{accepted} is TRUE).}
 }
@@ -49,10 +52,22 @@ configuration itself places outside every population defined as positive
 for the marker are a negative reference measured in the same tube: when
 every population with \code{marker: above} requires CD3 \code{below}, CD3+ cells are
 negative for the marker. The cut is the 99.5th percentile of the marker on
-them, as for a fluorescence-minus-one control, and replaces the sample's
-own cut only when it is higher.
+them, and replaces the sample's own cut only when it is higher.
 }
 \details{
+Why the 99.5th and not the 99.9th. Where a marker does have a density
+minimum, the 99.9th percentile of such a reference lies nearer to it: on
+the final runs of the open mass cytometry sets it was the nearest of 99th,
+99.5th and 99.9th for 49 of 53 cuts at a minimum (median 2,640 reference
+events), changing the positive share by a median 0.8\% against 2.9\% for the
+99.5th. But this rule acts only where there is no minimum, that is where
+the negatives' tail runs into the positive cells, and there the 99.9th cut
+into them. With it the six open mass sets in which the rule acts were run
+again: B cells fell from 4.21\% to 3.49\% of CD45+ cells (Crowell), CD16+ NK
+cells from 0.48\% to 0.09\% and CD16- NK cells from 2.16\% to 0.92\% (Levine),
+NK cells from 0.88\% to 0.59\% (CytoNorm controls) and CD16+ NK cells from
+0.74\% to 0.59\% (Figure 2 CyTOF). The 99.5th percentile is kept.
+
 Cell conjugates that pass the singlet gate carry both markers, so the top
 of the reference can be the positive population itself: in one whole-blood
 donor of the same data set, 0.5-1\% of CD3+ or CD66+ singlets were CD19
