@@ -152,7 +152,7 @@ source | How the cut was placed. valley_s4 to valley_s32: at the density minimum
 cofactor | Divisor of the arcsinh transformation. Smaller values stretch dim signals more.
 derived_threshold | The cut calculated from the sample itself, if another one was used instead.
 derived_source | How that first cut was placed.
-scale_outlier | TRUE if the cut is far from the cuts of the other samples (robust_z above 3.5).
+scale_outlier | TRUE if the cut is far from the cuts of the other samples (robust_z above 3.5). Checked only where at least four other samples of the panel passed staining QC.
 peer_median | Median cut of the other samples for this marker.
 robust_z | Distance from the median cut of all samples, in robust standard deviations.
 override_reason | Reason given for a manual cut.

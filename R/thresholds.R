@@ -590,6 +590,66 @@ report_unused_overrides <- function(overrides, applied) {
 
 # =============================================================================
 
+#' Compare each sample's cut with the same cut in the other samples
+#'
+#' A cut far from those of the other samples of the panel (robust z above
+#' `z_max` against the median of the others, scaled by their MAD floored at
+#' `mad_floor`) is a scale outlier. The other samples must number at least
+#' `min_peers`: with two donors measured twice each, the median of the other
+#' three is the other donor's cut, and the check only says that the donors
+#' differ (on an open mass cytometry set it flagged all four CD66 cuts and a
+#' MIP1b cut at robust z 18.5).
+#' @param v cuts, one per sample.
+#' @param peer logical, which samples are peers (controls and samples that
+#'   failed staining QC are judged but are not peers).
+#' @param min_peers fewest other peer samples a sample is compared with.
+#'   Default 4.
+#' @param z_max,mad_floor see above. Defaults 3.5 and 0.25.
+#' @return data.frame(peer_median, robust_z, scale_outlier, n_peers).
+#' @keywords internal
+cut_scale_outliers <- function(v, peer, min_peers = 4L, z_max = 3.5, mad_floor = 0.25) {
+  n <- length(v)
+  out <- data.frame(peer_median = rep(NA_real_, n), robust_z = NA_real_,
+                    scale_outlier = FALSE, n_peers = NA_integer_)
+  if (sum(is.finite(v[peer])) < min_peers + 1L) return(out)
+  for (j in seq_len(n)) {
+    others <- v[-j][peer[-j]]; others <- others[is.finite(others)]
+    if (length(others) < min_peers || !is.finite(v[j])) next
+    med <- stats::median(others)
+    z <- abs(v[j] - med) / max(stats::mad(others), mad_floor)
+    out$peer_median[j] <- round(med, 4); out$robust_z[j] <- round(z, 2)
+    out$scale_outlier[j] <- z > z_max; out$n_peers[j] <- length(others)
+  }
+  out
+}
+
+#' Do the cuts of one marker fall into two groups?
+#'
+#' When the valley search picks a different minimum in different files, the
+#' cuts fall into two groups, and the spread of the peers is itself widened by
+#' the split, so the per-sample robust z flags at most one of them: on an open
+#' data set the all-cell CD45RA cuts were 1.58-1.76 in three files and
+#' 2.87-4.37 in seven, and only one of the three was flagged. Here the sorted
+#' cuts are split at their largest gap; a gap of at least `min_gap` with at
+#' least `min_side` samples on each side is reported as two groups, since then
+#' no single sample is the outlier.
+#' @param v cuts, named by sample.
+#' @param min_gap smallest gap on the analysis scale. Default 1.
+#' @param min_side fewest samples on each side. Default 2.
+#' @return NULL, or list(low, high, gap) with `low` and `high` the sample
+#'   names of the two groups.
+#' @keywords internal
+cut_two_groups <- function(v, min_gap = 1, min_side = 2L) {
+  v <- v[is.finite(v)]
+  if (length(v) < 2L * min_side) return(NULL)
+  o <- sort(v); g <- diff(o)
+  ok <- seq_along(g) >= min_side & seq_along(g) <= length(o) - min_side
+  if (!any(ok)) return(NULL)
+  i <- which(ok)[which.max(g[ok])]
+  if (g[i] < min_gap) return(NULL)
+  list(low = names(o)[seq_len(i)], high = names(o)[-seq_len(i)], gap = unname(g[i]))
+}
+
 #' The populations whose definition uses one cut
 #' @param spec resolved specification (attribute `cut_scope`).
 #' @param marker the marker.

@@ -2825,6 +2825,7 @@ run_cyraven_impl <- function(opt) {
     if (!"panel" %in% names(thr_all))
       thr_all$panel <- unlist(fpr$assignment[thr_all$sample_id], use.names = FALSE)
     .ctl_ids <- declared_controls(smap)
+    .split_rows <- list()
     for (key in unique(paste(thr_all$panel, thr_all$marker, sep = "\r"))) {
       idx <- which(paste(thr_all$panel, thr_all$marker, sep = "\r") == key)
       v <- thr_all$threshold[idx]
@@ -2833,32 +2834,94 @@ run_cyraven_impl <- function(opt) {
       # every other cohort-wide estimate. See declared_controls().
       peer <- !thr_all$sample_id[idx] %in% .ctl_ids &
         (thr_all$qc_status[idx] %||% "pass") %in% "pass"
-      # Need enough peers for "the others" to mean anything.
-      if (sum(is.finite(v[peer])) < 4L) next
-      for (j in seq_along(idx)) {
-        others <- v[-j][peer[-j]]; others <- others[is.finite(others)]
-        if (length(others) < 3L || !is.finite(v[j])) next
-        med <- median(others)
-        # MAD floored so a marker with near-identical peer thresholds does not
-        # divide by ~0 and flag every trivial difference.
-        s <- max(mad(others), 0.25)
-        z <- abs(v[j] - med) / s
-        thr_all$peer_median[idx[j]] <- round(med, 4)
-        thr_all$robust_z[idx[j]]    <- round(z, 2)
-        thr_all$scale_outlier[idx[j]] <- z > 3.5
+      # Need enough peers for "the others" to mean anything: see
+      # cut_scale_outliers().
+      so <- cut_scale_outliers(v, peer)
+      thr_all$peer_median[idx] <- so$peer_median
+      thr_all$robust_z[idx] <- so$robust_z
+      thr_all$scale_outlier[idx] <- so$scale_outlier
+      tg <- cut_two_groups(stats::setNames(v[peer], thr_all$sample_id[idx][peer]))
+      if (!is.null(tg))
+        .split_rows[[length(.split_rows) + 1L]] <- list(
+          panel = thr_all$panel[idx[1]], marker = thr_all$marker[idx[1]], within = NA_character_,
+          tg = tg, v = stats::setNames(v, thr_all$sample_id[idx]))
+    }
+    # The cuts populations defined within a parent actually use: the same check.
+    if (length(.scoped_rows)) {
+      .sr0 <- do.call(rbind, .scoped_rows)
+      if (!"panel" %in% names(.sr0))
+        .sr0$panel <- unlist(fpr$assignment[.sr0$sample_id], use.names = FALSE)
+      .sr0 <- .sr0[!is_derived_key(.sr0$marker), , drop = FALSE]
+      .sk <- paste(.sr0$panel, .sr0$marker, .sr0$within, sep = "\r")
+      .sc_out <- list()
+      for (key in unique(.sk)) {
+        idx <- which(.sk == key)
+        v <- .sr0$threshold[idx]
+        peer <- !.sr0$sample_id[idx] %in% .ctl_ids &
+          vapply(.sr0$sample_id[idx], function(s)
+            identical(verdicts[[s]]$qc_status %||% "pass", "pass"), logical(1))
+        so <- cut_scale_outliers(v, peer)
+        if (any(so$scale_outlier))
+          .sc_out[[length(.sc_out) + 1L]] <- cbind(.sr0[idx[so$scale_outlier],
+            c("sample_id", "marker", "within", "threshold"), drop = FALSE],
+            so[so$scale_outlier, c("peer_median", "robust_z", "n_peers")])
+        tg <- cut_two_groups(stats::setNames(v[peer], .sr0$sample_id[idx][peer]))
+        if (!is.null(tg))
+          .split_rows[[length(.split_rows) + 1L]] <- list(
+            panel = .sr0$panel[idx[1]], marker = .sr0$marker[idx[1]], within = .sr0$within[idx[1]],
+            tg = tg, v = stats::setNames(v, .sr0$sample_id[idx]))
+      }
+      if (length(.sc_out)) {
+        .so <- do.call(rbind, .sc_out)
+        log_msg("WARNING ", nrow(.so), " cut(s) derived within a parent are inconsistent ",
+                "with the same cut in the other samples of the panel:")
+        for (i in seq_len(min(nrow(.so), 12L))) {
+          .pu <- populations_using_cut(spec, .so$marker[i], .so$within[i])
+          log_msg("    ", .so$sample_id[i], " / ", .so$marker[i], " within ", .so$within[i],
+                  ": ", round(.so$threshold[i], 2), " vs median ", .so$peer_median[i],
+                  " of ", .so$n_peers[i], " other sample(s) (robust z ", .so$robust_z[i], ")",
+                  if (length(.pu)) paste0("; used by ", paste(.pu, collapse = ", ")))
+        }
+        if (nrow(.so) > 12L) log_msg("    ... and ", nrow(.so) - 12L, " more")
       }
     }
-    n_out <- sum(thr_all$scale_outlier, na.rm = TRUE)
+    # A cut no population uses (an all-cell cut of a marker every definition
+    # cuts within a parent) is recorded but not warned about: its spread
+    # changes no reported number.
+    .unused <- character(0)
+    for (r in .split_rows) {
+      .pu <- populations_using_cut(spec, r$marker, r$within)
+      if (!length(.pu)) { .unused <- c(.unused, r$marker); next }
+      .fmt <- function(ids) paste0(ids, " (", round(r$v[ids], 2), ")", collapse = ", ")
+      log_msg("WARNING the ", r$marker, " cuts", if (!is.na(r$within)) paste0(" within ", r$within)
+              else " on all cells", " fall into two groups ", round(r$tg$gap, 2),
+              " apart: ", .fmt(r$tg$low), " against ", .fmt(r$tg$high),
+              ". The density minimum chosen differs between files, so no single sample is ",
+              "the outlier; check which minimum is right",
+              if (length(.pu)) paste0(". Used by ", paste(.pu, collapse = ", ")))
+    }
+    .used_all <- vapply(thr_all$marker, function(k)
+      length(populations_using_cut(spec, k)) > 0L, logical(1))
+    .unused <- unique(c(.unused, thr_all$marker[which(thr_all$scale_outlier & !.used_all)]))
+    if (length(.unused))
+      log_msg("NOTE the all-cell cuts of ", paste(.unused, collapse = ", "), " differ ",
+              "between samples (two groups or a scale outlier, see thresholds_used.csv), ",
+              "but no population definition uses them (functional_markers.csv shows them only in ",
+              "pct_positive_cd45_cut; its pct_positive uses cuts within each population)")
+    n_out <- sum(thr_all$scale_outlier & .used_all, na.rm = TRUE)
     if (n_out) {
-      bad <- thr_all[which(thr_all$scale_outlier), ]
-      log_msg("WARNING ", n_out, " threshold(s) inconsistent with the same marker ",
-              "in other samples of the same panel, per-sample frequencies for the ",
-              "affected populations are NOT comparable. See scale_outlier in ",
+      bad <- thr_all[which(thr_all$scale_outlier & .used_all), ]
+      log_msg("WARNING ", n_out, " all-cell threshold(s) inconsistent with the same marker ",
+              "in other samples of the same panel; per-sample frequencies of the ",
+              "populations that use them are NOT comparable. See scale_outlier in ",
               "thresholds_used.csv:")
-      for (i in seq_len(min(nrow(bad), 12L)))
+      for (i in seq_len(min(nrow(bad), 12L))) {
+        .pu <- populations_using_cut(spec, bad$marker[i])
         log_msg("    ", bad$sample_id[i], " / ", bad$marker[i], ": ",
                 round(bad$threshold[i], 2), " vs peer median ",
-                bad$peer_median[i], " (robust z ", bad$robust_z[i], ")")
+                bad$peer_median[i], " (robust z ", bad$robust_z[i], ")",
+                if (length(.pu)) paste0("; used by ", paste(.pu, collapse = ", ")))
+      }
       if (nrow(bad) > 12L) log_msg("    ... and ", nrow(bad) - 12L, " more")
       # Per-marker summary: which markers are unstable, and over what range.
       sm <- do.call(rbind, lapply(split(thr_all, paste(thr_all$panel, thr_all$marker)),
