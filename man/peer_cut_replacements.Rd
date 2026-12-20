@@ -14,10 +14,12 @@ sample's tissue.}
 \item{z_max}{Robust z beyond which a tail cut is replaced when the marker has
 no majority of density minima.}
 
-\item{min_peers}{Minimum number of reference cuts.}
+\item{min_peers}{Minimum number of reference cuts. Default 3, the smallest
+set whose median one wrong cut cannot move.}
 
 \item{min_peer_frac}{Minimum share of the panel's samples the reference must
-cover.}
+cover. Default 0.5: the minima are taken as the marker's shape only when
+at least half the samples found one.}
 }
 \value{
 A data frame of replacements (\code{sample_id}, \code{panel}, \code{marker},

@@ -1206,6 +1206,11 @@ unlabelled_cells_table <- function(pops, gates) {
 #' cohort, CD14 and HLA-DR were taken as kept apart (HLA-DR-low monocytes
 #' against non-classical monocytes), and 2-6% of CD45+ events, classical
 #' monocytes, were reported in 23 samples as held by no population.
+#' Monocytic MDSC are the CD14+ cells that have lost HLA-DR (CD14+
+#' HLA-DR low/-, gated as HLA-DR downregulation within the monocytes;
+#' Bronte et al. 2016, doi:10.1038/ncomms12150), so CD14+ HLA-DR+ cells are
+#' ordinary monocytes and a definition that leaves HLA-DR free is right to
+#' hold them.
 #' @param spec resolved specification.
 #' @return a two-column character matrix (a, b), one row per pair; zero rows
 #'   when there is none.

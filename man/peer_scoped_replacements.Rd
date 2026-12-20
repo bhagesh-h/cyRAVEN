@@ -11,10 +11,12 @@ peer_scoped_replacements(sr, min_peers = 3L, min_peer_frac = 0.5)
 \code{marker}, \code{within}, \code{threshold}, \code{source}, \code{needs_review}, and
 optionally \code{group}, the sample's tissue.}
 
-\item{min_peers}{Minimum number of reference cuts.}
+\item{min_peers}{Minimum number of reference cuts. Default 3, the smallest
+set whose median one wrong cut cannot move.}
 
 \item{min_peer_frac}{Minimum share of the panel's samples the reference must
-cover.}
+cover. Default 0.5: the minima are taken as the marker's shape only when
+at least half the samples found one.}
 }
 \value{
 A data frame (\code{sample_id}, \code{panel}, \code{marker}, \code{within},
