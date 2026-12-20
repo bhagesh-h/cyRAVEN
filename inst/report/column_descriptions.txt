@@ -243,7 +243,7 @@ suspect_failed_stain | TRUE if the stain may have failed.
 
 [lineage_conflicts.csv]
 n_cd45 | Number of CD45+ events.
-pct_two_plus | Percent of CD45+ events above the cuts of two markers that the configuration keeps apart (one population needs A above and B below, another B above and A below).
+pct_two_plus | Percent of CD45+ events above the cuts of two markers that the configuration keeps apart (one population needs A above and B below, another B above and A below, and no population needs one above and allows the other).
 pct_three_plus | Percent of CD45+ events above the cuts of three or more such markers.
 top_pair | The pair of markers most often both above their cuts.
 pct_top_pair | Percent of CD45+ events above the cuts of both markers of top_pair.

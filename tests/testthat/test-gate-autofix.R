@@ -583,6 +583,15 @@ test_that("events above the cuts of lineages kept apart are counted per sample",
     `CD27+ T cells` = list(CD3 = "above", CD27 = "above", CD19 = "below")))
   expect_identical(paste(lineages_kept_apart(mem)[, "a"], lineages_kept_apart(mem)[, "b"]),
                    "CD19 CD3")
+  # a definition that needs one above and leaves the other free holds both
+  mono <- resolve_population_parents(list(
+    `Classical monocytes` = list(CD3 = "below", CD14 = "above"),
+    `HLA-DR low monocytes` = list(CD3 = "below", CD14 = "above", `HLA-DR` = "below"),
+    `Non-classical monocytes` = list(CD3 = "below", CD14 = "below", `HLA-DR` = "above"),
+    `T cells` = list(CD3 = "above", CD14 = "below")))
+  mp <- lineages_kept_apart(mono)
+  expect_false(any(paste(mp[, "a"], mp[, "b"]) == "CD14 HLA-DR"))
+  expect_true(any(paste(mp[, "a"], mp[, "b"]) == "CD14 CD3"))
   withr::local_seed(7)
   n <- 10000L
   grp <- sample(c("T", "B", "G", "TB", "TBG"), n, TRUE, prob = c(0.4, 0.2, 0.35, 0.04, 0.01))
