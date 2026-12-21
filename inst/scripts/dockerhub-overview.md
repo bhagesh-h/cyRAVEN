@@ -41,16 +41,12 @@ carries the uncertainty of its cuts and of its event count.
 
 | Tag | Contents |
 |---|---|
-| `1.0.0` | cyRAVEN 1.0.0. Pin this for anything you publish |
-| `latest` | the most recent release |
+| `1.0.0` | cyRAVEN 1.0.0, rebuilt when a fix is released |
+| `1.0.0-<commit>` | one build, fixed to the commit it was built from, for example `1.0.0-8491a26`. Pin this for anything you publish |
+| `latest` | the same image as `1.0.0` |
 
-`linux/amd64`, 513 MB unpacked. R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20.
+`linux/amd64`, 875 MB unpacked. R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20.
 A run needs no network and nothing but your files.
-
-**Pulled `1.0.0` before the tag was republished?** The earlier image could use
-a stained sample as the unstained reference when the sheet had no `is_control`
-column. If most `source` values in `thresholds_used.csv` read `control_q995`,
-re-pull and re-run.
 
 ## Demo
 
@@ -67,6 +63,25 @@ docker run --rm -v "$PWD/demo:/data:ro" -v "$PWD/results:/results" bhagesh/cyrav
 ```
 
 Open `results/report.html`.
+
+## Read the results
+
+Files are in `results/<step>/<format>/`, for example
+`02_gating/csv/thresholds_used.csv`. `report.html` and the `.rds`, `.gz` and
+`.uwot` files are at the top.
+
+| Open | For |
+|---|---|
+| `report.html` | all figures and tables |
+| `02_gating/png/gating_qc.png` | every cut in every sample; check this first |
+| `02_gating/csv/thresholds_used.csv` | each cut and how it was placed (`source`) |
+| `03_qc/csv/staining_qc.csv` | samples that failed QC, and why |
+| `04_populations/csv/population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
+| `08_statistics/csv/group_comparison_stats.csv` | group tests, one value per sample |
+| `10_filtered_fcs/fcs/06_cd45/` | the cells every result is based on, one FCS file per sample |
+
+Which step writes which folder, and the tools each step uses:
+https://github.com/bhagesh-h/cyRAVEN/blob/main/PIPELINE.md
 
 ## Your data
 
@@ -121,7 +136,15 @@ apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif --di
 Every `docker run` above works this way: `--bind` for `-v`, `cyraven.sif` for the
 image name.
 
-## Version check
+## Version and options
+
+Every option, under the logo and the version:
+
+```bash
+docker run --rm bhagesh/cyraven:1.0.0 --help
+```
+
+Package and R versions:
 
 ```bash
 docker run --rm --entrypoint Rscript bhagesh/cyraven:1.0.0 -e 'cat(as.character(packageVersion("cyRAVEN")), R.version.string)'
