@@ -898,6 +898,33 @@ fig_population_ratios <- function(rt, outfile, group_of = NULL, stats = NULL,
 # with no abundance trend; a likelihood-ratio test per group against the
 # reference; Benjamini-Hochberg within each comparison.
 
+#' Each population's denominator for the nested count model
+#'
+#' A population with a declared parent is counted against that parent's count
+#' in the same sample; any other population, including Other CD45+ from
+#' `--other`, which no `parent:` names, against its CD45+ count
+#' (`n_parent_events`).
+#'
+#' @param fq long table with `sample_id`, `population`, `count`,
+#'   `n_parent_events`.
+#' @param parents named character vector, population to parent (NA for none),
+#'   as `attr(spec, "parents")`, or NULL.
+#' @return numeric vector, one denominator per row of `fq`.
+#' @keywords internal
+nested_parent_denominators <- function(fq, parents) {
+  vapply(seq_len(nrow(fq)), function(i) {
+    p <- fq$population[i]
+    # `[[` on a name a character vector lacks is an error, not NULL, so the
+    # lookup is guarded rather than defaulted
+    pp <- if (p %in% names(parents)) parents[[p]] else NA_character_
+    if (!is.na(pp)) {
+      v <- fq$count[fq$sample_id == fq$sample_id[i] & fq$population == pp]
+      if (length(v)) return(as.numeric(v[1]))
+    }
+    as.numeric(fq$n_parent_events[i])
+  }, numeric(1))
+}
+
 #' Count-model differential abundance, as diffcyt-DA-edgeR
 #'
 #' @param counts long table with `sample_id`, `population`, `count` (exclusive
