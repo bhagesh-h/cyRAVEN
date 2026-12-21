@@ -1,5 +1,11 @@
 # cyRAVEN (development)
 
+## Text logo in the help
+
+- `cyraven --help` starts with the crow and the name as text, from the
+  logo. The version line under it is read from the installed package, so it
+  follows the version in DESCRIPTION.
+
 ## Results folder in step folders
 
 - Each output file is now in `<outdir>/<step>/<format>/`, for example
