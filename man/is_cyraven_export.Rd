@@ -18,7 +18,8 @@ logical vector, one per file
 Results often lie inside the data folder, and every run writes FCS files. With
 \code{--recursive} the next run would read them as further samples. A file counts
 as an export when it lies in \verb{filtered_fcs/}, \verb{catalyst/} or \verb{flowjo/} beside
-a \code{run_manifest.txt}. Only folders below \code{dir} are looked at, so an export
+a \code{run_manifest.txt}, or in \verb{09_exports/} or \verb{10_filtered_fcs/} beside a
+\verb{00_run/txt/run_manifest.txt}. Only folders below \code{dir} are looked at, so an export
 folder given as \code{--dir} itself is read.
 }
 \keyword{internal}

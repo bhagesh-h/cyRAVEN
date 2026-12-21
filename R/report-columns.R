@@ -53,7 +53,8 @@ separation_word <- function(method) {
 #' @return see [separation_word()]
 #' @keywords internal
 separation_word_of <- function(outdir) {
-  p <- file.path(c(outdir, dirname(outdir)), "compensation_status.csv")
+  p <- c(output_path(outdir, "compensation_status.csv"),
+         output_path(dirname(outdir), "compensation_status.csv"))
   p <- p[file.exists(p)]
   if (!length(p)) return(separation_word(NULL))
   d <- tryCatch(utils::read.csv(p[1], stringsAsFactors = FALSE), error = function(e) NULL)

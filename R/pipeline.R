@@ -151,6 +151,10 @@ run_cyraven_impl <- function(opt) {
   .prev_outputs <- if (.check_only) character(0) else read_run_outputs(opt$outdir)
   on.exit({
     if (!.check_only) {
+      # Into the NN_step/format/ layout (R/output-layout.R) before the list of
+      # written files is made, however the run ended, so that a failed run's
+      # partial results and its failure report are laid out like a full run's.
+      try(organise_outputs(opt$outdir, since = .run_started - 1), silent = TRUE)
       .rm <- try(tidy_run_outputs(opt$outdir, .run_started, .prev_outputs,
                                   completed = .finished_ok), silent = TRUE)
       if (!inherits(.rm, "try-error") && length(.rm))
@@ -6131,6 +6135,10 @@ run_cyraven_impl <- function(opt) {
   # Written last so it can index everything the run actually produced, and
   # written by default because the reading order is the part of this package a
   # directory listing cannot convey.
+  # Every file into <outdir>/<NN_step>/<format>/ first (R/output-layout.R),
+  # so the report links the files where they stay.
+  .ext_ok("output folder layout",
+          organise_outputs(opt$outdir, since = .run_started - 1))
   if (!isTRUE(opt$no_report)) {
     .ext_ok("run report", {
       write_run_report(opt$outdir, opt = opt, verdicts = verdicts)
@@ -6153,7 +6161,8 @@ run_cyraven_impl <- function(opt) {
   }
 
   log_step("DONE - outputs in ", normalizePath(opt$outdir))
-  log_msg("INSPECT recon_diagnostics.png AND gating_qc.png BEFORE using any numbers.")
+  log_msg("INSPECT 02_gating/png/recon_diagnostics.png AND 02_gating/png/gating_qc.png ",
+          "BEFORE using any numbers.")
   # Flips the on.exit manifest writer from "failed" to "completed". Set here, at
   # the last statement, so it can only be TRUE if everything above actually ran.
   .finished_ok <- TRUE

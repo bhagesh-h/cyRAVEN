@@ -1,5 +1,20 @@
 # cyRAVEN (development)
 
+## Results folder in step folders
+
+- Each output file is now in `<outdir>/<step>/<format>/`, for example
+  `02_gating/csv/thresholds_used.csv` or `04_populations/png/population_frequencies.png`.
+  The steps are `00_run` to `12_by_timepoint`; the Advanced article lists
+  them. `report.html`, `explore_report.html` and the `.rds`, `.gz`, `.uwot`
+  and `.RData` files stay at the top. A run used to write some 180 files side
+  by side.
+- The folders for CATALYST, Spectre, cyCONDOR and FlowJo keep their inner
+  layout, under `09_exports/`, since those programs read them as they are.
+- `explore_report.html` is now beside `report.html` instead of in `explore/`.
+- The files are moved when the run ends, also after an error. The report finds
+  them in the new folders, and a rerun into a folder from an earlier version
+  moves the files it writes again.
+
 ## Corrections found by running open data sets
 
 Each change below fixes a wrong result seen on published data, and was checked
