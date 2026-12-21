@@ -74,6 +74,20 @@ test_that("an unlabelled yield facing several draws is unmatched, not broadcast"
   expect_equal(nrow(match_total_counts_samples(tc, smap)), 0L)
 })
 
+test_that("a dated yield matches only that date, also for a single acquisition", {
+  f <- wide_sheet(tempfile(fileext = ".csv"))
+  tc <- parse_total_counts_csv(f)
+  # A sheet run on one timepoint of a donor whose counts cover three: the d3
+  # and d7 yields belong to draws not in this run, not to the d0 acquisition.
+  smap <- data.frame(sample_id = "P03_d0", patient_id = "P03",
+                     timepoint = "d0", stringsAsFactors = FALSE)
+  m <- match_total_counts_samples(tc, smap)
+  expect_equal(nrow(m), 1L)
+  expect_equal(m$total_cells, 25e6)
+  smap$sample_id <- "P03_d3"; smap$timepoint <- "d3"
+  expect_equal(match_total_counts_samples(tc, smap)$total_cells, 15e6)
+})
+
 test_that("two yields for one acquisition is an error, not a silent pick", {
   f <- tempfile(fileext = ".csv")
   writeLines(c("Patient,PBMC count x 10^6", "P01,15", "P01,22"), f)

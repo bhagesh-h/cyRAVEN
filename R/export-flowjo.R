@@ -150,7 +150,7 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
     data.frame(channel = "CohortID",   code = seq_along(cohort$levels), label = cohort$levels),
     stringsAsFactors = FALSE
   )
-  utils::write.csv(legend, file.path(outdir, "population_codes.csv"), row.names = FALSE)
+  utils::write.csv(legend, out_file(outdir, "population_codes.csv"), row.names = FALSE)
 
   mat <- cbind(
     as.matrix(cells[, markers, drop = FALSE]),
@@ -223,7 +223,7 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
   for (s in samp$levels) {
     idx <- cells$sample_id == s
     if (!any(idx)) next
-    path <- file.path(outdir, paste0(safe_name(s), ".fcs"))
+    path <- out_file(outdir, paste0(safe_name(s), ".fcs"))
     suppressWarnings(flowCore::write.FCS(build_frame(mat[idx, , drop = FALSE], s), path))
     sample_paths <- c(sample_paths, path)
   }
@@ -248,7 +248,7 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
         for (g in lv) {
           idx <- gv == g
           if (!any(idx)) next
-          path <- file.path(outdir, paste0("_GROUP_", safe_name(g), ".fcs"))
+          path <- out_file(outdir, paste0("_GROUP_", safe_name(g), ".fcs"))
           suppressWarnings(flowCore::write.FCS(
             build_frame(mat[idx, , drop = FALSE], paste0("GROUP ", g)), path))
           group_paths <- c(group_paths, path)
@@ -260,7 +260,7 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
 
   all_path <- character(0)
   if (isTRUE(concat)) {
-    all_path <- file.path(outdir, "_ALL_SAMPLES.fcs")
+    all_path <- out_file(outdir, "_ALL_SAMPLES.fcs")
     suppressWarnings(flowCore::write.FCS(build_frame(mat, "ALL_SAMPLES"), all_path))
   }
 
@@ -270,7 +270,7 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
   written <- c(all_path, group_paths, sample_paths)
 
   writeLines(normalizePath(written, winslash = "/", mustWork = FALSE),
-             file.path(outdir, "samples.txt"))
+             out_file(outdir, "samples.txt"))
 
   log("wrote ", length(written), " FlowJo FCS file(s) to ", outdir,
       " (", nrow(mat), " cells, ", length(markers) + 5L, " parameters): ",

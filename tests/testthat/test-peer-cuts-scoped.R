@@ -58,18 +58,18 @@ test_that("cuts within a parent are found on the parent a peer cut leaves", {
     adaptive_gates = TRUE, no_session = TRUE, no_uncertainty = TRUE, no_report = TRUE,
     no_group_tests = TRUE, no_heatmaps = TRUE, no_acquisition_qc = TRUE,
     no_marker_group_umaps = TRUE, no_miflowcyt = TRUE, umap_fast = TRUE, threads = 1, seed = 1)))
-  adj <- utils::read.csv(file.path(out, "gate_adjustments.csv"))
+  adj <- utils::read.csv(output_path(out, "gate_adjustments.csv"))
   # the planted case happened: S6's own CD14 cut was replaced from its peers
   expect_true(any(adj$sample_id == "S6" & adj$marker == "CD14" & adj$gate == "population cut"))
-  fr <- utils::read.csv(file.path(out, "population_frequencies.csv"))
+  fr <- utils::read.csv(output_path(out, "population_frequencies.csv"))
   mono <- stats::setNames(fr$count[fr$population == "Monocytes"], fr$sample_id[fr$population == "Monocytes"])
-  w <- utils::read.csv(file.path(out, "thresholds_within_parents.csv"))
+  w <- utils::read.csv(output_path(out, "thresholds_within_parents.csv"))
   w <- w[w$within == "Monocytes", ]
   expect_setequal(unique(w$sample_id), ids)
   # every cut within Monocytes, S6's included, was found on the Monocytes counted
   expect_equal(w$n_parent_events, unname(mono[w$sample_id]))
   expect_true(all(is.finite(w$threshold[w$sample_id == "S6"])))
-  cc <- utils::read.csv(file.path(out, "contour_cuts.csv"))
+  cc <- utils::read.csv(output_path(out, "contour_cuts.csv"))
   expect_equal(cc$n_events, unname(mono[cc$sample_id]))
   expect_true(cc$fitted[cc$sample_id == "S6"])
   # each sample's rows keep their place in the file
