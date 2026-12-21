@@ -14,6 +14,7 @@ population_frequency_uncertainty(
   cd45_live = NULL,
   cd45_threshold = NA_real_,
   cd45_u = NA_real_,
+  cd45_or = NULL,
   lod_events = 20L,
   loq_events = 50L,
   scoped = NULL,
@@ -41,6 +42,9 @@ population_frequency_uncertainty(
 \item{cd45_threshold}{the CD45 cut}
 
 \item{cd45_u}{standard uncertainty of the CD45 cut}
+
+\item{cd45_or}{the granulocyte condition the CD45 gate added in mass data
+(\code{g$cd45_or}, see \code{\link[=cd45_parent_pass]{cd45_parent_pass()}}), or NULL}
 
 \item{lod_events}{events below which a population is not called detected}
 
