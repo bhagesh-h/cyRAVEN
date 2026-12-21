@@ -4970,17 +4970,7 @@ run_cyraven_impl <- function(opt) {
     if (isTRUE(opt$edger_nested) && !is.null(freq) && all(c("count", "n_parent_events") %in% names(freq)))
       .ext_ok("edgeR nested populations", {
         .fq <- freq[!is.na(freq$count), , drop = FALSE]
-        .par <- attr(spec, "parents") %||% list()
-        # each population's denominator: its declared parent's count in that
-        # sample, else the CD45+ count
-        .den <- vapply(seq_len(nrow(.fq)), function(i) {
-          pp <- .par[[.fq$population[i]]] %||% NA_character_
-          if (!is.na(pp)) {
-            v <- .fq$count[.fq$sample_id == .fq$sample_id[i] & .fq$population == pp]
-            if (length(v)) return(as.numeric(v[1]))
-          }
-          as.numeric(.fq$n_parent_events[i])
-        }, numeric(1))
+        .den <- nested_parent_denominators(.fq, attr(spec, "parents"))
         .Pm <- stats::xtabs(.den ~ population + sample_id, data = cbind(.fq, .den = .den))
         .Pm <- matrix(as.numeric(.Pm), nrow(.Pm), dimnames = dimnames(.Pm))
         .rn <- stats_edger_abundance(.fq, group_of, reference = opt$reference_group,

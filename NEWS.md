@@ -95,6 +95,17 @@ by running that data again.
   setting the gate on the unstimulated well; the paper subtracts that well's
   frequency and reports backgrounds of 0.1% or lower, and the text now says so.
 
+## Fixed: a run on part of a cohort
+
+- `--total-counts`: a yield labelled with a timepoint now matches only an
+  acquisition at that timepoint. A donor with one acquisition in the run used to
+  take every timepoint's yield from the counts file, which stopped the step with
+  "received more than one total", or, with one dated yield, gave the
+  acquisition a count from another draw.
+- `--edger-nested` no longer stops with "subscript out of bounds" when the
+  panel declares a `parent:` and `--other` is set. Other CD45+ is counted
+  against the CD45+ count, as every population without a declared parent is.
+
 ## Filtered FCS files are written by default
 
 - Every run now writes the cells its results are based on as FCS files, one per

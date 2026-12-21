@@ -439,3 +439,18 @@ test_that("only fixed-quantile positivity cuts are left out of the marker-state 
   expect_false(any(res$population == "B cells" & res$measure == "pct_positive"))
   expect_true(any(res$population == "NK cells" & res$measure == "pct_positive"))
 })
+
+test_that("nested denominators use the declared parent, else the CD45+ count", {
+  fq <- data.frame(
+    sample_id = rep(c("s1", "s2"), each = 3),
+    population = rep(c("CD4 T cells", "Regulatory T cells", "Other CD45+"), 2),
+    count = c(400, 20, 50, 300, 30, 60),
+    n_parent_events = rep(c(1000, 900), each = 3),
+    stringsAsFactors = FALSE)
+  par <- c("CD4 T cells" = NA_character_, "Regulatory T cells" = "CD4 T cells")
+  # Other CD45+ is named by no `parent:`; looking it up must not stop the test
+  expect_equal(nested_parent_denominators(fq, par),
+               c(1000, 400, 1000, 900, 300, 900))
+  # no `parent:` anywhere: every population against its CD45+ count
+  expect_equal(nested_parent_denominators(fq, NULL), rep(c(1000, 900), each = 3))
+})
