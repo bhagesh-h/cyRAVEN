@@ -31,6 +31,11 @@ test_that("folders keep their files together in the layout", {
                "09_exports/catalyst/panel_1/fcs/S1.fcs")
   expect_equal(output_relpath("catalyst/panel_1/cyraven_sce.rds"),
                "09_exports/catalyst/panel_1/cyraven_sce.rds")
+  # a folder written once per panel goes where the plain one goes
+  expect_equal(output_relpath("marker_umaps_by_group_panel_2/umap_CD3.png"),
+               "06_embedding/png/marker_umaps_by_group_panel_2/umap_CD3.png")
+  expect_equal(output_relpath("marker_umaps_by_group_panel_2"),
+               "marker_umaps_by_group_panel_2")
   # already in the layout: unchanged
   expect_equal(output_relpath("02_gating/csv/gate_counts.csv"),
                "02_gating/csv/gate_counts.csv")
@@ -109,4 +114,35 @@ test_that("files older than the run are not moved as if it wrote them", {
   organise_outputs(od, since = t0)
   expect_true(file.exists(file.path(od, "02_gating/csv/gate_counts.csv")))
   expect_true(file.exists(file.path(od, "staining_qc.csv")))
+})
+
+test_that("during a run, out_file() writes each file into its step folder", {
+  od <- tempfile("res"); dir.create(od)
+  f <- function() {
+    local_output_root(od)
+    list(csv = out_file(od, "thresholds_used.csv"),
+         page = out_file(file.path(od, "gating_qc"), "S1.png"),
+         fcs = out_file(file.path(od, "filtered_fcs"), "06_cd45/S1.fcs"),
+         ev = out_file(file.path(od, "filtered_fcs"), "event_filter.csv.gz"),
+         tp = out_file(file.path(od, "by_timepoint", "d0"), "umap_markers.png"),
+         top = out_file(od, "report.html"),
+         elsewhere = out_file(tempdir(), "x.csv"),
+         bundle = out_dir(od, "catalyst", "panel_1"),
+         pages = out_dir(od, "declared_gates", format = "xml"))
+  }
+  p <- f()
+  expect_equal(p$csv, file.path(od, "02_gating/csv/thresholds_used.csv"))
+  expect_true(dir.exists(file.path(od, "02_gating/csv")))
+  expect_equal(p$page, file.path(od, "02_gating/png/gating_qc/S1.png"))
+  expect_equal(p$fcs, file.path(od, "10_filtered_fcs/fcs/06_cd45/S1.fcs"))
+  expect_equal(p$ev, file.path(od, "event_filter.csv.gz"))
+  expect_equal(p$tp, file.path(od, "12_by_timepoint/png/d0/umap_markers.png"))
+  expect_equal(p$top, file.path(od, "report.html"))
+  expect_equal(p$elsewhere, file.path(tempdir(), "x.csv"))
+  expect_equal(p$bundle, file.path(od, "09_exports/catalyst/panel_1"))
+  expect_equal(p$pages, file.path(od, "09_exports/xml/declared_gates"))
+  # the setting ends with the function that set it, and outside a run a path
+  # is file.path()'s
+  expect_null(getOption("cyraven.output_root"))
+  expect_equal(out_file(od, "thresholds_used.csv"), file.path(od, "thresholds_used.csv"))
 })

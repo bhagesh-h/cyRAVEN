@@ -104,7 +104,7 @@ subset_by_sample <- function(x, ids) {
 #' @return Character vector of the files written.
 #' @keywords internal
 emit_timepoint_figures <- function(ctx, dir, label) {
-  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  if (is.null(getOption("cyraven.output_root"))) dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   written <- character(0)
   plab <- if (nzchar(ctx$panel_label %||% ""))
     paste0(ctx$panel_label, " - ", label) else label
@@ -115,7 +115,7 @@ emit_timepoint_figures <- function(ctx, dir, label) {
   # several return a ggplot object instead, so existence on disk is what counts
   # as written rather than the return value.
   emit <- function(name, expr) {
-    f <- file.path(dir, name)
+    f <- out_file(dir, name)
     ok <- tryCatch({ force(expr); TRUE }, error = function(e) {
       log_msg("  WARNING ", label, "/", name, " failed: ", conditionMessage(e),
               ", every other figure is unaffected")
@@ -129,44 +129,44 @@ emit_timepoint_figures <- function(ctx, dir, label) {
   if (!is.null(ctx$freq)) {
     emit("population_frequencies.png",
          fig_population_frequencies(ctx$freq,
-           file.path(dir, "population_frequencies.png"),
+           out_file(dir, "population_frequencies.png"),
            panel_label = plab, colors = cols))
     if ("cells_absolute" %in% names(ctx$freq) &&
         any(is.finite(ctx$freq$cells_absolute)))
       emit("absolute_vs_share.png",
            fig_absolute_vs_share(ctx$freq,
-             file.path(dir, "absolute_vs_share.png"), panel_label = plab))
+             out_file(dir, "absolute_vs_share.png"), panel_label = plab))
   }
   if (!is.null(ctx$mfi)) {
     emit("population_marker_heatmap.png",
          fig_population_marker_heatmap(ctx$mfi,
-           file.path(dir, "population_marker_heatmap.png"),
+           out_file(dir, "population_marker_heatmap.png"),
            panel_label = plab, colors = cols, scale_label = slab))
     emit("marker_state.png",
-         fig_marker_state(ctx$mfi, file.path(dir, "marker_state.png"),
+         fig_marker_state(ctx$mfi, out_file(dir, "marker_state.png"),
            panel_label = plab, colors = cols, scale_label = slab))
   }
   if (!is.null(ctx$fx))
     emit("functional_markers.png",
          fig_functional_markers(ctx$fx,
-           file.path(dir, "functional_markers.png"),
+           out_file(dir, "functional_markers.png"),
            panel_label = plab, colors = cols))
   if (!is.null(ctx$rt))
     emit("population_ratios.png",
          fig_population_ratios(ctx$rt,
-           file.path(dir, "population_ratios.png"),
+           out_file(dir, "population_ratios.png"),
            panel_label = plab, colors = cols))
   if (!is.null(ctx$tc))
     emit("total_counts_qc.png",
-         fig_total_counts_qc(ctx$tc, file.path(dir, "total_counts_qc.png"),
+         fig_total_counts_qc(ctx$tc, out_file(dir, "total_counts_qc.png"),
            panel_label = plab))
   if (!is.null(ctx$ufreq)) {
     emit("frequency_uncertainty.png",
          fig_frequency_uncertainty(ctx$ufreq,
-           file.path(dir, "frequency_uncertainty.png"), colors = cols))
+           out_file(dir, "frequency_uncertainty.png"), colors = cols))
     emit("detection_limits.png",
          fig_detection_limits(ctx$ufreq,
-           file.path(dir, "detection_limits.png"), colors = cols))
+           out_file(dir, "detection_limits.png"), colors = cols))
   }
 
   # ---- the shared embedding, one visit's cells ------------------------------
@@ -175,21 +175,21 @@ emit_timepoint_figures <- function(ctx, dir, label) {
   # one visit's panel is the same island in another's.
   if (!is.null(ctx$cells) && nrow(ctx$cells)) {
     emit("umap_overview.png",
-         fig_umap_overview(ctx$cells, file.path(dir, "umap_overview.png"),
+         fig_umap_overview(ctx$cells, out_file(dir, "umap_overview.png"),
            panel_label = plab, covariates = ctx$covariates,
            feature_cols = ctx$feature_cols %||% character(0), colors = cols))
     emit("umap_density.png",
-         fig_density_by_sample(ctx$cells, file.path(dir, "umap_density.png"),
+         fig_density_by_sample(ctx$cells, out_file(dir, "umap_density.png"),
            panel_label = plab, colors = cols))
     if (length(ctx$markers))
       emit("umap_markers.png",
            fig_marker_grid(ctx$cells, ctx$markers,
-             file.path(dir, "umap_markers.png"), panel_label = plab,
+             out_file(dir, "umap_markers.png"), panel_label = plab,
              colors = cols, scale_label = slab))
     if ("population_label" %in% names(ctx$cells))
       emit("cohort_composition_heatmap.png",
            fig_cohort_confusion(ctx$cells,
-             file.path(dir, "cohort_composition_heatmap.png"),
+             out_file(dir, "cohort_composition_heatmap.png"),
              group_col = "sample_id", panel_label = plab, colors = cols))
   }
 
@@ -211,21 +211,21 @@ emit_timepoint_figures <- function(ctx, dir, label) {
                                               patient_of = ctx$patient_of),
                    error = function(e) NULL)
     if (!is.null(ca) && !is.null(ca$populations) && nrow(ca$populations)) {
-      utils::write.csv(ca$populations, file.path(dir, "clinical_association.csv"),
+      utils::write.csv(ca$populations, out_file(dir, "clinical_association.csv"),
                        row.names = FALSE)
       written <- c(written, "clinical_association.csv")
       emit("clinical_association.png",
            fig_clinical_heatmap(ca$populations, "population",
-             file.path(dir, "clinical_association.png"),
+             out_file(dir, "clinical_association.png"),
              title = paste0("Clinical variables and population abundance, ", label)))
       for (cv in names(ctx$clin)) {
         sfx <- gsub("[^A-Za-z0-9]+", "_", cv)
         emit(paste0("clinical_", sfx, ".png"),
              fig_clinical_detail(ctx$freq, ctx$clin[[cv]], cv,
-               file.path(dir, paste0("clinical_", sfx, ".png"))))
+               out_file(dir, paste0("clinical_", sfx, ".png"))))
         emit(paste0("clinical_effects_", sfx, ".png"),
              fig_clinical_forest(ca$populations, "population", cv,
-               file.path(dir, paste0("clinical_effects_", sfx, ".png"))))
+               out_file(dir, paste0("clinical_effects_", sfx, ".png"))))
       }
     }
   }

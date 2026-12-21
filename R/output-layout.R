@@ -12,11 +12,13 @@
 # two reports and the large per-cell and binary files (.rds, .gz, .uwot,
 # .RData) stay at the top, where a reader or a script looks first.
 #
-# The steps compute their files as before and write them by name into
-# <outdir>; organise_outputs() moves them at the end of the run, and before the
-# explore report. Every reader of a results folder goes through the same table
-# (output_relpath()), so a file is found whether it has been moved or not, and
-# results folders written before this layout are still read.
+# A step builds the path of each file it writes with out_file(), a file.path()
+# that, during a run, puts a path inside the results folder in its place in
+# the layout and creates the folder; so each file lands in its step folder as
+# it is written. Every reader of a results folder goes through the same table
+# (output_relpath()), and results folders written before this layout are
+# still read. organise_outputs() at the end of the run moves any file still
+# written by its flat name, and the log names it.
 
 #' The step folders of a results folder
 #'
@@ -106,6 +108,17 @@ output_dir_rules <- function() data.frame(
            "bundle", "bundle", "bundle", "bundle"),
   stringsAsFactors = FALSE)
 
+#' Which folder rule a flat folder name falls under
+#'
+#' A folder a multi-panel run writes once per panel carries `_panel_N`
+#' (`marker_umaps_by_group_panel_1`) and goes where the plain one goes.
+#' @param name folder names.
+#' @return row numbers in [output_dir_rules()], NA for none.
+#' @keywords internal
+output_dir_rule <- function(name) {
+  match(sub("_panel_[0-9]+$", "", name), output_dir_rules()$dir)
+}
+
 #' Whether a file stays at the top of the results folder
 #'
 #' The reports, and the per-cell and binary files a script loads directly.
@@ -144,12 +157,14 @@ output_relpath <- function(rel) {
     nm <- parts[length(parts)]
     if (grepl("^[0-9]{2}_", parts[1]) && parts[1] %in% steps) return(r)
     if (length(parts) == 1L) {
+      # a folder of its own (gating_qc, explore, ...), not a file
+      if (!is.na(output_dir_rule(nm))) return(r)
       if (output_stays_on_top(nm)) return(r)
       hit <- which(vapply(pats$pattern, grepl, logical(1), x = nm))
       if (!length(hit)) return(r)
       return(paste(steps[[pats$step[hit[1]]]], output_format(nm), nm, sep = "/"))
     }
-    k <- match(parts[1], dirs$dir)
+    k <- output_dir_rule(parts[1])
     if (is.na(k)) return(r)
     st <- steps[[dirs$step[k]]]
     rest <- paste(parts[-1], collapse = "/")
@@ -288,3 +303,71 @@ organise_outputs <- function(outdir, only = NULL, since = NULL) {
   }
   invisible(moved)
 }
+
+#' A path in the results folder, in its place in the layout
+#'
+#' Used like [file.path()] for every file a run writes or reads in its
+#' results folder. While a run is going (option `cyraven.output_root` set to
+#' its `--outdir`), a path inside that folder is returned in its place in the
+#' layout ([output_relpath()]) and its folder is created; any other path, and
+#' every path outside a run, is returned as [file.path()] builds it.
+#' @param ... path components, as for [file.path()].
+#' @return the paths.
+#' @keywords internal
+out_file <- function(...) {
+  p <- file.path(...)
+  root <- getOption("cyraven.output_root")
+  if (is.null(root) || !length(p)) return(p)
+  pre <- paste0(root, "/")
+  q <- gsub("/+", "/", p)
+  hit <- startsWith(q, pre)
+  if (!any(hit)) return(p)
+  rel <- substring(q[hit], nchar(pre) + 1L)
+  to <- output_relpath(rel)
+  ch <- to != rel
+  if (any(ch)) {
+    np <- file.path(root, to[ch])
+    for (d in unique(dirname(np))) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+    p[which(hit)[ch]] <- np
+  }
+  p
+}
+
+#' A folder of the results folder that holds files of one format
+#'
+#' For a folder whose files all have one format (`gating_qc/` of PNG pages,
+#' `declared_gates/` of XML), or that another program reads as it is
+#' (`catalyst/<panel>/`): its place in the layout during a run, as
+#' [out_file()] would place a file of that format in it. The folder is not
+#' created.
+#' @param ... path components of the flat folder, as for [file.path()].
+#' @param format the extension of its files, or NULL for a bundle folder.
+#' @return the folder's path.
+#' @keywords internal
+out_dir <- function(..., format = NULL) {
+  p <- file.path(...)
+  root <- getOption("cyraven.output_root")
+  if (is.null(root)) return(p)
+  if (!length(p)) return(p)
+  probe <- file.path(p, paste0(".probe.", format %||% "x"))
+  pre <- paste0(root, "/")
+  q <- gsub("/+", "/", probe)
+  hit <- startsWith(q, pre)
+  if (any(hit)) {
+    to <- output_relpath(substring(q[hit], nchar(pre) + 1L))
+    p[hit] <- file.path(root, dirname(to))
+  }
+  p
+}
+
+#' Set the results folder for out_file() for the rest of the calling function
+#' @param outdir the run's `--outdir`.
+#' @param envir the frame whose exit restores the previous value.
+#' @keywords internal
+local_output_root <- function(outdir, envir = parent.frame()) {
+  old <- options(cyraven.output_root = sub("/+$", "", gsub("/+", "/", outdir)))
+  do.call(on.exit, list(substitute(options(o), list(o = old)), add = TRUE),
+          envir = envir)
+  invisible(old)
+}
+

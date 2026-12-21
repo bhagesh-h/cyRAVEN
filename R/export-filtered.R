@@ -190,13 +190,13 @@ export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
                                 values = c("stored", "compensated"),
                                 external = NULL, acquisition = FALSE, cap = FALSE) {
   values <- match.arg(values)
-  dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
-  old <- file.path(outdir, "filtered_fcs_index.csv")
+  if (is.null(getOption("cyraven.output_root"))) dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
+  old <- out_file(outdir, "filtered_fcs_index.csv")
   if (file.exists(old)) {
     f <- tryCatch(utils::read.csv(old, stringsAsFactors = FALSE)$file, error = function(e) NULL)
     f <- f[!is.na(f) & grepl("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+[.]fcs$", f) & !startsWith(f, "..")]
-    unlink(file.path(outdir, f))
-    for (d in file.path(outdir, unique(dirname(f))))
+    unlink(out_file(outdir, f))
+    for (d in out_dir(outdir, unique(dirname(f)), format = "fcs"))
       if (dir.exists(d) && !length(list.files(d, all.files = TRUE, no.. = TRUE)))
         unlink(d, recursive = TRUE)
   }
@@ -207,7 +207,7 @@ export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
   pdir <- stats::setNames(make.unique(paste0("pop_", safe(all_pops)), sep = "_"), all_pops)
   # One connection for all samples: fwrite(append = TRUE) to a gzip file leaves
   # everything after the first sample unreadable (data.table 1.17.0).
-  ef <- gzfile(file.path(outdir, "event_filter.csv.gz"), open = "wt")
+  ef <- gzfile(out_file(outdir, "event_filter.csv.gz"), open = "wt")
   on.exit(close(ef), add = TRUE)
   writeLines("sample_id,file_event,removed_at", ef)
   index <- list()
@@ -258,8 +258,8 @@ export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
       note <- if (!it$write) "not requested" else if (is.null(src)) "original file not found" else
         if (!n) "no events: not written" else ""
       if (!nzchar(note)) {
-        dir.create(file.path(outdir, it$dir), showWarnings = FALSE)
-        write_filtered_fcs(src$ff, it$rows, file.path(outdir, rel), list(
+        dir.create(out_dir(outdir, it$dir, format = "fcs"), recursive = TRUE, showWarnings = FALSE)
+        write_filtered_fcs(src$ff, it$rows, out_file(outdir, rel), list(
           CYRAVEN_STEP = it$dir, CYRAVEN_PARENT_FILE = basename(path),
           CYRAVEN_PARENT_EVENTS = nrow(src$ff), CYRAVEN_VALUES = values,
           CYRAVEN_COMPENSATION = src$compensation,
@@ -281,7 +281,7 @@ export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
   }
   if (!length(index)) return(invisible(NULL))
   index <- do.call(rbind, index)
-  utils::write.csv(index, file.path(outdir, "filtered_fcs_index.csv"), row.names = FALSE)
+  utils::write.csv(index, out_file(outdir, "filtered_fcs_index.csv"), row.names = FALSE)
   invisible(index)
 }
 

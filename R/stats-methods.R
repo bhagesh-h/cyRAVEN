@@ -446,7 +446,7 @@ write_design_feasibility <- function(group_of, gcol, min_n, reference, outdir,
     out$reason <- ifelse(nzchar(out$reason), out$reason,
                          "no donor column resolved, repeated measures not checked")
 
-  utils::write.csv(out, file.path(outdir, "design_feasibility.csv"),
+  utils::write.csv(out, out_file(outdir, "design_feasibility.csv"),
                    row.names = FALSE)
   log_msg("wrote design_feasibility.csv (", nrow(out), " group(s) of '", gcol, "')")
 

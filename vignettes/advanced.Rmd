@@ -223,12 +223,10 @@ and the `.rds`, `.gz`, `.uwot` and `.RData` files (`cell_labels.csv.gz`,
 | `11_explore/` | `--explore` |
 | `12_by_timepoint/` | `--split-by-timepoint`, one folder per visit under each format |
 
-A folder exists only when the run wrote into it. The tables below give the
-file names. The steps write into `<outdir>` and the files are moved into these
-folders when the run ends, also when it stops with an error; a run the system
-kills (out of memory) leaves them where they were written. A rerun into a
-folder from a version without this layout moves the files it writes again and
-removes the others the earlier run listed.
+A folder exists only when the run wrote into it. Each file is written into its
+folder as the run makes it, so the folders fill while the run goes. The tables
+below give the file names. A rerun into a folder from a version without this
+layout removes the files the earlier run listed that it does not write again.
 
 ### Quality control
 
@@ -410,7 +408,7 @@ own.
 | `fcs/02_acquisition_qc/` | after `--drop-unstable-events` or `--peacoqc`; absent when neither was given |
 | `fcs/03_leukocytes/`, `fcs/04_singlets/`, `fcs/05_live/`, `fcs/06_cd45/` | after each gate of the hierarchy. The counts equal `gate_counts.csv` |
 | `fcs/pop_<population>/` | `populations`: the CD45+ cells of one declared population. Populations can overlap |
-| `csv/filtered_fcs_index.csv` | per sample and step: events before and after, the file, or why none was written. Every step is counted, also those not requested |
+| `csv/filtered_fcs_index.csv` | per sample and step: events before and after, the file (relative to `fcs/`), or why none was written. Every step is counted, also those not requested |
 | `event_filter.csv.gz` (top of the results folder) | per event read: its position in the original file (from 1) and the first step that removed it, `kept` for CD45+ cells |
 
 - The rows are copied from the original file. Nothing is transformed.
