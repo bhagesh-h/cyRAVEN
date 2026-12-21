@@ -11,9 +11,9 @@
 - The folders for CATALYST, Spectre, cyCONDOR and FlowJo keep their inner
   layout, under `09_exports/`, since those programs read them as they are.
 - `explore_report.html` is now beside `report.html` instead of in `explore/`.
-- The files are moved when the run ends, also after an error. The report finds
-  them in the new folders, and a rerun into a folder from an earlier version
-  moves the files it writes again.
+- Each file is written into its folder as the run makes it, so the folders
+  fill while the run goes. The report finds the files in the new folders, and
+  results folders from earlier versions are still read.
 
 ## Corrections found by running open data sets
 

@@ -392,7 +392,7 @@ fig_contour_gates <- function(pops, gates, rows, outdir, max_points = 2000L, dpi
                                 "the line is the %g contour"), r$level[1])) +
       theme_cyto(9)
     ns <- length(unique(pts$sample_id)); nc <- ceiling(sqrt(ns))
-    f <- file.path(outdir, paste0("contour_gates_", gsub("^_+|_+$", "",
+    f <- out_file(outdir, paste0("contour_gates_", gsub("^_+|_+$", "",
                                                          gsub("[^A-Za-z0-9]+", "_", k)), ".png"))
     safe_ggsave(f, plot = fig, width = 2.2 * nc + 1, height = 2.2 * ceiling(ns / nc) + 1.2,
                 dpi = dpi, limitsize = FALSE)
