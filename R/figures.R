@@ -2009,7 +2009,9 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
 #' `getOption("cyraven.figure_cores", 1L)` workers on Unix, serially otherwise.
 #' The pipeline leaves it at 1: forked children deadlocked on a font lock once
 #' the parent had drawn with cairo, so forking is safe only in a process that
-#' has not drawn yet. Each page is the same file either way.
+#' has not drawn yet. Each page is the same file either way. The workers are
+#' capped by [memory_safe_cores()], as each forked one can grow to the
+#' parent's resident size.
 #' @param X pages.
 #' @param FUN function drawing one page.
 #' @return the list of FUN's results, in the order of X.
@@ -2018,7 +2020,8 @@ figure_lapply <- function(X, FUN) {
   cores <- suppressWarnings(as.integer(getOption("cyraven.figure_cores", 1L)))
   if (is.na(cores) || cores < 2L || length(X) < 2L || .Platform$OS.type != "unix")
     return(lapply(X, FUN))
-  res <- parallel::mclapply(X, FUN, mc.cores = min(cores, length(X)),
+  res <- parallel::mclapply(X, FUN,
+                            mc.cores = memory_safe_cores(min(cores, length(X)), "figure pages"),
                             mc.preschedule = FALSE)
   bad <- vapply(res, inherits, logical(1), "try-error")
   if (any(bad)) stop("figure page failed: ", as.character(res[bad][[1]]))
