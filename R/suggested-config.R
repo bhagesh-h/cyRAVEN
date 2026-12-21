@@ -72,8 +72,11 @@ write_suggested_config <- function(cfg, ex, outfile) {
   # rather than being recomputed here: one source for what a cluster is, so the
   # config cannot disagree with explore_suggested_spec_<panel>.yaml about it.
   sugg <- list()
-  for (f in list.files(ex$dir, pattern = "^explore_suggested_spec.*[.]yaml$",
-                       full.names = TRUE)) {
+  for (f in output_path(dirname(ex$dir),
+                       file.path(basename(ex$dir),
+                                 output_list(dirname(ex$dir),
+                                             "^explore_suggested_spec.*[.]yaml$",
+                                             dir = basename(ex$dir))))) {
     tag <- sub("^explore_suggested_spec_?", "", sub("[.]yaml$", "", basename(f)))
     y <- try(yaml::yaml.load_file(f), silent = TRUE)
     if (inherits(y, "try-error") || is.null(y$populations)) next

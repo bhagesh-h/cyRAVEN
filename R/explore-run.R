@@ -886,6 +886,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
 
   # Its own report, not a section in report.html. See R/explore-report.R for
   # why: report.html is a declared deliverable and --explore must not change it.
+  # The explore files are moved into 11_explore/ first, so the report's links
+  # (with --report-images link) point where the files stay.
+  if (identical(basename(ex_dir), "explore"))
+    try(organise_outputs(outdir, only = "explore"), silent = TRUE)
   rp <- try(write_explore_report(ex_dir, opt), silent = TRUE)
   if (inherits(rp, "try-error"))
     log_msg("  WARNING explore_report.html not written: ",

@@ -51,10 +51,10 @@ test_that("an FMO listed first still sets the cut of the samples after it", {
     no_session = TRUE, no_uncertainty = TRUE, no_report = TRUE,
     no_group_tests = TRUE, no_heatmaps = TRUE, no_acquisition_qc = TRUE,
     no_marker_group_umaps = TRUE, no_miflowcyt = TRUE, umap_fast = TRUE, threads = 1, seed = 1)))
-  th <- utils::read.csv(file.path(out, "thresholds_used.csv"))
+  th <- utils::read.csv(output_path(out, "thresholds_used.csv"))
   th <- th[th$marker == "CD16" & th$sample_id %in% c("S1", "S2", "S3"), ]
   expect_true(all(startsWith(th$source, "fmo_q995")))
-  rf <- file.path(out, "controls_refused.csv")
+  rf <- output_path(out, "controls_refused.csv")
   if (file.exists(rf))
     expect_false(any(grepl("too few control events", utils::read.csv(rf)$reason)))
 })

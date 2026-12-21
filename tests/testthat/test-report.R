@@ -413,7 +413,8 @@ test_that("the explore report is numbered and searchable too", {
   for (f in c("explore_cluster_composition.csv", "explore_cluster_mfi.csv"))
     utils::write.csv(data.frame(a = 1), file.path(ex, f), row.names = FALSE)
   suppressMessages(write_explore_report(ex))
-  txt <- paste(readLines(file.path(ex, "explore_report.html"), warn = FALSE),
+  # written beside report.html, so its links are relative to the results folder
+  txt <- paste(readLines(file.path(d, "explore_report.html"), warn = FALSE),
                collapse = "\n")
   expect_false(grepl("@@", txt, fixed = TRUE))
   expect_match(txt, "id='cyq'", fixed = TRUE)

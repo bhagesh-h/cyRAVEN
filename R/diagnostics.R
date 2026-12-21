@@ -785,8 +785,11 @@ tidy_run_outputs <- function(outdir, started, previous = character(0), completed
                              list_file = "run_outputs.txt") {
   if (!dir.exists(outdir)) return(invisible(character(0)))
   root <- normalizePath(outdir, mustWork = FALSE)
+  # The list lives in the layout (00_run/txt/); one at the top is from a run
+  # before the layout, and is replaced.
+  lf <- output_relpath(list_file)
   all <- list.files(outdir, recursive = TRUE, all.files = TRUE, no.. = TRUE)
-  all <- setdiff(all, list_file)
+  all <- setdiff(all, c(list_file, lf))
   mt <- file.mtime(file.path(outdir, all))
   mine <- all[!is.na(mt) & mt >= started - 1]
   # Only plain relative paths inside the folder.
@@ -811,9 +814,12 @@ tidy_run_outputs <- function(outdir, started, previous = character(0), completed
     }
   }
   keep <- if (completed) mine else union(mine, stale)
+  dir.create(dirname(file.path(outdir, lf)), recursive = TRUE, showWarnings = FALSE)
   writeLines(c("# Files written by the last cyRAVEN run in this folder. The next completed",
                "# run removes those it does not write again; no other file is touched.",
-               sort(keep)), file.path(outdir, list_file))
+               sort(keep)), file.path(outdir, lf))
+  if (lf != list_file && file.exists(file.path(outdir, list_file)))
+    file.remove(file.path(outdir, list_file))
   invisible(removed)
 }
 
@@ -823,7 +829,7 @@ tidy_run_outputs <- function(outdir, started, previous = character(0), completed
 #' @return relative paths, or character(0).
 #' @keywords internal
 read_run_outputs <- function(outdir, list_file = "run_outputs.txt") {
-  f <- file.path(outdir, list_file)
+  f <- output_path(outdir, list_file)
   if (!file.exists(f)) return(character(0))
   x <- tryCatch(readLines(f, warn = FALSE), error = function(e) character(0))
   x[nzchar(x) & !startsWith(x, "#")]
