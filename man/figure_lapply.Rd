@@ -19,6 +19,8 @@ the list of FUN's results, in the order of X.
 \code{getOption("cyraven.figure_cores", 1L)} workers on Unix, serially otherwise.
 The pipeline leaves it at 1: forked children deadlocked on a font lock once
 the parent had drawn with cairo, so forking is safe only in a process that
-has not drawn yet. Each page is the same file either way.
+has not drawn yet. Each page is the same file either way. The workers are
+capped by \code{\link[=memory_safe_cores]{memory_safe_cores()}}, as each forked one can grow to the
+parent's resident size.
 }
 \keyword{internal}
