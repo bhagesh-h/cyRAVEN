@@ -2222,6 +2222,66 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
+  # ---- counts written before the forked steps (todo O33, part 3) ----------
+  # From STEP 4b on, the pipeline forks workers, and a forked R worker copies
+  # the parent's heap once its garbage collector runs (see memory_safe_cores()).
+  # A container memory limit then kills the whole run, which no tryCatch can
+  # catch: on an open spectral data set of 17 files every step before 4b had
+  # finished and nothing was on disk. The counts and percentages are final
+  # here, so they are written now under a .partial name, and replaced by the
+  # full tables at STEP 7, which also deletes the partial files. A partial file
+  # left in an output folder means the run stopped after STEP 4; the manifest
+  # says how. The table is built by .core_freq() in both places.
+  .core_freq <- function() do.call(rbind, lapply(names(pops), function(s) {
+    m <- pops[[s]]$scored$masks; par <- sum(gates[[s]]$masks$cd45_pos)
+    if (!length(m)) return(NULL)
+    out <- data.frame(sample_id = s, panel = fpr$assignment[[s]], population = names(m),
+               count = vapply(m, sum, integer(1)),
+               pct_of_cd45_pos = 100 * vapply(m, sum, integer(1)) / max(1L, par),
+               is_control = isTRUE(verdicts[[s]]$is_control),
+               qc_status = verdicts[[s]]$qc_status %||% "pass",
+               row.names = NULL, stringsAsFactors = FALSE)
+
+    # "Other CD45+" AS A ROW, under --other.
+    #
+    # It is the CD45+ cells no definition in the specification matched, and it
+    # is the direct measure of how much of the data the spec does not describe.
+    # Left out, the frequency table and every figure built on it -- the
+    # population marker heatmap, the cohort composition heatmap -- show only the
+    # declared populations, and a specification covering a fifth of the parent
+    # looks indistinguishable from one covering all of it.
+    #
+    # The flag previously promised never to touch tables, and that promise is
+    # why the leftover was invisible in exactly the figures a reader uses to
+    # judge coverage. Under --other it is now a row like any other; without the
+    # flag nothing changes.
+    #
+    # The union, not the sum: population masks overlap by design, because a cell
+    # labelled "CD4 T cells" is also inside "T cells". Summing the counts would
+    # double-count it and make the leftover look smaller than it is.
+    if (isTRUE(opt$include_other)) {
+      covered <- Reduce(`|`, m)
+      oth <- gates[[s]]$masks$cd45_pos & !covered
+      out <- rbind(out, data.frame(
+        sample_id = s, panel = fpr$assignment[[s]], population = "Other CD45+",
+        count = sum(oth),
+        pct_of_cd45_pos = 100 * sum(oth) / max(1L, par),
+        is_control = isTRUE(verdicts[[s]]$is_control),
+        qc_status = verdicts[[s]]$qc_status %||% "pass",
+        row.names = NULL, stringsAsFactors = FALSE))
+    }
+    out
+  }))
+
+  if (!.check_only) try({
+    utils::write.csv(do.call(rbind, lapply(gates, `[[`, "counts")),
+                     file.path(opt$outdir, "gate_counts.partial.csv"), row.names = FALSE)
+    utils::write.csv(.core_freq(), file.path(opt$outdir, "population_frequencies.partial.csv"),
+                     row.names = FALSE)
+    log_msg("wrote gate_counts.partial.csv and population_frequencies.partial.csv ",
+            "(counts and percentages; replaced at STEP 7 by the full tables)")
+  }, silent = TRUE)
+
   unc <- NULL
   if (!isTRUE(opt$no_uncertainty)) {
     log_step("STEP 4b - gate placement uncertainty")
@@ -2871,6 +2931,7 @@ run_cyraven_impl <- function(opt) {
   log_step("STEP 7 - writing tables")
   gate_counts <- do.call(rbind, lapply(gates, `[[`, "counts"))
   write.csv(gate_counts, file.path(opt$outdir, "gate_counts.csv"), row.names = FALSE)
+  unlink(file.path(opt$outdir, "gate_counts.partial.csv"))
 
   qc <- do.call(rbind, lapply(names(verdicts), function(s) data.frame(
     sample_id = s, panel = fpr$assignment[[s]], file = reads[[s]]$file,
@@ -3569,46 +3630,7 @@ run_cyraven_impl <- function(opt) {
   # Rows are retained either way (useful for spotting reagent carry-over and for
   # auditing exclusions) but neither may be compared against stained samples,
   # which is why the figures plot only `qc_status == "pass"`.
-  freq <- do.call(rbind, lapply(names(pops), function(s) {
-    m <- pops[[s]]$scored$masks; par <- sum(gates[[s]]$masks$cd45_pos)
-    if (!length(m)) return(NULL)
-    out <- data.frame(sample_id = s, panel = fpr$assignment[[s]], population = names(m),
-               count = vapply(m, sum, integer(1)),
-               pct_of_cd45_pos = 100 * vapply(m, sum, integer(1)) / max(1L, par),
-               is_control = isTRUE(verdicts[[s]]$is_control),
-               qc_status = verdicts[[s]]$qc_status %||% "pass",
-               row.names = NULL, stringsAsFactors = FALSE)
-
-    # "Other CD45+" AS A ROW, under --other.
-    #
-    # It is the CD45+ cells no definition in the specification matched, and it
-    # is the direct measure of how much of the data the spec does not describe.
-    # Left out, the frequency table and every figure built on it -- the
-    # population marker heatmap, the cohort composition heatmap -- show only the
-    # declared populations, and a specification covering a fifth of the parent
-    # looks indistinguishable from one covering all of it.
-    #
-    # The flag previously promised never to touch tables, and that promise is
-    # why the leftover was invisible in exactly the figures a reader uses to
-    # judge coverage. Under --other it is now a row like any other; without the
-    # flag nothing changes.
-    #
-    # The union, not the sum: population masks overlap by design, because a cell
-    # labelled "CD4 T cells" is also inside "T cells". Summing the counts would
-    # double-count it and make the leftover look smaller than it is.
-    if (isTRUE(opt$include_other)) {
-      covered <- Reduce(`|`, m)
-      oth <- gates[[s]]$masks$cd45_pos & !covered
-      out <- rbind(out, data.frame(
-        sample_id = s, panel = fpr$assignment[[s]], population = "Other CD45+",
-        count = sum(oth),
-        pct_of_cd45_pos = 100 * sum(oth) / max(1L, par),
-        is_control = isTRUE(verdicts[[s]]$is_control),
-        qc_status = verdicts[[s]]$qc_status %||% "pass",
-        row.names = NULL, stringsAsFactors = FALSE))
-    }
-    out
-  }))
+  freq <- .core_freq()
   # ---- absolute concentrations, when an external blood count is supplied ------
   # `count` in this table is an EVENT count, not a cell number: it counts events
   # the instrument recorded, which depends on how long the tube was run and on
@@ -3908,6 +3930,7 @@ run_cyraven_impl <- function(opt) {
               "in population_frequencies.csv)")
   }
   write.csv(freq, file.path(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
+  unlink(file.path(opt$outdir, "population_frequencies.partial.csv"))
   # The anchors' own frequencies: the technical error of staining, measurement
   # and gating together.
   .bc <- opt[["batch_column", exact = TRUE]]
