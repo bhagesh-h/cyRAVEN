@@ -62,7 +62,7 @@
 # decision waits until they exist and their size is known.
 ^vignettes/images/prompts\.md$
 # The concept illustrations. They are referenced by the vignettes and so are
-# built into the site and the PDF manual, both of which are produced from this
+# built into the site, which is produced from this
 # repository rather than from the tarball. Shipping them took the package from
 # under a megabyte to 25 MB, five times CRAN's limit, for figures nobody reads
 # from an R session. Every chunk that draws one is guarded with file.exists(), so

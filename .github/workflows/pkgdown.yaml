@@ -55,29 +55,6 @@ jobs:
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
         shell: Rscript {0}
 
-      # THE WHOLE SITE AS ONE PDF, built after the site so it can be dropped into
-      # docs/ and deployed with it. TinyTeX rather than a full TeX Live: the manual
-      # needs about a dozen packages and a full distribution is a multi-gigabyte
-      # download on every build.
-      #
-      # continue-on-error stays. The HTML is the primary artefact and must deploy
-      # even when LaTeX will not; the check after the deploy is what turns a missing
-      # PDF into a red run.
-      # THE LOG IS PUBLISHED WITH THE SITE. Three builds produced no PDF and the
-      # only evidence available was a step duration: a failing step's log needs a
-      # token to read, and continue-on-error reports it as success either way.
-      # Teeing into docs/ turns an opaque CI failure into a URL,
-      # /manual-build.log, readable by anyone who needs to know why the download
-      # link is missing. It is overwritten every build and costs a few kilobytes.
-      #
-      # The R lives in pkgdown/manual/ci-build.R rather than inline: an R heredoc
-      # inside YAML inside a shell is where two earlier attempts went wrong.
-      - name: Build the PDF manual
-        continue-on-error: true
-        shell: bash
-        run: |
-          mkdir -p docs
-          Rscript pkgdown/manual/ci-build.R 2>&1 | tee docs/manual-build.log
       # v4.8.0 is the first release on the Node 24 runtime; 4.5.0 ran on Node 20,
       # which the runners now force onto 24 and warn about.
       #
@@ -98,20 +75,3 @@ jobs:
           folder: docs
           single-commit: true
 
-      # AFTER the deploy, and it FAILS the job. Ordering is the whole point. A
-      # check before the deploy that fails would stop the site publishing over a
-      # missing PDF, so the earlier version only warned, and a warning shows as
-      # success in the run list and the API. Two silent 404s reached the site that
-      # way. Placed here the site is already published when this runs, so failing
-      # costs nothing and the run goes red, which is the only signal nobody
-      # scrolls past.
-      - name: Check the PDF manual was written
-        if: always()
-        run: |
-          if [ -f docs/cyRAVEN-manual.pdf ]; then
-            ls -lh docs/cyRAVEN-manual.pdf
-            echo "PDF manual published" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::error title=PDF manual missing::The site deployed without cyRAVEN-manual.pdf, so the download link 404s. See the Build the PDF manual step for the cause."
-            exit 1
-          fi
