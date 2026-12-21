@@ -191,6 +191,42 @@ test_that("CD45 is cut at the background limit where every cell carries it", {
   expect_null(getOption("cyraven.count_scale"))
 })
 
+test_that("CD45lo CD66b+ granulocytes stay in the CD45+ parent of mass data", {
+  x <- mass_synth()
+  cell <- x$kind == "cell"
+  # half the cells are granulocytes: CD45 at the background, as on 89Y in whole
+  # blood, and CD66b bright; the others CD45+ and CD66b-negative
+  gran <- cell & seq_along(cell) %% 2 == 1
+  N <- nrow(x$ex)
+  withr::with_seed(2, {
+    x$ex[gran, "Y89Di"] <- stats::rexp(sum(gran), 1 / 3)
+    cd66 <- ifelse(gran, stats::rgamma(N, 9, 0.1), stats::rexp(N, 1))
+  })
+  base <- x
+  x$ex <- cbind(x$ex, Yb172Di = cd66); x$desc <- c(x$desc, "172Yb_CD66b")
+  rd <- suppressMessages(read_fcs_resolved(mass_file(x), platform = "mass"))
+  g <- suppressMessages(apply_gate_hierarchy(rd, 5))
+  expect_equal(g$cd45_or$marker, "CD66b")
+  expect_equal(g$cd45_or$threshold, asinh(10 / 5))
+  live_gran <- g$masks$live_cells & gran
+  expect_gt(sum(live_gran), 1000)
+  expect_gt(mean(g$masks$cd45_pos[live_gran]), 0.99)
+  # the parent rebuilt from its parts is the parent the gate made
+  expect_identical(g$masks$live_cells & cd45_parent_pass(g$cd45_x, g$cd45_threshold, g$cd45_or),
+                   g$masks$cd45_pos)
+  # without CD66b in the panel the same events fall below the CD45 cut
+  b <- base; b$ex <- cbind(b$ex, Yb172Di = cd66); b$desc <- c(b$desc, "172Yb")
+  g0 <- suppressMessages(apply_gate_hierarchy(
+    suppressMessages(read_fcs_resolved(mass_file(b), platform = "mass")), 5))
+  expect_null(g0$cd45_or)
+  expect_lt(mean(g0$masks$cd45_pos[g0$masks$live_cells & gran]), 0.5)
+  # a CD45 cut given in the configuration is applied as given
+  gc <- suppressMessages(apply_gate_hierarchy(rd, 5, cfg = list(CD45 = list(threshold = 2))))
+  expect_null(gc$cd45_or)
+  expect_equal(cd45_or_marker(c("CD3", "CD66b", "CD66bx")), "CD66b")
+  expect_true(is.na(cd45_or_marker(c("CD3", "CD66", "CD66ace"))))
+})
+
 test_that("a marker with no minimum takes its negative limit from cells the config excludes", {
   spec <- resolve_population_parents(list(
     `T cells` = list(CD3 = "above"),

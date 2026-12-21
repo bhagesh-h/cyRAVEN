@@ -177,7 +177,20 @@ write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform
   }
   if (is.finite(gate$cd45_threshold %||% NA_real_)) {
     cd45 <- cd45_name
-    body <- c(body, rect_gate("cd45_pos", parent, list(rect_dim(cd45, gate$cd45_threshold))))
+    or <- gate$cd45_or
+    if (is.null(or)) {
+      body <- c(body, rect_gate("cd45_pos", parent, list(rect_dim(cd45, gate$cd45_threshold))))
+    } else {
+      # mass: CD45 above its cut OR the granulocyte marker above the background
+      # limit (MDIPA: granulocytes are CD45lo CD66b+), as the any_of groups below
+      refs <- c("cd45_pos_or1", "cd45_pos_or2")
+      body <- c(body, rect_gate(refs[1], NULL, list(rect_dim(cd45, gate$cd45_threshold))),
+                rect_gate(refs[2], NULL, list(rect_dim(or$marker, or$threshold))),
+                gate_open("BooleanGate", "cd45_pos", parent), '    <gating:or>',
+                paste0('      <gating:gateReference gating:ref="', refs, '"/>'),
+                '    </gating:or>', '  </gating:BooleanGate>')
+      markers_used <- c(markers_used, or$marker)
+    }
     markers_used <- c(markers_used, cd45); parent <- "cd45_pos"
   }
   root <- parent
