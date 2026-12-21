@@ -1,5 +1,11 @@
 # cyRAVEN (development)
 
+## PDF manual removed
+
+- The documentation is no longer built as one PDF. The website is the
+  documentation; the PDF link in the navigation bar and the README is gone,
+  and the site build no longer installs LaTeX.
+
 ## Text logo in the help
 
 - `cyraven --help` starts with the crow and the name as text, from the
