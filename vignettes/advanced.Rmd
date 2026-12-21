@@ -440,6 +440,7 @@ embedding and cuts, with no tests drawn. The paired views
 | File | Content |
 |---|---|
 | `run_manifest.txt` | versions, commit, command, options, input files, status |
+| `gate_counts.partial.csv`, `population_frequencies.partial.csv` | counts and percentages, written before the gate-uncertainty step and deleted when STEP 7 writes the full tables. Left in a folder, they mean the run stopped after scoring the populations; `run_manifest.txt` and the log say how |
 | `run_outputs.txt` | the files this run wrote in the folder. A completed rerun in the same folder removes the files on the previous list that it does not write again, and logs them; files no run listed are left alone |
 | `miflowcyt.md` | the run against the ISAC MIFlowCyt checklist; instrument details from the FCS keywords, missing ones written as `not recorded in the FCS file` |
 | `report.html` | every figure and table, numbered and searchable, self-contained; written for failed runs too, with the error first |

@@ -75,7 +75,11 @@ by running that data again.
   counts.
 - A rerun into the same folder removes the files the previous run wrote and
   this one did not (`run_outputs.txt`).
-- Forked steps use fewer workers when memory would not hold them.
+- Forked steps use fewer workers when memory would not hold them, figure
+  pages included. The counts and percentages are written as
+  `gate_counts.partial.csv` and `population_frequencies.partial.csv` before
+  the first forked step, so a run killed at its memory limit still leaves
+  them; a finished run replaces them with the full tables.
 - Gate proposals for a large cluster no longer fail: the recall rescale
   multiplied two integer counts, which overflowed above about 2 billion
   (a cluster of 123,322 cells got "no gate could be fitted").
