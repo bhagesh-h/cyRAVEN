@@ -439,9 +439,7 @@ report_logo_uri <- function() {
 #' @param outdir The run directory.
 #' @keywords internal
 marker_umap_files <- function(outdir) {
-  d <- file.path(outdir, "marker_umaps_by_group")
-  if (!dir.exists(d)) return(character(0))
-  f <- list.files(d, "[.]png$")
+  f <- output_list(outdir, "[.]png$", dir = "marker_umaps_by_group")
   if (!length(f)) return(character(0))
   split_by <- grepl("_by_", f, fixed = TRUE)
   file.path("marker_umaps_by_group", c(sort(f[!split_by]), sort(f[split_by])))
@@ -473,8 +471,8 @@ pooled_then_split <- function(outdir, stem, suffix = "_[A-Za-z0-9]+") {
   # figure from the report. Every caller passes a filename stem.
   stopifnot(grepl("^[A-Za-z0-9_]+$", stem))
   panel <- "(_panel_[0-9]+)?"
-  pooled <- list.files(outdir, paste0("^", stem, panel, "[.]png$"))
-  split <- list.files(outdir, paste0("^", stem, panel, suffix, "[.]png$"))
+  pooled <- output_list(outdir, paste0("^", stem, panel, "[.]png$"))
+  split <- output_list(outdir, paste0("^", stem, panel, suffix, "[.]png$"))
   if (length(split) > 1L) {
     # The LAST digit run in the name, so a _panel_1 prefix does not stand in for
     # the timepoint it precedes.
@@ -502,6 +500,9 @@ report_section <- function(outdir, id, title, description, figures = character(0
                            tables = character(0), body = NULL, open = FALSE) {
   title <- sep_text(title)
   description <- sep_text(description)
+  # Named as the steps write them; found where organise_outputs() put them.
+  figures <- output_find(outdir, figures)
+  tables <- output_find(outdir, tables)
   fig_present <- figures[file.exists(file.path(outdir, figures))]
   tab_present <- tables[file.exists(file.path(outdir, tables))]
 
@@ -1545,7 +1546,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
   linked <- identical(report_image_mode(), "link")
   # Files a multi-panel run writes once per panel, as stem_panel_N.
   panels_of <- function(stem, ext = "png")
-    sort(list.files(outdir, paste0("^", stem, "(_panel_[0-9]+)?[.]", ext, "$")))
+    output_list(outdir, paste0("^", stem, "(_panel_[0-9]+)?[.]", ext, "$"))
 
   # The banner. A run whose staining QC excluded samples says so before anything
   # else, because every frequency below is computed without them.
@@ -1672,8 +1673,8 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
               "the other samples do not have, and each listed sample has",
               "its own figure.")),
       figures = c("unmixing_residual.png", "unmixing_qc.png",
-                  file.path("unmixing_qc", list.files(file.path(outdir, "unmixing_qc"), "[.]png$")),
-                  sort(list.files(outdir, "^(pair|contour)_gates_.*[.]png$"))),
+                  file.path("unmixing_qc", output_list(outdir, "[.]png$", dir = "unmixing_qc")),
+                  output_list(outdir, "^(pair|contour)_gates_.*[.]png$")),
       tables = c("thresholds_used.csv", "thresholds_within_parents.csv",
                  "pair_cuts.csv", "contour_cuts.csv", "threshold_scale_qc.csv",
                  "fmo_agreement.csv", "spreading_receivers.csv",
@@ -1731,7 +1732,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
                   "umap_multigraph_overlay.png", "unsupervised_clusters.png"),
       tables = c("population_frequencies.csv",
                  panels_of("population_composition", "csv"),
-                 sort(list.files(outdir, paste0("^population_composition",
+                 sort(output_list(outdir, paste0("^population_composition",
                    "(_panel_[0-9]+)?_by_timepoint[.]csv$"))),
                  "gate_counts.csv", "cluster_gate_agreement_populations.csv",
                  "cluster_gate_agreement_clusters.csv",
@@ -1848,8 +1849,8 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
       figures = unique(c("clinical_variables_correlation.png",
                   "clinical_association.png", "clinical_association_markers.png",
                   "clinical_landscape.png",
-                  list.files(outdir, "^clinical_effects_[A-Za-z0-9_]+[.]png$"),
-                  list.files(outdir, "^clinical_[A-Za-z0-9_]+[.]png$"))),
+                  output_list(outdir, "^clinical_effects_[A-Za-z0-9_]+[.]png$"),
+                  output_list(outdir, "^clinical_[A-Za-z0-9_]+[.]png$"))),
       tables = c("clinical_association.csv",
                  "clinical_association_markers.csv")),
 
@@ -1872,7 +1873,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
         paste("The figures show no p-values. A paired test is available",
               "with --paired-column and is written to",
               "paired_comparison_stats.csv.")),
-      figures = c(list.files(outdir, "^timepoint_trajectories_[A-Za-z0-9_]+[.]png$"),
+      figures = c(output_list(outdir, "^timepoint_trajectories_[A-Za-z0-9_]+[.]png$"),
                   "timepoint_subset_balance.png",
                   "timepoint_marker_intensity.png")),
 
@@ -1925,8 +1926,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
   # it feeds is the NEXT run -- spec_gaps.csv and
   # suggested_config_next_run.yaml are inputs to a later --config, which is the
   # sense in which a declared specification comes to be derived from explore.
-  .exd <- file.path(outdir, "explore")
-  if (dir.exists(.exd)) {
+  if (length(output_list(outdir, dir = "explore", recursive = TRUE))) {
     .exfig <- c("explore_cluster_identity.png", "explore_umap_composition.png",
                 "explore_umap_clusters.png",
                 "explore_cluster_mfi_heatmap.png", "explore_cluster_mfi_dotplot.png",
@@ -1934,13 +1934,13 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
                 "explore_cluster_median_heatmap.png", "explore_cluster_heatmap.png",
                 "explore_umap_markers.png", "explore_umap_by_group.png",
                 "explore_absolute_vs_share.png", "explore_total_counts_qc.png")
-    .exfig <- .exfig[file.exists(file.path(.exd, .exfig))]
+    .exfig <- .exfig[file.exists(output_path(outdir, file.path("explore", .exfig)))]
     .extab <- c("explore_cluster_identity.csv", "explore_findings.csv",
                 "explore_cluster_composition.csv", "explore_cluster_mfi.csv",
                 "explore_cluster_profile.csv", "explore_vs_populations.csv",
                 "explore_population_split.csv", "explore_cluster_abundance.csv",
                 "explore_provenance.csv")
-    .extab <- .extab[file.exists(file.path(.exd, .extab))]
+    .extab <- .extab[file.exists(output_path(outdir, file.path("explore", .extab)))]
     if (length(.exfig) || length(.extab))
       secs <- c(secs, list(report_section(outdir, "s0b",
         "Unsupervised discovery",
@@ -1952,7 +1952,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
           paste("The results in the other sections do not use these",
                 "clusters. Suggestions for the next run are in",
                 "spec_gaps.csv and suggested_config_next_run.yaml. All",
-                "figures are in explore/explore_report.html.")),
+                "figures are in explore_report.html.")),
         figures = file.path("explore", .exfig),
         tables = file.path("explore", .extab))))
   }
@@ -1964,10 +1964,10 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
   # "population_frequencies" with nothing to tell them apart. Split by visit,
   # the labels are unique inside each section and the section heading carries
   # the day.
-  .bytp <- file.path(outdir, "by_timepoint")
-  if (dir.exists(.bytp)) {
-    for (.lv in sort(list.dirs(.bytp, full.names = FALSE, recursive = FALSE))) {
-      .figs <- list.files(file.path(.bytp, .lv), "[.]png$")
+  .bytp <- output_list_dirs(outdir, "by_timepoint")
+  if (length(.bytp)) {
+    for (.lv in .bytp) {
+      .figs <- output_list(outdir, "[.]png$", dir = file.path("by_timepoint", .lv))
       if (!length(.figs)) next
       secs <- c(secs, list(report_section(outdir,
         paste0("s7e-", gsub("[^A-Za-z0-9]+", "-", .lv)),
@@ -2036,7 +2036,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
   # embedded the same file a second time, at full size, in every report. Name it
   # here rather than reordering the sections: the order below is the reading
   # order, and it should not bend around a bookkeeping detail.
-  provenance_tables <- "patient_metadata_english.csv"
+  provenance_tables <- output_find(outdir, "patient_metadata_english.csv")
   used <- c(unlist(lapply(secs, `[[`, "used")), provenance_tables)
   rest_fig <- setdiff(list.files(outdir, "[.]png$", recursive = TRUE), used)
   rest_tab <- setdiff(list.files(outdir, "[.]csv$", recursive = TRUE), used)
@@ -2085,8 +2085,8 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
       " searched, sorted by a click on a column heading, and exported to CSV as",
       " shown.</p>",
       "<p>Package versions, the command and all options are recorded in ",
-      "<span class='mono'>run_manifest.txt</span>",
-      if (file.exists(file.path(outdir, "miflowcyt.md")))
+      "<span class='mono'>00_run/txt/run_manifest.txt</span>",
+      if (file.exists(output_path(outdir, "miflowcyt.md")))
         " and <span class='mono'>miflowcyt.md</span>" else "",
       " in the results directory.</p>"), open = TRUE)), secs)
 

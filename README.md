@@ -283,7 +283,7 @@ Add these to the command above.
 
 ## Adjust the gating
 
-Open `results/gating_qc.png`. It draws every cut on its sample's data. Then
+Open `results/02_gating/png/gating_qc.png`. It draws every cut on its sample's data. Then
 change the config or the command and run again.
 
 | What you see | Change |
@@ -333,15 +333,19 @@ where these cuts are marked `manual` and `config`. Overrides are also listed in
 
 ## Read the results
 
+Files are in `results/<step>/<format>/`, for example
+`02_gating/csv/thresholds_used.csv`. The report and the `.rds`, `.gz` and
+`.uwot` files are at the top.
+
 | Open | For |
 |---|---|
 | `report.html` | all figures and tables |
-| `gating_qc.png` | every cut in every sample; check this first |
-| `thresholds_used.csv` | each cut and how it was placed (`source`) |
-| `staining_qc.csv` | samples that failed QC, and why |
-| `population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
-| `group_comparison_stats.csv` | group tests, one value per sample |
-| `filtered_fcs/06_cd45/` | the cells every result is based on, one FCS file per sample |
+| `02_gating/png/gating_qc.png` | every cut in every sample; check this first |
+| `02_gating/csv/thresholds_used.csv` | each cut and how it was placed (`source`) |
+| `03_qc/csv/staining_qc.csv` | samples that failed QC, and why |
+| `04_populations/csv/population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
+| `08_statistics/csv/group_comparison_stats.csv` | group tests, one value per sample |
+| `10_filtered_fcs/fcs/06_cd45/` | the cells every result is based on, one FCS file per sample |
 
 A `tailgate` or `quantile_fallback` cut found no gap between negative and
 positive cells. Check that population before you report it.

@@ -39,7 +39,7 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
   # onwards -- had no visible key at all. The number of columns is chosen so
   # the legend fits the panel height, and the canvas widens to hold them.
   leg_ncol <- max(1L, ceiling(nk / 22L))
-  f1 <- file.path(ex_dir, sprintf("explore_umap_clusters%s.png", tag))
+  f1 <- out_file(ex_dir, sprintf("explore_umap_clusters%s.png", tag))
   p1 <- ggplot2::ggplot(cells, ggplot2::aes(umap_1, umap_2, colour = cluster)) +
     ggplot2::geom_point(size = 0.25, alpha = 0.55, show.legend = TRUE) +
     ggplot2::guides(colour = ggplot2::guide_legend(
@@ -69,7 +69,7 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
       marker = rep(names(fp), each = nrow(fp)),
       value = as.numeric(as.matrix(fp)), stringsAsFactors = FALSE)
     hm$cluster <- factor(hm$cluster, levels = rev(prof$cluster))
-    f2 <- file.path(ex_dir, sprintf("explore_cluster_heatmap%s.png", tag))
+    f2 <- out_file(ex_dir, sprintf("explore_cluster_heatmap%s.png", tag))
     p2 <- ggplot2::ggplot(hm, ggplot2::aes(marker, cluster, fill = value)) +
       ggplot2::geom_tile(colour = "white", linewidth = 0.3) +
       ggplot2::scale_fill_gradient2(low = "#2c7fb8", mid = "#f7f7f7",
@@ -116,7 +116,7 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
     if (ncol(M) >= 2L) {
       Z <- scale(M)
       Z[!is.finite(Z)] <- 0
-      f2b <- file.path(ex_dir, sprintf("explore_cluster_median_heatmap%s.png", tag))
+      f2b <- out_file(ex_dir, sprintf("explore_cluster_median_heatmap%s.png", tag))
       ok <- tryCatch({
         grDevices::png(f2b, width = max(1400, 46 * ncol(Z) + 700),
                        height = max(900, 34 * nrow(Z) + 500), res = 150)
@@ -137,7 +137,7 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
   if (!is.null(group_col) && group_col %in% names(cells) &&
       length(unique(stats::na.omit(cells[[group_col]]))) > 1L) {
     ng <- length(unique(stats::na.omit(cells[[group_col]])))
-    f3 <- file.path(ex_dir, sprintf("explore_umap_by_group%s.png", tag))
+    f3 <- out_file(ex_dir, sprintf("explore_umap_by_group%s.png", tag))
     p3 <- ggplot2::ggplot(cells, ggplot2::aes(umap_1, umap_2, colour = cluster)) +
       ggplot2::geom_point(size = 0.2, alpha = 0.5, show.legend = FALSE) +
       ggplot2::facet_wrap(stats::as.formula(paste("~", group_col))) +
@@ -164,13 +164,13 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
   if (!is.null(group_col) && group_col %in% names(cells) &&
       length(unique(stats::na.omit(cells[[group_col]]))) > 1L) {
     ng <- length(unique(stats::na.omit(cells[[group_col]])))
-    bg_dir <- file.path(ex_dir, "explore_marker_umaps_by_group")
+    bg_dir <- out_dir(ex_dir, "explore_marker_umaps_by_group", format = "png")
     dir.create(bg_dir, showWarnings = FALSE, recursive = TRUE)
     for (m in intersect(feats, names(cells))) {
       d <- data.frame(umap_1 = cells$umap_1, umap_2 = cells$umap_2,
                       value = cells[[m]], grp = cells[[group_col]],
                       stringsAsFactors = FALSE)
-      f <- file.path(bg_dir, sprintf("explore_umap_%s_by_group%s.png",
+      f <- out_file(bg_dir, sprintf("explore_umap_%s_by_group%s.png",
                                      gsub("[^A-Za-z0-9]+", "_", m), tag))
       .nc <- min(4L, ng); .nr <- ceiling(ng / .nc)
       p <- ggplot2::ggplot(d, ggplot2::aes(umap_1, umap_2, colour = value)) +
@@ -207,7 +207,7 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
     # the whole figure near 1:1 whatever the marker count.
     ncol_grid <- max(1L, ceiling(sqrt(length(mf))))
     nrow_grid <- ceiling(length(mf) / ncol_grid)
-    f4 <- file.path(ex_dir, sprintf("explore_umap_markers%s.png", tag))
+    f4 <- out_file(ex_dir, sprintf("explore_umap_markers%s.png", tag))
     p4 <- ggplot2::ggplot(long, ggplot2::aes(umap_1, umap_2, colour = value)) +
       ggplot2::geom_point(size = 0.15, alpha = 0.5) +
       # scales = "fixed", not "free". Every panel is the SAME embedding, so a
@@ -305,9 +305,9 @@ explore_mfi_composition <- function(cells, feats, prof, subs = NULL, tr = NULL,
                             colours = cols, name_of = name_of, marker_pct = mpct)
   if (!is.null(comp) && nrow(comp)) {
     f <- sprintf("explore_cluster_composition%s.csv", tag)
-    utils::write.csv(comp, file.path(ex_dir, f), row.names = FALSE)
+    utils::write.csv(comp, out_file(ex_dir, f), row.names = FALSE)
     written <- c(written, f)
-    fz <- file.path(ex_dir, sprintf("explore_umap_composition%s.png", tag))
+    fz <- out_file(ex_dir, sprintf("explore_umap_composition%s.png", tag))
     if (!is.null(fig_umap_composition(cells, comp, fz, label_col = "cluster",
           title = paste0("Explore: composition of the UMAP", plab),
           subtitle = paste0(format(nrow(cells), big.mark = ","),
@@ -351,10 +351,10 @@ explore_mfi_composition <- function(cells, feats, prof, subs = NULL, tr = NULL,
     if (length(v) && is.finite(v)) ms$pct_positive_median[r] <- round(100 * v, 2)
   }
   f <- sprintf("explore_cluster_mfi%s.csv", tag)
-  utils::write.csv(ms, file.path(ex_dir, f), row.names = FALSE)
+  utils::write.csv(ms, out_file(ex_dir, f), row.names = FALSE)
   written <- c(written, f)
   share <- if (!is.null(comp)) stats::setNames(comp$pct_of_embedded, comp$cluster) else NULL
-  fh <- file.path(ex_dir, sprintf("explore_cluster_mfi_heatmap%s.png", tag))
+  fh <- out_file(ex_dir, sprintf("explore_cluster_mfi_heatmap%s.png", tag))
   if (!is.null(fig_mfi_heatmap(ms, fh, label_col = "cluster", freq = share,
         freq_label = "% of embedded cells", cluster_rows = TRUE,
         row_labels = row_labels,
@@ -363,7 +363,7 @@ explore_mfi_composition <- function(cells, feats, prof, subs = NULL, tr = NULL,
                           "units. Colour: scaled per marker. Similar clusters are ",
                           "next to each other"))))
     written <- c(written, basename(fh))
-  fd <- file.path(ex_dir, sprintf("explore_cluster_mfi_dotplot%s.png", tag))
+  fd <- out_file(ex_dir, sprintf("explore_cluster_mfi_dotplot%s.png", tag))
   if (!is.null(fig_mfi_dotplot(ms, fd, label_col = "cluster", cluster_rows = TRUE,
         row_labels = row_labels,
         title = paste0("Explore: percent positive and intensity per cluster", plab),
@@ -371,7 +371,7 @@ explore_mfi_composition <- function(cells, feats, prof, subs = NULL, tr = NULL,
                             "intensity, scaled per marker"))))
     written <- c(written, basename(fd))
   if (!is.null(grp_of) && length(unique(grp_of)) > 1L) {
-    fg <- file.path(ex_dir, sprintf("explore_cluster_mfi_heatmap_by_group%s.png", tag))
+    fg <- out_file(ex_dir, sprintf("explore_cluster_mfi_heatmap_by_group%s.png", tag))
     if (!is.null(fig_mfi_heatmap(ms, fg, label_col = "cluster", by_group = TRUE,
           cluster_rows = TRUE, row_labels = row_labels,
           title = paste0("Explore: median fluorescence intensity per group", plab),

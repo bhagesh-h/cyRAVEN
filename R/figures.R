@@ -993,13 +993,13 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
     # all". Each facet of a split figure holds only a subset of the cells, so
     # without this file no figure shows the marker over the whole cohort at full
     # size -- umap_markers.png shrinks every marker into one cell of a grid.
-    f1 <- file.path(outdir, sprintf("umap_%s.png", msafe))
+    f1 <- out_file(outdir, sprintf("umap_%s.png", msafe))
     safe_ggsave(f1, plot = .draw(m, NULL), width = 7, height = 4.2,
                 dpi = dpi, limitsize = FALSE)
     written <- c(written, f1)
     for (cv in cats) {
       nlev <- length(unique(stats::na.omit(cells[[cv]])))
-      f2 <- file.path(outdir, sprintf("umap_%s_by_%s.png", msafe,
+      f2 <- out_file(outdir, sprintf("umap_%s_by_%s.png", msafe,
                                       gsub("[^A-Za-z0-9]+", "_", cv)))
       .g <- .grid(nlev)
       # The single-row height is pinned to the value it has always had, so every
@@ -1445,7 +1445,7 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
              subtitle = "Dashed line: applied cut, with the way it was placed and its value. Red: please check") +
         theme_cyto(11, colors = colors) + theme(legend.position = "none",
                                                 strip.text = element_text(face = "bold"))
-      safe_ggsave(file.path(page_dir, paste0(split_dir_name(sid), ".png")), plot = pg,
+      safe_ggsave(out_file(page_dir, paste0(split_dir_name(sid), ".png")), plot = pg,
                   width = 3 * ncol, height = 2.3 * nrow + 0.8, dpi = dpi)
       NULL
     }))

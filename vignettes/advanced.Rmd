@@ -17,7 +17,8 @@ exchange with FlowJo, CATALYST, Spectre and cyCONDOR.
 ## Explore mode
 
 Clusters the single cells of every file over every eligible channel, with no
-population list. Output goes to `<outdir>/explore/`; nothing else changes (a
+population list. Output goes to `<outdir>/11_explore/` and
+`<outdir>/explore_report.html`; nothing else changes (a
 test runs the demo with and without `--explore` and compares every declared
 output byte for byte).
 
@@ -173,6 +174,35 @@ Notes:
   failing logs a warning and leaves the rest.
 
 ## Every output file
+
+### The results folder
+
+Each file is in `<outdir>/<step>/<format>/`: the part of the run that wrote it,
+then its extension (`csv`, `png`, `xml`, ...). The reports and the files a
+script loads directly stay at the top: `report.html`, `explore_report.html`,
+and the `.rds`, `.gz`, `.uwot` and `.RData` files (`cell_labels.csv.gz`,
+`event_filter.csv.gz`, `baseline.rds`, a saved UMAP model).
+
+| Folder | Holds |
+|---|---|
+| `00_run/` | the record of the run: `run_manifest.txt`, `run_outputs.txt`, `miflowcyt.md`, `suggested_config_next_run.yaml`, `spec_gaps.csv` |
+| `01_input/` | reading the files: compensation or unmixing, detector settings, saturated events, acquisition stability, PeacoQC, `png/unmixing_qc/<sample>.png` |
+| `02_gating/` | cuts and gates: `thresholds_used.csv`, `gate_counts.csv`, `gating_qc.png` and `png/gating_qc/<sample>.png`, controls, spreading, gate uncertainty |
+| `03_qc/` | staining, lineage, batch, drift and confounding checks; agreement with manual gating |
+| `04_populations/` | `population_frequencies.csv`, composition, marker intensity, functional blocks, ratios |
+| `05_clinical/` | the patient table as read, and the clinical figures |
+| `06_embedding/` | UMAP, `png/marker_umaps_by_group/`, clusters and cluster gates |
+| `07_counts/` | absolute and total cell counts |
+| `08_statistics/` | the tests between groups and timepoints, and `statistical_methods.csv` |
+| `09_exports/` | Gating-ML files (`xml/declared_gates/` per sample), and `catalyst/`, `spectre/`, `cycondor/` and `flowjo/`, laid out as those programs read them |
+| `10_filtered_fcs/` | the filtered FCS files (`fcs/06_cd45/<sample>.fcs`) and their index |
+| `11_explore/` | `--explore` |
+| `12_by_timepoint/` | `--split-by-timepoint`, one folder per visit under each format |
+
+A folder exists only when the run wrote into it. Each file is written into its
+folder as the run makes it, so the folders fill while the run goes. The tables
+below give the file names. A rerun into a folder from a version without this
+layout removes the files the earlier run listed that it does not write again.
 
 ### Quality control
 
@@ -342,7 +372,7 @@ flowCore and flowUtils, use flowCore 2.25 or later, or the cyRAVEN image.
 
 ### Filtered FCS files (`--export-filtered-fcs`)
 
-Every run writes the cells its results are based on: `filtered_fcs/06_cd45/` has
+Every run writes the cells its results are based on: `10_filtered_fcs/fcs/06_cd45/` has
 one file per sample with the events that passed all gates up to CD45+. `all`
 adds the other steps and each population, `none` writes no files. Each folder
 has one file per sample under the same name, so it opens as a data set on its
@@ -350,12 +380,12 @@ own.
 
 | Folder or file | Events |
 |---|---|
-| `01_margins/` | after removal of events saturated at the top of a channel's range |
-| `02_acquisition_qc/` | after `--drop-unstable-events` or `--peacoqc`; absent when neither was given |
-| `03_leukocytes/`, `04_singlets/`, `05_live/`, `06_cd45/` | after each gate of the hierarchy. The counts equal `gate_counts.csv` |
-| `pop_<population>/` | `populations`: the CD45+ cells of one declared population. Populations can overlap |
-| `filtered_fcs_index.csv` | per sample and step: events before and after, the file, or why none was written. Every step is counted, also those not requested |
-| `event_filter.csv.gz` | per event read: its position in the original file (from 1) and the first step that removed it, `kept` for CD45+ cells |
+| `fcs/01_margins/` | after removal of events saturated at the top of a channel's range |
+| `fcs/02_acquisition_qc/` | after `--drop-unstable-events` or `--peacoqc`; absent when neither was given |
+| `fcs/03_leukocytes/`, `fcs/04_singlets/`, `fcs/05_live/`, `fcs/06_cd45/` | after each gate of the hierarchy. The counts equal `gate_counts.csv` |
+| `fcs/pop_<population>/` | `populations`: the CD45+ cells of one declared population. Populations can overlap |
+| `csv/filtered_fcs_index.csv` | per sample and step: events before and after, the file (relative to `fcs/`), or why none was written. Every step is counted, also those not requested |
+| `event_filter.csv.gz` (top of the results folder) | per event read: its position in the original file (from 1) and the first step that removed it, `kept` for CD45+ cells |
 
 - The rows are copied from the original file. Nothing is transformed.
 - `--filtered-values stored` (default) keeps the stored values and the
@@ -384,13 +414,13 @@ and [Using cyRAVEN with cyCONDOR](#using-cyraven-with-cycondor).
 
 | File | Content |
 |---|---|
-| `catalyst/<panel>/fcs/<sample>.fcs` | compensated linear values of the markers every sample carries, without a spillover matrix |
-| `catalyst/<panel>/panel.csv` | `fcs_colname`, `antigen`, `marker_class` (`type`: a declared population is defined by it; `state`: only a functional block names it; `none`: neither), and the arcsinh `cofactor` (empty under logicle) |
-| `catalyst/<panel>/md.csv` | `file_name`, `sample_id`, `condition`, `patient_id`, and `batch` and `timepoint` when given |
-| `catalyst/<panel>/cyraven_sce.rds` | a `SingleCellExperiment` with linear values, transformed values, labels and UMAP. Needs the Bioconductor package SingleCellExperiment, which the image has |
-| `spectre/<panel>/data/<sample>.csv` | per cell: `<channel>_<marker>` (compensated, linear), `<channel>_<marker>_asinh` or `_logicle`, sample variables, `Population` (one label per cell), a 0/1 column per population, `file_event`, `UMAP_X` and `UMAP_Y` where the cell was embedded |
-| `spectre/<panel>/sample_table.csv` | per file: sample, group, patient, batch, timepoint, cells |
-| `cycondor/<panel>/cyraven_fcd.rds` | the object cyCONDOR works on: transformed values of the markers every sample carries, sample variables, labels, and the UMAP. Reading it needs only base R |
+| `09_exports/catalyst/<panel>/fcs/<sample>.fcs` | compensated linear values of the markers every sample carries, without a spillover matrix |
+| `09_exports/catalyst/<panel>/panel.csv` | `fcs_colname`, `antigen`, `marker_class` (`type`: a declared population is defined by it; `state`: only a functional block names it; `none`: neither), and the arcsinh `cofactor` (empty under logicle) |
+| `09_exports/catalyst/<panel>/md.csv` | `file_name`, `sample_id`, `condition`, `patient_id`, and `batch` and `timepoint` when given |
+| `09_exports/catalyst/<panel>/cyraven_sce.rds` | a `SingleCellExperiment` with linear values, transformed values, labels and UMAP. Needs the Bioconductor package SingleCellExperiment, which the image has |
+| `09_exports/spectre/<panel>/data/<sample>.csv` | per cell: `<channel>_<marker>` (compensated, linear), `<channel>_<marker>_asinh` or `_logicle`, sample variables, `Population` (one label per cell), a 0/1 column per population, `file_event`, `UMAP_X` and `UMAP_Y` where the cell was embedded |
+| `09_exports/spectre/<panel>/sample_table.csv` | per file: sample, group, patient, batch, timepoint, cells |
+| `09_exports/cycondor/<panel>/cyraven_fcd.rds` | the object cyCONDOR works on: transformed values of the markers every sample carries, sample variables, labels, and the UMAP. Reading it needs only base R |
 
 ### Counts
 
@@ -412,16 +442,16 @@ match after a delimiter). A key matching two files is not used.
 
 ### Per visit (`--split-by-timepoint`)
 
-`by_timepoint/<level>/` holds the figure set for each visit, on the same
+`12_by_timepoint/png/<level>/` holds the figure set for each visit, on the same
 embedding and cuts, with no tests drawn. The paired views
 (`timepoint_trajectories_*.png`, `timepoint_subset_balance.png`,
-`timepoint_marker_intensity.png`) stay in the run directory.
+`timepoint_marker_intensity.png`) are in `08_statistics/png/`.
 
-### Explore (`explore/`)
+### Explore (`11_explore/`)
 
 | File | Content |
 |---|---|
-| `explore_report.html` | self-contained report. Start here |
+| `explore_report.html` (top of the results folder) | self-contained report. Start here |
 | `explore_cluster_identity.csv`, `.png` | best-matching declared population by F1, with precision, recall, `pct_catch_all`, `call` |
 | `explore_cluster_subsets.csv` | subset named from the cluster's own profile, with `margin` |
 | `explore_cluster_profile.csv` | size, phenotype, fraction positive and median per channel |
@@ -432,8 +462,8 @@ embedding and cuts, with no tests drawn. The paired views
 | `explore_vs_populations.csv`, `explore_findings.csv`, `explore_population_split.csv` | against the declared labels (with `--maybe-learn`) |
 | `explore_suggested_spec.yaml` | a draft specification, never used automatically |
 | `explore_provenance.csv` | every choice made, and on what basis |
-| `spec_gaps.csv` (run directory) | `--maybe-learn` |
-| `suggested_config_next_run.yaml` (run directory) | the declared specification plus a draft entry per uncovered cluster |
+| `spec_gaps.csv` (`00_run/`) | `--maybe-learn` |
+| `suggested_config_next_run.yaml` (`00_run/`) | the declared specification plus a draft entry per uncovered cluster |
 
 ### Record and report
 
@@ -445,7 +475,7 @@ embedding and cuts, with no tests drawn. The paired views
 | `miflowcyt.md` | the run against the ISAC MIFlowCyt checklist; instrument details from the FCS keywords, missing ones written as `not recorded in the FCS file` |
 | `report.html` | every figure and table, numbered and searchable, self-contained; written for failed runs too, with the error first |
 | `patient_metadata_english.csv` | patient table after translation |
-| `flowjo/` | `--flowjo-export`: open `_ALL_SAMPLES.fcs`, plot UMAP-1 against UMAP-2, decode with `population_codes.csv` |
+| `09_exports/flowjo/` | `--flowjo-export`: open `_ALL_SAMPLES.fcs`, plot UMAP-1 against UMAP-2, decode with `population_codes.csv` |
 | `config_derived.yaml` | `--write-config` |
 
 `report.html`: search with `/` or Ctrl+K; tables sort, filter and export to
@@ -732,7 +762,7 @@ gated labels are the clustering `"population"`:
 
 ```r
 library(CATALYST)
-sce <- readRDS("results/catalyst/panel_1/cyraven_sce.rds")
+sce <- readRDS("results/09_exports/catalyst/panel_1/cyraven_sce.rds")
 plotExprHeatmap(sce, features = "type", by = "cluster_id", k = "population")
 plotAbundances(sce, k = "population", by = "cluster_id", group_by = "condition")
 ```
@@ -740,7 +770,7 @@ plotAbundances(sce, k = "population", by = "cluster_id", group_by = "condition")
 To start from the files and cluster again:
 
 ```r
-d     <- "results/catalyst/panel_1"
+d     <- "results/09_exports/catalyst/panel_1"
 panel <- read.csv(file.path(d, "panel.csv"))
 md    <- read.csv(file.path(d, "md.csv"))
 cf    <- setNames(panel$cofactor, panel$fcs_colname)
@@ -784,7 +814,7 @@ sc.pl.embedding(cells, "UMAP", color="population")
 
 ```r
 library(Spectre)
-d     <- "results/spectre/panel_1"
+d     <- "results/09_exports/spectre/panel_1"
 cells <- do.merge.files(read.files(file.path(d, "data"), file.type = ".csv"))
 info  <- read.csv(file.path(d, "sample_table.csv"))
 ```
@@ -820,7 +850,7 @@ cyRAVEN's cells, values and labels:
 
 ```r
 library(cyCONDOR)
-condor <- readRDS("results/cycondor/panel_1/cyraven_fcd.rds")
+condor <- readRDS("results/09_exports/cycondor/panel_1/cyraven_fcd.rds")
 check_IDs(condor)
 plot_marker_HM(condor, expr_slot = "orig",
                cluster_slot = "cyRAVEN", cluster_var = "metaclusters")

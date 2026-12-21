@@ -60,7 +60,7 @@ absolute_counts_to_csv <- function(path, outdir) {
   if (is.null(grid) && ext != "csv")
     stop("--absolute-counts: unrecognized extension '.", ext,
          "' (expected .xlsx, .csv, or .tsv)", call. = FALSE)
-  csv_path <- file.path(outdir, "absolute_counts_raw.csv")
+  csv_path <- out_file(outdir, "absolute_counts_raw.csv")
   if (is.null(grid)) {
     file.copy(path, csv_path, overwrite = TRUE)
   } else {

@@ -386,7 +386,7 @@ fig_pair_gates <- function(pops, gates, rows, outdir, max_points = 2000L, dpi = 
                        "Red: no valley found, fallback cut")) +
       theme_cyto(9)
     nc <- ceiling(sqrt(length(unique(pts$sample_id))))
-    f <- file.path(outdir, paste0("pair_gates_", gsub("^_+|_+$", "", gsub("[^A-Za-z0-9]+", "_", k)), ".png"))
+    f <- out_file(outdir, paste0("pair_gates_", gsub("^_+|_+$", "", gsub("[^A-Za-z0-9]+", "_", k)), ".png"))
     safe_ggsave(f, plot = fig, width = 2.2 * nc + 1, height = 2.2 * ceiling(length(unique(pts$sample_id)) / nc) + 1.2,
                 dpi = dpi, limitsize = FALSE)
     log_msg("[fig] wrote ", f)

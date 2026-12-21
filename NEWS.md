@@ -1,5 +1,20 @@
 # cyRAVEN (development)
 
+## Results folder in step folders
+
+- Each output file is now in `<outdir>/<step>/<format>/`, for example
+  `02_gating/csv/thresholds_used.csv` or `04_populations/png/population_frequencies.png`.
+  The steps are `00_run` to `12_by_timepoint`; the Advanced article lists
+  them. `report.html`, `explore_report.html` and the `.rds`, `.gz`, `.uwot`
+  and `.RData` files stay at the top. A run used to write some 180 files side
+  by side.
+- The folders for CATALYST, Spectre, cyCONDOR and FlowJo keep their inner
+  layout, under `09_exports/`, since those programs read them as they are.
+- `explore_report.html` is now beside `report.html` instead of in `explore/`.
+- Each file is written into its folder as the run makes it, so the folders
+  fill while the run goes. The report finds the files in the new folders, and
+  results folders from earlier versions are still read.
+
 ## Corrections found by running open data sets
 
 Each change below fixes a wrong result seen on published data, and was checked
@@ -94,6 +109,17 @@ by running that data again.
   it comes from. The ICS background rule cited Maecker and others (2005) for
   setting the gate on the unstimulated well; the paper subtracts that well's
   frequency and reports backgrounds of 0.1% or lower, and the text now says so.
+
+## Fixed: a run on part of a cohort
+
+- `--total-counts`: a yield labelled with a timepoint now matches only an
+  acquisition at that timepoint. A donor with one acquisition in the run used to
+  take every timepoint's yield from the counts file, which stopped the step with
+  "received more than one total", or, with one dated yield, gave the
+  acquisition a count from another draw.
+- `--edger-nested` no longer stops with "subscript out of bounds" when the
+  panel declares a `parent:` and `--other` is set. Other CD45+ is counted
+  against the CD45+ count, as every population without a declared parent is.
 
 ## Filtered FCS files are written by default
 

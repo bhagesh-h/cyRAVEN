@@ -307,8 +307,8 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
               " not stained in every sample, left out of ",
               paste(c("the CATALYST files", "the cyCONDOR object")[c(catalyst, cycondor)],
                     collapse = " and "))
-    cdir <- file.path(outdir, "catalyst", safe(p)); sdir <- file.path(outdir, "spectre", safe(p))
-    odir <- file.path(outdir, "cycondor", safe(p))
+    cdir <- out_dir(outdir, "catalyst", safe(p)); sdir <- out_dir(outdir, "spectre", safe(p))
+    odir <- out_dir(outdir, "cycondor", safe(p))
     if (catalyst) dir.create(file.path(cdir, "fcs"), recursive = TRUE, showWarnings = FALSE)
     if (spectre) dir.create(file.path(sdir, "data"), recursive = TRUE, showWarnings = FALSE)
     all_masks <- unique(unlist(lapply(pops[sid], function(x) names(x$scored$masks))))
@@ -340,7 +340,7 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
         flowCore::colnames(ff) <- mk$fcs_colname[shared]
         write_filtered_fcs(
           ff, x$rows,
-          file.path(cdir, "fcs", paste0(stem[[s]], ".fcs")),
+          out_file(cdir, "fcs", paste0(stem[[s]], ".fcs")),
           list(CYRAVEN_STEP = FILTER_STEPS[["cd45"]],
                CYRAVEN_PARENT_FILE = basename(reads[[s]]$path),
                CYRAVEN_PARENT_EVENTS = nrow(x$ff), CYRAVEN_VALUES = "compensated",
@@ -373,7 +373,7 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
         tab$UMAP_Y <- x$cells$umap_2
         # One thread: with several, fwrite() of data.table 1.17.0 left memory here
         # that R never freed, 17 GB after 24 small tables.
-        data.table::fwrite(tab, file.path(sdir, "data", paste0(stem[[s]], ".csv")),
+        data.table::fwrite(tab, out_file(sdir, "data", paste0(stem[[s]], ".csv")),
                            nThread = 1L)
       }
     }
@@ -387,16 +387,16 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
     cells <- do.call(rbind, cells)
     if (catalyst) {
       utils::write.csv(mk[shared, c("fcs_colname", "antigen", "marker_class", "cofactor")],
-                       file.path(cdir, "panel.csv"), row.names = FALSE)
+                       out_file(cdir, "panel.csv"), row.names = FALSE)
       utils::write.csv(cbind(file_name = paste0(stem[md$sample_id], ".fcs"), md),
-                       file.path(cdir, "md.csv"), row.names = FALSE)
+                       out_file(cdir, "md.csv"), row.names = FALSE)
       if (have_sce) {
         sce <- as_sce(lin_all, trans_all, cells, mk[shared, ], md)
         rm(lin_all)
         S4Vectors::metadata(sce)$cyraven <- list(
           version = as.character(utils::packageVersion("cyRAVEN")),
           transform = tr$method, panel = p)
-        saveRDS(sce, file.path(cdir, "cyraven_sce.rds"))
+        saveRDS(sce, out_file(cdir, "cyraven_sce.rds"))
         rm(sce)
       }
       done[[length(done) + 1L]] <- data.frame(output = "catalyst", panel = p, folder = cdir,
@@ -409,7 +409,7 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
       fcd <- as_fcd(trans_all, cells, md, tr$method)
       fcd$extras$cyraven <- list(panel = p, markers = mk[shared, c("fcs_colname", "antigen",
                                                                    "marker_class", "cofactor")])
-      saveRDS(fcd, file.path(odir, "cyraven_fcd.rds"))
+      saveRDS(fcd, out_file(odir, "cyraven_fcd.rds"))
       rm(fcd)
       md$expfcs_filename <- NULL
       done[[length(done) + 1L]] <- data.frame(output = "cycondor", panel = p, folder = odir,
@@ -421,7 +421,7 @@ export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
         sub("^patient_id$", "Patient", sub("^batch$", "Batch", sub("^timepoint$", "Timepoint",
                                                                  names(tb))))))
       tb$Cells <- vapply(md$sample_id, function(s) sum(gates[[s]]$masks$cd45_pos), 0)
-      utils::write.csv(tb, file.path(sdir, "sample_table.csv"), row.names = FALSE)
+      utils::write.csv(tb, out_file(sdir, "sample_table.csv"), row.names = FALSE)
       done[[length(done) + 1L]] <- data.frame(output = "spectre", panel = p, folder = sdir,
         samples = length(wrote), cells = n_cells, markers = nrow(mk), sce = NA)
     }

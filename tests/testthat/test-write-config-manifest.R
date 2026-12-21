@@ -11,6 +11,6 @@ test_that("a write_config run is recorded as completed", {
     dir = file.path(d, "demo", "fcs"), outdir = out,
     write_config = cfg, no_session = TRUE)))
   expect_true(file.exists(cfg))
-  m <- readLines(file.path(out, "run_manifest.txt"))
+  m <- readLines(output_path(out, "run_manifest.txt"))
   expect_true("status: completed" %in% m)
 })

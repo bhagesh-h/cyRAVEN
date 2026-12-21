@@ -37,8 +37,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
                         verdicts = NULL, pops = NULL, group_of = NULL,
                         confounding = NULL, file_paths = character(0),
                         total_counts = NULL) {
+  # The flat name of the folder; out_file() puts each file in 11_explore/
+  # during a run, and creates the folder only outside one.
   ex_dir <- file.path(outdir, "explore")
-  dir.create(ex_dir, showWarnings = FALSE, recursive = TRUE)
+  if (is.null(getOption("cyraven.output_root"))) dir.create(ex_dir, showWarnings = FALSE, recursive = TRUE)
   seed <- opt$seed %||% 42L
   prov <- list()
   note <- function(item, value, why) {
@@ -49,7 +51,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
   gaps <- list()
   written <- character(0)
   wcsv <- function(df, name) {
-    utils::write.csv(df, file.path(ex_dir, name), row.names = FALSE)
+    utils::write.csv(df, out_file(ex_dir, name), row.names = FALSE)
     written <<- c(written, name)
   }
 
@@ -231,7 +233,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
     # also keeps this decoupled from the gate object's internals.
     thr_by_sample <- list()
     if (!is.null(gates)) {
-      tp <- file.path(outdir, "thresholds_used.csv")
+      tp <- out_file(outdir, "thresholds_used.csv")
       if (file.exists(tp)) {
         tt <- try(utils::read.csv(tp, stringsAsFactors = FALSE,
                                   check.names = FALSE), silent = TRUE)
@@ -695,7 +697,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
             ident$subset_margin  <- subs$margin[.m]
           }
           wcsv(ident, sprintf("explore_cluster_identity%s.csv", tag))
-          fi <- file.path(ex_dir, sprintf("explore_cluster_identity%s.png", tag))
+          fi <- out_file(ex_dir, sprintf("explore_cluster_identity%s.png", tag))
           ok <- tryCatch({
             fig_cluster_identity(ct, ident, fi, panel_label = p$name); TRUE
           }, error = function(e) {
@@ -862,14 +864,14 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
           }
           !is.null(r)
         }
-        fq <- file.path(ex_dir, sprintf("explore_total_counts_qc%s.png", tag))
+        fq <- out_file(ex_dir, sprintf("explore_total_counts_qc%s.png", tag))
         if (nrow(tc_panel) &&
             drawn(try(fig_total_counts_qc(tc_panel, fq, group_of = group_of,
                                           all_samples = sids,
                                           panel_label = plab), silent = TRUE)))
           written <<- c(written, basename(fq))
         if ("cells_absolute" %in% names(ab) && any(is.finite(ab$cells_absolute))) {
-          fa <- file.path(ex_dir, sprintf("explore_absolute_vs_share%s.png", tag))
+          fa <- out_file(ex_dir, sprintf("explore_absolute_vs_share%s.png", tag))
           # Explore draws unsupervised clusters, often thirty or more, so the
           # largest twelve are shown. A declared run shows every population.
           if (drawn(try(fig_absolute_vs_share(ab, fa, group_of = group_of,
@@ -886,6 +888,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
 
   # Its own report, not a section in report.html. See R/explore-report.R for
   # why: report.html is a declared deliverable and --explore must not change it.
+  # The explore files are moved into 11_explore/ first, so the report's links
+  # (with --report-images link) point where the files stay.
+  if (identical(basename(ex_dir), "explore"))
+    try(organise_outputs(outdir, only = "explore"), silent = TRUE)
   rp <- try(write_explore_report(ex_dir, opt), silent = TRUE)
   if (inherits(rp, "try-error"))
     log_msg("  WARNING explore_report.html not written: ",
@@ -947,6 +953,6 @@ explore_write_spec <- function(pos, prof, ks, ex_dir, tag = "") {
                if (length(dn)) sprintf("    \"%s\": below", dn))
   }
   nm <- sprintf("explore_suggested_spec%s.yaml", tag)
-  writeLines(lines, file.path(ex_dir, nm))
+  writeLines(lines, out_file(ex_dir, nm))
   nm
 }

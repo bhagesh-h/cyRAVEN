@@ -540,7 +540,7 @@ Each is the base command above plus these flags.
 | Check the unmixing against the raw files | `--raw-files /data/raw` |
 | Compare with FlowJo gates cell by cell | `--manual-membership /data/manual --manual-map /data/map.csv` |
 | Populations the config does not list | `--cluster --explain-clusters` |
-| Unsupervised analysis beside the declared one | `--cluster --explore` (output in `results/explore/`) |
+| Unsupervised analysis beside the declared one | `--cluster --explore` (output in `results/11_explore/` and `results/explore_report.html`) |
 | Let the two inform each other | `--cluster --explore --maybe-learn` |
 | No config yet | `--explore-only`, no `--samples` or `--config` |
 | Rare populations in the UMAP | `--subsample rare` |
@@ -676,7 +676,7 @@ See [Adjust the gating](#adjust-the-gating).
 
 | Option | Default | Effect |
 |---|---|---|
-| `--explore` | off | unsupervised analysis of all single cells, in `explore/` |
+| `--explore` | off | unsupervised analysis of all single cells, in `11_explore/` |
 | `--explore-only` | off | only that; needs no sheet or config |
 | `--maybe-learn` | off | explore uses the declared cuts; the declared run gets `spec_gaps.csv` |
 | `--explore-k`, `--explore-qc-k`, `--explore-grid` | 20, 20, 10 | clusters, QC clusters, SOM grid side |
@@ -695,15 +695,15 @@ See [Adjust the gating](#adjust-the-gating).
 | `--external-labels` | none | CSV: sample, event number in the file (from 1), label |
 | `--external-max-labels` | 6 | labels gated |
 | `--transfer-max-donors`, `--transfer-max-cells` | 8, 20000 | leave-one-donor-out folds, cells per fold |
-| `--export-gates` | off | Gating-ML 2.0 and vertex tables for learned gates; per sample, the declared populations' gates (`declared_gates/`) |
+| `--export-gates` | off | Gating-ML 2.0 and vertex tables for learned gates; per sample, the declared populations' gates (`09_exports/xml/declared_gates/`) |
 | `--export-cell-labels` | off | every gated event's labels, `cell_labels.csv.gz` |
-| `--export-filtered-fcs` | `cd45` | the events left after a step as FCS files, in `filtered_fcs/`: any of `margins`, `acquisition`, `leukocytes`, `singlets`, `live`, `cd45`, `populations`, or `all`; `none` writes no files |
+| `--export-filtered-fcs` | `cd45` | the events left after a step as FCS files, in `10_filtered_fcs/`: any of `margins`, `acquisition`, `leukocytes`, `singlets`, `live`, `cd45`, `populations`, or `all`; `none` writes no files |
 | `--filtered-values` | `stored` | values in those files: `stored` (as in the original, with its spillover matrix) or `compensated` (linear, the matrix removed) |
-| `--export-catalyst` | off | CD45+ cells for CATALYST, in `catalyst/<panel>/`: compensated FCS files, `panel.csv`, `md.csv`, and `cyraven_sce.rds` |
-| `--export-spectre` | off | CD45+ cells for Spectre, in `spectre/<panel>/`: one CSV per sample and `sample_table.csv` |
-| `--export-cycondor` | off | CD45+ cells as the object cyCONDOR works on, `cycondor/<panel>/cyraven_fcd.rds` |
+| `--export-catalyst` | off | CD45+ cells for CATALYST, in `09_exports/catalyst/<panel>/`: compensated FCS files, `panel.csv`, `md.csv`, and `cyraven_sce.rds` |
+| `--export-spectre` | off | CD45+ cells for Spectre, in `09_exports/spectre/<panel>/`: one CSV per sample and `sample_table.csv` |
+| `--export-cycondor` | off | CD45+ cells as the object cyCONDOR works on, `09_exports/cycondor/<panel>/cyraven_fcd.rds` |
 | `--flowjo-export` | off | UMAP-annotated FCS |
-| `--flowjo-outdir`, `--flowjo-no-concat`, `--flowjo-no-groups` | `<outdir>/flowjo`, off, off | its folder and files |
+| `--flowjo-outdir`, `--flowjo-no-concat`, `--flowjo-no-groups` | `<outdir>/09_exports/flowjo`, off, off | its folder and files |
 
 ### Statistics
 

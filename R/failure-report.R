@@ -180,8 +180,8 @@ failure_block <- function(err, outdir, opt = NULL) {
   tail_n <- min(length(logl), 60L)
   logtail <- if (tail_n) utils::tail(logl, tail_n) else "(no log recorded)"
 
-  n_fig <- length(list.files(outdir, "[.]png$"))
-  n_tab <- length(list.files(outdir, "[.]csv$"))
+  n_fig <- length(list.files(outdir, "[.]png$", recursive = TRUE))
+  n_tab <- length(list.files(outdir, "[.]csv$", recursive = TRUE))
 
   paste0(
     "<div class='banner stop'><b>This run did not complete.</b> ",

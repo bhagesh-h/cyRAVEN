@@ -49,8 +49,12 @@ test_that("counts are on disk before STEP 4b, and replaced when the run finishes
 
   done <- file.path(d, "done")
   suppressMessages(run_cyraven(partial_test_opts(f, done, no_uncertainty = TRUE)))
-  expect_true(file.exists(file.path(done, "population_frequencies.csv")))
-  expect_false(any(grepl("\\.partial\\.csv$", list.files(done))))
+  expect_true(file.exists(output_path(done, "population_frequencies.csv")))
+  expect_false(any(grepl("\\.partial\\.csv$", list.files(done, recursive = TRUE))))
+  # the top of a finished run: step folders, reports, binary files
+  expect_true(all(grepl("^[0-9]{2}_[a-z_]+$|[.](html|rds|gz|uwot|RData)$",
+                        list.files(done))))
+  expect_true(file.exists(file.path(done, "00_run/txt/run_manifest.txt")))
 
   # A memory kill is not an R error. A condition without class "error" passes
   # the tryCatch around STEP 4b the same way, so the run stops right there.
@@ -61,12 +65,12 @@ test_that("counts are on disk before STEP 4b, and replaced when the run finishes
   res <- tryCatch(suppressMessages(run_cyraven(partial_test_opts(f, killed))),
                   cyraven_test_kill = function(e) "killed")
   expect_identical(res, "killed")
-  expect_false(file.exists(file.path(killed, "population_frequencies.csv")))
-  part <- utils::read.csv(file.path(killed, "population_frequencies.partial.csv"))
-  full <- utils::read.csv(file.path(done, "population_frequencies.csv"))
+  expect_false(file.exists(output_path(killed, "population_frequencies.csv")))
+  part <- utils::read.csv(output_path(killed, "population_frequencies.partial.csv"))
+  full <- utils::read.csv(output_path(done, "population_frequencies.csv"))
   key <- c("sample_id", "population", "count", "pct_of_cd45_pos")
   expect_equal(part[, key], full[, key])
-  gc_part <- utils::read.csv(file.path(killed, "gate_counts.partial.csv"))
-  gc_full <- utils::read.csv(file.path(done, "gate_counts.csv"))
+  gc_part <- utils::read.csv(output_path(killed, "gate_counts.partial.csv"))
+  gc_full <- utils::read.csv(output_path(done, "gate_counts.csv"))
   expect_equal(gc_part, gc_full)
 })

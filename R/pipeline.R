@@ -104,6 +104,9 @@ run_cyraven_impl <- function(opt) {
   .check_only <- isTRUE(opt[["check_only", exact = TRUE]])
   if (!.check_only)
     dir.create(opt$outdir, showWarnings = FALSE, recursive = TRUE)
+  # From here every file built with out_file() lands in its step folder,
+  # <outdir>/<NN_step>/<format>/ (R/output-layout.R), as it is written.
+  if (!.check_only) local_output_root(opt$outdir)
   log_step("INPUT: ", length(fcs), " FCS file(s) -> ", opt$outdir)
 
   # ---- run manifest, written NOW and rewritten at the end -------------------
@@ -112,7 +115,7 @@ run_cyraven_impl <- function(opt) {
   # and which package versions were loaded. A manifest still reading
   # status: running is itself the diagnosis.
   .run_started <- Sys.time()
-  .manifest <- file.path(opt$outdir, "run_manifest.txt")
+  .manifest <- out_file(opt$outdir, "run_manifest.txt")
   if (!.check_only)
     try(write_run_manifest(.manifest, opt = opt, files = fcs,
                            status = "running", started = .run_started),
@@ -151,6 +154,14 @@ run_cyraven_impl <- function(opt) {
   .prev_outputs <- if (.check_only) character(0) else read_run_outputs(opt$outdir)
   on.exit({
     if (!.check_only) {
+      # Into the NN_step/format/ layout (R/output-layout.R) before the list of
+      # written files is made, however the run ended, so that a failed run's
+      # partial results and its failure report are laid out like a full run's.
+      .mv <- try(organise_outputs(opt$outdir, since = .run_started - 1), silent = TRUE)
+      if (!inherits(.mv, "try-error") && length(.mv))
+        log_msg("NOTE layout: moved ", length(.mv), " file(s) written outside their ",
+                "step folder: ", paste(utils::head(.mv, 10), collapse = ", "),
+                if (length(.mv) > 10) ", ..." else "")
       .rm <- try(tidy_run_outputs(opt$outdir, .run_started, .prev_outputs,
                                   completed = .finished_ok), silent = TRUE)
       if (!inherits(.rm, "try-error") && length(.rm))
@@ -520,7 +531,7 @@ run_cyraven_impl <- function(opt) {
                stringsAsFactors = FALSE)
   }))
   if (!is.null(.rq) && nrow(.rq)) {
-    write.csv(.rq, file.path(opt$outdir, "margin_events.csv"), row.names = FALSE)
+    write.csv(.rq, out_file(opt$outdir, "margin_events.csv"), row.names = FALSE)
     log_msg("wrote margin_events.csv (", sum(.rq$margin_events), " saturated event(s) ",
             "across ", sum(.rq$margin_events > 0), " of ", nrow(.rq), " file(s), ",
             sum(.rq$margin_removed), if (isTRUE(opt$keep_margin_events)) " capped" else " removed",
@@ -532,7 +543,7 @@ run_cyraven_impl <- function(opt) {
   .cst <- compensation_status(reads)
   .sepw <- separation_word(.cst$method)   # the word the figures use
   if (!is.null(.cst)) {
-    write.csv(.cst, file.path(opt$outdir, "compensation_status.csv"), row.names = FALSE)
+    write.csv(.cst, out_file(opt$outdir, "compensation_status.csv"), row.names = FALSE)
     .cst_n <- table(.cst$status)
     log_msg("wrote compensation_status.csv (",
             paste(.cst_n, names(.cst_n), collapse = ", "), ")")
@@ -591,7 +602,7 @@ run_cyraven_impl <- function(opt) {
       NULL
     })
     if (!is.null(.cal)) {
-      write.csv(.cal, file.path(opt$outdir, "calibration.csv"), row.names = FALSE)
+      write.csv(.cal, out_file(opt$outdir, "calibration.csv"), row.names = FALSE)
       .nok <- sum(grepl("^calibrated", .cal$verdict))
       log_msg("wrote calibration.csv (", .nok, " of ", nrow(.cal),
               " channel(s) converted to the assigned units)")
@@ -622,7 +633,7 @@ run_cyraven_impl <- function(opt) {
     .ds <- tryCatch(detector_settings(reads, controls = declared_controls(smap)),
                     error = function(e) NULL)
     if (!is.null(.ds$table)) {
-      write.csv(.ds$table, file.path(opt$outdir, "detector_settings.csv"), row.names = FALSE)
+      write.csv(.ds$table, out_file(opt$outdir, "detector_settings.csv"), row.names = FALSE)
       for (.n in .ds$notes) log_msg("  ", .n)
     }
   }
@@ -633,7 +644,7 @@ run_cyraven_impl <- function(opt) {
     .core <- tryCatch(scatter_core_table(reads, controls = declared_controls(smap)),
                       error = function(e) NULL)
     if (!is.null(.core)) {
-      write.csv(.core, file.path(opt$outdir, "scatter_core.csv"), row.names = FALSE)
+      write.csv(.core, out_file(opt$outdir, "scatter_core.csv"), row.names = FALSE)
       .bl <- .core$sample_id[.core$bead_like]
       if (length(.bl))
         log_msg("  WARNING ", length(.bl), " file(s) have a scatter core more than ten times ",
@@ -666,13 +677,13 @@ run_cyraven_impl <- function(opt) {
         NULL
       })
     if (!is.null(.aqc)) {
-      write.csv(.aqc$summary, file.path(opt$outdir, "acquisition_qc.csv"),
+      write.csv(.aqc$summary, out_file(opt$outdir, "acquisition_qc.csv"),
                 row.names = FALSE)
       n_un <- sum(.aqc$summary$verdict %in% c("unstable", "unstable, minor"))
       log_msg("wrote acquisition_qc.csv (", n_un, " of ", nrow(.aqc$summary),
               " sample(s) carry a flagged interval)")
       if (!is.null(.aqc$bins))
-        write.csv(.aqc$bins, file.path(opt$outdir, "acquisition_qc_bins.csv"),
+        write.csv(.aqc$bins, out_file(opt$outdir, "acquisition_qc_bins.csv"),
                   row.names = FALSE)
       # The FIGURE is deliberately not drawn here. Drawing it at this point
       # changes the rendering of nine of the figures drawn later: the data
@@ -757,7 +768,7 @@ run_cyraven_impl <- function(opt) {
     }
     if (length(.pq)) {
       .pq <- do.call(rbind, .pq)
-      write.csv(.pq, file.path(opt$outdir, "peacoqc_summary.csv"), row.names = FALSE)
+      write.csv(.pq, out_file(opt$outdir, "peacoqc_summary.csv"), row.names = FALSE)
       log_msg("wrote peacoqc_summary.csv (", sum(.pq$events_removed), " event(s) ",
               "removed across ", sum(.pq$events_removed > 0), " of ", nrow(.pq),
               " file(s); median ", round(stats::median(.pq$pct_removed, na.rm = TRUE), 2),
@@ -845,7 +856,7 @@ run_cyraven_impl <- function(opt) {
           NULL
         })
       if (!is.null(.ex_tc))
-        write.csv(.ex_tc, file.path(opt$outdir, "total_counts.csv"),
+        write.csv(.ex_tc, out_file(opt$outdir, "total_counts.csv"),
                   row.names = FALSE)
     }
 
@@ -990,7 +1001,7 @@ run_cyraven_impl <- function(opt) {
       as.numeric(.dtc(s, "below")), numeric(1)), 4)
     .core$stained_above <- round(vapply(.core$sample_id, function(s)
       as.numeric(.dtc(s, "above")), numeric(1)), 4)
-    try(write.csv(.core, file.path(opt$outdir, "scatter_core.csv"), row.names = FALSE),
+    try(write.csv(.core, out_file(opt$outdir, "scatter_core.csv"), row.names = FALSE),
         silent = TRUE)
   }
 
@@ -1116,7 +1127,7 @@ run_cyraven_impl <- function(opt) {
   # flag collects nothing here and writes no file.
   .gadj <- do.call(rbind, lapply(names(gates), function(s) gates[[s]]$gate_adjustments))
   if (!is.null(.gadj) && nrow(.gadj)) {
-    write.csv(.gadj, file.path(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
+    write.csv(.gadj, out_file(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
     .bygate <- table(.gadj$gate)
     log_msg("wrote gate_adjustments.csv (", nrow(.gadj), " gate(s) skipped across ",
             length(unique(.gadj$sample_id)), " sample(s): ",
@@ -1160,15 +1171,15 @@ run_cyraven_impl <- function(opt) {
                        cd45_threshold = g$cd45_threshold,
                        marker_densities = dens)
   }
-  fig_recon_diagnostics(recon, file.path(opt$outdir, "recon_diagnostics.png"),
+  fig_recon_diagnostics(recon, out_file(opt$outdir, "recon_diagnostics.png"),
                         scale_label = .scale_lab)
 
   # ---- what the mass cytometry cleanup did -----------------------------------
   if (is_mass_run(opt)) {
     .me <- mass_event_tables(reads, gates)
-    write.csv(.me$samples, file.path(opt$outdir, "mass_events.csv"), row.names = FALSE)
+    write.csv(.me$samples, out_file(opt$outdir, "mass_events.csv"), row.names = FALSE)
     if (!is.null(.me$cuts))
-      write.csv(.me$cuts, file.path(opt$outdir, "mass_cuts.csv"), row.names = FALSE)
+      write.csv(.me$cuts, out_file(opt$outdir, "mass_cuts.csv"), row.names = FALSE)
     log_msg("wrote mass_events.csv and mass_cuts.csv (median of samples: ",
             stats::median(.me$samples$pct_bead), "% bead events, ",
             stats::median(.me$samples$pct_cells), "% cells, ",
@@ -1750,7 +1761,7 @@ run_cyraven_impl <- function(opt) {
   }
   if (length(.margin_comp)) {
     .mc <- do.call(rbind, .margin_comp)
-    write.csv(.mc, file.path(opt$outdir, "margin_composition.csv"), row.names = FALSE)
+    write.csv(.mc, out_file(opt$outdir, "margin_composition.csv"), row.names = FALSE)
     log_msg("wrote margin_composition.csv (the events removed at the margins, by marker)")
     # Warned at more than twice the kept share and at least 5% of the removed
     # events. On an open bone-marrow set, before events saturated only in
@@ -1878,7 +1889,7 @@ run_cyraven_impl <- function(opt) {
                             sprintf("replaced by %.3f", .rep$threshold[r]),
                             .rep$reason[r], NA_real_, NA_real_)))
       .gadj <- if (!is.null(.gadj) && nrow(.gadj)) rbind(.gadj, .padj) else .padj
-      write.csv(.gadj, file.path(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
+      write.csv(.gadj, out_file(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
       log_msg("--peer-cuts: ", nrow(.rep), " population cut(s) in ",
               length(unique(.rep$sample_id)), " sample(s) replaced from the other ",
               "samples' cuts (gate_adjustments.csv):")
@@ -1911,7 +1922,7 @@ run_cyraven_impl <- function(opt) {
                             sprintf("replaced by %.3f", .srep$threshold[r]),
                             .srep$reason[r], NA_real_, NA_real_)))
       .gadj <- if (!is.null(.gadj) && nrow(.gadj)) rbind(.gadj, .padj) else .padj
-      write.csv(.gadj, file.path(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
+      write.csv(.gadj, out_file(opt$outdir, "gate_adjustments.csv"), row.names = FALSE)
       log_msg("--peer-cuts: ", nrow(.srep), " cut(s) within parents in ",
               length(unique(.srep$sample_id)), " sample(s) replaced by the median of the ",
               "minima the other samples found within the same parent (gate_adjustments.csv):")
@@ -1972,7 +1983,7 @@ run_cyraven_impl <- function(opt) {
                                                 panel = unlist(fpr$assignment)),
                    error = function(e) NULL)
   if (!is.null(.lst)) {
-    write.csv(.lst, file.path(opt$outdir, "lineage_staining.csv"), row.names = FALSE)
+    write.csv(.lst, out_file(opt$outdir, "lineage_staining.csv"), row.names = FALSE)
     .bad <- .lst[.lst$suspect_failed_stain, , drop = FALSE]
     if (nrow(.bad)) {
       log_msg("WARNING ", nrow(.bad), " sample x marker stain(s) show almost no cells above ",
@@ -2021,7 +2032,7 @@ run_cyraven_impl <- function(opt) {
                    error = function(e) { log_msg("NOTE lineage_conflicts.csv not written: ",
                                                  conditionMessage(e)); NULL })
   if (!is.null(.lcf) && nrow(.lcf)) {
-    write.csv(.lcf, file.path(opt$outdir, "lineage_conflicts.csv"), row.names = FALSE)
+    write.csv(.lcf, out_file(opt$outdir, "lineage_conflicts.csv"), row.names = FALSE)
     .lcs <- .lcf[!.lcf$sample_id %in% declared_controls(smap), , drop = FALSE]
     .lw <- .lcs[is.finite(.lcs$pct_two_plus_measured) & .lcs$pct_two_plus_measured > 2, ,
                 drop = FALSE]
@@ -2059,7 +2070,7 @@ run_cyraven_impl <- function(opt) {
                    error = function(e) { log_msg("NOTE population_purity.csv not written: ",
                                                  conditionMessage(e)); NULL })
   if (!is.null(.pur) && nrow(.pur)) {
-    write.csv(.pur, file.path(opt$outdir, "population_purity.csv"), row.names = FALSE)
+    write.csv(.pur, out_file(opt$outdir, "population_purity.csv"), row.names = FALSE)
     .ps <- .pur[!.pur$is_control & !is.na(.pur$valley_inside), , drop = FALSE]
     .pv <- if (nrow(.ps)) stats::aggregate(valley_inside ~ population + marker, .ps, mean) else .ps
     .pv <- .pv[.pv$valley_inside >= 0.5, , drop = FALSE]
@@ -2073,7 +2084,7 @@ run_cyraven_impl <- function(opt) {
   # ---- the cells no definition describes -------------------------------------
   .unl <- tryCatch(unlabelled_cells_table(pops, gates), error = function(e) NULL)
   if (!is.null(.unl) && nrow(.unl)) {
-    write.csv(.unl, file.path(opt$outdir, "unlabelled_cells.csv"), row.names = FALSE)
+    write.csv(.unl, out_file(opt$outdir, "unlabelled_cells.csv"), row.names = FALSE)
     .us <- .unl[!.unl$sample_id %in% declared_controls(smap), , drop = FALSE]
     .mp <- stats::median(.us$pct_unlabelled, na.rm = TRUE)
     .mr <- stats::median(.us$ssc_ratio, na.rm = TRUE)
@@ -2095,7 +2106,7 @@ run_cyraven_impl <- function(opt) {
     cbind(sample_id = s, o, stringsAsFactors = FALSE)
   }))
   if (!is.null(.ovl) && nrow(.ovl)) {
-    write.csv(.ovl, file.path(opt$outdir, "definition_overlaps.csv"), row.names = FALSE)
+    write.csv(.ovl, out_file(opt$outdir, "definition_overlaps.csv"), row.names = FALSE)
     .ovs <- .ovl[!.ovl$sample_id %in% declared_controls(smap), , drop = FALSE]
     .agg <- if (nrow(.ovs)) stats::aggregate(pct_of_parent ~ definition_a + definition_b + kind,
                                              data = .ovs, FUN = stats::median) else .ovs
@@ -2132,11 +2143,11 @@ run_cyraven_impl <- function(opt) {
     cbind(sample_id = s, o, stringsAsFactors = FALSE)
   }))
   if (!is.null(.ovr) && nrow(.ovr))
-    write.csv(.ovr, file.path(opt$outdir, "overlap_resolution.csv"), row.names = FALSE)
+    write.csv(.ovr, out_file(opt$outdir, "overlap_resolution.csv"), row.names = FALSE)
 
   if (isTRUE(opt$export_cell_labels))
     tryCatch({
-      .n <- write_cell_labels(pops, gates, reads, file.path(opt$outdir, "cell_labels.csv.gz"))
+      .n <- write_cell_labels(pops, gates, reads, out_file(opt$outdir, "cell_labels.csv.gz"))
       log_msg("wrote cell_labels.csv.gz (", .n, " CD45+ events: file_event, exclusive ",
               "label and one 0/1 column per population)")
     }, error = function(e) log_msg("  WARNING cell labels not written: ", conditionMessage(e)))
@@ -2147,7 +2158,7 @@ run_cyraven_impl <- function(opt) {
     for (.cs in c(unlist(ctrl_by_panel), unique(.fmo_map$sample_id)))
       if (!is.null(.cs) && !is.null(reads[[.cs]])) reads[[.cs]]$exprs <- NULL
   .tr_lab <- unique(vapply(transforms, function(t) t$label %||% "transformed intensity", ""))
-  fig_gating_qc(qc_recon, file.path(opt$outdir, "gating_qc.png"),
+  fig_gating_qc(qc_recon, out_file(opt$outdir, "gating_qc.png"),
                 x_label = if (length(.tr_lab) == 1L) .tr_lab else "transformed intensity")
 
   if (!is.null(opt$write_config)) {
@@ -2212,7 +2223,7 @@ run_cyraven_impl <- function(opt) {
     }
     if (length(.imp)) {
       .imp <- do.call(rbind, .imp)
-      write.csv(.imp, file.path(opt$outdir, "acquisition_qc_impact.csv"),
+      write.csv(.imp, out_file(opt$outdir, "acquisition_qc_impact.csv"),
                 row.names = FALSE)
       .worst <- max(abs(.imp$pct_delta_if_cleaned), na.rm = TRUE)
       log_msg("wrote acquisition_qc_impact.csv (largest movement if the flagged ",
@@ -2275,8 +2286,8 @@ run_cyraven_impl <- function(opt) {
 
   if (!.check_only) try({
     utils::write.csv(do.call(rbind, lapply(gates, `[[`, "counts")),
-                     file.path(opt$outdir, "gate_counts.partial.csv"), row.names = FALSE)
-    utils::write.csv(.core_freq(), file.path(opt$outdir, "population_frequencies.partial.csv"),
+                     out_file(opt$outdir, "gate_counts.partial.csv"), row.names = FALSE)
+    utils::write.csv(.core_freq(), out_file(opt$outdir, "population_frequencies.partial.csv"),
                      row.names = FALSE)
     log_msg("wrote gate_counts.partial.csv and population_frequencies.partial.csv ",
             "(counts and percentages; replaced at STEP 7 by the full tables)")
@@ -2305,7 +2316,7 @@ run_cyraven_impl <- function(opt) {
       })
     if (!is.null(unc) && !is.null(unc$thresholds)) {
       write.csv(unc$thresholds,
-                file.path(opt$outdir, "threshold_uncertainty.csv"),
+                out_file(opt$outdir, "threshold_uncertainty.csv"),
                 row.names = FALSE)
       ut <- unc$thresholds
       log_msg("wrote threshold_uncertainty.csv (", nrow(ut), " threshold(s), ",
@@ -2331,7 +2342,7 @@ run_cyraven_impl <- function(opt) {
                                   4L), collapse = ", "))
     }
     if (!is.null(unc) && !is.null(unc$budget)) {
-      write.csv(unc$budget, file.path(opt$outdir, "uncertainty_budget.csv"),
+      write.csv(unc$budget, out_file(opt$outdir, "uncertainty_budget.csv"),
                 row.names = FALSE)
       bb <- stats::aggregate(u_pct_points ~ term, unc$budget, median)
       bb <- bb[order(-bb$u_pct_points), , drop = FALSE]
@@ -2366,7 +2377,7 @@ run_cyraven_impl <- function(opt) {
     patients <- .sheet$patients
     if (!is.null(patients)) {
       log_step("STEP 5 - patient metadata")
-      write.csv(patients, file.path(opt$outdir, "patient_metadata_english.csv"),
+      write.csv(patients, out_file(opt$outdir, "patient_metadata_english.csv"),
                 row.names = FALSE, na = "")
       log_msg("wrote patient_metadata_english.csv (from the sample sheet)")
     }
@@ -2385,7 +2396,7 @@ run_cyraven_impl <- function(opt) {
               " (today - pass --reference-date for reproducible ages)" else "")
     patients <- load_patient_table(opt$patient_table, cm, vm,
                                    reference_date = refd)
-    write.csv(patients, file.path(opt$outdir, "patient_metadata_english.csv"),
+    write.csv(patients, out_file(opt$outdir, "patient_metadata_english.csv"),
               row.names = FALSE, na = "")
     log_msg("wrote patient_metadata_english.csv")
   }
@@ -2543,12 +2554,12 @@ run_cyraven_impl <- function(opt) {
             markers       = paste(bres$markers, collapse = ";"),
             reason        = bres$reason,
             stringsAsFactors = FALSE),
-            file.path(opt$outdir, "batch_correction.csv"), row.names = FALSE)
+            out_file(opt$outdir, "batch_correction.csv"), row.names = FALSE)
           log_msg("wrote batch_correction.csv")
           if (!is.null(bres$qc)) {
             .anchor_qc[[p$name]] <- cbind(panel = p$name, bres$qc)
             write.csv(do.call(rbind, unname(.anchor_qc)),
-                      file.path(opt$outdir, "anchor_qc.csv"), row.names = FALSE)
+                      out_file(opt$outdir, "anchor_qc.csv"), row.names = FALSE)
             log_msg("wrote anchor_qc.csv")
           }
         }
@@ -2691,10 +2702,10 @@ run_cyraven_impl <- function(opt) {
     .split_panels[[p$name]] <- list(cells = embeddings[[p$name]]$cells,
                                     markers = fcols)
     fig_umap_overview(embeddings[[p$name]]$cells,
-                      file.path(opt$outdir, paste0("umap_overview", sfx, ".png")),
+                      out_file(opt$outdir, paste0("umap_overview", sfx, ".png")),
                       panel_label = p$name, feature_cols = fcols)
     fig_umap_populations(embeddings[[p$name]]$cells,
-                         file.path(opt$outdir, paste0("umap_populations", sfx, ".png")),
+                         out_file(opt$outdir, paste0("umap_populations", sfx, ".png")),
                          panel_label = p$name)
     # COMPOSITION, FROM EVERY EMBEDDED CELL. all_cells rather than the figure
     # cells: the catch-all is part of the composition, so the shares sum to 100
@@ -2725,12 +2736,12 @@ run_cyraven_impl <- function(opt) {
                                  colours = .cols,
                                  marker_pct = composition_marker_pct(.lab, .pos, .w))
       if (!is.null(.comp) && nrow(.comp)) {
-        write.csv(.comp, file.path(opt$outdir,
+        write.csv(.comp, out_file(opt$outdir,
                                    paste0("population_composition", sfx, ".csv")),
                   row.names = FALSE)
         .plab <- if (length(fpr$panels) > 1L) paste0(", ", p$name) else ""
         fig_umap_composition(.ac, .comp,
-          file.path(opt$outdir, paste0("umap_composition", sfx, ".png")),
+          out_file(opt$outdir, paste0("umap_composition", sfx, ".png")),
           title = paste0("Composition of the shared CD45+ UMAP", .plab),
           subtitle = paste0(format(nrow(.ac), big.mark = ","),
                               " CD45+ cells, each counted once. All numbers are percent ",
@@ -2757,7 +2768,7 @@ run_cyraven_impl <- function(opt) {
               if (is.null(.ct) || !nrow(.ct)) next
               .by_tp[[.tp]] <- cbind(timepoint = .tp, .ct, stringsAsFactors = FALSE)
               fig_umap_composition(.sub, .ct,
-                file.path(opt$outdir, paste0("umap_composition", sfx, "_",
+                out_file(opt$outdir, paste0("umap_composition", sfx, "_",
                                              gsub("[^A-Za-z0-9]+", "_", .tp), ".png")),
                 title = paste0("Composition of the shared CD45+ UMAP at ", .tp, .plab),
                 subtitle = paste0(format(nrow(.sub), big.mark = ","),
@@ -2769,7 +2780,7 @@ run_cyraven_impl <- function(opt) {
             # per-group columns, and the bind must not fail on it.
             if (length(.by_tp))
               write.csv(as.data.frame(data.table::rbindlist(.by_tp, fill = TRUE)),
-                        file.path(opt$outdir, paste0("population_composition",
+                        out_file(opt$outdir, paste0("population_composition",
                                                      sfx, "_by_timepoint.csv")),
                         row.names = FALSE)
           }
@@ -2779,7 +2790,7 @@ run_cyraven_impl <- function(opt) {
       log_msg("  WARNING umap_composition failed: ", conditionMessage(e),
               ", every other output is unaffected"))
     fig_marker_grid(embeddings[[p$name]]$cells, fcols,
-                    file.path(opt$outdir, paste0("umap_markers", sfx, ".png")),
+                    out_file(opt$outdir, paste0("umap_markers", sfx, ".png")),
                     panel_label = p$name, scale_label = .scale_lab)
     # ONE GRID PER TIMEPOINT, beside the pooled one.
     #
@@ -2801,7 +2812,7 @@ run_cyraven_impl <- function(opt) {
         # here. Same contract -- a failed figure warns, the run continues.
         tryCatch(fig_marker_grid(
           .sub, fcols,
-          file.path(opt$outdir, paste0("umap_markers", sfx, "_",
+          out_file(opt$outdir, paste0("umap_markers", sfx, "_",
                                        gsub("[^A-Za-z0-9]+", "_", .tp), ".png")),
           panel_label = paste0(p$name, " - ", .tp), scale_label = .scale_lab),
           error = function(e)
@@ -2810,7 +2821,7 @@ run_cyraven_impl <- function(opt) {
       }
     }
     fig_density_by_sample(embeddings[[p$name]]$cells,
-                          file.path(opt$outdir, paste0("umap_density", sfx, ".png")),
+                          out_file(opt$outdir, paste0("umap_density", sfx, ".png")),
                           panel_label = p$name)
 
     gcol <- opt$group_column %||% "cohort"
@@ -2839,7 +2850,7 @@ run_cyraven_impl <- function(opt) {
     if (!isTRUE(opt$no_marker_group_umaps)) {
       .mg <- try(fig_marker_umaps_by_group(
         embeddings[[p$name]]$cells, fcols,
-        file.path(opt$outdir, paste0("marker_umaps_by_group", sfx)),
+        out_dir(opt$outdir, paste0("marker_umaps_by_group", sfx), format = "png"),
         group_col = if (.has_group) gcol else NULL,
         panel_label = p$name, scale_label = .scale_lab), silent = TRUE)
       if (inherits(.mg, "try-error"))
@@ -2856,14 +2867,14 @@ run_cyraven_impl <- function(opt) {
       if (n_grp > 1L) {
         fig_density_by_sample(
           embeddings[[p$name]]$cells,
-          file.path(opt$outdir, paste0("umap_density_by_group", sfx, ".png")),
+          out_file(opt$outdir, paste0("umap_density_by_group", sfx, ".png")),
           panel_label = p$name, facet_by = gcol)
         # Combined + one column per group, for every colouring umap_overview.png
         # draws (population, sample, covariates) -- not a replacement for either
         # figure above, an additional side-by-side view across them.
         fig_umap_overview_by_group(
           embeddings[[p$name]]$cells,
-          file.path(opt$outdir, paste0("umap_overview_by_group", sfx, ".png")),
+          out_file(opt$outdir, paste0("umap_overview_by_group", sfx, ".png")),
           group_col = gcol, panel_label = p$name, feature_cols = fcols)
         # FlowJo-style multigraph overlay. The two figures above answer "where is
         # this population and how big is it"; this one answers "what does it
@@ -2890,7 +2901,7 @@ run_cyraven_impl <- function(opt) {
                                      seed = opt$seed)
           if (!is.null(.ck)) {
             .k_sub <- .ck$k
-            write.csv(.ck$curve, file.path(opt$outdir,
+            write.csv(.ck$curve, out_file(opt$outdir,
                       paste0("subcluster_k_selection", sfx, ".csv")), row.names = FALSE)
             log_msg("  auto-k by silhouette: ",
                     paste(sprintf("%s=%d", names(.ck$k), .ck$k), collapse = ", "))
@@ -2909,14 +2920,14 @@ run_cyraven_impl <- function(opt) {
                   length(unique(paste(ec$population_label, sub))),
                   " cluster-subcluster compartment(s)")
         fig_multigraph_overlay(
-          ec, file.path(opt$outdir, paste0("umap_multigraph_overlay", sfx, ".png")),
+          ec, out_file(opt$outdir, paste0("umap_multigraph_overlay", sfx, ".png")),
           markers = fcols, group_col = gcol, panel_label = p$name, subcluster = sub,
           reference = opt$reference_group, scale_label = .scale_lab)
         if (!is.null(sub)) {
           sh <- stats_subcluster_shifts(ec, markers = fcols, subcluster = sub,
                                         group_col = gcol, reference = opt$reference_group)
           if (!is.null(sh)) {
-            write.csv(sh, file.path(opt$outdir,
+            write.csv(sh, out_file(opt$outdir,
                       paste0("subcluster_marker_shifts", sfx, ".csv")), row.names = FALSE)
             log_msg("wrote subcluster_marker_shifts", sfx, ".csv (", nrow(sh),
                     " cluster x subcluster x marker x study comparison(s), ",
@@ -2930,8 +2941,8 @@ run_cyraven_impl <- function(opt) {
   # ---- tables ---------------------------------------------------------------
   log_step("STEP 7 - writing tables")
   gate_counts <- do.call(rbind, lapply(gates, `[[`, "counts"))
-  write.csv(gate_counts, file.path(opt$outdir, "gate_counts.csv"), row.names = FALSE)
-  unlink(file.path(opt$outdir, "gate_counts.partial.csv"))
+  write.csv(gate_counts, out_file(opt$outdir, "gate_counts.csv"), row.names = FALSE)
+  unlink(out_file(opt$outdir, "gate_counts.partial.csv"))
 
   qc <- do.call(rbind, lapply(names(verdicts), function(s) data.frame(
     sample_id = s, panel = fpr$assignment[[s]], file = reads[[s]]$file,
@@ -2968,7 +2979,7 @@ run_cyraven_impl <- function(opt) {
             "%). Check the viability dye's plot: a dim mode of damaged cells on the live ",
             "side of the cut, or a real difference in viability")
   }
-  write.csv(qc, file.path(opt$outdir, "staining_qc.csv"), row.names = FALSE)
+  write.csv(qc, out_file(opt$outdir, "staining_qc.csv"), row.names = FALSE)
 
   # ---- cross-sample threshold consistency -----------------------------------
   # WHY THIS CHECK EXISTS: needs_review is a per-sample flag about how ONE
@@ -3137,17 +3148,17 @@ run_cyraven_impl <- function(opt) {
           n_fallback = sum(no_minimum(d$source)),
           stringsAsFactors = FALSE)))
       write.csv(sm[order(-sm$n_outlier), ],
-                file.path(opt$outdir, "threshold_scale_qc.csv"), row.names = FALSE)
+                out_file(opt$outdir, "threshold_scale_qc.csv"), row.names = FALSE)
     }
   }
-  write.csv(thr_all, file.path(opt$outdir, "thresholds_used.csv"),
+  write.csv(thr_all, out_file(opt$outdir, "thresholds_used.csv"),
             row.names = FALSE)
   # Cuts a population places within its parent. A separate table, because
   # thresholds_used.csv holds one cut per sample and marker and every consumer
   # of it relies on that.
   if (length(.scoped_rows)) {
     .sr <- do.call(rbind, .scoped_rows)
-    write.csv(.sr, file.path(opt$outdir, "thresholds_within_parents.csv"),
+    write.csv(.sr, out_file(opt$outdir, "thresholds_within_parents.csv"),
               row.names = FALSE)
     log_msg("wrote thresholds_within_parents.csv (", nrow(.sr), " cut(s) derived ",
             "within ", length(unique(.sr$within)), " parent population(s); ",
@@ -3157,7 +3168,7 @@ run_cyraven_impl <- function(opt) {
   # Two-marker (pair:) cuts: the direction and line chosen per sample.
   if (length(.pair_rows)) {
     .pr <- do.call(rbind, .pair_rows)
-    write.csv(.pr, file.path(opt$outdir, "pair_cuts.csv"), row.names = FALSE)
+    write.csv(.pr, out_file(opt$outdir, "pair_cuts.csv"), row.names = FALSE)
     .src <- ifelse(is.na(.pr$source), "none", .pr$source)
     log_msg("wrote pair_cuts.csv (", nrow(.pr), " two-marker cut(s): ",
             sum(startsWith(.src, "valley")), " at a valley, ",
@@ -3175,7 +3186,7 @@ run_cyraven_impl <- function(opt) {
   # Two-marker mixture contours: the cluster and contour fitted per sample.
   if (length(.contour_rows)) {
     .cr <- do.call(rbind, .contour_rows)
-    write.csv(.cr, file.path(opt$outdir, "contour_cuts.csv"), row.names = FALSE)
+    write.csv(.cr, out_file(opt$outdir, "contour_cuts.csv"), row.names = FALSE)
     log_msg("wrote contour_cuts.csv (", nrow(.cr), " mixture contour(s): ", sum(.cr$fitted),
             " fitted, ", sum(!.cr$fitted), " not (parent too small, marker missing or ",
             "no fit); K at the top of the range tried in ", sum(.cr$k_at_max), ")")
@@ -3215,7 +3226,7 @@ run_cyraven_impl <- function(opt) {
       log_msg("WARNING --single-stains: ", conditionMessage(e)); NULL })
     .ctl <- if (!is.null(.ssm)) attr(.ssm, "controls") else NULL
     if (!is.null(.ctl)) {
-      write.csv(.ctl, file.path(opt$outdir, "single_stain_controls.csv"), row.names = FALSE)
+      write.csv(.ctl, out_file(opt$outdir, "single_stain_controls.csv"), row.names = FALSE)
       log_msg("wrote single_stain_controls.csv (", sum(.ctl$status == "used"), " used, ",
               sum(.ctl$status == "refused"), " refused)")
       for (.i in which(.ctl$status == "refused"))
@@ -3232,7 +3243,7 @@ run_cyraven_impl <- function(opt) {
                                 .r1$channel_names[unname(.r1$marker_cols)])
       .ssm$source_marker <- unname(.mk_of[.ssm$source_detector])
       .ssm$receiver_marker <- unname(.mk_of[.ssm$receiver_detector])
-      write.csv(.ssm, file.path(opt$outdir, "spillover_spreading_matrix.csv"),
+      write.csv(.ssm, out_file(opt$outdir, "spillover_spreading_matrix.csv"),
                 row.names = FALSE)
       log_msg("wrote spillover_spreading_matrix.csv (",
               length(unique(.ssm$control)), " single-stain control(s), ",
@@ -3255,7 +3266,7 @@ run_cyraven_impl <- function(opt) {
       })), error = function(e) {
         log_msg("  WARNING spread-aware check failed: ", conditionMessage(e)); NA })
       if (is.data.frame(.spc)) {
-        write.csv(.spc, file.path(opt$outdir, "spread_positive_check.csv"), row.names = FALSE)
+        write.csv(.spc, out_file(opt$outdir, "spread_positive_check.csv"), row.names = FALSE)
         .w <- .spc[.spc$population == "CD45+", , drop = FALSE]
         .w <- sort(tapply(.w$pct_within_spread, .w$marker, stats::median), decreasing = TRUE)
         log_msg("wrote spread_positive_check.csv. Positive cells within the spreading they ",
@@ -3295,8 +3306,8 @@ run_cyraven_impl <- function(opt) {
               ", every other output is unaffected"); NULL })
     .mt <- mass_spillover_tables(.ms)
     if (!is.null(.mt$positive)) {
-      write.csv(.mt$pairs, file.path(opt$outdir, "mass_spillover_pairs.csv"), row.names = FALSE)
-      write.csv(.mt$positive, file.path(opt$outdir, "mass_spillover_positive.csv"), row.names = FALSE)
+      write.csv(.mt$pairs, out_file(opt$outdir, "mass_spillover_pairs.csv"), row.names = FALSE)
+      write.csv(.mt$positive, out_file(opt$outdir, "mass_spillover_positive.csv"), row.names = FALSE)
       .w <- .mt$positive[.mt$positive$population == "CD45+", , drop = FALSE]
       .w <- sort(tapply(.w$pct_explained, .w$marker, stats::median), decreasing = TRUE)
       log_msg("wrote mass_spillover_pairs.csv and mass_spillover_positive.csv. Positive cells ",
@@ -3345,10 +3356,10 @@ run_cyraven_impl <- function(opt) {
           x$pairs$instrument <- x$instrument
           x$pairs }))
         .pp$basis <- "expected, from library spectra"
-        write.csv(.pp, file.path(opt$outdir, "panel_spectral_complexity.csv"), row.names = FALSE)
+        write.csv(.pp, out_file(opt$outdir, "panel_spectral_complexity.csv"), row.names = FALSE)
         .um <- do.call(rbind, lapply(.psc, `[[`, "unmatched"))
         if (!is.null(.um) && nrow(.um))
-          write.csv(.um, file.path(opt$outdir, "panel_unmatched_fluorochromes.csv"),
+          write.csv(.um, out_file(opt$outdir, "panel_unmatched_fluorochromes.csv"),
                     row.names = FALSE)
         log_msg("wrote panel_spectral_complexity.csv (", nrow(.pp), " fluorochrome pair(s))")
       }
@@ -3392,9 +3403,9 @@ run_cyraven_impl <- function(opt) {
       }
     }
     if (!is.null(.sp)) {
-      write.csv(.sp$pairs, file.path(opt$outdir, "spreading_pairs.csv"),
+      write.csv(.sp$pairs, out_file(opt$outdir, "spreading_pairs.csv"),
                 row.names = FALSE)
-      write.csv(.sp$receivers, file.path(opt$outdir, "spreading_receivers.csv"),
+      write.csv(.sp$receivers, out_file(opt$outdir, "spreading_receivers.csv"),
                 row.names = FALSE)
       .spread_receivers <- .sp$receivers
       .nb <- sum(grepl("^unresolved and heavily spread", .sp$receivers$verdict))
@@ -3430,7 +3441,7 @@ run_cyraven_impl <- function(opt) {
                       NULL
                     })
     if (!is.null(.rs)) {
-      write.csv(.rs$pairs, file.path(opt$outdir, "residual_spillover_pairs.csv"),
+      write.csv(.rs$pairs, out_file(opt$outdir, "residual_spillover_pairs.csv"),
                 row.names = FALSE)
       # The same table read per sample: which sample carries residuals the
       # others do not. Every sample is screened, not a subset, because a sample
@@ -3443,9 +3454,9 @@ run_cyraven_impl <- function(opt) {
                         NULL
                       })
       write.csv(.uq$per_sample %||% .rs$per_sample,
-                file.path(opt$outdir, "residual_spillover_samples.csv"), row.names = FALSE)
+                out_file(opt$outdir, "residual_spillover_samples.csv"), row.names = FALSE)
       if (!is.null(.uq)) {
-        write.csv(.uq$samples, file.path(opt$outdir, "unmixing_qc.csv"), row.names = FALSE)
+        write.csv(.uq$samples, out_file(opt$outdir, "unmixing_qc.csv"), row.names = FALSE)
         .uq_bad <- .uq$samples[grepl("^check", .uq$samples$verdict), , drop = FALSE]
         log_msg("wrote unmixing_qc.csv (", nrow(.uq$samples), " sample(s) screened, ",
                 nrow(.uq_bad), " to check)")
@@ -3457,12 +3468,12 @@ run_cyraven_impl <- function(opt) {
                     c(.uq_bad$worst_over[.i], .uq_bad$worst_under[.i])), collapse = "; "),
                   "). Compare its matrix or reference controls with the other samples'; ",
                   "the sample is kept")
-        tryCatch(fig_unmixing_qc(.uq, file.path(opt$outdir, "unmixing_qc.png"), sep = .sepw),
+        tryCatch(fig_unmixing_qc(.uq, out_file(opt$outdir, "unmixing_qc.png"), sep = .sepw),
                  error = function(e)
                    log_msg("  WARNING unmixing_qc.png not drawn: ", conditionMessage(e)))
         # One figure per sample named here, or whose matrix was flagged on
         # reading. A folder from an earlier run may hold samples no longer named.
-        .uq_dir <- file.path(opt$outdir, "unmixing_qc")
+        .uq_dir <- out_dir(opt$outdir, "unmixing_qc", format = "png")
         unlink(list.files(.uq_dir, "[.]png$", full.names = TRUE))
         .uq_why <- stats::setNames(.uq_bad$verdict, .uq_bad$sample_id)
         .cst_bad <- .cst[nzchar(.cst$flags), , drop = FALSE]
@@ -3473,9 +3484,9 @@ run_cyraven_impl <- function(opt) {
                   "the first 30")
           .uq_why <- utils::head(.uq_why, 30L)
         }
-        if (length(.uq_why)) dir.create(.uq_dir, showWarnings = FALSE)
+        if (length(.uq_why)) dir.create(.uq_dir, showWarnings = FALSE, recursive = TRUE)
         for (s in names(.uq_why)) tryCatch(
-          fig_unmixing_sample(.uq, s, pops, gates, file.path(.uq_dir,
+          fig_unmixing_sample(.uq, s, pops, gates, out_file(.uq_dir,
             paste0(gsub("[^A-Za-z0-9._-]+", "_", s), ".png")), reason = .uq_why[[s]], sep = .sepw),
           error = function(e)
             log_msg("  WARNING unmixing_qc/ figure for ", s, " not drawn: ", conditionMessage(e)))
@@ -3506,7 +3517,7 @@ run_cyraven_impl <- function(opt) {
     .mk <- reads[[1]]
     .mk <- stats::setNames(names(.mk$marker_cols), .mk$channel_names[unname(.mk$marker_cols)])
     .mk_of <- function(ch) unname(.mk[make.names(ch)])
-    write.csv(.ur$samples, file.path(opt$outdir, "unmixing_residual.csv"), row.names = FALSE)
+    write.csv(.ur$samples, out_file(opt$outdir, "unmixing_residual.csv"), row.names = FALSE)
     .ok <- .ur$samples$status == "computed"
     log_msg("wrote unmixing_residual.csv (", sum(.ok), " of ", nrow(.ur$samples),
             " sample(s) computed)")
@@ -3518,9 +3529,9 @@ run_cyraven_impl <- function(opt) {
               " different sets of spectra (matrix_id)")
     if (!is.null(.ur$dyes)) {
       .ur$dyes <- cbind(.ur$dyes[, 1:2], marker = .mk_of(.ur$dyes$channel), .ur$dyes[, -(1:2)])
-      write.csv(.ur$dyes, file.path(opt$outdir, "unmixing_residual_dyes.csv"), row.names = FALSE)
+      write.csv(.ur$dyes, out_file(opt$outdir, "unmixing_residual_dyes.csv"), row.names = FALSE)
       .chs <- unique(.ur$dyes$channel)
-      fig_unmixing_residual(.ur, file.path(opt$outdir, "unmixing_residual.png"),
+      fig_unmixing_residual(.ur, out_file(opt$outdir, "unmixing_residual.png"),
                             labels = stats::setNames(.mk_of(.chs), .chs))
       .rd <- .ur$dyes[.ur$dyes$readable %in% TRUE, , drop = FALSE]
       .sh <- sort(tapply(.rd$residual_share, .rd$channel, stats::median), decreasing = TRUE)
@@ -3539,13 +3550,13 @@ run_cyraven_impl <- function(opt) {
     .afl <- autofluorescence_levels(reads, gates, pops,
       dates = stats::setNames(parse_fcs_date(acquisition_dates(reads)), names(reads)))
     if (!is.null(.afl)) {
-      write.csv(.afl, file.path(opt$outdir, "autofluorescence_qc.csv"), row.names = FALSE)
+      write.csv(.afl, out_file(opt$outdir, "autofluorescence_qc.csv"), row.names = FALSE)
       log_msg("wrote autofluorescence_qc.csv (", length(unique(.afl$sample_id)), " sample(s), ",
               length(unique(.afl$channel)), " channel(s))")
     }
     .afi <- autofluorescence_index(reads, gates, pops)
     if (!is.null(.afi)) {
-      write.csv(.afi, file.path(opt$outdir, "autofluorescence_index.csv"), row.names = FALSE)
+      write.csv(.afi, out_file(opt$outdir, "autofluorescence_index.csv"), row.names = FALSE)
       log_msg("wrote autofluorescence_index.csv (cells per autofluorescence spectrum)")
     }
     .afs <- if (!isTRUE(opt$no_spreading)) autofluorescence_spill(
@@ -3557,8 +3568,8 @@ run_cyraven_impl <- function(opt) {
         if (is.na(.t) || .t < 1L) max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
       })
     if (!is.null(.afs)) {
-      write.csv(.afs$pairs, file.path(opt$outdir, "autofluorescence_spill.csv"), row.names = FALSE)
-      write.csv(.afs$per_sample, file.path(opt$outdir, "autofluorescence_spill_samples.csv"),
+      write.csv(.afs$pairs, out_file(opt$outdir, "autofluorescence_spill.csv"), row.names = FALSE)
+      write.csv(.afs$per_sample, out_file(opt$outdir, "autofluorescence_spill_samples.csv"),
                 row.names = FALSE)
       .fall <- .afs$pairs[grepl("^falls", .afs$pairs$verdict), , drop = FALSE]
       .rise <- .afs$pairs[grepl("^rises", .afs$pairs$verdict), , drop = FALSE]
@@ -3583,7 +3594,7 @@ run_cyraven_impl <- function(opt) {
   # against one without controls needs to know which channels that applies to.
   if (length(.ctrl_refused)) {
     .cr <- do.call(rbind, .ctrl_refused)
-    write.csv(.cr, file.path(opt$outdir, "controls_refused.csv"), row.names = FALSE)
+    write.csv(.cr, out_file(opt$outdir, "controls_refused.csv"), row.names = FALSE)
     log_msg("wrote controls_refused.csv (", nrow(.cr), " channel(s) where the ",
             "declared control could not anchor a cut)")
     for (.r in unique(.cr$reason)) {
@@ -3607,7 +3618,7 @@ run_cyraven_impl <- function(opt) {
                       NULL
                     })
     if (!is.null(.fa) && nrow(.fa)) {
-      write.csv(.fa, file.path(opt$outdir, "fmo_agreement.csv"), row.names = FALSE)
+      write.csv(.fa, out_file(opt$outdir, "fmo_agreement.csv"), row.names = FALSE)
       .nd <- sum(grepl("^derived cut well", .fa$verdict))
       log_msg("wrote fmo_agreement.csv (", nrow(.fa), " comparison(s), ",
               .nd, " where the derived cut and the FMO disagree by more than ",
@@ -3816,7 +3827,7 @@ run_cyraven_impl <- function(opt) {
         log_msg("  NOTE --total-counts: no matched acquisition is part of this run")
         .total_counts <- NULL
       } else {
-        write.csv(.total_counts, file.path(opt$outdir, "total_counts.csv"),
+        write.csv(.total_counts, out_file(opt$outdir, "total_counts.csv"),
                   row.names = FALSE)
         log_msg("wrote total_counts.csv (", nrow(.total_counts), " acquisition(s))")
       }
@@ -3929,8 +3940,8 @@ run_cyraven_impl <- function(opt) {
               "functional populations set the cut on a control (see cuts_without_minimum ",
               "in population_frequencies.csv)")
   }
-  write.csv(freq, file.path(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
-  unlink(file.path(opt$outdir, "population_frequencies.partial.csv"))
+  write.csv(freq, out_file(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
+  unlink(out_file(opt$outdir, "population_frequencies.partial.csv"))
   # The anchors' own frequencies: the technical error of staining, measurement
   # and gating together.
   .bc <- opt[["batch_column", exact = TRUE]]
@@ -3938,7 +3949,7 @@ run_cyraven_impl <- function(opt) {
     .af <- anchor_frequency_qc(freq, .anchors,
                                stats::setNames(as.character(smap[[.bc]]), smap$sample_id))
     if (!is.null(.af)) {
-      write.csv(.af, file.path(opt$outdir, "anchor_frequencies.csv"), row.names = FALSE)
+      write.csv(.af, out_file(opt$outdir, "anchor_frequencies.csv"), row.names = FALSE)
       log_msg("wrote anchor_frequencies.csv (technical spread over the batches: median CV ",
               round(stats::median(.af$cv_pct, na.rm = TRUE), 1), "%)")
     }
@@ -3951,7 +3962,7 @@ run_cyraven_impl <- function(opt) {
                row.names = NULL, stringsAsFactors = FALSE)
   }))
   if (!is.null(unav))
-    write.csv(unav, file.path(opt$outdir, "populations_unavailable.csv"), row.names = FALSE)
+    write.csv(unav, out_file(opt$outdir, "populations_unavailable.csv"), row.names = FALSE)
 
   # POSITIVITY WITHIN EACH POPULATION, derived once and shared by the MFI and
   # functional-marker tables. See within_population_cut().
@@ -4035,7 +4046,7 @@ run_cyraven_impl <- function(opt) {
                       mfi[-seq_len(.at)], check.names = FALSE,
                       stringsAsFactors = FALSE)
   }
-  write.csv(mfi, file.path(opt$outdir, "population_marker_mfi.csv"), row.names = FALSE)
+  write.csv(mfi, out_file(opt$outdir, "population_marker_mfi.csv"), row.names = FALSE)
 
   # ---- functional marker blocks, scoped as the gating strategy specifies -----
   # population_marker_mfi.csv reports EVERY marker in EVERY population, which is
@@ -4074,7 +4085,7 @@ run_cyraven_impl <- function(opt) {
     }))
   }))
   if (!is.null(fx)) {
-    write.csv(fx, file.path(opt$outdir, "functional_markers.csv"), row.names = FALSE)
+    write.csv(fx, out_file(opt$outdir, "functional_markers.csv"), row.names = FALSE)
     log_msg("wrote functional_markers.csv (", nrow(fx), " rows across ",
             length(unique(fx$block)), " blocks)")
     # Distinguish the two reasons a block marker has no rows. Reporting both as
@@ -4096,7 +4107,7 @@ run_cyraven_impl <- function(opt) {
   # ---- derived abundance ratios (e.g. CD4:CD8), from the config's `ratios:` -
   rt <- compute_population_ratios(freq, ratios)
   if (!is.null(rt)) {
-    write.csv(rt, file.path(opt$outdir, "population_ratios.csv"), row.names = FALSE)
+    write.csv(rt, out_file(opt$outdir, "population_ratios.csv"), row.names = FALSE)
     log_msg("wrote population_ratios.csv (", length(unique(rt$ratio)), " ratio(s), ",
             length(unique(rt$sample_id)), " sample(s))")
   }
@@ -4104,7 +4115,7 @@ run_cyraven_impl <- function(opt) {
   if (length(all_cells)) {
     cu <- data.table::rbindlist(all_cells, use.names = TRUE, fill = TRUE)
     # One thread, see export_single_cell().
-    data.table::fwrite(cu, file.path(opt$outdir, "cells_umap.csv"), nThread = 1L)
+    data.table::fwrite(cu, out_file(opt$outdir, "cells_umap.csv"), nThread = 1L)
     log_msg("wrote cells_umap.csv (", nrow(cu), " cells)")
 
     # ---- optional FlowJo hand-off ------------------------------------------
@@ -4119,7 +4130,7 @@ run_cyraven_impl <- function(opt) {
     # flowCore complaint about one odd sample) must not discard a 40-minute run
     # whose real outputs are already on disk. It degrades to a warning.
     if (isTRUE(opt$flowjo_export)) {
-      fj_dir <- opt$flowjo_outdir %||% file.path(opt$outdir, "flowjo")
+      fj_dir <- opt$flowjo_outdir %||% out_dir(opt$outdir, "flowjo")
       tryCatch({
         export_flowjo_fcs(cu, fj_dir,
                           concat = !isTRUE(opt$flowjo_no_concat),
@@ -4191,15 +4202,15 @@ run_cyraven_impl <- function(opt) {
   # One Gating-ML document per sample, since every sample has its own cuts. See
   # R/export-declared.R.
   if (isTRUE(opt$export_gates) && length(pops)) {
-    .dg <- file.path(opt$outdir, "declared_gates")
-    dir.create(.dg, showWarnings = FALSE)
+    .dg <- out_dir(opt$outdir, "declared_gates", format = "xml")
+    dir.create(.dg, showWarnings = FALSE, recursive = TRUE)
     .n_dg <- 0L
     for (s in names(pops)) .ext_ok(paste0("declared gate export (", s, ")"), {
       .rs <- reads[[s]]; .pn <- fpr$assignment[[s]]
       .tr <- transforms[[.pn]] %||% make_transform("arcsinh", cofactor = gates[[s]]$cofactor)
       .sm <- stats::setNames(read_pnn(.rs)[unlist(.rs$scatter_cols)], names(.rs$scatter_cols))
       .ok <- write_declared_gating_ml(s, gates[[s]], pops[[s]], spec,
-        file.path(.dg, paste0(gsub("[^A-Za-z0-9_.-]", "_", s), ".gatingml.xml")),
+        out_file(.dg, paste0(gsub("[^A-Za-z0-9_.-]", "_", s), ".gatingml.xml")),
         transform = .tr, scatter_map = .sm,
         technical_map = if (length(.rs$technical))
           stats::setNames(read_pnn(.rs)[unname(.rs$technical)], names(.rs$technical)),
@@ -4360,7 +4371,7 @@ run_cyraven_impl <- function(opt) {
             gstats <- tryCatch(annotate_gate_uncertainty(gstats, unc$frequencies,
                                                          freq = freq_p),
                                error = function(e) gstats)
-          write.csv(gstats, file.path(opt$outdir,
+          write.csv(gstats, out_file(opt$outdir,
                                       paste0("group_comparison_stats", sfx, ".csv")),
                     row.names = FALSE)
           if (!is.null(unc)) {
@@ -4401,7 +4412,7 @@ run_cyraven_impl <- function(opt) {
               })
             if (!is.null(astats) && nrow(astats)) {
               astats$count_basis <- "dual-platform: share x external total"
-              write.csv(astats, file.path(opt$outdir,
+              write.csv(astats, out_file(opt$outdir,
                         paste0("group_comparison_stats_absolute", sfx, ".csv")),
                         row.names = FALSE)
               log_msg("wrote group_comparison_stats_absolute", sfx, ".csv (",
@@ -4423,7 +4434,7 @@ run_cyraven_impl <- function(opt) {
                                          reference = opt$reference_group,
                                          min_n = min_group_n)
             if (!is.null(pt)) {
-              write.csv(pt, file.path(opt$outdir,
+              write.csv(pt, out_file(opt$outdir,
                                       paste0("parametric_tests", sfx, ".csv")),
                         row.names = FALSE)
               nok <- sum(pt$assumptions_met, na.rm = TRUE)
@@ -4436,7 +4447,7 @@ run_cyraven_impl <- function(opt) {
             }
             ph <- posthoc_group_tests(freq_p, group_of, min_n = min_group_n)
             if (!is.null(ph)) {
-              write.csv(ph, file.path(opt$outdir,
+              write.csv(ph, out_file(opt$outdir,
                                       paste0("posthoc_tests", sfx, ".csv")),
                         row.names = FALSE)
               log_msg("wrote posthoc_tests", sfx, ".csv (", nrow(ph),
@@ -4448,7 +4459,7 @@ run_cyraven_impl <- function(opt) {
           })
         }
         fig_group_comparison(
-          freq_p, file.path(opt$outdir, paste0("group_comparison", sfx, ".png")),
+          freq_p, out_file(opt$outdir, paste0("group_comparison", sfx, ".png")),
           group_of = group_of, stats = gstats, reference = opt$reference_group,
           p_source = p_src, panel_label = plabel)
 
@@ -4458,7 +4469,7 @@ run_cyraven_impl <- function(opt) {
         if (!is.null(gstats))
           .ext_ok("group volcano", {
             fig_group_volcano(
-              gstats, file.path(opt$outdir,
+              gstats, out_file(opt$outdir,
                                 paste0("group_differences", sfx, ".png")),
               title_noun = if (nzchar(plabel))
                 paste0("Population abundance, ", plabel) else "Population abundance")
@@ -4466,7 +4477,7 @@ run_cyraven_impl <- function(opt) {
       }
       # Always rendered, pooled and in per-cent -- the cohort-composition view.
       fig_population_frequencies(
-        freq_p, file.path(opt$outdir, paste0("population_frequencies", sfx, ".png")),
+        freq_p, out_file(opt$outdir, paste0("population_frequencies", sfx, ".png")),
         panel_label = plabel)
 
       # EVERY CELL TYPE, PER TIMEPOINT. population_ratios_by_timepoint.png draws
@@ -4484,7 +4495,7 @@ run_cyraven_impl <- function(opt) {
         .ext_ok("population ratios by cell type by timepoint", {
           .tp_lev <- levels(natural_cluster_factor(unique(.tp_of)))
           fig_group_comparison(
-            freq_p, file.path(opt$outdir, paste0(
+            freq_p, out_file(opt$outdir, paste0(
               "population_ratios_by_cell_type", sfx, "_by_timepoint.png")),
             group_of = .tp_of, stats = NULL, reference = .tp_lev[1],
             p_source = p_src, panel_label = plabel,
@@ -4508,7 +4519,7 @@ run_cyraven_impl <- function(opt) {
             fx_panel_key(fx_p), group_of, reference = opt$reference_group,
             value_col = "pct_positive", min_n = min_group_n)
           if (!is.null(fxstats)) {
-            write.csv(fxstats, file.path(opt$outdir,
+            write.csv(fxstats, out_file(opt$outdir,
                                          paste0("functional_markers_stats", sfx, ".csv")),
                       row.names = FALSE)
             log_msg("wrote functional_markers_stats", sfx, ".csv (",
@@ -4516,7 +4527,7 @@ run_cyraven_impl <- function(opt) {
           }
         }
         fig_functional_markers(
-          fx_p, file.path(opt$outdir, paste0("functional_markers", sfx, ".png")),
+          fx_p, out_file(opt$outdir, paste0("functional_markers", sfx, ".png")),
           group_of = if (grouped) group_of else NULL, stats = fxstats,
           reference = opt$reference_group, p_source = p_src, panel_label = plabel)
         # The same panels with the timepoint on the x axis instead of the study
@@ -4526,7 +4537,7 @@ run_cyraven_impl <- function(opt) {
         # design does not have.
         if (!is.null(.tp_of))
           .ext_ok("functional markers by timepoint", fig_functional_markers(
-            fx_p, file.path(opt$outdir,
+            fx_p, out_file(opt$outdir,
                             paste0("functional_markers", sfx, "_by_timepoint.png")),
             group_of = .tp_of, stats = NULL, reference = NULL,
             p_source = p_src, panel_label = plabel, group_noun = "timepoint"))
@@ -4541,7 +4552,7 @@ run_cyraven_impl <- function(opt) {
                                             value_col = "value",
                                             min_n = min_group_n)
           if (!is.null(rtstats)) {
-            write.csv(rtstats, file.path(opt$outdir,
+            write.csv(rtstats, out_file(opt$outdir,
                                          paste0("population_ratios_stats", sfx, ".csv")),
                       row.names = FALSE)
             log_msg("wrote population_ratios_stats", sfx, ".csv (",
@@ -4549,12 +4560,12 @@ run_cyraven_impl <- function(opt) {
           }
         }
         fig_population_ratios(
-          rt_p, file.path(opt$outdir, paste0("population_ratios", sfx, ".png")),
+          rt_p, out_file(opt$outdir, paste0("population_ratios", sfx, ".png")),
           group_of = if (grouped) group_of else NULL, stats = rtstats,
           reference = opt$reference_group, p_source = p_src, panel_label = plabel)
         if (!is.null(.tp_of))
           .ext_ok("population ratios by timepoint", fig_population_ratios(
-            rt_p, file.path(opt$outdir,
+            rt_p, out_file(opt$outdir,
                             paste0("population_ratios", sfx, "_by_timepoint.png")),
             group_of = .tp_of, stats = NULL, reference = NULL,
             p_source = p_src, panel_label = plabel, group_noun = "timepoint"))
@@ -4580,12 +4591,12 @@ run_cyraven_impl <- function(opt) {
                             names(freq))) {
         .ext_ok(paste0("timepoint trajectories (", .vc, ")"),
           fig_timepoint_trajectories(freq, smap,
-            file.path(opt$outdir, paste0("timepoint_trajectories_", .vc, ".png")),
+            out_file(opt$outdir, paste0("timepoint_trajectories_", .vc, ".png")),
             value_col = .vc))
       }
       .ext_ok("subset balance by timepoint",
         fig_subset_balance(freq, smap,
-          file.path(opt$outdir, "timepoint_subset_balance.png")))
+          out_file(opt$outdir, "timepoint_subset_balance.png")))
       # absolute_vs_share with the timepoint on the x axis. The figure takes
       # whatever grouping it is handed, so this is the same panels read by day
       # rather than by infection focus.
@@ -4594,13 +4605,13 @@ run_cyraven_impl <- function(opt) {
         .tpmap <- stats::setNames(as.character(smap$timepoint), smap$sample_id)
         .tpmap <- .tpmap[!is.na(.tpmap) & nzchar(.tpmap)]
         .ext_ok("absolute vs share by timepoint", fig_absolute_vs_share(
-          freq, file.path(opt$outdir, "absolute_vs_share_by_timepoint.png"),
+          freq, out_file(opt$outdir, "absolute_vs_share_by_timepoint.png"),
           group_of = .tpmap, panel_label = "by timepoint"))
       }
       if (exists("mfi", inherits = FALSE) && !is.null(mfi))
         .ext_ok("marker intensity by timepoint",
           fig_marker_by_timepoint(mfi, smap,
-            file.path(opt$outdir, "timepoint_marker_intensity.png"),
+            out_file(opt$outdir, "timepoint_marker_intensity.png"),
             scale_label = .scale_lab))
     })
     log_msg("wrote timepoint figures: trajectories per population, subset ",
@@ -4636,12 +4647,12 @@ run_cyraven_impl <- function(opt) {
         .plab <- if (length(.pans) > 1L && !is.na(.pn)) .pn else ""
         if (nrow(.tcp))
           .ext_ok("total counts QC figure", fig_total_counts_qc(
-            .tcp, file.path(opt$outdir, paste0("total_counts_qc", .sfx, ".png")),
+            .tcp, out_file(opt$outdir, paste0("total_counts_qc", .sfx, ".png")),
             group_of = group_of, all_samples = unique(.fp$sample_id),
             panel_label = .plab))
         if ("cells_absolute" %in% names(.fp) && any(is.finite(.fp$cells_absolute)))
           .ext_ok("absolute vs share figure", fig_absolute_vs_share(
-            .fp, file.path(opt$outdir, paste0("absolute_vs_share", .sfx, ".png")),
+            .fp, out_file(opt$outdir, paste0("absolute_vs_share", .sfx, ".png")),
             group_of = group_of, panel_label = .plab))
       }
     })
@@ -4680,14 +4691,14 @@ run_cyraven_impl <- function(opt) {
                                 function(s) verdicts[[s]]$qc_status %||% "pass", character(1))
 
         write.csv(ac[, c("sample_id", "population", "cells_per_ul", "is_control", "qc_status")],
-                  file.path(opt$outdir, "absolute_counts.csv"), row.names = FALSE)
+                  out_file(opt$outdir, "absolute_counts.csv"), row.names = FALSE)
         log_msg("wrote absolute_counts.csv (", length(unique(ac$sample_id)), " sample(s), ",
                 length(unique(ac$population)), " population(s))")
 
         # QC figure FIRST and unconditionally: this data was measured outside this
         # pipeline, so a mismatch or a unit error needs to be visible before the
         # (much more inviting) group-comparison figure gets read as a finding.
-        fig_absolute_counts_qc(ac, file.path(opt$outdir, "absolute_counts_qc.png"),
+        fig_absolute_counts_qc(ac, out_file(opt$outdir, "absolute_counts_qc.png"),
                                group_of = group_of)
 
         acstats <- NULL
@@ -4696,13 +4707,13 @@ run_cyraven_impl <- function(opt) {
                                             value_col = "cells_per_ul",
                                             min_n = min_group_n)
           if (!is.null(acstats)) {
-            write.csv(acstats, file.path(opt$outdir, "absolute_counts_stats.csv"),
+            write.csv(acstats, out_file(opt$outdir, "absolute_counts_stats.csv"),
                       row.names = FALSE)
             log_msg("wrote absolute_counts_stats.csv (", nrow(acstats), " tests)")
           }
         }
         fig_group_comparison(
-          ac, file.path(opt$outdir, "absolute_counts.png"),
+          ac, out_file(opt$outdir, "absolute_counts.png"),
           group_of = if (grouped) group_of else NULL, stats = acstats,
           reference = opt$reference_group, p_source = p_src,
           value_col = "cells_per_ul", value_label = "cells / \u00b5L",
@@ -4736,12 +4747,12 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(unc)) {
     .ext_ok("gate uncertainty figures", {
       fig_frequency_uncertainty(unc$frequencies,
-                                file.path(opt$outdir, "frequency_uncertainty.png"),
+                                out_file(opt$outdir, "frequency_uncertainty.png"),
                                 group_of = if (grouped) group_of else NULL)
       fig_uncertainty_budget(unc$budget,
-                             file.path(opt$outdir, "uncertainty_budget.png"))
+                             out_file(opt$outdir, "uncertainty_budget.png"))
       fig_detection_limits(unc$frequencies,
-                           file.path(opt$outdir, "detection_limits.png"))
+                           out_file(opt$outdir, "detection_limits.png"))
     })
   }
   # Drawn here rather than at STEP 1b, where it is computed, so that adding this
@@ -4749,7 +4760,7 @@ run_cyraven_impl <- function(opt) {
   # STEP 1b.
   if (!is.null(.aqc) && !is.null(.aqc$bins)) {
     .ext_ok("acquisition QC figure", {
-      fig_acquisition_qc(.aqc$bins, file.path(opt$outdir, "acquisition_qc.png"),
+      fig_acquisition_qc(.aqc$bins, out_file(opt$outdir, "acquisition_qc.png"),
                          summary = .aqc$summary)
     })
   }
@@ -4767,13 +4778,13 @@ run_cyraven_impl <- function(opt) {
         .ml <- stats_marker_state_limma(mfi, group_of, reference = opt$reference_group,
                                         spec = spec, block = .blk)
         if (!is.null(.ml)) {
-          write.csv(.ml, file.path(opt$outdir, "marker_state_stats_limma.csv"), row.names = FALSE)
+          write.csv(.ml, out_file(opt$outdir, "marker_state_stats_limma.csv"), row.names = FALSE)
           log_msg("wrote marker_state_stats_limma.csv (", nrow(.ml), " moderated test(s); ",
                   sum(.ml$significant_BH), " with BH p < 0.05; the rank test stays primary)")
         }
       }
       if (!is.null(ms)) {
-        write.csv(ms, file.path(opt$outdir, "marker_state_stats.csv"), row.names = FALSE)
+        write.csv(ms, out_file(opt$outdir, "marker_state_stats.csv"), row.names = FALSE)
         log_msg("wrote marker_state_stats.csv (", nrow(ms), " tests; ",
                 sum(ms$significant_raw, na.rm = TRUE), " with raw p<0.05, ",
                 sum(ms$significant_BH, na.rm = TRUE), " surviving BH)")
@@ -4782,7 +4793,7 @@ run_cyraven_impl <- function(opt) {
                 "POOLED CELLS and carries no p-value, the two answer different ",
                 "questions and should not be read as one.")
       }
-      fig_marker_state(mfi, file.path(opt$outdir, "marker_state.png"),
+      fig_marker_state(mfi, out_file(opt$outdir, "marker_state.png"),
                        group_of = if (grouped) group_of else NULL, stats = ms,
                        reference = opt$reference_group, p_source = p_src,
                        scale_label = .scale_lab)
@@ -4794,14 +4805,14 @@ run_cyraven_impl <- function(opt) {
     .ext_ok("phenotype heatmap", {
       if (!is.null(mfi))
         fig_population_marker_heatmap(
-          mfi, file.path(opt$outdir, "population_marker_heatmap.png"),
+          mfi, out_file(opt$outdir, "population_marker_heatmap.png"),
           annotate_expected = expected_positive_markers(spec),
           scale_label = .scale_lab)
     })
     .ext_ok("cohort composition heatmap", {
       if (!is.null(.cells_all) && grouped)
         fig_cohort_confusion(.cells_all,
-                             file.path(opt$outdir, "cohort_composition_heatmap.png"),
+                             out_file(opt$outdir, "cohort_composition_heatmap.png"),
                              group_col = gcol)
     })
   }
@@ -4817,7 +4828,7 @@ run_cyraven_impl <- function(opt) {
                            group_of = if (grouped) group_of else NULL,
                            scatter = .mfi_scatter)
       if (!is.null(.ms) && nrow(.ms)) {
-        write.csv(.ms, file.path(opt$outdir, "population_mfi_summary.csv"),
+        write.csv(.ms, out_file(opt$outdir, "population_mfi_summary.csv"),
                   row.names = FALSE)
         log_msg("wrote population_mfi_summary.csv (", nrow(.ms), " rows: ",
                 length(unique(.ms$population)), " population(s) x ",
@@ -4835,21 +4846,21 @@ run_cyraven_impl <- function(opt) {
           } else NULL
           .tr_lab <- transforms[[.pn]]$method %||% "transformed"
           fig_mfi_heatmap(.sub,
-            file.path(opt$outdir, paste0("population_mfi_heatmap", .sfx, ".png")),
+            out_file(opt$outdir, paste0("population_mfi_heatmap", .sfx, ".png")),
             freq = .share, freq_label = "median % of CD45+",
             title = paste0("Median fluorescence intensity per population", .plab),
             subtitle = paste0("Number: median of the sample medians, in instrument ",
                             "units. Colour: ", .tr_lab, " value, scaled per ",
                             "marker (1st to 99th percentile)"))
           fig_mfi_dotplot(.sub,
-            file.path(opt$outdir, paste0("population_mfi_dotplot", .sfx, ".png")),
+            out_file(opt$outdir, paste0("population_mfi_dotplot", .sfx, ".png")),
             title = paste0("Percent positive and intensity per population", .plab),
             subtitle = paste0("Dot size: median percent of cells above the cut of ",
                             "their own sample. Colour: median intensity, ",
                             "scaled per marker"))
           if (grouped)
             fig_mfi_heatmap(.sub,
-              file.path(opt$outdir, paste0("population_mfi_heatmap_by_group",
+              out_file(opt$outdir, paste0("population_mfi_heatmap_by_group",
                                            .sfx, ".png")),
               by_group = TRUE,
               title = paste0("Median fluorescence intensity per ", gcol, .plab),
@@ -4892,7 +4903,7 @@ run_cyraven_impl <- function(opt) {
                                          reference = opt$reference_group,
                                          value_col = "clr")
         if (!is.null(cstats)) {
-          write.csv(cstats, file.path(opt$outdir, "compositional_clr_stats.csv"),
+          write.csv(cstats, out_file(opt$outdir, "compositional_clr_stats.csv"),
                     row.names = FALSE)
           log_msg("wrote compositional_clr_stats.csv (", nrow(cstats),
                   " tests on centred log-ratios; ", attr(fclr, "clr_n_zeros"),
@@ -4910,7 +4921,7 @@ run_cyraven_impl <- function(opt) {
           if (!inherits(raw, "try-error")) {
             conc <- compositional_concordance(raw, cstats)
             if (!is.null(conc)) {
-              write.csv(conc, file.path(opt$outdir, "compositional_concordance.csv"),
+              write.csv(conc, out_file(opt$outdir, "compositional_concordance.csv"),
                         row.names = FALSE)
               n_art <- sum(grepl("^raw_only", conc$verdict))
               n_msk <- sum(grepl("^clr_only", conc$verdict))
@@ -4957,7 +4968,7 @@ run_cyraven_impl <- function(opt) {
       }
       if (length(.res)) {
         .er <- do.call(rbind, .res)
-        write.csv(.er, file.path(opt$outdir, "edger_abundance_stats.csv"),
+        write.csv(.er, out_file(opt$outdir, "edger_abundance_stats.csv"),
                   row.names = FALSE)
         log_msg("wrote edger_abundance_stats.csv (", nrow(.er), " test(s), ",
                 sum(.er$significant_BH), " with BH-adjusted p < 0.05). A count ",
@@ -4970,17 +4981,7 @@ run_cyraven_impl <- function(opt) {
     if (isTRUE(opt$edger_nested) && !is.null(freq) && all(c("count", "n_parent_events") %in% names(freq)))
       .ext_ok("edgeR nested populations", {
         .fq <- freq[!is.na(freq$count), , drop = FALSE]
-        .par <- attr(spec, "parents") %||% list()
-        # each population's denominator: its declared parent's count in that
-        # sample, else the CD45+ count
-        .den <- vapply(seq_len(nrow(.fq)), function(i) {
-          pp <- .par[[.fq$population[i]]] %||% NA_character_
-          if (!is.na(pp)) {
-            v <- .fq$count[.fq$sample_id == .fq$sample_id[i] & .fq$population == pp]
-            if (length(v)) return(as.numeric(v[1]))
-          }
-          as.numeric(.fq$n_parent_events[i])
-        }, numeric(1))
+        .den <- nested_parent_denominators(.fq, attr(spec, "parents"))
         .Pm <- stats::xtabs(.den ~ population + sample_id, data = cbind(.fq, .den = .den))
         .Pm <- matrix(as.numeric(.Pm), nrow(.Pm), dimnames = dimnames(.Pm))
         .rn <- stats_edger_abundance(.fq, group_of, reference = opt$reference_group,
@@ -4988,7 +4989,7 @@ run_cyraven_impl <- function(opt) {
                                      norm = "none", block = .edger_block,
                                      offset_counts = .Pm)
         if (!is.null(.rn)) {
-          write.csv(.rn, file.path(opt$outdir, "edger_nested_stats.csv"), row.names = FALSE)
+          write.csv(.rn, out_file(opt$outdir, "edger_nested_stats.csv"), row.names = FALSE)
           log_msg("wrote edger_nested_stats.csv (", nrow(.rn), " test(s), each population ",
                   "as a share of its parent, count model with a parent-count offset)")
         }
@@ -5007,7 +5008,7 @@ run_cyraven_impl <- function(opt) {
       cvs <- cvs[nzchar(cvs)]
       cf <- stats_confounding(freq, patients, smap, group_of, covariates = cvs)
       if (!is.null(cf)) {
-        write.csv(cf, file.path(opt$outdir, "confounding_diagnostics.csv"),
+        write.csv(cf, out_file(opt$outdir, "confounding_diagnostics.csv"),
                   row.names = FALSE)
         hi <- sum(grepl("^HIGH", cf$confounder_risk))
         log_msg("wrote confounding_diagnostics.csv (", nrow(cf), " checks; ",
@@ -5031,7 +5032,7 @@ run_cyraven_impl <- function(opt) {
       cvs <- cvs[nzchar(cvs)]
       ra <- stats_rank_ancova(freq, patients, smap, group_of, covariates = cvs)
       if (!is.null(ra)) {
-        write.csv(ra, file.path(opt$outdir, "covariate_adjusted_stats.csv"),
+        write.csv(ra, out_file(opt$outdir, "covariate_adjusted_stats.csv"),
                   row.names = FALSE)
         log_msg("wrote covariate_adjusted_stats.csv (", nrow(ra),
                 " EXPLORATORY rank-ANCOVA fits; ",
@@ -5086,7 +5087,7 @@ run_cyraven_impl <- function(opt) {
         # small for the association it is the one thing still worth drawing --
         # whether the variables the study collected say the same thing twice.
         fig_clinical_correlogram(
-          clin, file.path(opt$outdir, "clinical_variables_correlation.png"))
+          clin, out_file(opt$outdir, "clinical_variables_correlation.png"))
         # THE PATIENT MAP MATTERS TO THE RESULT, not just to the labels. A column
         # that is constant within a patient is tested on one value per patient;
         # without this the survivor arm of a cohort sampled three times over is
@@ -5101,11 +5102,11 @@ run_cyraven_impl <- function(opt) {
         if (!is.null(ca)) {
           if (!is.null(ca$populations)) {
             write.csv(ca$populations,
-                      file.path(opt$outdir, "clinical_association.csv"),
+                      out_file(opt$outdir, "clinical_association.csv"),
                       row.names = FALSE)
             if (!is.null(attr(ca$populations, "skipped")))
               write.csv(attr(ca$populations, "skipped"),
-                        file.path(opt$outdir, "clinical_variables_not_tested.csv"),
+                        out_file(opt$outdir, "clinical_variables_not_tested.csv"),
                         row.names = FALSE)
             log_msg("wrote clinical_association.csv (", nrow(ca$populations),
                     " population x variable test(s), ",
@@ -5114,19 +5115,19 @@ run_cyraven_impl <- function(opt) {
                     sum(ca$populations$underpowered, na.rm = TRUE),
                     " on fewer than 10 samples)")
             fig_clinical_heatmap(ca$populations, "population",
-                                 file.path(opt$outdir, "clinical_association.png"),
+                                 out_file(opt$outdir, "clinical_association.png"),
                                  title = "Clinical variables and population abundance")
             for (cv in have) {
               .cvsafe <- gsub("[^A-Za-z0-9]+", "_", cv)
               fig_clinical_detail(
                 freq, clin[[cv]], cv,
-                file.path(opt$outdir, paste0("clinical_", .cvsafe, ".png")))
+                out_file(opt$outdir, paste0("clinical_", .cvsafe, ".png")))
               # The scatter shows the data, the forest shows how well the effect is
               # pinned down. Both per variable, because an interval is only
               # readable against one axis at a time.
               fig_clinical_forest(
                 ca$populations, "population", cv,
-                file.path(opt$outdir,
+                out_file(opt$outdir,
                           paste0("clinical_effects_", .cvsafe, ".png")))
             }
             # One picture of the whole cohort: severity, outcome, timepoint and
@@ -5137,17 +5138,17 @@ run_cyraven_impl <- function(opt) {
             # severity score instead scattered the visits and made the gradient
             # it produces look like a result.
             fig_clinical_landscape(
-              freq, clin, file.path(opt$outdir, "clinical_landscape.png"),
+              freq, clin, out_file(opt$outdir, "clinical_landscape.png"),
               order_by = intersect(c("timepoint", opt$group_column), names(clin)))
           }
           if (!is.null(ca$markers)) {
             write.csv(ca$markers,
-                      file.path(opt$outdir, "clinical_association_markers.csv"),
+                      out_file(opt$outdir, "clinical_association_markers.csv"),
                       row.names = FALSE)
             log_msg("wrote clinical_association_markers.csv (",
                     nrow(ca$markers), " population x marker x variable test(s))")
             fig_clinical_heatmap(ca$markers, "population_marker",
-                                 file.path(opt$outdir,
+                                 out_file(opt$outdir,
                                            "clinical_association_markers.png"),
                                  title = "Clinical variables and marker intensity per population")
           }
@@ -5171,7 +5172,7 @@ run_cyraven_impl <- function(opt) {
       .sidb <- as.character(smap$sample_id %||% smap$file)
       fig_populations_by_batch(
         freq, stats::setNames(as.character(smap[[.bc]]), .sidb),
-        file.path(opt$outdir, "populations_by_batch.png"))
+        out_file(opt$outdir, "populations_by_batch.png"))
     })
   }
 
@@ -5186,7 +5187,7 @@ run_cyraven_impl <- function(opt) {
       if (is.null(.me$events)) {
         log_msg("  WARNING no manual population could be compared; check the names in --manual-map")
       } else {
-        write.csv(.me$events, file.path(opt$outdir, "manual_agreement_events.csv"), row.names = FALSE)
+        write.csv(.me$events, out_file(opt$outdir, "manual_agreement_events.csv"), row.names = FALSE)
         .nr <- sum(.me$events$status != "compared")
         if (.nr) log_msg("  NOTE ", .nr, " gate(s) not compared: their counts differ from the ",
                          "workspace's own by more than 0.5% of the parent")
@@ -5204,15 +5205,15 @@ run_cyraven_impl <- function(opt) {
       .man <- read_manual_frequencies(opt$manual_frequencies, opt$manual_map)
       .ag <- manual_agreement(qc_pass_rows(freq), .man)
       if (!is.null(.ag$populations)) {
-        write.csv(.ag$populations, file.path(opt$outdir, "manual_agreement.csv"), row.names = FALSE)
-        write.csv(.ag$samples, file.path(opt$outdir, "manual_agreement_samples.csv"),
+        write.csv(.ag$populations, out_file(opt$outdir, "manual_agreement.csv"), row.names = FALSE)
+        write.csv(.ag$samples, out_file(opt$outdir, "manual_agreement_samples.csv"),
                   row.names = FALSE)
         log_msg("wrote manual_agreement.csv (", nrow(.ag$populations), " population(s); ",
                 "median absolute error ", signif(stats::median(.ag$populations$median_abs_error), 3),
                 " points)")
       }
       if (nrow(.ag$unmatched)) {
-        write.csv(.ag$unmatched, file.path(opt$outdir, "manual_agreement_unmatched.csv"),
+        write.csv(.ag$unmatched, out_file(opt$outdir, "manual_agreement_unmatched.csv"),
                   row.names = FALSE)
         log_msg("  NOTE ", nrow(.ag$unmatched), " manual population(s) not compared; ",
                 "see manual_agreement_unmatched.csv")
@@ -5226,11 +5227,11 @@ run_cyraven_impl <- function(opt) {
       pops, gates, verdicts, fpr$assignment))), error = function(e) NULL)
     .ord <- sample_ordination(.clr, mfi)
     if (!is.null(.ord)) {
-      write.csv(.ord, file.path(opt$outdir, "sample_ordination.csv"), row.names = FALSE)
+      write.csv(.ord, out_file(opt$outdir, "sample_ordination.csv"), row.names = FALSE)
       .sidb <- if (!is.null(smap)) as.character(smap$sample_id %||% smap$file) else NULL
       .bo <- if (!is.null(.bc) && !is.null(smap) && .bc %in% names(smap))
         stats::setNames(as.character(smap[[.bc]]), .sidb) else NULL
-      fig_sample_ordination(.ord, file.path(opt$outdir, "sample_ordination.png"),
+      fig_sample_ordination(.ord, out_file(opt$outdir, "sample_ordination.png"),
                             group_of = if (exists("group_of")) group_of else NULL,
                             batch_of = .bo)
     }
@@ -5262,7 +5263,7 @@ run_cyraven_impl <- function(opt) {
       } else {
         ps <- stats_paired_comparison(freq, pr, cd)
         if (!is.null(ps)) {
-          write.csv(ps, file.path(opt$outdir, "paired_comparison_stats.csv"),
+          write.csv(ps, out_file(opt$outdir, "paired_comparison_stats.csv"),
                     row.names = FALSE)
           np <- tapply(ps$n_pairs, ps$comparison_condition, max)
           log_msg("wrote paired_comparison_stats.csv (", nrow(ps), " tests; pairs: ",
@@ -5292,7 +5293,7 @@ run_cyraven_impl <- function(opt) {
           if (length(u) == 2L) { .oc <- v; .ocn <- cn; break }
         }
         fig_clinical_trajectory(
-          freq, cd, pr, file.path(opt$outdir, "population_trajectories.png"),
+          freq, cd, pr, out_file(opt$outdir, "population_trajectories.png"),
           outcome_of = .oc, outcome_name = .ocn)
       }
     })
@@ -5304,7 +5305,7 @@ run_cyraven_impl <- function(opt) {
     .ext_ok("threshold drift", {
       td <- stats_threshold_drift(thr_all, group_of, spec = spec)
       if (!is.null(td)) {
-        write.csv(td, file.path(opt$outdir, "threshold_drift_stats.csv"),
+        write.csv(td, out_file(opt$outdir, "threshold_drift_stats.csv"),
                   row.names = FALSE)
         nfl <- sum(grepl("^FLAGGED", td$drift_flag))
         log_msg("wrote threshold_drift_stats.csv (", nrow(td), " markers; ",
@@ -5317,7 +5318,7 @@ run_cyraven_impl <- function(opt) {
       }
       # The cuts are on each panel's transform; under logicle they are not
       # arcsinh values.
-      fig_threshold_drift(thr_all, file.path(opt$outdir, "threshold_drift.png"),
+      fig_threshold_drift(thr_all, out_file(opt$outdir, "threshold_drift.png"),
                           group_of = group_of, stats = td,
                           reference = opt$reference_group,
                           y_label = paste0("derived threshold (", .scale_lab, ")"))
@@ -5346,10 +5347,10 @@ run_cyraven_impl <- function(opt) {
         batch_name = opt$batch_column %||% "batch",
         reference = opt$reference_group)
       if (!is.null(.acq_design)) {
-        write.csv(.acq_design$table, file.path(opt$outdir, "acquisition_design.csv"),
+        write.csv(.acq_design$table, out_file(opt$outdir, "acquisition_design.csv"),
                   row.names = FALSE)
         write.csv(.acq_design$checks,
-                  file.path(opt$outdir, "acquisition_design_checks.csv"),
+                  out_file(opt$outdir, "acquisition_design_checks.csv"),
                   row.names = FALSE)
         log_msg("wrote acquisition_design.csv (", nrow(.acq_design$table),
                 " acquisition date(s)) and acquisition_design_checks.csv")
@@ -5383,10 +5384,10 @@ run_cyraven_impl <- function(opt) {
       if (is.null(dot$table)) {
         log_msg("  drift over time not described: ", dot$reason)
       } else {
-        write.csv(dot$table, file.path(opt$outdir, "drift_over_time.csv"),
+        write.csv(dot$table, out_file(opt$outdir, "drift_over_time.csv"),
                   row.names = FALSE)
         if (nrow(dot$outside))
-          write.csv(dot$outside, file.path(opt$outdir, "drift_over_time_outside.csv"),
+          write.csv(dot$outside, out_file(opt$outdir, "drift_over_time_outside.csv"),
                     row.names = FALSE)
         .top <- dot$table[dot$table$interval_excludes_zero, , drop = FALSE]
         log_msg("wrote drift_over_time.csv (", dot$rule, ", ", length(dot$samples),
@@ -5404,7 +5405,7 @@ run_cyraven_impl <- function(opt) {
                   "trend cannot be carried over to them")
         if (!is.null(thr_all))
           fig_drift_over_time(thr_all, .dts, dot$samples,
-                              file.path(opt$outdir, "drift_over_time.png"),
+                              out_file(opt$outdir, "drift_over_time.png"),
                               stats = dot$table, rule = dot$rule,
                               y_label = paste0("cut (", .scale_lab, ")"))
       }
@@ -5430,7 +5431,7 @@ run_cyraven_impl <- function(opt) {
         sds <- stats_shared_day_sensitivity(freq, .day, group_of, opt$reference_group,
                                             seed = opt$seed %||% 42L)
         if (!is.null(sds)) {
-          write.csv(sds, file.path(opt$outdir, "shared_day_sensitivity.csv"),
+          write.csv(sds, out_file(opt$outdir, "shared_day_sensitivity.csv"),
                     row.names = FALSE)
           .ns <- unique(sds$comparison[sds$n_days == 0L])
           log_msg("wrote shared_day_sensitivity.csv (", length(unique(sds$comparison)),
@@ -5514,7 +5515,7 @@ run_cyraven_impl <- function(opt) {
         }
         if (length(.res)) {
           .mm <- do.call(rbind, .res)
-          write.csv(.mm, file.path(opt$outdir, "mixed_abundance_stats.csv"), row.names = FALSE)
+          write.csv(.mm, out_file(opt$outdir, "mixed_abundance_stats.csv"), row.names = FALSE)
           .tt <- .mm[.mm$row == "term", , drop = FALSE]
           log_msg("wrote mixed_abundance_stats.csv (", length(unique(.mm$population)),
                   " population(s), ", max(.mm$n_samples), " samples from ",
@@ -5615,11 +5616,11 @@ run_cyraven_impl <- function(opt) {
           }
         }
         if (!is.null(br)) {
-          write.csv(.br_summary, file.path(opt$outdir, "batch_mixing_stats.csv"),
+          write.csv(.br_summary, out_file(opt$outdir, "batch_mixing_stats.csv"),
                     row.names = FALSE)
           if (!is.null(.br_conf))
             write.csv(.br_conf,
-                      file.path(opt$outdir, "batch_group_confounding.csv"),
+                      out_file(opt$outdir, "batch_group_confounding.csv"),
                       row.names = FALSE)
           log_msg("wrote batch_mixing_stats.csv, ",
                   paste0(.br_summary$batch_column, ": ", .br_summary$verdict,
@@ -5644,7 +5645,7 @@ run_cyraven_impl <- function(opt) {
           # visit effect is one facet differing from its neighbours. Pooled,
           # the two are the same picture.
           fig_batch_diagnostic(bcells, br,
-                               file.path(opt$outdir, "batch_diagnostic.png"), bcol,
+                               out_file(opt$outdir, "batch_diagnostic.png"), bcol,
                                facet_col = "timepoint")
         }
 
@@ -5665,7 +5666,7 @@ run_cyraven_impl <- function(opt) {
                                   markers = if (length(.mbd_feats)) .mbd_feats,
                                   seed = opt$seed %||% 42L)
         if (!is.null(mbd)) {
-          write.csv(mbd, file.path(opt$outdir, "marker_batch_drift.csv"),
+          write.csv(mbd, out_file(opt$outdir, "marker_batch_drift.csv"),
                     row.names = FALSE)
           nfl <- sum(mbd$verdict == "differs between batches")
           log_msg("wrote marker_batch_drift.csv (", nfl, " of ", nrow(mbd),
@@ -5677,7 +5678,7 @@ run_cyraven_impl <- function(opt) {
         bmap <- bmap[!duplicated(names(bmap))]
         btd <- stats_threshold_drift(thr_all, bmap, spec)
         if (!is.null(btd)) {
-          write.csv(btd, file.path(opt$outdir, "threshold_batch_drift.csv"),
+          write.csv(btd, out_file(opt$outdir, "threshold_batch_drift.csv"),
                     row.names = FALSE)
           log_msg("wrote threshold_batch_drift.csv (the same test as ",
                   "threshold_drift_stats.csv, grouped by ", bcol,
@@ -5713,15 +5714,15 @@ run_cyraven_impl <- function(opt) {
                             population_label = ec$population_label,
                             cluster = uc$cluster, som_node = uc$node,
                             stringsAsFactors = FALSE)
-          write.csv(out, file.path(opt$outdir,
+          write.csv(out, out_file(opt$outdir,
                     paste0("unsupervised_clusters", sfx2, ".csv")), row.names = FALSE)
           ag <- cluster_gate_agreement(ec, uc$cluster, spec = spec,
                                        cluster_markers = uc$markers)
           if (!is.null(ag)) {
-            write.csv(ag$per_cluster, file.path(opt$outdir,
+            write.csv(ag$per_cluster, out_file(opt$outdir,
                       paste0("cluster_gate_agreement_clusters", sfx2, ".csv")),
                       row.names = FALSE)
-            write.csv(ag$per_population, file.path(opt$outdir,
+            write.csv(ag$per_population, out_file(opt$outdir,
                       paste0("cluster_gate_agreement_populations", sfx2, ".csv")),
                       row.names = FALSE)
             nun <- sum(grepl("^UNDESCRIBED", ag$per_cluster$interpretation))
@@ -5734,7 +5735,7 @@ run_cyraven_impl <- function(opt) {
                       "that cluster together phenotypically but fail its Boolean ",
                       "gate. That is a gating problem, not a biological result.")
           }
-          fig_unsupervised_clusters(ec, uc$cluster, file.path(opt$outdir,
+          fig_unsupervised_clusters(ec, uc$cluster, out_file(opt$outdir,
                                     paste0("unsupervised_clusters", sfx2, ".png")),
                                     agreement = ag, panel_label = pn)
 
@@ -5751,17 +5752,17 @@ run_cyraven_impl <- function(opt) {
                 max_clusters = opt$explain_max_clusters %||% 4L,
                 max_depth    = opt$explain_max_depth %||% 4L)
               if (!is.null(ex)) {
-                write.csv(ex$summary, file.path(opt$outdir,
+                write.csv(ex$summary, out_file(opt$outdir,
                           paste0("cluster_gate_proposals", sfx2, ".csv")),
                           row.names = FALSE)
-                write.csv(ex$polygons, file.path(opt$outdir,
+                write.csv(ex$polygons, out_file(opt$outdir,
                           paste0("cluster_gate_polygons", sfx2, ".csv")),
                           row.names = FALSE)
                 if (isTRUE(opt$export_gates))
                   .ext_ok(paste0("gate export (", pn, ")"), {
                     .tr <- transforms[[pn]]
                     write_gating_ml(ex$polygons,
-                      file.path(opt$outdir,
+                      out_file(opt$outdir,
                                 paste0("cluster_gates", sfx2, ".gatingml.xml")),
                       transform = .tr, id_col = "cluster",
                       x_col = "x_asinh", y_col = "y_asinh",
@@ -5772,7 +5773,7 @@ run_cyraven_impl <- function(opt) {
                               id_col = "cluster", x_col = "x_asinh",
                               y_col = "y_asinh")
                     if (!is.null(.lin))
-                      write.csv(.lin, file.path(opt$outdir,
+                      write.csv(.lin, out_file(opt$outdir,
                         paste0("cluster_gate_polygons_linear", sfx2, ".csv")),
                         row.names = FALSE)
                   })
@@ -5792,7 +5793,7 @@ run_cyraven_impl <- function(opt) {
                   fig_gate_strategy(
                     .fxm, as.integer(uc$cluster == as.integer(kk)),
                     ex$strategies[[kk]],
-                    file.path(opt$outdir, paste0("cluster_gate_strategy_",
+                    out_file(opt$outdir, paste0("cluster_gate_strategy_",
                                                  kk, sfx2, ".png")),
                     label = paste0("cluster ", kk))
                 }
@@ -5835,9 +5836,9 @@ run_cyraven_impl <- function(opt) {
           },
           seed = opt$seed %||% 42L)
         if (!is.null(.ld)) {
-          write.csv(.ld$summary, file.path(opt$outdir,
+          write.csv(.ld$summary, out_file(opt$outdir,
                     paste0("label_disagreement", sfx3, ".csv")), row.names = FALSE)
-          write.csv(.ld$per_donor, file.path(opt$outdir,
+          write.csv(.ld$per_donor, out_file(opt$outdir,
                     paste0("label_disagreement_donors", sfx3, ".csv")), row.names = FALSE)
           .top <- .ld$summary[is.finite(.ld$summary$share_disagree_worst) &
                                 .ld$summary$share_disagree_worst > 0.1, , drop = FALSE]
@@ -5855,16 +5856,16 @@ run_cyraven_impl <- function(opt) {
           transfer_max_cells = opt$transfer_max_cells %||% 20000L,
           max_depth = opt$explain_max_depth %||% 4L)
         if (is.null(.xl)) next
-        write.csv(.xl$summary, file.path(opt$outdir,
+        write.csv(.xl$summary, out_file(opt$outdir,
                   paste0("external_label_gates", sfx3, ".csv")), row.names = FALSE)
         if (!is.null(.xl$polygons))
-          write.csv(.xl$polygons, file.path(opt$outdir,
+          write.csv(.xl$polygons, out_file(opt$outdir,
                     paste0("external_label_polygons", sfx3, ".csv")),
                     row.names = FALSE)
         if (!is.null(.xl$transfer)) {
-          write.csv(.xl$transfer, file.path(opt$outdir,
+          write.csv(.xl$transfer, out_file(opt$outdir,
                     paste0("gate_transferability", sfx3, ".csv")), row.names = FALSE)
-          write.csv(.xl$transfer_summary, file.path(opt$outdir,
+          write.csv(.xl$transfer_summary, out_file(opt$outdir,
                     paste0("gate_transferability_summary", sfx3, ".csv")),
                     row.names = FALSE)
           .weak <- .xl$transfer_summary[
@@ -5882,14 +5883,14 @@ run_cyraven_impl <- function(opt) {
                           drop = FALSE]),
             as.integer(!is.na(.ec$external_label) & .ec$external_label == kk),
             .xl$strategies[[kk]],
-            file.path(opt$outdir, paste0("external_label_strategy_",
+            out_file(opt$outdir, paste0("external_label_strategy_",
                                          gsub("[^A-Za-z0-9_.-]", "_", kk),
                                          sfx3, ".png")),
             label = kk)
         if (isTRUE(opt$export_gates) && !is.null(.xl$polygons))
           .ext_ok(paste0("gate export (", pn, ", external labels)"), {
             .tr <- transforms[[pn]]
-            write_gating_ml(.xl$polygons, file.path(opt$outdir,
+            write_gating_ml(.xl$polygons, out_file(opt$outdir,
                             paste0("external_label_gates", sfx3, ".gatingml.xml")),
                             transform = .tr,
                             channel_map = gating_ml_markers(reads[.in_panel(pn)]),
@@ -5897,7 +5898,7 @@ run_cyraven_impl <- function(opt) {
                             spillover = gating_ml_spillover(reads[.in_panel(pn)], .ext_spill))
             .lin <- polygons_linear_table(.xl$polygons, .tr)
             if (!is.null(.lin))
-              write.csv(.lin, file.path(opt$outdir,
+              write.csv(.lin, out_file(opt$outdir,
                         paste0("external_label_polygons_linear", sfx3, ".csv")),
                         row.names = FALSE)
           })
@@ -5921,13 +5922,13 @@ run_cyraven_impl <- function(opt) {
                                        transform = opt$transform %||% "arcsinh",
                                        transforms = transforms)
       if (!is.null(.cf$markers))
-        write.csv(.cf$markers, file.path(opt$outdir,
+        write.csv(.cf$markers, out_file(opt$outdir,
                   "specification_conformance.csv"), row.names = FALSE)
       if (!is.null(.cf$populations))
-        write.csv(.cf$populations, file.path(opt$outdir,
+        write.csv(.cf$populations, out_file(opt$outdir,
                   "specification_conformance_populations.csv"), row.names = FALSE)
       if (!is.null(.cf$spec_changes))
-        write.csv(.cf$spec_changes, file.path(opt$outdir,
+        write.csv(.cf$spec_changes, out_file(opt$outdir,
                   "specification_changes.csv"), row.names = FALSE)
       log_msg("conformance against baseline of ", .cf$summary$baseline_created,
               ": ", .cf$summary$n_fail, " failure(s), ",
@@ -5968,7 +5969,7 @@ run_cyraven_impl <- function(opt) {
   # run already holds and discards, and the analysis section is the run itself.
   if (!isTRUE(opt$no_miflowcyt)) {
     .ext_ok("MIFlowCyt report", {
-      write_miflowcyt(file.path(opt$outdir, "miflowcyt.md"), reads, opt = opt,
+      write_miflowcyt(out_file(opt$outdir, "miflowcyt.md"), reads, opt = opt,
                       spec = spec, transforms = transforms, fpr = fpr,
                       thresholds = thr_all, removal = .removal)
     })
@@ -5988,7 +5989,7 @@ run_cyraven_impl <- function(opt) {
       nrow(gstats) else NA_integer_
     # What ran is read from what was written, so the catalogue cannot list a
     # test this run did not compute, or omit one it did.
-    .wrote <- function(pat) length(list.files(opt$outdir, pattern = pat)) > 0L
+    .wrote <- function(pat) length(output_list(opt$outdir, pat)) > 0L
     smt <- statistical_methods_table(
       n_groups = ngrp, paired = .wrote("^paired_comparison_stats\\.csv$"),
       n_tests = ntest,
@@ -6003,7 +6004,7 @@ run_cyraven_impl <- function(opt) {
                  edger = .wrote("^edger_abundance_stats\\.csv$"),
                  shared_day = .wrote("^shared_day_sensitivity\\.csv$"),
                  mixed = .wrote("^mixed_abundance_stats\\.csv$")))
-    write.csv(smt, file.path(opt$outdir, "statistical_methods.csv"),
+    write.csv(smt, out_file(opt$outdir, "statistical_methods.csv"),
               row.names = FALSE)
     log_msg("wrote statistical_methods.csv (", nrow(smt),
             " methods; ", sum(smt$role == "used"), " used)")
@@ -6012,7 +6013,7 @@ run_cyraven_impl <- function(opt) {
     if (!is.null(freq) && !is.null(group_of)) {
       nt <- normality_report(freq, group_of)
       if (!is.null(nt) && nrow(nt)) {
-        write.csv(nt, file.path(opt$outdir, "normality_tests.csv"),
+        write.csv(nt, out_file(opt$outdir, "normality_tests.csv"),
                   row.names = FALSE)
         nnorm <- sum(grepl("^departs", nt$interpretation))
         log_msg("wrote normality_tests.csv (", nrow(nt), " tests; ", nnorm,
@@ -6042,7 +6043,7 @@ run_cyraven_impl <- function(opt) {
       .learn <- isTRUE(opt$maybe_learn)
       .conf <- NULL
       if (.learn) {
-        .cpath <- file.path(opt$outdir, "batch_group_confounding.csv")
+        .cpath <- out_file(opt$outdir, "batch_group_confounding.csv")
         if (file.exists(.cpath))
           .conf <- utils::read.csv(.cpath, stringsAsFactors = FALSE)
       }
@@ -6062,7 +6063,7 @@ run_cyraven_impl <- function(opt) {
       # run without it produces byte-identical output to a run with no
       # --explore at all.
       if (.learn && !is.null(.ex$gaps) && nrow(.ex$gaps)) {
-        write.csv(.ex$gaps, file.path(opt$outdir, "spec_gaps.csv"),
+        write.csv(.ex$gaps, out_file(opt$outdir, "spec_gaps.csv"),
                   row.names = FALSE)
         nlump <- sum(.ex$gaps$issue == "population spans several clusters")
         nmiss <- sum(.ex$gaps$issue == "cluster no declared population covers")
@@ -6086,7 +6087,7 @@ run_cyraven_impl <- function(opt) {
         # merging and naming before anyone reports a frequency from them.
         # Nothing in this run uses it.
         .nextcfg <- try(write_suggested_config(
-          cfg, .ex, file.path(opt$outdir, "suggested_config_next_run.yaml")),
+          cfg, .ex, out_file(opt$outdir, "suggested_config_next_run.yaml")),
           silent = TRUE)
         if (inherits(.nextcfg, "try-error"))
           log_msg("  WARNING suggested_config_next_run.yaml not written: ",
@@ -6141,6 +6142,16 @@ run_cyraven_impl <- function(opt) {
   # Written last so it can index everything the run actually produced, and
   # written by default because the reading order is the part of this package a
   # directory listing cannot convey.
+  # Files are written into <outdir>/<NN_step>/<format>/ as they are made
+  # (out_file()); any still written by its flat name is moved now, before the
+  # report links the files, and named in the log.
+  .ext_ok("output folder layout", {
+    .mv <- organise_outputs(opt$outdir, since = .run_started - 1)
+    if (length(.mv))
+      log_msg("NOTE layout: moved ", length(.mv), " file(s) written outside their ",
+              "step folder: ", paste(utils::head(.mv, 10), collapse = ", "),
+              if (length(.mv) > 10) ", ..." else "")
+  })
   if (!isTRUE(opt$no_report)) {
     .ext_ok("run report", {
       write_run_report(opt$outdir, opt = opt, verdicts = verdicts)
@@ -6158,12 +6169,13 @@ run_cyraven_impl <- function(opt) {
                                 thresholds = do.call(rbind, thr_rows),
                                 unavailable = unav),
                   recon = recon, options = opt, spec = spec, blocks = blocks)
-    save_session(file.path(opt$outdir, "session_state.RData"), state,
+    save_session(out_file(opt$outdir, "session_state.RData"), state,
                  keep_exprs = isTRUE(opt$keep_exprs))
   }
 
   log_step("DONE - outputs in ", normalizePath(opt$outdir))
-  log_msg("INSPECT recon_diagnostics.png AND gating_qc.png BEFORE using any numbers.")
+  log_msg("INSPECT 02_gating/png/recon_diagnostics.png AND 02_gating/png/gating_qc.png ",
+          "BEFORE using any numbers.")
   # Flips the on.exit manifest writer from "failed" to "completed". Set here, at
   # the last statement, so it can only be TRUE if everything above actually ran.
   .finished_ok <- TRUE
