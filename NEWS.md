@@ -25,6 +25,8 @@ by running that data again.
   already gated to cells keep their cells.
 - The live gate takes the first minimum above the live cells, and uses a
   declared viability FMO. Fixable amine dyes are recognised by more names.
+  On mass cytometry without a viability dye, the log names the unlabelled
+  103Rh and 194-198Pt channels, the metals of viability stains.
 - A CD45 cut above the main group of live cells moves to the minimum below it
   (thymus, gut).
 - The live-share check compares a sample with the samples of the same panel
