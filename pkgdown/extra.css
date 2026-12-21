@@ -203,9 +203,6 @@ aside a:hover { text-decoration: underline; }
 #toc .nav-link:hover { color: var(--cy-ink); }
 #toc .nav-link.active { color: var(--cy-link); background: none; }
 
-/* ---- home page ----------------------------------------------------------- */
-.readme-only { display: none; }
-
 /* ---- footer -------------------------------------------------------------- */
 footer { border-top: 1px solid var(--cy-line); color: var(--cy-muted); font-size: 0.8125rem; }
 

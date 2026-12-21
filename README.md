@@ -1,16 +1,10 @@
-# cyRAVEN <img src="man/figures/logo.png" alt="cyRAVEN logo" width="140" align="right"/>
+# [cyRAVEN](https://bhagesh-h.github.io/cyRAVEN/) <img src="man/figures/logo.png" alt="cyRAVEN logo" width="140" align="right"/>
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 <!-- badges: end -->
-
-<div class="readme-only">
-
-**Documentation: <https://bhagesh-h.github.io/cyRAVEN/>**
-
-</div>
 
 cyRAVEN is an R package for automated gating of flow, spectral and mass cytometry
 data. It sets the gates of each sample from that sample's marker distributions,
@@ -360,6 +354,7 @@ positive cells. Check that population before you report it.
 |---|---|
 | [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html) | every input column, config section and option |
 | [About](https://bhagesh-h.github.io/cyRAVEN/articles/about.html) | how each step works and the reasons for the methods |
+| [Pipeline diagram](PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
 | [Terms](https://bhagesh-h.github.io/cyRAVEN/articles/flow-cytometry.html) | flow cytometry terms used here |
 | [Advanced](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html) | explore mode, diagnostics, every output file, statistics |
 | [Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.html) | every figure, and what to check in it |
