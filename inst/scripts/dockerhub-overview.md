@@ -35,7 +35,6 @@ carries the uncertainty of its cuts and of its event count.
 
 - **Source:** https://github.com/bhagesh-h/cyRAVEN
 - **Documentation:** https://bhagesh-h.github.io/cyRAVEN/
-- **Manual as one PDF:** https://bhagesh-h.github.io/cyRAVEN/cyRAVEN-manual.pdf
 - **Licence:** GPL-3
 
 ## Tags

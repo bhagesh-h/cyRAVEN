@@ -355,9 +355,6 @@ positive cells. Check that population before you report it.
 | [Limitations](articles/limitations.html) | known limitations and how to handle them |
 | [Reference](reference/index.html) | every exported R function |
 
-All of it as one PDF:
-[cyRAVEN-manual.pdf](cyRAVEN-manual.pdf).
-
 ## Build the container yourself
 
 From a copy of the source (`git clone https://github.com/bhagesh-h/cyRAVEN`),
