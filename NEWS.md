@@ -29,6 +29,11 @@ by running that data again.
   103Rh and 194-198Pt channels, the metals of viability stains.
 - A CD45 cut above the main group of live cells moves to the minimum below it
   (thymus, gut).
+- On mass cytometry, live CD66b+ events stay in the CD45+ parent even below
+  the CD45 cut, as in the Maxpar Direct Immune Profiling Assay gating, where
+  granulocytes are CD45lo CD66b+. On whole blood with CD45 on 89Y, the cut at
+  the background had removed 18-21% of live cells, nearly all neutrophils, in
+  three of 50 files.
 - The live-share check compares a sample with the samples of the same panel
   and tissue, so tissues with different viability are not flagged against
   each other.

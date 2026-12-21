@@ -564,7 +564,7 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   }
 
   # --- CD45 gate -------------------------------------------------------------
-  cd45 <- live; c_thr <- NA_real_; c_src <- "skipped"; cd45_x <- NULL
+  cd45 <- live; c_thr <- NA_real_; c_src <- "skipped"; cd45_x <- NULL; cd45_or <- NULL
   if (cd45_name %in% names(mc)) {
     cd45_x <- tf(cd45_name)
     rr <- resolve_threshold(cd45_name, cd45_x[live], cfg_threshold(cfg[[cd45_name]]),
@@ -651,13 +651,41 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # and the 10% is entirely an artefact of the constant. Judged on retention
     # too, for the reason given beside the live gate above.
     .cd45_try <- live & cd45_x > c_thr
+    # GRANULOCYTES ARE CD45lo IN MASS CYTOMETRY. The bivariate gating of the
+    # Maxpar Direct Immune Profiling Assay (technical note PN 400248 B1) has no
+    # CD45 gate before immune gating: the live singlets are the parent, and a
+    # CD45 vs CD66b plot splits them into CD45+CD66b- cells and CD45lo CD66b+
+    # granulocytes. On that panel CD45 is on 89Y, and in fresh whole blood
+    # (Capelle et al. 2023) the neutrophils' CD45 reached the background in
+    # some files: of the events below 8 counts, 93-99% were CD66b+, and the cut
+    # at the background limit removed 18-21% of live cells in three of 50
+    # files. So in mass data, live events below the CD45 cut that carry CD66b
+    # above the background limit stay in the parent. Fluorescence is not
+    # changed: there granulocytes are CD45-dim, not negative, and the cut is
+    # placed below them (see above).
+    if (mass && !c_src %in% c("manual", "config")) {
+      .g66 <- cd45_or_marker(names(mc))
+      if (!is.na(.g66)) {
+        .or_mask <- ex[, mc[[.g66]]] > MASS_BACKGROUND
+        .add <- live & !.cd45_try & .or_mask
+        cd45_or <- list(marker = .g66, threshold = tr$fn(MASS_BACKGROUND, .g66),
+                        mask = .or_mask)
+        if (any(.add)) {
+          log_msg("  ", sum(.add), " live events (", round(100 * mean(.add[live]), 2),
+                  "%) below the CD45 cut carry ", .g66, " above ", MASS_BACKGROUND,
+                  " ion counts and stay in the parent: granulocytes are CD45lo ",
+                  .g66, "+ (MDIPA gating)")
+          .cd45_try <- .cd45_try | .add
+        }
+      }
+    }
     .fx <- gate_needs_autofix(c_src, autofix, kept = sum(.cd45_try),
                               parent = sum(live))
     if (isTRUE(.fx$skip)) {
       adjustments[[length(adjustments) + 1L]] <- gate_adjustment_row(
         rd$sample_id %||% NA_character_, "cd45_pos", cd45_name, c_src, c_thr,
         "skipped", .fx$reason, sum(live), sum(live))
-      c_src <- "skipped_autofix"; c_thr <- NA_real_
+      c_src <- "skipped_autofix"; c_thr <- NA_real_; cd45_or <- NULL
       log_msg("  CD45 gate SKIPPED (--auto-fix-gates): ", .fx$reason,
               " Every live cell is treated as the parent.")
     } else {
@@ -689,6 +717,9 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
        viability_marker = vmk, viability_threshold = v_thr, viability_source = v_src,
        live_pct_if_dominant_dead = v_alt_live,
        cd45_threshold = c_thr, cd45_source = c_src, cd45_x = cd45_x,
+       # mass: the CD66b condition OR-ed with the CD45 cut (list(marker,
+       # threshold on the analysis scale, mask over all events)), else NULL
+       cd45_or = cd45_or,
        # kept for the gate-uncertainty budget, which re-derives the live cut
        viability_x = if (!is.na(vmk)) vx_raw else NULL,
        viability_floor = if (!is.na(vmk)) vfloor else NA_real_,
@@ -944,7 +975,8 @@ cd45_verdict <- function(gate, declared_control = NA, min_cd45_pct = 5,
 #' The live share of a sample's CD45+ singlets
 #'
 #' The fraction of CD45+ single cells that passed the viability gate:
-#' `sum(cd45_pos) / sum(single_cells & cd45_x > cd45_threshold)`. It turns a
+#' `sum(cd45_pos) / sum(single_cells & cd45_x > cd45_threshold)` (OR the
+#' granulocyte condition of mass data, [cd45_parent_pass()]). It turns a
 #' share of live CD45+ cells into a share of all CD45+ cells, the denominator
 #' a haemogram's WBC describes. 1 when no viability gate was applied, NA when
 #' it cannot be formed.
@@ -958,7 +990,8 @@ live_share_of_cd45 <- function(g) {
   if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_)) {
     den <- sum(g$masks$single_cells)
   } else {
-    den <- sum(g$masks$single_cells & g$cd45_x > g$cd45_threshold, na.rm = TRUE)
+    den <- sum(g$masks$single_cells & cd45_parent_pass(g$cd45_x, g$cd45_threshold, g$cd45_or),
+               na.rm = TRUE)
   }
   if (!den) return(NA_real_)
   sum(g$masks$cd45_pos) / den

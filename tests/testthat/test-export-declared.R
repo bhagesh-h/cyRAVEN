@@ -178,3 +178,33 @@ test_that("the side of a pair line is a polygon on that side", {
 test_that("a comment cannot be closed early by a population name", {
   expect_false(grepl("--", xml_comment_text("A--B---C")))
 })
+
+test_that("a CD45+ parent that keeps CD66b+ granulocytes is written as CD45 or CD66b", {
+  skip_if_not_installed("flowCore"); skip_if_not_installed("XML")
+  withr::local_seed(7)
+  n <- 3000
+  gran <- seq_len(n) %% 2 == 1
+  tm <- cbind(CD45 = ifelse(gran, stats::rnorm(n, 0.8, 0.4), stats::rnorm(n, 3.5, 0.4)),
+              CD66b = ifelse(gran, stats::rnorm(n, 3, 0.4), stats::rnorm(n, 0.3, 0.3)),
+              CD3 = ifelse(!gran & seq_len(n) %% 4 == 0, stats::rnorm(n, 3, 0.3),
+                           stats::rnorm(n, 0, 0.3)))
+  tr <- make_transform("arcsinh", cofactor = 5)
+  mk <- colnames(tm)
+  raw <- vapply(mk, function(m) tr$inv(tm[, m], m), numeric(n)); colnames(raw) <- paste0(mk, "Di")
+  or <- list(marker = "CD66b", threshold = asinh(10 / 5), mask = raw[, "CD66bDi"] > 10)
+  cd45 <- cd45_parent_pass(tm[, "CD45"], asinh(10 / 5), or)
+  expect_gt(sum(cd45 & tm[, "CD45"] <= asinh(10 / 5)), 1000)   # the condition matters
+  spec <- resolve_population_parents(list(`T cells` = list(CD3 = "above")))
+  thr <- c(CD45 = asinh(10 / 5), CD66b = asinh(10 / 5), CD3 = 1.5)
+  s <- score_populations(tm, thr, cd45, spec, quiet = TRUE)
+  path <- withr::local_tempfile(fileext = ".xml")
+  write_declared_gating_ml("s1", list(cd45_threshold = thr[["CD45"]], viability_marker = NA,
+                                      cd45_or = or),
+                           list(thresholds = thr, hi_thresholds = NULL, scored = s, tmat = tm),
+                           spec, path, transform = tr,
+                           channel_map = stats::setNames(colnames(raw), mk))
+  mem <- gml_membership(path, raw)
+  expect_identical(mem[["cd45_pos"]], cd45)
+  id <- names(mem)[grepl("^pop[0-9]+_T_cells$", names(mem))]
+  expect_identical(mem[[id]], s$masks[["T cells"]])
+})

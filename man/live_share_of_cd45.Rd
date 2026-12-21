@@ -14,7 +14,8 @@ a number in (0, 1], or NA.
 }
 \description{
 The fraction of CD45+ single cells that passed the viability gate:
-\code{sum(cd45_pos) / sum(single_cells & cd45_x > cd45_threshold)}. It turns a
+\code{sum(cd45_pos) / sum(single_cells & cd45_x > cd45_threshold)} (OR the
+granulocyte condition of mass data, \code{\link[=cd45_parent_pass]{cd45_parent_pass()}}). It turns a
 share of live CD45+ cells into a share of all CD45+ cells, the denominator
 a haemogram's WBC describes. 1 when no viability gate was applied, NA when
 it cannot be formed.
