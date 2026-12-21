@@ -633,17 +633,28 @@ What replaces the scatter and singlet gates, per file:
 | Doublets removed | DNA | the minimum above the singlets, else 3 SD above their peak |
 | Doublets and poor ion clouds removed | event length; Center, Offset, Width and Residual where recorded | 3 spreads from the singlets' median |
 
-The live, CD45 and population gates follow as for fluorescence, with three
+The live, CD45 and population gates follow as for fluorescence, with four
 differences:
 
 - The arcsinh cofactor is 5 unless the config gives another.
 - No cut without a minimum is placed below 10 ion counts, the level that
   bead events, which hold no cell, stay under. `source` is `count_background`
   where that level set the CD45 cut.
+- When the panel has CD66b, live events above 10 counts of CD66b stay in the
+  CD45+ parent whatever their CD45. The bivariate gating of the Maxpar Direct
+  Immune Profiling Assay (technical note PN 400248 B1) gates granulocytes as
+  CD45lo CD66b+, and in whole blood with CD45 on 89Y their CD45 can fall to
+  the background. The log counts these events, and the declared gates write
+  the parent as CD45 or CD66b. A CD45 cut given in the config is applied
+  alone.
 - Events at zero counts are left out when a minimum is looked for.
 
 Name the viability metal with `--viability-marker Pt195`, or give the channel a
-label such as `Cisplatin` or `Live_Dead`.
+label such as `Cisplatin` or `Live_Dead`. Panels often leave it unlabelled: the
+Maxpar Direct Immune Profiling Assay writes its live/dead indicator as `103Rh`
+(`--viability-marker Rh103`). When no viability dye is found, the log names the
+unlabelled 103Rh and 194-198Pt channels of the file. None is chosen without
+being named, because the same metals also serve as DNA stain or barcode.
 
 Read these first:
 

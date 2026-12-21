@@ -225,6 +225,57 @@ resolve_mass_channels <- function(nm, desc, keep = character(0), ignore = charac
        unused = iso[!is.na(iso) & !seq_along(nm) %in% c(unname(mk), unname(tech)) & !is_dna])
 }
 
+#' Unlabelled channels on the metals of mass-cytometry viability stains
+#'
+#' The two metal viability stains are the rhodium intercalator (103Rh; the
+#' live/dead indicator of the Maxpar Direct Immune Profiling Assay, applied
+#' before fixation) and cisplatin (194-198Pt). Panels often leave their channel
+#' without a target, e.g. "103Rh", so it is no marker and the viability dye is
+#' not found by name. Both metals have other uses (Rh intercalator as a DNA
+#' stain of fixed cells, platinum for barcoding), so this only names the
+#' channels for the log; it does not pick one.
+#' @param nm,desc `$PnN` and `$PnS` values.
+#' @return isotope names (e.g. "Rh103") of unlabelled channels on these metals.
+#' @keywords internal
+viability_metal_candidates <- function(nm, desc) {
+  iso <- mass_isotope(nm)
+  if (!any(!is.na(iso))) return(character(0))
+  desc <- as.character(desc); desc[is.na(desc)] <- ""
+  lab <- mass_target(ifelse(nzchar(trimws(desc)), desc, nm))
+  hit <- iso %in% c("Rh103", paste0("Pt", 194:198)) & !nzchar(lab)
+  unique(iso[hit])
+}
+
+#' The granulocyte marker that joins CD45 in the mass-cytometry parent gate
+#'
+#' In the bivariate gating of the Maxpar Direct Immune Profiling Assay
+#' (technical note PN 400248 B1) granulocytes are gated as CD45lo CD66b+ on a
+#' CD45 vs CD66b plot of the live singlets, so CD66b+ events count as
+#' leukocytes whatever their CD45.
+#' @param markers marker names of the panel.
+#' @return the CD66b marker name, or NA when the panel has none.
+#' @keywords internal
+cd45_or_marker <- function(markers) {
+  hit <- markers[grepl("^CD66b($|[^0-9A-Za-z])", markers, ignore.case = TRUE)]
+  if (length(hit)) hit[1] else NA_character_
+}
+
+#' Events in a sample's CD45+ parent, at a given CD45 cut
+#'
+#' `cd45_x > threshold`, OR-ed with the granulocyte condition the gate added in
+#' mass data (`g$cd45_or`, see [cd45_or_marker()]). Every place that rebuilds
+#' the parent goes through this, so the parent is the one the run counted.
+#' @param cd45_x transformed CD45 values of every event.
+#' @param threshold the CD45 cut (on the same scale).
+#' @param or `g$cd45_or`: NULL, or list(marker, threshold, mask).
+#' @return a logical vector over the events.
+#' @keywords internal
+cd45_parent_pass <- function(cd45_x, threshold, or = NULL) {
+  p <- cd45_x > threshold
+  if (!is.null(or$mask)) p <- p | or$mask
+  p
+}
+
 #' Was the file normalised, by its own account
 #'
 #' @param kw keyword list.

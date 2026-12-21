@@ -381,6 +381,8 @@ counting_uncertainty <- function(k, n, z = 1, lod_events = 20L,
 #' @param cd45_live logical mask of live cells, the parent of the CD45 gate
 #' @param cd45_threshold the CD45 cut
 #' @param cd45_u standard uncertainty of the CD45 cut
+#' @param cd45_or the granulocyte condition the CD45 gate added in mass data
+#'   (`g$cd45_or`, see [cd45_parent_pass()]), or NULL
 #' @param lod_events events below which a population is not called detected
 #' @param loq_events events below which a population is detected but not
 #'   quantified
@@ -412,6 +414,7 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
                                              cd45_x = NULL, cd45_live = NULL,
                                              cd45_threshold = NA_real_,
                                              cd45_u = NA_real_,
+                                             cd45_or = NULL,
                                              lod_events = 20L,
                                              loq_events = 50L, scoped = NULL,
                                              scoped_u = NULL, gate_terms = NULL,
@@ -453,8 +456,8 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
 
   if (!is.null(cd45_x) && is.finite(cd45_threshold) && is.finite(cd45_u) &&
       cd45_u > 0 && !is.null(cd45_live)) {
-    plo <- cd45_live & cd45_x > (cd45_threshold - cd45_u)
-    phi <- cd45_live & cd45_x > (cd45_threshold + cd45_u)
+    plo <- cd45_live & cd45_parent_pass(cd45_x, cd45_threshold - cd45_u, cd45_or)
+    phi <- cd45_live & cd45_parent_pass(cd45_x, cd45_threshold + cd45_u, cd45_or)
     if (sum(plo) > 0L && sum(phi) > 0L)
       terms[["parent_CD45"]] <-
         abs(pct_at(thr, phi) - pct_at(thr, plo))[pops] / 2
@@ -806,7 +809,7 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
     fu <- tryCatch(population_frequency_uncertainty(
       P$tmat, thr, parent, spec, u, cd45_x = g$cd45_x,
       cd45_live = g$masks$live_cells, cd45_threshold = g$cd45_threshold,
-      cd45_u = cd45_u, lod_events = lod_events, loq_events = loq_events,
+      cd45_u = cd45_u, cd45_or = g$cd45_or, lod_events = lod_events, loq_events = loq_events,
       scoped = P$scoped, scoped_u = scoped_u, gate_terms = pg$terms,
       pair_terms = pair_terms, contour_terms = contour_terms),
       error = function(e) NULL)
@@ -973,7 +976,7 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
   vte <- vs * (g$viability_threshold %||% NA_real_)
   live_ok <- if (is.null(vxe) || !is.finite(vte)) rep(TRUE, n) else vxe < vte
   cd45_ok <- if (is.null(g$cd45_x) || !is.finite(g$cd45_threshold %||% NA_real_))
-    rep(TRUE, n) else g$cd45_x > g$cd45_threshold
+    rep(TRUE, n) else cd45_parent_pass(g$cd45_x, g$cd45_threshold, g$cd45_or)
   sat <- sg$saturated %||% rep(FALSE, n)
   scat <- function(lo) (!sat & lf > lo & lf < sg$fsc_hi & ls > sg$ssc_lo & ls < sg$ssc_hi) |
     (sat & lf > lo)
