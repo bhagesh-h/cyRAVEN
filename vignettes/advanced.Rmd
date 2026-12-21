@@ -607,7 +607,11 @@ differences:
 - Events at zero counts are left out when a minimum is looked for.
 
 Name the viability metal with `--viability-marker Pt195`, or give the channel a
-label such as `Cisplatin` or `Live_Dead`.
+label such as `Cisplatin` or `Live_Dead`. Panels often leave it unlabelled: the
+Maxpar Direct Immune Profiling Assay writes its live/dead indicator as `103Rh`
+(`--viability-marker Rh103`). When no viability dye is found, the log names the
+unlabelled 103Rh and 194-198Pt channels of the file. None is chosen without
+being named, because the same metals also serve as DNA stain or barcode.
 
 Read these first:
 

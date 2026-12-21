@@ -551,7 +551,16 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # reported, and kept, on the dye's own scale
     if (is.finite(v_thr)) v_thr <- vsign * v_thr
   } else {
-    log_msg("  no viability dye detected, live gate skipped")
+    # On mass cytometry the stain is often on a channel the panel leaves
+    # unlabelled ("103Rh"), so it is not found by name. Said, not guessed: the
+    # same metals also serve as DNA stain or barcode.
+    .vc <- if (mass) viability_metal_candidates(rd$channel_names, rd$descs) else character(0)
+    log_msg("  no viability dye detected, live gate skipped",
+            if (length(.vc)) paste0(". Unlabelled channel(s) ", paste(.vc, collapse = ", "),
+                                    " are on the metals of viability stains (103Rh: the live/dead ",
+                                    "indicator of the Maxpar Direct Immune Profiling Assay; ",
+                                    "194-198Pt: cisplatin). If one holds it, name it with ",
+                                    "--viability-marker ", .vc[1]))
   }
 
   # --- CD45 gate -------------------------------------------------------------

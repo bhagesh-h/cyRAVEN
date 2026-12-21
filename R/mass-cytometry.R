@@ -225,6 +225,27 @@ resolve_mass_channels <- function(nm, desc, keep = character(0), ignore = charac
        unused = iso[!is.na(iso) & !seq_along(nm) %in% c(unname(mk), unname(tech)) & !is_dna])
 }
 
+#' Unlabelled channels on the metals of mass-cytometry viability stains
+#'
+#' The two metal viability stains are the rhodium intercalator (103Rh; the
+#' live/dead indicator of the Maxpar Direct Immune Profiling Assay, applied
+#' before fixation) and cisplatin (194-198Pt). Panels often leave their channel
+#' without a target, e.g. "103Rh", so it is no marker and the viability dye is
+#' not found by name. Both metals have other uses (Rh intercalator as a DNA
+#' stain of fixed cells, platinum for barcoding), so this only names the
+#' channels for the log; it does not pick one.
+#' @param nm,desc `$PnN` and `$PnS` values.
+#' @return isotope names (e.g. "Rh103") of unlabelled channels on these metals.
+#' @keywords internal
+viability_metal_candidates <- function(nm, desc) {
+  iso <- mass_isotope(nm)
+  if (!any(!is.na(iso))) return(character(0))
+  desc <- as.character(desc); desc[is.na(desc)] <- ""
+  lab <- mass_target(ifelse(nzchar(trimws(desc)), desc, nm))
+  hit <- iso %in% c("Rh103", paste0("Pt", 194:198)) & !nzchar(lab)
+  unique(iso[hit])
+}
+
 #' Was the file normalised, by its own account
 #'
 #' @param kw keyword list.

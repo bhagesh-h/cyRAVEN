@@ -54,6 +54,22 @@ test_that("isotopes and targets are read however the file writes them", {
   expect_false(any(c("Cd110_114") %in% unlist(mass_spill_routes(c("Cd110", "Cd111", "Cd110_114"))[, 1:2])))
 })
 
+test_that("unlabelled channels on viability metals are named, labelled ones are not", {
+  # the channel names of an MDIPA whole-blood file (Capelle et al. 2023)
+  nm <- c("Time", "Y89Di", "Rh103Di", "Ce140Di", "Nd145Di", "Ir191Di", "Ir193Di",
+          "Pt195Di", "Pt196Di", "Pt198Di", "Width")
+  ds <- c(NA, "89Y_CD45", "103Rh", "140Ce_Bead", "145Nd_CD4", "191Ir_191Ir", "193Ir_193Ir",
+          "195Pt_195Pt", "196Pt_196Pt", "198Pt_198Pt", NA)
+  expect_equal(viability_metal_candidates(nm, ds), c("Rh103", "Pt195", "Pt196", "Pt198"))
+  # a labelled stain is found by name and is no candidate
+  expect_equal(viability_metal_candidates(c("Pt195Di", "Er170Di"), c("195Pt_Cisplatin", "170Er_CD3")),
+               character(0))
+  expect_equal(detect_viability_marker(names(resolve_mass_channels(
+    c("Pt195Di", "Er170Di"), c("195Pt_Cisplatin", "170Er_CD3"))$markers)), "Cisplatin")
+  # fluorescence names hold no isotope
+  expect_equal(viability_metal_candidates(c("FSC-A", "BV421-A"), c(NA, "CD3")), character(0))
+})
+
 test_that("only isotopes with a target are markers", {
   nm <- c("Time", "Event_length", "Ce140Di", "Pd102Di", "Er170Di", "Pt195Di", "Ir191Di", "Ir193Di",
           "Center", "beadDist")
