@@ -32,6 +32,11 @@ suppressPackageStartupMessages({
   library(optparse)
 })
 
+# The text logo above the help. Its version line is read from the installed
+# package each time, so it changes with DESCRIPTION.
+.args <- commandArgs(trailingOnly = TRUE)
+if (any(.args %in% c("-h", "--help"))) writeLines(c(cyRAVEN:::cyraven_banner(), ""))
+
 opt <- parse_args(
   OptionParser(option_list = cyRAVEN:::build_option_list(),
                description = paste(
@@ -39,7 +44,7 @@ opt <- parse_args(
                  "spectral and mass cytometry files, with gates placed in each",
                  "sample. Writes frequencies, marker expression, a UMAP, group",
                  "comparisons and an HTML report.")),
-  args = commandArgs(trailingOnly = TRUE))
+  args = .args)
 
 # A non-zero exit status matters here: this is run from shell scripts, Makefiles,
 # CI and container entrypoints, all of which decide what to do next from it. A
