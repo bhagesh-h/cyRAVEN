@@ -62,7 +62,8 @@ docker run --rm -v "$PWD:/w" bhagesh/cyraven:1.0.0 --demo /w/demo
 docker run --rm -v "$PWD/demo:/data:ro" -v "$PWD/results:/results" bhagesh/cyraven:1.0.0 --dir /data/fcs --samples /data/samples.csv --config /data/panel.yaml --group-column cohort --reference-group "GvHD grade 1" --outdir /results
 ```
 
-Open `results/report.html`.
+Open `results/report.html`. Only one of the demo's five patients is in grade 1,
+so the groups are drawn but not tested.
 
 ## Read the results
 

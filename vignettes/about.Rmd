@@ -309,6 +309,7 @@ Beside each value, `population_frequencies.csv` says what the number rests on:
 | Column | Says |
 |---|---|
 | `cuts_without_minimum` | the cuts in the definition, inherited ones included, that no density minimum placed |
+| `cut_above_positive_peak` | cuts without a minimum above a main peak more than 3.5 SDs from zero signal: most cells may carry the marker and be counted as negative |
 | `cut_unstable` | cuts found again in fewer than 80% of resamples |
 | `cut_on_spread_receiver` | tail-gate cuts on a channel that receives spreading, where an "above" frequency is an upper bound |
 | `overlaps_with` | other lineages' definitions that also match the population's events, with the share |
@@ -348,9 +349,15 @@ and their number depends on how long the sample was measured. Each sample is
 therefore reduced to one value before testing. Two groups are compared with an exact Wilcoxon rank-sum test (ties
 included), more than two with Kruskal-Wallis (by permutation when the
 chi-squared would be conservative), with Cliff's delta and Benjamini-Hochberg. Samples
-from one donor are not independent; pairing is never guessed, because two
-donors sharing a label look the same as one donor sampled twice, so
-`--paired-column` and `--condition-column` declare it.
+from one donor are not independent ([Lazic 2010](https://doi.org/10.1186/1471-2202-11-5)).
+Where a `patient_id` has several samples in one group, their median is tested,
+so each donor counts once; `n_samples_reference` and `n_samples_comparison`
+give the samples behind the values. A donor sampled in two groups needs a
+paired test, which `--paired-column` and `--condition-column` declare.
+
+`no_minimum_reference` and `no_minimum_comparison` count the samples of each
+group whose cut had no density minimum. If only one group has them, the
+difference can come from where the cut was placed.
 
 Frequencies are shares: one population can rise because another fell.
 `compositional_clr_stats.csv` re-tests on centred log-ratios, and absolute

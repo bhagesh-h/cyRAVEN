@@ -865,22 +865,81 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
 #' @return character per row of `freq`: `"marker (source); ..."`, or `""`.
 #' @keywords internal
 population_cuts_without_minimum <- function(freq, spec, thr, scoped = NULL) {
+  hit <- function(d) {
+    s <- as.character(d$source)
+    # A within-parent cut taken over from all cells that leaves (almost) the
+    # whole parent on one side has no minimum in its favour either.
+    no_minimum(s) | (s %in% c("cd45_cut_fallback", "cd45_valley_fallback") &
+                       (d$needs_review %||% FALSE) %in% TRUE)
+  }
+  population_cuts_named(freq, spec, thr, scoped, hit,
+                        function(d) paste0(d$marker, " (", d$source, ")"))
+}
+
+#' The cuts behind each population that meet a condition
+#' @inheritParams population_cuts_without_minimum
+#' @param hit function of a cut table, TRUE per row that is to be named.
+#' @param label function of a cut table, the text per row.
+#' @return character per row of `freq`, `""` where no cut is named.
+#' @keywords internal
+population_cuts_named <- function(freq, spec, thr, scoped, hit, label) {
   cs <- attr(spec, "cut_scope") %||% list()
   key <- function(...) paste(..., sep = "\r")
-  src <- c(if (!is.null(thr) && nrow(thr))
-             stats::setNames(as.character(thr$source), key(thr$sample_id, thr$marker, NA)),
-           if (!is.null(scoped) && nrow(scoped))
-             stats::setNames(as.character(scoped$source),
-                             key(scoped$sample_id, scoped$marker, scoped$within)))
+  named <- function(d, within) {
+    if (is.null(d) || !nrow(d)) return(NULL)
+    stats::setNames(ifelse(hit(d) %in% TRUE, label(d), ""), key(d$sample_id, d$marker, within))
+  }
+  txt <- c(named(thr, NA), if (!is.null(scoped)) named(scoped, scoped$within))
   vapply(seq_len(nrow(freq)), function(i) {
     P <- freq$population[i]; d <- spec[[P]]
     if (is.null(d)) return("")
     mk <- setdiff(names(d), "any_of")
     sc <- vapply(mk, function(k) as.character(cs[[P]][[k]] %||% NA_character_), character(1))
-    so <- unname(src[key(freq$sample_id[i], mk, sc)])
-    hit <- !is.na(so) & no_minimum(so)
-    if (!any(hit)) "" else paste0(mk[hit], " (", so[hit], ")", collapse = "; ")
+    z <- unname(txt[key(freq$sample_id[i], mk, sc)])
+    paste(z[!is.na(z) & nzchar(z)], collapse = "; ")
   }, character(1))
+}
+
+#' Populations whose cut lies above a main peak that is probably positive
+#'
+#' Names, per sample and population, the cuts without a density minimum that
+#' lie above the marker's main peak while that peak lies more than `sd_max`
+#' SDs above zero signal; see [main_peak_above_zero()]. The marker's share of
+#' positive cells is then probably far too low.
+#' @inheritParams population_cuts_without_minimum
+#' @param sd_max limit in SDs. Default 3.5, the distance the tail gate itself
+#'   takes as the edge of a negative population.
+#' @return character per row of `freq`, `""` where no cut is named.
+#' @keywords internal
+population_cuts_above_positive_peak <- function(freq, spec, thr, scoped = NULL, sd_max = 3.5) {
+  hit <- function(d) if (is.null(d$main_peak_sd)) rep(FALSE, nrow(d)) else
+    is.finite(d$main_peak_sd) & d$main_peak_sd > sd_max & d$threshold > d$main_peak
+  population_cuts_named(freq, spec, thr, scoped, hit, function(d)
+    sprintf("%s (peak %.1f SD above zero)", d$marker, d$main_peak_sd %||% NA_real_))
+}
+
+#' Say how many tested samples rest on a cut without a density minimum
+#'
+#' A p-value does not show how the cuts behind it were placed. Where one group
+#' has such cuts and the other has minima, a difference between the groups can
+#' come from the placement: in an open technical control the same cells gave
+#' naive CD4 T cells of 52 to 57% of CD4 T cells with a CCR7 minimum and 0 to
+#' 5% without. The tests themselves are unchanged, because in most open data
+#' sets the two kinds of cut agree.
+#' @param gstats table from [stats_group_comparison()], or NULL.
+#' @param freq frequency table with `cuts_without_minimum`.
+#' @param group_of named vector, sample id to group.
+#' @return `gstats` with `no_minimum_reference` and `no_minimum_comparison`,
+#'   samples of each group whose population rests on such a cut.
+#' @keywords internal
+annotate_cut_support <- function(gstats, freq, group_of) {
+  if (is.null(gstats) || !nrow(gstats) || is.null(freq$cuts_without_minimum)) return(gstats)
+  d <- qc_pass_rows(freq)
+  g <- as.character(unname(group_of[as.character(d$sample_id)]))
+  n <- function(p, grp) sum(d$population == p & g %in% grp & nzchar(d$cuts_without_minimum))
+  gstats$no_minimum_reference <- mapply(n, gstats$population, gstats$reference_group)
+  gstats$no_minimum_comparison <- mapply(n, gstats$population, gstats$comparison_group)
+  gstats
 }
 
 #' Markers whose cut on all cells chooses between two valleys by a reference

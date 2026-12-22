@@ -22,7 +22,8 @@
 #                          aggregation has something to aggregate over
 #   seven visits           a genuine acquisition batch variable, not a
 #                          constructed one
-#   two GvHD grades        a real clinical contrast to test between groups
+#   two GvHD grades        two groups to draw. Only one patient has grade 1, so
+#                          with one value per donor no difference is tested
 #   CD45 in the panel      the parent gate is live leukocytes as designed,
 #                          rather than falling back to all scatter-gated events
 #   a Time channel         acquisition stability can be assessed
@@ -32,8 +33,7 @@
 # WHAT IT IS NOT. There is no healthy control arm. Both groups are transplant
 # recipients and the contrast is GvHD grade 1 against grade 3, so a difference
 # between them is a difference in disease severity and not between disease and
-# health. The grades are also unbalanced across patients, which section 4 of the
-# worked example takes up.
+# health.
 #
 # TWO PREPARATION STEPS, AND WHY EACH IS NEEDED.
 #
@@ -219,6 +219,5 @@ message("patients: ", length(unique(smap$patient_id)),
         "   acquisition batches (visits): ", length(unique(smap$visit)))
 message("")
 message("NOTE both groups are transplant recipients. The contrast is GvHD grade,")
-message("     not disease against health, and the grades are unbalanced across")
-message("     patients. Read confounding_diagnostics.csv before interpreting any")
-message("     between-group difference.")
+message("     not disease against health. Only one patient has grade 1, and visits")
+message("     of one patient count as one value, so no difference is tested.")

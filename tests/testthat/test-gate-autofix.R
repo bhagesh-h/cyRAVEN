@@ -667,3 +667,34 @@ test_that("peers are the samples of the same tissue", {
   # without tissues the same brains take the pooled minima
   expect_equal(nrow(peer_cut_replacements(br[, names(br) != "group"])), 4L)
 })
+
+test_that("a tail gate above a stained main peak is named, one above a negative peak is not", {
+  withr::local_seed(1)
+  neg <- rnorm(5000, 0.1, 0.45)
+  pos <- c(rnorm(4500, 2.6, 0.5), rnorm(500, 0.1, 0.45))
+  expect_lt(main_peak_above_zero(neg)[["sd"]], 1)
+  expect_gt(main_peak_above_zero(pos)[["sd"]], 3.5)
+  expect_true(all(is.na(main_peak_above_zero(neg, zero = -Inf))))
+  thr <- data.frame(sample_id = c("a", "b", "c"), marker = "CD3", source = "tailgate",
+                    threshold = c(4, 1.6, 1), main_peak = c(2.6, 0.1, 2.6),
+                    main_peak_sd = c(5.2, 0.2, 5.2))
+  freq <- data.frame(sample_id = c("a", "b", "c"), population = "T cells")
+  expect_identical(
+    population_cuts_above_positive_peak(freq, list(`T cells` = list(CD3 = "above")), thr),
+    c("CD3 (peak 5.2 SD above zero)", "", ""))
+})
+
+test_that("a flagged fallback cut within a parent counts as a cut without a minimum", {
+  spec <- list(N = list(CD4 = "above", CCR7 = "above"))
+  attr(spec, "cut_scope") <- list(N = list(CD4 = NA_character_, CCR7 = "CD4 T cells"))
+  freq <- data.frame(sample_id = c("a", "b"), population = "N", is_control = FALSE,
+                     qc_status = "pass")
+  thr <- data.frame(sample_id = c("a", "b"), marker = "CD4", source = "valley")
+  sc <- data.frame(sample_id = c("a", "b"), marker = "CCR7", within = "CD4 T cells",
+                   source = "cd45_cut_fallback", needs_review = c(TRUE, FALSE))
+  freq$cuts_without_minimum <- population_cuts_without_minimum(freq, spec, thr, sc)
+  expect_identical(freq$cuts_without_minimum, c("CCR7 (cd45_cut_fallback)", ""))
+  g <- annotate_cut_support(data.frame(population = "N", reference_group = "x",
+                                       comparison_group = "y"), freq, c(a = "x", b = "y"))
+  expect_equal(c(g$no_minimum_reference, g$no_minimum_comparison), c(1L, 0L))
+})

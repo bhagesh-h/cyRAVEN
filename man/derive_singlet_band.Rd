@@ -26,7 +26,9 @@ instrument. MAD is used rather than SD because doublets are a heavy tail.
 \details{
 ONE-SIDED. Two cells passing together give a pulse of about twice the area
 and much less than twice the height, so a doublet's height-to-area ratio is
-LOW (Wersto et al. 2001). Nothing about a doublet raises it. The gate
+LOW (Wersto et al. 2001, a DNA cell-cycle study; it also shows that doublet
+estimates from pulse shape differ for cells that are not round, so some
+doublets stay in). Nothing about a doublet raises it. The gate
 therefore has a lower bound only; an upper bound removed single cells from
 the top of the ridge for no reason.
 

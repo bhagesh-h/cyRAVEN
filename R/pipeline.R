@@ -861,7 +861,8 @@ run_cyraven_impl <- function(opt) {
     }
 
     run_explore(reads, fpr, opt, opt$outdir, transforms = tr_only,
-                group_of = ungroup_anchors(.ex_group, smap), total_counts = .ex_tc,
+                group_of = ungroup_anchors(.ex_group, smap),
+                donor_of = donors_of(smap), total_counts = .ex_tc,
                 file_paths = fcs)
     # No manifest write here: the on.exit handler above already owns that file,
     # writes it to the right path, and flips it to "completed" off .finished_ok.
@@ -944,7 +945,8 @@ run_cyraven_impl <- function(opt) {
             else if (isTRUE(opt$first_sample_cofactor))
               paste0(" (derived from ", tsids[1], " only)")
             else paste0(" (median of ", attr(cf, "n_samples") %||% 1L,
-                        " per-sample derivations)"))
+                        " per-sample derivations). To rerun only some of these samples on the ",
+                        "same scale, pass --cofactor ", format(as.numeric(cf), digits = 15)))
     for (s in sids) {
       log_msg("gating ", s)
       rd <- reads[[s]]
@@ -1354,6 +1356,8 @@ run_cyraven_impl <- function(opt) {
         source = .d$source %||% NA_character_,
         needs_review = isTRUE(.d$needs_review),
         cd45_threshold = if (.k %in% names(thr)) thr[[.k]] else NA_real_,
+        main_peak = unname((.d$main_peak %||% NA_real_)[1]),
+        main_peak_sd = unname((.d$main_peak %||% c(NA_real_, NA_real_))[2]),
         stringsAsFactors = FALSE)
       # what the parent's own data gave, where a background well or the other
       # samples set the cut
@@ -1565,6 +1569,8 @@ run_cyraven_impl <- function(opt) {
         # replaced it, so the two remain comparable downstream.
         derived_threshold = rr$derived_threshold %||% NA_real_,
         derived_source = rr$derived_source %||% NA_character_,
+        main_peak = unname((rr$main_peak %||% NA_real_)[1]),
+        main_peak_sd = unname((rr$main_peak %||% c(NA_real_, NA_real_))[2]),
         # Carried on every row, but dropped again before the table is written
         # unless the run actually declares an override. Two all-NA columns are
         # still a change to a published file, and a run with no overrides must
@@ -2983,7 +2989,8 @@ run_cyraven_impl <- function(opt) {
 
   # ---- cross-sample threshold consistency -----------------------------------
   # WHY THIS CHECK EXISTS: needs_review is a per-sample flag about how ONE
-  # threshold was derived (it is TRUE only for the quantile fallback). It cannot
+  # threshold was derived (TRUE for cuts without a density minimum: a tail
+  # gate, the background limit in ion counts, the quantile fallback). It cannot
   # see the failure mode that actually corrupts a cohort comparison: a threshold
   # that was found by a legitimate valley, looks entirely plausible on its own
   # sample, and yet sits nowhere near the same marker's threshold in every other
@@ -3874,6 +3881,8 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(freq) && nrow(freq)) {
     freq$cuts_without_minimum <- population_cuts_without_minimum(
       freq, spec, thr_all, if (exists(".sr", inherits = FALSE)) .sr else NULL)
+    freq$cut_above_positive_peak <- population_cuts_above_positive_peak(
+      freq, spec, thr_all, if (exists(".sr", inherits = FALSE)) .sr else NULL)
     # A skipped CD45 gate makes every live cell the parent (--auto-fix-gates
     # in tissue with few leukocytes, or a panel without CD45): the percentages
     # are then of live cells, not of leukocytes.
@@ -3939,6 +3948,16 @@ run_cyraven_impl <- function(opt) {
               ". Their frequencies depend on where that convention puts the cut; for rare ",
               "functional populations set the cut on a control (see cuts_without_minimum ",
               "in population_frequencies.csv)")
+    .cap <- nzchar(freq$cut_above_positive_peak) & !freq$sample_id %in% declared_controls(smap)
+    if (any(.cap))
+      log_msg("WARNING ", length(unique(freq$population[.cap])), " population(s) in ",
+              length(unique(freq$sample_id[.cap])), " sample(s) use a cut above a main peak that ",
+              "lies far above zero signal: ",
+              paste(utils::head(unique(freq$population[.cap]), 12), collapse = ", "),
+              if (length(unique(freq$population[.cap])) > 12) ", ..." else "",
+              ". Most cells may carry the marker and be counted as negative; on conventional ",
+              "flow cytometry it can also be autofluorescence. Check the gating page, and use ",
+              "an FMO or a thresholds: entry (cut_above_positive_peak in population_frequencies.csv)")
   }
   write.csv(freq, out_file(opt$outdir, "population_frequencies.csv"), row.names = FALSE)
   unlink(out_file(opt$outdir, "population_frequencies.partial.csv"))
@@ -4310,14 +4329,24 @@ run_cyraven_impl <- function(opt) {
   if (is.na(min_group_n) || min_group_n < 2L) min_group_n <- 3L
   group_tests <- grouped && !isTRUE(opt$no_group_tests)
   if (grouped) {
-    .donor_of <- if (!is.null(smap) &&
-                     all(c("sample_id", "patient_id") %in% names(smap)))
-      setNames(as.character(smap$patient_id), as.character(smap$sample_id)) else NULL
+    .donor_of <- donors_of(smap)
     .ext_ok("design feasibility", {
       write_design_feasibility(group_of, gcol, min_group_n, opt$reference_group,
                                opt$outdir, donor_of = .donor_of,
                                tested = group_tests)
     })
+  }
+  # Between-group tests take one value per donor and group; see donor_level().
+  .per_donor <- function(d, ...) if (grouped) donor_level(d, group_of, .donor_of, ...) else d
+  if (group_tests && !is.null(.donor_of)) {
+    .gs <- names(group_of)[!is.na(group_of) & names(group_of) %in% names(pops)]
+    .dn <- .donor_of[.gs]; .dn <- .dn[!is.na(.dn) & nzchar(.dn)]
+    .rep <- sum(duplicated(paste(.dn, group_of[names(.dn)], unlist(fpr$assignment[names(.dn)]),
+                                 sep = "\r")))
+    if (.rep > 0)
+      log_msg("NOTE ", .rep, " sample(s) are repeats of a donor within one '", gcol, "' group. ",
+              "The between-group tests use one value per donor and group (the median of its ",
+              "samples); n_samples_reference and n_samples_comparison give the samples behind them")
   }
   if (grouped && !group_tests)
     log_msg("--no-group-tests: figures stay grouped by '", gcol,
@@ -4354,7 +4383,7 @@ run_cyraven_impl <- function(opt) {
 
       gstats <- NULL
       if (group_tests) {
-        gstats <- stats_group_comparison(freq_p, group_of,
+        gstats <- stats_group_comparison(.per_donor(freq_p), group_of,
                                          reference = opt$reference_group,
                                          min_n = min_group_n)
         if (!is.null(gstats)) {
@@ -4371,6 +4400,7 @@ run_cyraven_impl <- function(opt) {
             gstats <- tryCatch(annotate_gate_uncertainty(gstats, unc$frequencies,
                                                          freq = freq_p),
                                error = function(e) gstats)
+          gstats <- annotate_cut_support(gstats, freq_p, group_of)
           write.csv(gstats, out_file(opt$outdir,
                                       paste0("group_comparison_stats", sfx, ".csv")),
                     row.names = FALSE)
@@ -4401,7 +4431,7 @@ run_cyraven_impl <- function(opt) {
           if ("cells_absolute" %in% names(freq_p) &&
               any(is.finite(freq_p$cells_absolute))) {
             astats <- tryCatch(
-              stats_group_comparison(freq_p, group_of,
+              stats_group_comparison(.per_donor(freq_p), group_of,
                                      reference = opt$reference_group,
                                      min_n = min_group_n,
                                      value_col = "cells_absolute"),
@@ -4411,6 +4441,7 @@ run_cyraven_impl <- function(opt) {
                 NULL
               })
             if (!is.null(astats) && nrow(astats)) {
+              astats <- annotate_cut_support(astats, freq_p, group_of)
               astats$count_basis <- "dual-platform: share x external total"
               write.csv(astats, out_file(opt$outdir,
                         paste0("group_comparison_stats_absolute", sfx, ".csv")),
@@ -4430,7 +4461,7 @@ run_cyraven_impl <- function(opt) {
         # assumption checks attached.
         if (!isTRUE(opt$no_parametric)) {
           .ext_ok("parametric tests", {
-            pt <- parametric_group_tests(freq_p, group_of,
+            pt <- parametric_group_tests(.per_donor(freq_p), group_of,
                                          reference = opt$reference_group,
                                          min_n = min_group_n)
             if (!is.null(pt)) {
@@ -4445,7 +4476,7 @@ run_cyraven_impl <- function(opt) {
                 log_msg("  where assumptions_met is FALSE the rank test in ",
                         "group_comparison_stats", sfx, ".csv is the defensible one")
             }
-            ph <- posthoc_group_tests(freq_p, group_of, min_n = min_group_n)
+            ph <- posthoc_group_tests(.per_donor(freq_p), group_of, min_n = min_group_n)
             if (!is.null(ph)) {
               write.csv(ph, out_file(opt$outdir,
                                       paste0("posthoc_tests", sfx, ".csv")),
@@ -4516,7 +4547,7 @@ run_cyraven_impl <- function(opt) {
         fxstats <- NULL
         if (group_tests) {
           fxstats <- stats_group_comparison(
-            fx_panel_key(fx_p), group_of, reference = opt$reference_group,
+            .per_donor(fx_panel_key(fx_p)), group_of, reference = opt$reference_group,
             value_col = "pct_positive", min_n = min_group_n)
           if (!is.null(fxstats)) {
             write.csv(fxstats, out_file(opt$outdir,
@@ -4547,7 +4578,7 @@ run_cyraven_impl <- function(opt) {
       if (!is.null(rt_p) && nrow(rt_p)) {
         rtstats <- NULL
         if (group_tests) {
-          rtstats <- stats_group_comparison(rt_p, group_of,
+          rtstats <- stats_group_comparison(.per_donor(rt_p), group_of,
                                             reference = opt$reference_group,
                                             value_col = "value",
                                             min_n = min_group_n)
@@ -4703,7 +4734,7 @@ run_cyraven_impl <- function(opt) {
 
         acstats <- NULL
         if (group_tests) {
-          acstats <- stats_group_comparison(ac, group_of, reference = opt$reference_group,
+          acstats <- stats_group_comparison(.per_donor(ac), group_of, reference = opt$reference_group,
                                             value_col = "cells_per_ul",
                                             min_n = min_group_n)
           if (!is.null(acstats)) {
@@ -4769,13 +4800,13 @@ run_cyraven_impl <- function(opt) {
   if (!isTRUE(opt$no_differential_state) && !is.null(mfi) && TRUE) {
     .ext_ok("differential state", {
       ms <- if (group_tests)
-        stats_marker_state(mfi, group_of, reference = opt$reference_group,
+        stats_marker_state(.per_donor(mfi, min_cells = 20L), group_of, reference = opt$reference_group,
                            min_n = min_group_n, spec = spec) else NULL
       if (group_tests && identical(tolower(opt$state_test %||% "rank"), "limma")) {
         .blk <- if (!is.null(opt$paired_column) && !is.null(smap) &&
                     all(c("sample_id", opt$paired_column) %in% names(smap)))
           setNames(as.character(smap[[opt$paired_column]]), as.character(smap$sample_id)) else NULL
-        .ml <- stats_marker_state_limma(mfi, group_of, reference = opt$reference_group,
+        .ml <- stats_marker_state_limma(.per_donor(mfi, min_cells = 20L), group_of, reference = opt$reference_group,
                                         spec = spec, block = .blk)
         if (!is.null(.ml)) {
           write.csv(.ml, out_file(opt$outdir, "marker_state_stats_limma.csv"), row.names = FALSE)
@@ -4899,7 +4930,7 @@ run_cyraven_impl <- function(opt) {
                                                         fpr$assignment))
       fclr <- clr_frequencies(fexcl)
       if (!is.null(fclr)) {
-        cstats <- stats_group_comparison(fclr, group_of,
+        cstats <- stats_group_comparison(.per_donor(fclr), group_of,
                                          reference = opt$reference_group,
                                          value_col = "clr")
         if (!is.null(cstats)) {
@@ -4911,7 +4942,7 @@ run_cyraven_impl <- function(opt) {
                   if (is.finite(attr(fclr, "clr_delta") %||% NA_real_))
                     paste0("delta = ", signif(attr(fclr, "clr_delta"), 3))
                   else "65% of each sample's one-event detection limit", ")")
-          raw <- try(stats_group_comparison(fexcl, group_of,
+          raw <- try(stats_group_comparison(.per_donor(fexcl), group_of,
                                             reference = opt$reference_group,
                                             value_col = "pct_of_cd45_pos"),
                      silent = TRUE)
@@ -4951,7 +4982,7 @@ run_cyraven_impl <- function(opt) {
                         all(c("sample_id", opt$paired_column) %in% names(smap)))
       setNames(as.character(smap[[opt$paired_column]]), as.character(smap$sample_id)) else NULL
     .ext_ok("edgeR count-model abundance", {
-      .cnt <- exclusive_label_frequencies(pops, gates, verdicts, fpr$assignment)
+      .cnt <- .per_donor(exclusive_label_frequencies(pops, gates, verdicts, fpr$assignment))
       .res <- list()
       for (.pn in unique(stats::na.omit(.cnt$panel %||% NA_character_))) {
         .r <- stats_edger_abundance(.cnt[.cnt$panel == .pn, , drop = FALSE],
@@ -4980,7 +5011,7 @@ run_cyraven_impl <- function(opt) {
     })
     if (isTRUE(opt$edger_nested) && !is.null(freq) && all(c("count", "n_parent_events") %in% names(freq)))
       .ext_ok("edgeR nested populations", {
-        .fq <- freq[!is.na(freq$count), , drop = FALSE]
+        .fq <- .per_donor(freq[!is.na(freq$count), , drop = FALSE])
         .den <- nested_parent_denominators(.fq, attr(spec, "parents"))
         .Pm <- stats::xtabs(.den ~ population + sample_id, data = cbind(.fq, .den = .den))
         .Pm <- matrix(as.numeric(.Pm), nrow(.Pm), dimnames = dimnames(.Pm))
@@ -5006,7 +5037,7 @@ run_cyraven_impl <- function(opt) {
     .ext_ok("confounding diagnostic", {
       cvs <- trimws(strsplit(opt$covariates %||% "age,sex", ",")[[1]])
       cvs <- cvs[nzchar(cvs)]
-      cf <- stats_confounding(freq, patients, smap, group_of, covariates = cvs)
+      cf <- stats_confounding(.per_donor(freq), patients, smap, group_of, covariates = cvs)
       if (!is.null(cf)) {
         write.csv(cf, out_file(opt$outdir, "confounding_diagnostics.csv"),
                   row.names = FALSE)
@@ -5030,7 +5061,7 @@ run_cyraven_impl <- function(opt) {
     .ext_ok("rank ANCOVA", {
       cvs <- trimws(strsplit(opt$covariates %||% "age,sex", ",")[[1]])
       cvs <- cvs[nzchar(cvs)]
-      ra <- stats_rank_ancova(freq, patients, smap, group_of, covariates = cvs)
+      ra <- stats_rank_ancova(.per_donor(freq), patients, smap, group_of, covariates = cvs)
       if (!is.null(ra)) {
         write.csv(ra, out_file(opt$outdir, "covariate_adjusted_stats.csv"),
                   row.names = FALSE)
@@ -6011,7 +6042,7 @@ run_cyraven_impl <- function(opt) {
   })
   .ext_ok("normality and variance diagnostics", {
     if (!is.null(freq) && !is.null(group_of)) {
-      nt <- normality_report(freq, group_of)
+      nt <- normality_report(.per_donor(freq), group_of)
       if (!is.null(nt) && nrow(nt)) {
         write.csv(nt, out_file(opt$outdir, "normality_tests.csv"),
                   row.names = FALSE)
@@ -6054,7 +6085,8 @@ run_cyraven_impl <- function(opt) {
                          gates = if (.learn) gates else NULL,
                          verdicts = if (.learn) verdicts else NULL,
                          pops = if (.learn) pops else NULL,
-                         group_of = ungroup_anchors(group_of, smap), confounding = .conf,
+                         group_of = ungroup_anchors(group_of, smap),
+                         donor_of = donors_of(smap), confounding = .conf,
                          total_counts = .total_counts,
                          file_paths = fcs)
 

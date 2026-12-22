@@ -24,6 +24,8 @@
 #'   oversight, which is why it becomes a column instead of a filter.
 #' @param pops Per-sample scored populations, for the bridge tables.
 #' @param group_of Named character vector, sample id -> group.
+#' @param donor_of Named character vector, sample id -> donor, or NULL. Repeated
+#'   samples of a donor within a group are tested as one value; see [donor_level()].
 #' @param confounding One-row data frame from the batch/group confounding check.
 #' @param file_paths Full paths of the FCS files the run was given. Needed only
 #'   when the declared pipeline has already freed the event matrices, because
@@ -34,7 +36,7 @@
 #'   only under `--maybe-learn`; this function never writes outside `explore/`.
 #' @keywords internal
 run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL,
-                        verdicts = NULL, pops = NULL, group_of = NULL,
+                        verdicts = NULL, pops = NULL, group_of = NULL, donor_of = NULL,
                         confounding = NULL, file_paths = character(0),
                         total_counts = NULL) {
   # The flat name of the folder; out_file() puts each file in 11_explore/
@@ -547,7 +549,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       note("group_statistics", "not run", "--no-group-tests was set")
     } else if (!is.null(group_of) &&
         length(unique(stats::na.omit(unname(group_of[sids])))) > 1L) {
-      st <- try(stats_group_comparison(ab, group_of,
+      st <- try(stats_group_comparison(donor_level(ab, group_of, donor_of), group_of,
                                        reference = opt$reference_group,
                                        value_col = "pct_of_gated"), silent = TRUE)
       if (inherits(st, "try-error"))
@@ -583,7 +585,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       # about redistribution. Merging the two tables would erase that
       # distinction, which is the only thing this route adds.
       if ("cells_absolute" %in% names(ab) && any(is.finite(ab$cells_absolute))) {
-        sa <- try(stats_group_comparison(ab, group_of,
+        sa <- try(stats_group_comparison(donor_level(ab, group_of, donor_of), group_of,
                                          reference = opt$reference_group,
                                          value_col = "cells_absolute"), silent = TRUE)
         if (inherits(sa, "try-error"))

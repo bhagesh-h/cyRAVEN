@@ -36,5 +36,6 @@ standard errors of zero. The 100 is a convention, set on two public Aurora
 sets in which dyes absent from the cells stayed below it.
 }
 \references{
-Kmet P, Novo D (2026), the recovery of the matrix from the two files.
+Kmet R, Novo D (2026), https://doi.org/10.1002/cytoa.70005, the recovery
+of the matrix from the two files.
 }
