@@ -20,7 +20,8 @@ stats_group_comparison(
 
 \item{reference}{the group all others are compared against (e.g. controls)}
 
-\item{min_n}{minimum samples per group for a test to be attempted}
+\item{min_n}{minimum values per group for a test to be attempted: one per
+sample, or one per donor when \code{freq} went through \code{\link[=donor_level]{donor_level()}}}
 
 \item{measure}{Which abundance measure to use. Default \code{"auto"}.}
 
@@ -30,7 +31,10 @@ of pct_of_cd45_pos/cells_per_ul. Used for tables shaped like \code{freq}
 functional-marker pct_positive or a derived population ratio.}
 }
 \value{
-data.frame, one row per population x comparison
+data.frame, one row per population x comparison. \code{n_reference} and
+\code{n_comparison} are the values tested; \code{n_samples_reference} and
+\code{n_samples_comparison} the samples behind them, larger where repeated
+samples of a donor were reduced to one value.
 }
 \description{
 WHAT: for every population, compares each non-reference group against the

@@ -9,9 +9,10 @@
 # listing enforces none of that. It presents a failed staining QC and a headline
 # p-value as two files of equal standing, sorted alphabetically.
 #
-# The field says the same thing about adoption. The blockers reported for
-# automated analysis are accessibility and user confidence rather than accuracy
-# (Popp et al. 2025, Cytometry A 107:189).
+# The field says something similar about adoption: accessibility barriers for
+# users and potential model failures are named as what holds back automated
+# analysis (Popp et al. 2025, Cytometry A 107:111-125,
+# https://doi.org/10.1002/cyto.a.24913).
 #
 # WHY IT IS WRITTEN BY HAND RATHER THAN THROUGH rmarkdown. Rendering Markdown to
 # HTML needs pandoc, which is a system binary rather than an R package, and the
@@ -1756,7 +1757,9 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
 
     report_section(outdir, "s8", "Between-group differences",
       c(paste("Each sample gives one value per population. The tests",
-              "compare samples, not single cells."),
+              "compare samples, not single cells. If a donor has several",
+              "samples in one group, their median is used, so each donor",
+              "counts once."),
         paste("Read the tables in this order: first the adjusted p-value,",
               "then Cliff's delta (effect size, from -1 to 1), then",
               "difference_over_gate_u, the difference between the groups",
@@ -1764,7 +1767,10 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
               "the difference is smaller than the uncertainty of the gate",
               "and can come from the position of the cut.",
               "difference_over_total_u also includes the counting",
-              "uncertainty."),
+              "uncertainty. Both describe how repeatable the cut is, not",
+              "whether it is in the right place. Check no_minimum_reference",
+              "and no_minimum_comparison for that: they count the samples",
+              "whose cut had no density minimum."),
         paste("Percentages of the same parent depend on each other: if one",
               "rises, others must fall. The comparison is therefore",
               "repeated on centred log-ratios.",

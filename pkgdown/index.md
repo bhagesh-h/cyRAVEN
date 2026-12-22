@@ -71,6 +71,11 @@ apptainer run --bind "$PWD/demo:/data:ro,$PWD/results:/results" cyraven.sif \
 
 Open `results/report.html`.
 
+The demo's 35 samples come from five patients with seven visits each, and only
+one patient is in grade 1. Visits of one patient count as one value, so the
+demo draws the groups but tests no difference between them
+(`design_feasibility.csv` says why).
+
 ### Docker and Singularity side by side
 
 Only the start of a command differs. Everything after the container's name is
@@ -332,7 +337,7 @@ Files are in `results/<step>/<format>/`, for example
 | `02_gating/csv/thresholds_used.csv` | each cut and how it was placed (`source`) |
 | `03_qc/csv/staining_qc.csv` | samples that failed QC, and why |
 | `04_populations/csv/population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
-| `08_statistics/csv/group_comparison_stats.csv` | group tests, one value per sample |
+| `08_statistics/csv/group_comparison_stats.csv` | group tests, one value per sample, or per donor for repeated samples |
 | `10_filtered_fcs/fcs/06_cd45/` | the cells every result is based on, one FCS file per sample |
 
 A `tailgate` or `quantile_fallback` cut found no gap between negative and

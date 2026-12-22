@@ -318,7 +318,10 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
          # diagnostic compares the control against itself and reports zero.
          derived_threshold = derived, derived_source = derived_source,
          # Kept so threshold_uncertainty() re-derives the cut under the same rule.
-         floor = floor, prefer = prefer, tail = tail, min_rel_depth = min_rel_depth)
+         floor = floor, prefer = prefer, tail = tail, min_rel_depth = min_rel_depth,
+         main_peak = if (source %in% c("tailgate", "quantile_fallback") &&
+                         identical(tail, "upper"))
+           main_peak_above_zero(x_parent, floor) else c(peak = NA_real_, sd = NA_real_))
 
   ov <- suppressWarnings(as.numeric(override$threshold %||% NA_real_))
   if (is.finite(ov))
