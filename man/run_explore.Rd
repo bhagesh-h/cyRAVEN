@@ -14,6 +14,7 @@ run_explore(
   verdicts = NULL,
   pops = NULL,
   group_of = NULL,
+  donor_of = NULL,
   confounding = NULL,
   file_paths = character(0),
   total_counts = NULL
@@ -40,6 +41,9 @@ oversight, which is why it becomes a column instead of a filter.}
 \item{pops}{Per-sample scored populations, for the bridge tables.}
 
 \item{group_of}{Named character vector, sample id -> group.}
+
+\item{donor_of}{Named character vector, sample id -> donor, or NULL. Repeated
+samples of a donor within a group are tested as one value; see \code{\link[=donor_level]{donor_level()}}.}
 
 \item{confounding}{One-row data frame from the batch/group confounding check.}
 

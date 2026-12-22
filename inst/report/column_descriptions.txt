@@ -50,8 +50,14 @@ p_omnibus_friedman | p-value of one test over all conditions together (Friedman 
 measure | The value that was compared, for example pct_of_cd45_pos.
 reference_group | The group the other groups are compared with.
 comparison_group | The group compared with the reference group.
-n_reference | Number of samples in the reference group.
-n_comparison | Number of samples in the comparison group.
+n_reference | Number of values tested in the reference group: one per sample, or one per donor where a donor has several samples in the group.
+n_comparison | Number of values tested in the comparison group, counted the same way.
+n_samples_reference | Samples behind n_reference. Larger than n_reference if repeated samples of a donor were reduced to their median.
+n_samples_comparison | Samples behind n_comparison.
+no_minimum_reference | Samples of the reference group whose value rests on a cut without a density minimum (cuts_without_minimum). If only one group has such cuts, the difference can come from the position of the cut.
+no_minimum_comparison | The same for the comparison group.
+main_peak | For a cut without a density minimum: position of the main peak.
+main_peak_sd | For a cut without a density minimum: distance of the main peak from zero signal, in standard deviations of the peak. Above 3.5 the main peak is probably stained cells, or autofluorescence on conventional flow cytometry.
 median_reference | Median of the reference group.
 median_comparison | Median of the comparison group.
 mean_reference | Mean of the reference group.
@@ -103,6 +109,7 @@ lod_pct | Limit of detection: the smallest percentage with enough events to be d
 loq_pct | Limit of quantification: the smallest percentage with enough events to be quantified (50 events).
 detection | below LOD: fewer than 20 events. detected, below LOQ: 20 to 49 events. quantified: 50 or more.
 cuts_without_minimum | Cuts in the population's definition that no density minimum placed (a tail gate or a fixed quantile), with their source. The frequency depends on where that rule puts the cut. Empty if every cut sits in a density minimum or comes from a control.
+cut_above_positive_peak | Cuts without a density minimum that lie above a main peak far from zero signal. Most cells may carry the marker and be counted as negative, so an "above" frequency can be far too low. On conventional flow cytometry autofluorescence can have the same effect. Check the gating figure. Empty if no cut is concerned.
 cut_on_spread_receiver | Cuts listed in cuts_without_minimum whose channel receives substantial spillover spreading (spreading_receivers.csv), with the condition and the channel that spreads into it most. Spread negative cells fall above such a cut, so for an "above" condition the frequency is an upper bound. Empty otherwise.
 overlaps_with | Definitions of other lineages (no common ancestor) that match the same cells, with the share of this population's events they also match. Above a third, the value is not a count of one cell type: a definition probably lacks a condition.
 cut_unstable | Defining cuts found in fewer than 80% of resamples (threshold_uncertainty.csv): the data barely determine them.
@@ -671,7 +678,7 @@ total_cells | Total cell count.
 
 [group_comparison_stats.csv]
 gate_u_pct_points | Uncertainty of the percentages from the position of the cuts, in percentage points.
-difference_over_gate_u | Difference between the group medians divided by this uncertainty. Below 1, the position of the cut alone can explain the difference.
+difference_over_gate_u | Difference between the group medians divided by this uncertainty. Below 1, the position of the cut alone can explain the difference. It measures how repeatable the cut is, not whether it is in the right place.
 total_u_pct_points | Uncertainty from the cuts and from the number of events, in percentage points.
 difference_over_total_u | Difference between the group medians divided by the total uncertainty.
 
@@ -751,7 +758,7 @@ median_delta | Difference between the medians.
 [design_feasibility.csv]
 is_reference | TRUE for the reference group.
 will_be_tested | yes if the group is tested.
-valid_unpaired | no if the same donors appear in several groups. An unpaired test then assumes independence that is not given; use a paired test.
+valid_unpaired | no if the same donors appear in several groups, or if a group has too few donors. An unpaired test then assumes independence that is not given; use a paired test. Repeated samples of a donor within one group are tested as one value.
 
 [parametric_tests.csv]
 transform | Transformation of the percentages before the test. logit: log of p / (1 - p).
