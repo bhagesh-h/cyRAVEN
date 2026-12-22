@@ -48,4 +48,10 @@ uncertainty is then carried into cells/uL by that sample's own factor,
 cells_per_ul / pct_of_cd45_pos (its WBC / 100), before the median is taken.
 The \verb{*_pct_points} columns stay in percentage points. Without \code{freq}, or for
 a measure with no such factor, the ratios are left NA.
+
+The uncertainty says how repeatable the cut is, not whether it is in the
+right place. A tail gate above a marker's positive cells is repeatable: in a
+synthetic run it reported a marker carried by 90\% of cells at 0.02\%, with a
+cut uncertainty of 0.05 points. \code{cuts_without_minimum} and
+\code{cut_above_positive_peak} in the frequency table point at such cuts.
 }

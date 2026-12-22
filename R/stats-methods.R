@@ -418,7 +418,9 @@ write_design_feasibility <- function(group_of, gcol, min_n, reference, outdir,
     if (ns < min_n)
       why <- c(why, sprintf("%d sample(s), below --min-group-n %d", ns, min_n))
     if (length(groups) < 2L) why <- c(why, "only one group present")
-    will <- tested && ns >= min_n && length(groups) > 1L
+    # one value per donor is tested, so donors decide where they are known
+    n_values <- if (is.na(nd)) ns else nd + sum(is.na(donor_of[samples_by[[gg]]]))
+    will <- tested && n_values >= min_n && length(groups) > 1L
 
     why_invalid <- character(0)
     if (length(shared))
@@ -429,6 +431,9 @@ write_design_feasibility <- function(group_of, gcol, min_n, reference, outdir,
       why_invalid <- c(why_invalid,
                        sprintf("%d donor(s) behind %d sample(s); the unit of replication is the donor",
                                nd, ns))
+    if (!is.na(nd) && nd >= min_n && nd < ns)
+      why <- c(why, sprintf(paste("%d samples from %d donors: the between-group tests use one",
+                                  "value per donor (the median of its samples)"), ns, nd))
     valid <- !length(why_invalid) && ns >= min_n && length(groups) > 1L
 
     data.frame(

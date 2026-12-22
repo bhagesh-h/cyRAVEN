@@ -39,6 +39,78 @@ abundance_measure <- function(freq, prefer = c("auto", "absolute", "frequency"))
   freq_m
 }
 
+#' One value per donor and group
+#'
+#' Repeated samples of one donor are not independent observations: testing them
+#' as if they were inflates n and gives too many small p-values
+#' (pseudoreplication; Lazic 2010, BMC Neurosci 11:5,
+#' https://doi.org/10.1186/1471-2202-11-5). With no true difference, three
+#' donors per group with seven visits each gave p < 0.05 in 34 to 45% of
+#' simulated rank-sum tests (half and four fifths of the variance between
+#' donors). Where a donor has several samples in one group,
+#' the samples are therefore reduced to one row per donor, group and
+#' population before a between-group test: the median of every measured column,
+#' as the clinical associations already do, and the sum of the event counts,
+#' which the count models need.
+#'
+#' A donor with samples in different groups keeps one row in each; that design
+#' needs a paired test (`--paired-column`). Without repeats inside a group the
+#' table is returned unchanged.
+#' @param d table with `sample_id` and one row per sample and key.
+#' @param group_of named vector, sample id to group.
+#' @param donor_of named vector, sample id to donor, or NULL. A sample without
+#'   a donor counts as its own.
+#' @param min_cells rows with fewer `n_cells` are left out before the median,
+#'   where the table has that column and is reduced.
+#' @return `d`, or the reduced table with the column `n_samples`, the samples
+#'   behind each row.
+#' @keywords internal
+donor_level <- function(d, group_of, donor_of = NULL, min_cells = 0L) {
+  if (is.null(d) || !nrow(d) || is.null(donor_of) || is.null(group_of)) return(d)
+  p <- qc_pass_rows(d)
+  sid <- as.character(p$sample_id)
+  grp <- as.character(unname(group_of[sid]))
+  p <- p[!is.na(grp), , drop = FALSE]
+  sid <- sid[!is.na(grp)]; grp <- grp[!is.na(grp)]
+  if (!nrow(p)) return(d)
+  don <- as.character(unname(donor_of[sid]))
+  own <- is.na(don) | !nzchar(don)
+  don[own] <- paste0("sample ", sid[own])
+  # A donor measured with two panels has one sample in each, not a repeat.
+  pan <- if ("panel" %in% names(p)) as.character(p$panel) else ""
+  unit <- paste(don, grp, pan, sep = "\r")
+  if (!anyDuplicated(unique(data.frame(sid, unit))$unit)) return(d)
+  if (min_cells > 0L && "n_cells" %in% names(p)) {
+    ok <- is.finite(p$n_cells) & p$n_cells >= min_cells
+    p <- p[ok, , drop = FALSE]; sid <- sid[ok]; unit <- unit[ok]
+    if (!nrow(p)) return(d)
+  }
+  keys <- intersect(c("population", "marker", "block", "ratio", "cluster"), names(p))
+  k <- do.call(paste, c(list(unit), lapply(keys, function(z) as.character(p[[z]])), sep = "\r"))
+  first <- match(unique(k), k)
+  out <- p[first, , drop = FALSE]
+  f <- factor(k, levels = unique(k))
+  for (nm in setdiff(names(p)[vapply(p, is.numeric, logical(1))], keys)) {
+    fun <- if (nm %in% c("count", "n_parent_events")) function(v) sum(v, na.rm = TRUE)
+           else function(v) if (any(is.finite(v))) stats::median(v[is.finite(v)]) else NA_real_
+    out[[nm]] <- unname(vapply(split(p[[nm]], f), function(v) as.numeric(fun(v)), numeric(1)))
+  }
+  # one name per donor, group and panel, so that a test which joins by sample finds one
+  out$sample_id <- sid[match(unit[first], unit)]
+  out$n_samples <- as.integer(table(f))
+  rownames(out) <- NULL
+  out
+}
+
+#' The donor of each sample, from the sample map
+#' @param smap sample map, or NULL.
+#' @return named vector, sample id to `patient_id`, or NULL without that column.
+#' @keywords internal
+donors_of <- function(smap) {
+  if (is.null(smap) || !all(c("sample_id", "patient_id") %in% names(smap))) return(NULL)
+  stats::setNames(as.character(smap$patient_id), as.character(smap$sample_id))
+}
+
 #' Test each population's abundance between groups
 #'
 #' WHAT: for every population, compares each non-reference group against the
@@ -66,13 +138,17 @@ abundance_measure <- function(freq, prefer = c("auto", "absolute", "frequency"))
 #' @param freq population_frequencies table
 #' @param group_of named character vector sample_id -> group label
 #' @param reference the group all others are compared against (e.g. controls)
-#' @param min_n minimum samples per group for a test to be attempted
+#' @param min_n minimum values per group for a test to be attempted: one per
+#'   sample, or one per donor when `freq` went through [donor_level()]
 #' @param value_col override the abundance measure: test this column instead
 #'   of pct_of_cd45_pos/cells_per_ul. Used for tables shaped like `freq`
 #'   (sample_id, population, ...) but carrying a different quantity, e.g.
 #'   functional-marker pct_positive or a derived population ratio.
 #' @param measure Which abundance measure to use. Default `"auto"`.
-#' @return data.frame, one row per population x comparison
+#' @return data.frame, one row per population x comparison. `n_reference` and
+#'   `n_comparison` are the values tested; `n_samples_reference` and
+#'   `n_samples_comparison` the samples behind them, larger where repeated
+#'   samples of a donor were reduced to one value.
 #' @export
 stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
                                    measure = "auto", value_col = NULL) {
@@ -91,6 +167,11 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
   for (pop in sort(unique(d$population))) {
     dp <- d[d$population == pop, , drop = FALSE]
     vals <- split(dp[[meas$col]], dp$group)
+    # samples behind the values: more than the values after donor_level()
+    n_smp <- function(g) {
+      i <- dp$group == g
+      if ("n_samples" %in% names(dp)) as.integer(sum(dp$n_samples[i])) else sum(i)
+    }
     n_by <- vapply(groups, function(g) length(vals[[g]] %||% numeric(0)), integer(1))
     # Omnibus first, so a reader can see whether ANY group differs before reading
     # the pairwise columns.
@@ -116,6 +197,7 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
         population = pop, measure = meas$col,
         reference_group = reference, comparison_group = g,
         n_reference = length(a), n_comparison = length(b),
+        n_samples_reference = n_smp(reference), n_samples_comparison = n_smp(g),
         median_reference = median(a), median_comparison = median(b),
         mean_reference = mean(a), mean_comparison = mean(b),
         sd_reference = stats::sd(a), sd_comparison = stats::sd(b),
@@ -395,7 +477,10 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
         "points: samples",
         if (!is.null(stats)) paste0(
           ". Brackets: Wilcoxon test against ", reference,
-          if (p_source == "BH") " (BH-adjusted)" else " (not adjusted)") else "",
+          if (p_source == "BH") " (BH-adjusted)" else " (not adjusted)",
+          if (any((stats$n_samples_reference %||% 0L) > stats$n_reference |
+                    (stats$n_samples_comparison %||% 0L) > stats$n_comparison))
+            ", one value per donor" else "") else "",
         if (n_ctrl > 0) sprintf(". %d unstained control%s left out", n_ctrl,
                                 if (n_ctrl > 1) "s" else "") else "",
         if (!is.null(meas$caveat)) paste0("\n", meas$caveat) else ""),

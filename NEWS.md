@@ -1,5 +1,30 @@
 # cyRAVEN (development)
 
+## Repeated samples of a donor, and cuts without a density minimum
+
+- **Between-group tests use one value per donor.** With a `patient_id` that has
+  several samples in one group, each sample was tested as if it came from
+  another person. With three donors per group and seven visits each, and half to
+  four fifths of the variance between donors, 34 to 45% of simulated tests
+  without a true difference gave p < 0.05. The median of a
+  donor's samples is now tested, in every between-group test and in
+  `--explore`; event counts are summed for edgeR. `group_comparison_stats.csv`
+  and the tables like it have `n_samples_reference` and `n_samples_comparison`,
+  and `design_feasibility.csv` says where it applied. Studies with one sample
+  per donor and group get the same results as before.
+- `population_frequencies.csv` has `cut_above_positive_peak`: cuts without a
+  density minimum above a main peak that is probably stained cells. The log
+  warns, and `thresholds_used.csv` has the values behind it (`main_peak`,
+  `main_peak_sd`). No cut is moved.
+- `cuts_without_minimum` also names a within-parent cut that was taken over
+  from all cells and leaves almost the whole parent on one side.
+- `group_comparison_stats.csv` counts the samples per group whose cut had no
+  density minimum (`no_minimum_reference`, `no_minimum_comparison`).
+- The log prints the `--cofactor` to pass when only some samples are rerun.
+- Corrected in the code comments: the operator uncertainty of Grant et al.
+  2021 (a range had been given as the typical value), the pages of Popp et al.
+  2025 and an author's initial.
+
 ## PDF manual removed
 
 - The documentation is no longer built as one PDF. The website is the

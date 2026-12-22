@@ -454,3 +454,48 @@ test_that("nested denominators use the declared parent, else the CD45+ count", {
   # no `parent:` anywhere: every population against its CD45+ count
   expect_equal(nested_parent_denominators(fq, NULL), rep(c(1000, 900), each = 3))
 })
+
+rep_freq <- function() data.frame(
+  sample_id = c("a1", "a2", "b1", "c1", "d1", "e1", "f1"), panel = "p1", population = "X",
+  pct_of_cd45_pos = c(10, 20, 30, 40, 5, 6, 7), count = 1:7, n_parent_events = 100L,
+  is_control = FALSE, qc_status = "pass", stringsAsFactors = FALSE)
+rep_group <- stats::setNames(rep(c("ref", "case"), c(4, 3)), rep_freq()$sample_id)
+rep_donor <- stats::setNames(c("A", "A", "B", "C", "D", "E", "F"), rep_freq()$sample_id)
+
+test_that("repeated samples of a donor in one group become one value", {
+  r <- donor_level(rep_freq(), rep_group, rep_donor)
+  expect_equal(nrow(r), 6L)
+  a <- r[r$sample_id == "a1", ]
+  expect_equal(c(a$pct_of_cd45_pos, a$count, a$n_parent_events, a$n_samples), c(15, 3, 200, 2))
+  s <- stats_group_comparison(r, rep_group, reference = "ref")
+  expect_equal(c(s$n_reference, s$n_samples_reference), c(3L, 4L))
+  expect_equal(c(s$n_comparison, s$n_samples_comparison), c(3L, 3L))
+})
+
+test_that("a table without repeated donors is returned as it is", {
+  d <- rep_freq()
+  expect_identical(donor_level(d, rep_group, NULL), d)
+  expect_identical(donor_level(d, rep_group, stats::setNames(d$sample_id, d$sample_id)), d)
+  # the same donor in two groups is a paired design, not a repeat in a group
+  two <- rep_donor; two[c("a1", "a2", "d1")] <- c("A", "G", "A")
+  expect_identical(donor_level(d, rep_group, two), d)
+  # two panels of one donor, and samples without a donor
+  d$panel[2] <- "p2"
+  expect_identical(donor_level(d, rep_group, rep_donor), d)
+  expect_identical(donor_level(rep_freq(), rep_group, replace(rep_donor, 1:2, NA)), rep_freq())
+})
+
+test_that("repeated donors do not raise the false-positive rate", {
+  withr::local_seed(4)
+  id <- paste0("s", 1:42); g <- stats::setNames(rep(c("a", "b"), each = 21), id)
+  dn <- stats::setNames(rep(paste0("d", 1:6), each = 7), id)
+  one <- function() {
+    d <- data.frame(sample_id = id, population = "X", is_control = FALSE, qc_status = "pass",
+                    pct_of_cd45_pos = 50 + rep(rnorm(6, 0, 2), each = 7) + rnorm(42))
+    c(stats_group_comparison(d, g)$p_value,
+      stats_group_comparison(donor_level(d, g, dn), g)$p_value)
+  }
+  p <- replicate(40, one())
+  expect_gt(mean(p[1, ] < 0.05), 0.2)
+  expect_equal(mean(p[2, ] < 0.05), 0)      # 3 against 3 cannot reach 0.05
+})

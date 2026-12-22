@@ -10,10 +10,11 @@
 # them apart.
 #
 # The consequence is not academic. Operator studies that follow the GUM
-# convention report expanded uncertainty rising from about 12% on a three-gate
-# strategy to about 16% on a five-gate one, with most of it entering at the first
-# gate (Grant et al. 2021, PDA J Pharm Sci Technol 75:33; Grant et al. 2021,
-# Methods Protoc 4:24). Those
+# convention found a median expanded uncertainty of a few percent (3.6% in Grant
+# et al. 2021, PDA J Pharm Sci Technol 75:33; 2.1 to 2.2% in Grant et al. 2021,
+# Methods Protoc 4:24, https://doi.org/10.3390/mps4020024), but in the second
+# study it ranged between participants by about 12 and 16 percentage points on
+# its two gating strategies, with most of it entering at the first gate. Those
 # figures describe humans placing gates. This file measures the same quantity for
 # the placement rule the package uses instead, which is the only version of the
 # number a reader of these outputs can act on.
@@ -872,6 +873,12 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
 #' cells_per_ul / pct_of_cd45_pos (its WBC / 100), before the median is taken.
 #' The `*_pct_points` columns stay in percentage points. Without `freq`, or for
 #' a measure with no such factor, the ratios are left NA.
+#'
+#' The uncertainty says how repeatable the cut is, not whether it is in the
+#' right place. A tail gate above a marker's positive cells is repeatable: in a
+#' synthetic run it reported a marker carried by 90% of cells at 0.02%, with a
+#' cut uncertainty of 0.05 points. `cuts_without_minimum` and
+#' `cut_above_positive_peak` in the frequency table point at such cuts.
 #'
 #' @param gstats a table from [stats_group_comparison()]
 #' @param ufreq the `frequencies` element of [run_gate_uncertainty()]
