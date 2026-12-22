@@ -86,7 +86,8 @@ match_raw_file <- function(path, raw_paths, raw_events, unmixed) {
 #' percentile is below 100 times the median RMSE, or the share is within three
 #' standard errors of zero. The 100 is a convention, set on two public Aurora
 #' sets in which dyes absent from the cells stayed below it.
-#' @references Kmet P, Novo D (2026), the recovery of the matrix from the two files.
+#' @references Kmet R, Novo D (2026), https://doi.org/10.1002/cytoa.70005, the recovery
+#'   of the matrix from the two files.
 #' @export
 unmixing_residual <- function(raw, unmixed, top = NULL, max_events = 50000L, tol = 1e-3) {
   stopifnot(nrow(raw) == nrow(unmixed))
