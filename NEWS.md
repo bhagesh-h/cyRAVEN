@@ -49,6 +49,12 @@ of earlier changes is in the git history of this file.
 - optparse, S4Vectors and SummarizedExperiment are now required packages.
 - The README, the website and the articles describe the use in R first.
 
+## Old files are removed on Windows too
+
+- A run into the folder of an earlier run removes the files that it does not write
+  again. On Windows it kept them, because the paths were compared with different
+  separators.
+
 ## The acquisition check no longer calls stable files unstable
 
 - **What was wrong.** The check compared the median of each marker over time.

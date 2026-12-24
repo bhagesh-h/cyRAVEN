@@ -1195,7 +1195,9 @@ tidy_run_outputs <- function(
     if (!dir.exists(outdir)) {
         return(invisible(character(0)))
     }
-    root <- normalizePath(outdir, mustWork = FALSE)
+    # On Windows normalizePath() writes backslashes unless told otherwise.
+    full_path <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+    root <- full_path(outdir)
     # The list lives in the layout (00_run/txt/); one at the top is from a run
     # before the layout, and is replaced.
     lf <- output_relpath(list_file)
@@ -1206,7 +1208,7 @@ tidy_run_outputs <- function(
     # Only plain relative paths inside the folder.
     safe <- function(p) {
         p <- p[nzchar(p) & !grepl("^/|^~|(^|/)\\.\\.(/|$)", p)]
-        full <- normalizePath(file.path(outdir, p), mustWork = FALSE)
+        full <- full_path(file.path(outdir, p))
         p[startsWith(full, paste0(root, "/"))]
     }
     previous <- safe(unique(previous))
