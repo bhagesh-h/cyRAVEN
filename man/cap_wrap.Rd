@@ -11,6 +11,9 @@ cap_wrap(txt, width_in)
 
 \item{width_in}{the canvas width in inches, the same value passed to ggsave.}
 }
+\value{
+the text as one string with line breaks.
+}
 \description{
 WHY IT TAKES THE WIDTH. A caption is drawn at one text size with no wrapping of
 its own, so a line longer than the canvas is silently CLIPPED -- the figure

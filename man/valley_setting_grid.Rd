@@ -16,3 +16,6 @@ how completely two modes must separate before the gap between them is accepted
 as a threshold, which is the setting that decides whether a minority positive
 population is found at all.
 }
+\examples{
+valley_setting_grid()
+}

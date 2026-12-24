@@ -11,6 +11,9 @@ load_session(path)
 \arguments{
 \item{path}{File path.}
 }
+\value{
+the saved state, a named list.
+}
 \description{
 Restore a saved session
 Usage:  st <- load_session("results/session_state.RData")

@@ -8,7 +8,7 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 How cyRAVEN processes a data set, and the reasons for each method. Terms are
@@ -460,14 +460,14 @@ result row carries the batch-group verdict.
 
 | Capability | cyRAVEN | Also in |
 |---|:--:|---|
-| Per-sample gate derivation | yes | none of FlowSOM, Phenograph, cyCONDOR, diffcyt, CATALYST |
+| Per-sample gate derivation | yes | openCyto, flowDensity; none of FlowSOM, Phenograph, cyCONDOR, diffcyt, CATALYST |
 | Uncertainty carried to every frequency | yes | none |
 | Detection limits per population | yes | none |
 | Group tests on one value per sample | yes | diffcyt; possible in cyCONDOR and CATALYST |
 | Refuses batch correction when confounded | yes | none |
 | Unsupervised discovery | yes | all |
 | Clusters named from per-sample cuts | yes | none |
-| Cluster turned into gate geometry, Gating-ML 2.0 export | yes | none |
+| Cluster turned into gate geometry, Gating-ML 2.0 export | yes | hypergate and GateFinder find gates for a cluster; CytoML writes Gating-ML |
 | Empirical-Bayes moderation across clusters | `--edger`, `--state-test limma` (beside the rank tests) | diffcyt |
 | Trajectory inference | no | cyCONDOR |
 | Cluster count found from the data | no | Phenograph, cyCONDOR |

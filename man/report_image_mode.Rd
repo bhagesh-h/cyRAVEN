@@ -6,6 +6,9 @@
 \usage{
 report_image_mode()
 }
+\value{
+\code{"embed"} or \code{"link"}.
+}
 \description{
 Set per run with \code{--report-images}, or for a session with
 \code{options(cyRAVEN.report_images = "link")}. Embedding makes the report one

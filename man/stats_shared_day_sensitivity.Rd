@@ -38,3 +38,8 @@ stratification for comparison, and the smallest p the days' arrangements can
 give at all (with three days of one control each, 0.125). BH across populations within a comparison. A
 group sharing no day with the reference gets one row saying so.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+stats_shared_day_sensitivity(x$freq, x$batch_of, x$group_of, reference = "control")
+}

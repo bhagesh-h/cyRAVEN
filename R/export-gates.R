@@ -36,6 +36,10 @@
 #' @param marker_x,marker_y marker names, needed for a per-marker transform
 #' @param n_per_edge points inserted along each edge before inversion
 #' @return two-column matrix of vertices in the units the FCS file stores
+#' @examples
+#' tr <- make_transform("arcsinh", cofactor = 150)
+#' square <- cbind(c(1, 4, 4, 1), c(1, 1, 4, 4))
+#' polygon_to_linear(square, tr, "CD3", "CD4", n_per_edge = 2)
 #' @export
 polygon_to_linear <- function(poly, transform, marker_x, marker_y,
                               n_per_edge = 24L) {
@@ -133,6 +137,14 @@ xml_escape <- function(x) {
 #' @param M decades for the Gating-ML asinh parameters. Any positive value
 #'   states the same transform; 4.5 matches the logicle default.
 #' @return `path`, invisibly, or NULL when there was nothing to write
+#' @examples
+#' polygon <- data.frame(label = "CD4 T cells", depth = 1, vertex = 1:4,
+#'                       marker_x = "CD3", marker_y = "CD4",
+#'                       x_transformed = c(2, 6, 6, 2), y_transformed = c(2, 2, 6, 6))
+#' tr <- make_transform("arcsinh", cofactor = 150)
+#' file <- tempfile(fileext = ".xml")
+#' write_gating_ml(polygon, file, tr)
+#' readLines(file)[1:8]
 #' @export
 write_gating_ml <- function(polygons, path, transform, id_col = "label",
                             x_col = "x_transformed", y_col = "y_transformed",
@@ -372,6 +384,12 @@ gating_ml_scale <- function(transform, M = 4.5) {
 #'
 #' @inheritParams write_gating_ml
 #' @return a data.frame, or NULL
+#' @examples
+#' polygon <- data.frame(label = "CD4 T cells", depth = 1, vertex = 1:4,
+#'                       marker_x = "CD3", marker_y = "CD4",
+#'                       x_transformed = c(2, 6, 6, 2), y_transformed = c(2, 2, 6, 6))
+#' tr <- make_transform("arcsinh", cofactor = 150)
+#' polygons_linear_table(polygon, tr, n_per_edge = 2)
 #' @export
 polygons_linear_table <- function(polygons, transform, id_col = "label",
                                   x_col = "x_transformed", y_col = "y_transformed",

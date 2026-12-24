@@ -9,6 +9,10 @@ run_cyraven_impl(opt)
 \arguments{
 \item{opt}{Parsed options.}
 }
+\value{
+invisibly, \code{TRUE} after a run and \code{NULL} when a mode that only
+writes a template or checks the input was asked for.
+}
 \description{
 The pipeline itself
 }

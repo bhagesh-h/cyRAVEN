@@ -17,3 +17,8 @@ The reading stage keeps Time out of \code{marker_cols} and \code{scatter_cols} o
 purpose, so it cannot drive a gate or an embedding. This finds it in the raw
 matrix for the one use it does have.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+find_time_column(x$reads$S01)
+}

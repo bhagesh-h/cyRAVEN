@@ -9,6 +9,9 @@ clin_cliff(a, b)
 \arguments{
 \item{a, b}{numeric vectors.}
 }
+\value{
+one number between -1 and 1, or \code{NA} when a group is empty.
+}
 \description{
 Reported beside every two-group p-value because a p-value on nine samples
 says mostly how many samples there were.

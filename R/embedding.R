@@ -113,6 +113,12 @@ scale_features <- function(mat, method = "range") {
 #'   after the figures have been circulated.
 #' @param fast run the SGD on `n_threads` with `batch = TRUE`: faster and
 #'   reproducible with a seed, but not the default layout (`--umap-fast`).
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 500)
+#' m <- as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])
+#' u <- run_umap(m, n_neighbors = 15, n_epochs = 50, n_threads = 1)
+#' head(u$coords)
 #' @export
 run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
                      min_dist = 0.3, metric = "euclidean", n_epochs = 200L,

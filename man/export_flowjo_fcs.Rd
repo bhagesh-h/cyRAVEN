@@ -37,3 +37,9 @@ character vector of written FCS paths, invisibly.
 \description{
 Write UMAP-annotated FCS files for FlowJo
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2)
+files <- export_flowjo_fcs(x$cells, tempfile("flowjo"))
+basename(files)
+}

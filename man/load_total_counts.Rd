@@ -19,3 +19,10 @@ data.frame(sample_id, patient_raw, timepoint, total_cells), or NULL
 \description{
 Load, normalize, parse and sample-match a --total-counts input
 }
+\examples{
+file <- tempfile(fileext = ".csv")
+writeLines(c("Patient,PBMC count x 10^6", "D01,15", "D02,9.5"), file)
+smap <- data.frame(sample_id = c("S01", "S02"), patient_id = c("D01", "D02"))
+out <- tempfile("counts"); dir.create(out)
+load_total_counts(file, smap, out)
+}

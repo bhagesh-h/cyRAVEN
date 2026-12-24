@@ -9,6 +9,9 @@ parse_absolute_counts_csv(csv_path)
 \arguments{
 \item{csv_path}{The csv path.}
 }
+\value{
+a data.frame with \code{sample_raw}, \code{population} and \code{cells_per_ul}.
+}
 \description{
 Auto-detects which columns are real population data (header text AND at
 least one numeric value somewhere below it) versus a units-label spacer

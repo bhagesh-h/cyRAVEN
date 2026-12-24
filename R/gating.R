@@ -50,6 +50,11 @@
 #'   density minimum can be found. Default `FALSE`.
 #' @param lineage matrix of lineage-marker values of every event (columns are
 #'   markers), or NULL. Used for the debris test where `cd45` is NULL.
+#' @return a list with the bounds (`fsc_lo`, `fsc_hi`, `ssc_lo`, `ssc_hi`), the
+#'   logical `mask` of the events inside, how the lower bound was found
+#'   (`fsc_source`), a bound that was found but not applied (`fsc_not_applied`,
+#'   `fsc_not_applied_source`), the events at the detector limit (`saturated`,
+#'   `n_saturated_kept`), the log10 scatter values and `debris_test`.
 #' @keywords internal
 derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
                                ssc_q = c(0.005, 0.995), autofix = FALSE, cd45 = NULL,
@@ -290,6 +295,10 @@ cd45_cut_splits_positive <- function(x, cut, neg_ref, max_frac = 0.10) {
 #' @param sc The sc.
 #' @param parent_mask The parent mask.
 #' @param k Width of the band below the ridge, in MADs. Default `3`.
+#' @return a list with the bounds `lo` and `hi`, the height-to-area `ratio` of
+#'   each event and the logical `mask` of the singlets; also `median` and `mad`
+#'   of the ratio and `skipped`, which is `TRUE` when the file does not allow the
+#'   gate.
 #' @keywords internal
 derive_singlet_band <- function(ex, sc, parent_mask, k = 3) {
   # The two must be present AND be different columns. On a height-only
@@ -340,6 +349,7 @@ live_mode <- function(x) {
 #' the user name it explicitly when the pattern is ambiguous.
 #' @param markers Character vector of marker names to use.
 #' @param explicit The explicit.
+#' @return the name of the marker, or `NA` when none is found.
 #' @keywords internal
 detect_viability_marker <- function(markers, explicit = NULL) {
   if (!is.null(explicit) && nzchar(explicit)) {
@@ -392,6 +402,11 @@ detect_viability_marker <- function(markers, explicit = NULL) {
 #'   minimum it sets the cut at its 99.5th percentile: dead cells that are few
 #'   and dim make no mode of their own.
 #' @return list of masks, derived geometry, thresholds, and a tidy counts table
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' g <- apply_gate_hierarchy(x$reads$S01, cofactor = x$transform$params$cofactor)
+#' g$counts
 #' @export
 apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                                  singlet_k = 3, viability_name = NULL,
@@ -815,6 +830,10 @@ reference_controls <- function(candidates, gates, fmo_tubes = character(0),
 #'   sample below it fails QC: "in case of low viability ... samples should be
 #'   excluded from analysis" (den Braanker et al. 2021), which leaves the minimum
 #'   to the assay. Judged only where a viability gate was applied.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' staining_verdict(x$gates$S01, declared_control = FALSE)
 #' @export
 staining_verdict <- function(gate, declared_control = NA, min_cd45_pct = 5,
                              force_include = FALSE, min_live_pct = NA_real_) {

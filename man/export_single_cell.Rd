@@ -59,3 +59,11 @@ CATALYST's files and the cyCONDOR object hold only the markers every sample
 carries; Spectre's hold all, with empty values where a sample lacks one. A marker whose channel is
 named differently between files gets one name, see \code{\link[=common_channel]{common_channel()}}.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4)
+out <- tempfile("single_cell")
+export_single_cell(x$reads, x$gates, x$pops, list(panel_1 = x$transform), x$panel_of,
+                   out, spec = x$spec, samples = x$samples)
+list.files(out, recursive = TRUE)
+}

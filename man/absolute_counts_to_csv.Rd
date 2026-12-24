@@ -11,6 +11,9 @@ absolute_counts_to_csv(path, outdir)
 
 \item{outdir}{Directory to write outputs to.}
 }
+\value{
+the path of the CSV file written.
+}
 \description{
 WHY funnel every format through a written CSV rather than branch the parser
 on format: the source layout is irregular (blank separator rows, a

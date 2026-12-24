@@ -16,3 +16,8 @@ invisibly, \code{path}.
 Copies the commented example configuration, which declares populations,
 functional marker blocks and ratios, to \code{path} so it can be edited.
 }
+\examples{
+file <- tempfile(fileext = ".yaml")
+write_config_template(file)
+head(readLines(file), 10)
+}

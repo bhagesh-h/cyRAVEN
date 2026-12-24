@@ -111,3 +111,12 @@ count. Quadrature treats them as though they were, which is the same
 approximation the GUM makes for the marker terms and is stated here rather
 than left for the reader to find.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+p <- x$pops$S01
+u <- setNames(rep(0.6, length(p$thresholds)), names(p$thresholds))
+r <- population_frequency_uncertainty(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos,
+                                      x$spec, u)
+r$per_population
+}

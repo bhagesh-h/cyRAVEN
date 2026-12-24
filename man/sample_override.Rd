@@ -35,3 +35,9 @@ is inert rather than an error, because a config is routinely reused across
 cohorts that do not all contain the same tubes; unmatched entries are reported
 once by \code{\link[=report_unused_overrides]{report_unused_overrides()}} rather than failing the run.
 }
+\examples{
+overrides <- list(S01 = list(CCR7 = list(threshold = 2.1, reason = "shoulder, not a valley",
+                                         set_by = "analyst")))
+sample_override(overrides, "S01", "CCR7")$threshold
+sample_override(overrides, "S02", "CCR7")
+}

@@ -21,6 +21,13 @@
 #' cannot silently misrepresent which of the two it is showing.
 #' @param freq Population frequency table, one row per sample x population.
 #' @param prefer Preferred choice; auto picks the best available. Default `c("auto", "absolute", "frequency")`.
+#' @return a list: `col` (the column of `freq` to use), `label` (its axis
+#'   label), `absolute` (`TRUE` for cells per microlitre) and `caveat` (a
+#'   sentence to print with the figure, or `NULL`).
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' abundance_measure(x$freq)
 #' @export
 abundance_measure <- function(freq, prefer = c("auto", "absolute", "frequency")) {
   prefer <- match.arg(prefer)
@@ -149,6 +156,11 @@ donors_of <- function(smap) {
 #'   `n_comparison` are the values tested; `n_samples_reference` and
 #'   `n_samples_comparison` the samples behind them, larger where repeated
 #'   samples of a donor were reduced to one value.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+#' s[, c("population", "median_reference", "median_comparison", "p_value", "p_adj_BH")]
 #' @export
 stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
                                    measure = "auto", value_col = NULL) {
@@ -222,6 +234,7 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
 #' Format a p-value the way these figures conventionally annotate them
 #' @param p The p.
 #' @param style The style. Default `c("stars_and_trend", "stars", "numeric")`.
+#' @return one string, or `NA` when nothing is to be written.
 #' @keywords internal
 p_annotation <- function(p, style = c("stars_and_trend", "stars", "numeric")) {
   style <- match.arg(style)
@@ -274,6 +287,15 @@ p_annotation <- function(p, style = c("stars_and_trend", "stars", "numeric")) {
 #'   for callers that name panels `"<population>, <marker>"` -- and orders by
 #'   abundance within each group. Default `"abundance"`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+#' out <- tempfile(fileext = ".png")
+#' fig_group_comparison(x$freq, out, x$group_of, stats = s, reference = "control", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
                                  reference = NULL, p_source = c("raw", "BH"),
@@ -567,6 +589,7 @@ wrap_axis_title <- function(x, width = 30L, max_lines = 3L) {
 #' Returns an expression vector so the exponent renders as a true superscript;
 #' a plain "10^7" string would print the caret literally.
 #' @param x A vector of values.
+#' @return an expression vector, one label per value.
 #' @keywords internal
 sci_labels <- function(x) {
   txt <- vapply(x, function(v) {
@@ -593,6 +616,7 @@ sci_labels <- function(x) {
 #' design cannot produce a significant p", and those are opposite conclusions.
 #' Drawing the floor answers it on the figure.
 #' @param n1,n2 group sizes.
+#' @return one number, or `NA` when a group is empty.
 #' @keywords internal
 rank_sum_p_floor <- function(n1, n2) {
   if (!is.finite(n1) || !is.finite(n2) || n1 < 1 || n2 < 1) return(NA_real_)
@@ -629,6 +653,15 @@ rank_sum_p_floor <- function(n1, n2) {
 #' @param title_noun the subject of the title, e.g. "Population abundance".
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+#' out <- tempfile(fileext = ".png")
+#' fig_group_volcano(s, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
                               p_source = c("raw", "BH"), label_n = 8L,
@@ -748,8 +781,7 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
   if (nrow(fl_by))
     fig <- fig +
       geom_hline(data = fl_by, aes(yintercept = .fly), linetype = "dotdash",
-                 linewidth = 0.4, colour = colors$study_palette[5] %||% "#0072F0",
-                 inherit.aes = FALSE)
+                 linewidth = 0.4, colour = colors$study_palette[5] %||% "#0072F0")
   if (ncomp > 1L) fig <- fig + facet_wrap(~ comparison_group, ncol = 2)
   fig <- fig +
     labs(subtitle = paste0("Dashed red line: p = 0.05",
@@ -803,6 +835,14 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `300`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_population_frequencies(x$freq, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_population_frequencies <- function(freq, outfile, panel_label = "", dpi = 300,
                                        colors = fcs_colors()) {
@@ -821,6 +861,7 @@ fig_population_frequencies <- function(freq, outfile, panel_label = "", dpi = 30
 #' key, shared by fig_functional_markers() and the stats call in main() so a
 #' figure's bracket always matches the right row in functional_markers_stats.csv
 #' @param fx The fx.
+#' @return `fx` with the key in its `population` column.
 #' @keywords internal
 fx_panel_key <- function(fx) {
   fx$population <- paste0(fx$block, ": ", fx$population, ", ", fx$marker)
@@ -852,6 +893,15 @@ fx_panel_key <- function(fx) {
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
 #' @param group_noun what the groups are, completing the title; see
 #'   [fig_group_comparison()].
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' cd38 <- x$mfi[x$mfi$marker == "CD38", ]
+#' out <- tempfile(fileext = ".png")
+#' fig_functional_markers(cd38, out, group_of = x$group_of, reference = "control", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_functional_markers <- function(fx, outfile, group_of = NULL, stats = NULL,
                                    reference = NULL, p_source = c("raw", "BH"),
@@ -892,6 +942,12 @@ fig_functional_markers <- function(fx, outfile, group_of = NULL, stats = NULL,
 #'   `label`
 #' @return data.frame(sample_id, ratio, population (=label), numerator,
 #'   denominator, numerator_pct, denominator_pct, value, is_control), or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' ratios <- list(cd4_cd8 = list(label = "CD4:CD8 ratio", numerator = "CD4 T cells",
+#'                               denominator = "CD8 T cells"))
+#' compute_population_ratios(x$freq, ratios)
 #' @export
 compute_population_ratios <- function(freq, ratios) {
   if (!length(ratios) || is.null(freq)) return(NULL)
@@ -943,6 +999,17 @@ compute_population_ratios <- function(freq, ratios) {
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
 #' @param group_noun what the groups are, completing the title; see
 #'   [fig_group_comparison()].
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' ratios <- list(cd4_cd8 = list(label = "CD4:CD8 ratio", numerator = "CD4 T cells",
+#'                               denominator = "CD8 T cells"))
+#' out <- tempfile(fileext = ".png")
+#' fig_population_ratios(compute_population_ratios(x$freq, ratios), out,
+#'                       group_of = x$group_of, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_population_ratios <- function(rt, outfile, group_of = NULL, stats = NULL,
                                   reference = NULL, p_source = c("raw", "BH"),

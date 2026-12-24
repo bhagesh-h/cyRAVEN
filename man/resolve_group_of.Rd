@@ -13,6 +13,10 @@ resolve_group_of(patients, smap, gcol)
 
 \item{gcol}{The gcol.}
 }
+\value{
+a character vector of group labels named by sample, or \code{NULL} when
+no sample has one.
+}
 \description{
 Shared by the between-group figures (grouping column, e.g. "cohort") and by
 --absolute-counts sample matching (see below): both need patient_id as the

@@ -9,6 +9,9 @@ json_table(d)
 \arguments{
 \item{d}{a data.frame}
 }
+\value{
+one JSON string with \code{cols} and \code{rows}.
+}
 \description{
 Render a data.frame as a JSON array-of-arrays with a header
 }

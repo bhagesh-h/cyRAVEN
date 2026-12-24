@@ -15,6 +15,10 @@ fig_detection_limits(ufreq, outfile, dpi = 200, colors = fcs_colors())
 
 \item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 One bar per population, split by whether that population's event count in each
 sample was enough to quantify it, enough to detect it, or neither.
@@ -34,4 +38,12 @@ cells were acquired, so the answer is a longer acquisition or a higher
 \code{--max-events-per-file}, not a different threshold. A population split between
 the two is the dangerous case, because its group difference can be driven
 entirely by which samples happened to clear the limit.
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2, n_cells = 1000)
+u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+out <- tempfile(fileext = ".png")
+fig_detection_limits(u$frequencies, out, dpi = 100)
+file.exists(out)
 }

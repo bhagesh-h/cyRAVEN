@@ -13,6 +13,10 @@ out_file(...)
 the paths.
 }
 \description{
-Used like \code{\link[=file.path]{file.path()}} for every file a run writes or reads in its results folder. While a run is going (option \code{cyraven.output_root} set to its \code{--outdir}), a path inside that folder is returned in its place in the layout (\code{\link[=output_relpath]{output_relpath()}}) and its folder is created; any other path, and every path outside a run, is returned as \code{\link[=file.path]{file.path()}} builds it.
+Used like \code{\link[=file.path]{file.path()}} for every file a run writes or reads in its
+results folder. While a run is going (option \code{cyraven.output_root} set to
+its \code{--outdir}), a path inside that folder is returned in its place in the
+layout (\code{\link[=output_relpath]{output_relpath()}}) and its folder is created; any other path, and
+every path outside a run, is returned as \code{\link[=file.path]{file.path()}} builds it.
 }
 \keyword{internal}

@@ -60,3 +60,13 @@ rebuilt from its arcsinh cofactor; where either transform cannot be
 rebuilt, a changed transform makes the comparison "not comparable", as
 before.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+file <- tempfile(fileext = ".json")
+write_spec_baseline(file, x$thresholds, x$freq, x$spec)
+# a second cohort, tested against the first
+new <- example_cohort()
+r <- specification_conformance(new$thresholds, new$freq, new$spec, read_spec_baseline(file))
+r$summary
+}

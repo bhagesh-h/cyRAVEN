@@ -36,6 +36,9 @@
 #' @param n quantile grid resolution
 #' @return the distance in the units of `a` and `b`, or NA if either side is
 #'   too small to describe a distribution
+#' @examples
+#' set.seed(1)
+#' emd_1d(rnorm(1000), rnorm(1000, mean = 0.5))
 #' @export
 emd_1d <- function(a, b, n = 512L) {
   a <- a[is.finite(a)]; b <- b[is.finite(b)]
@@ -80,6 +83,10 @@ emd_1d <- function(a, b, n = 512L) {
 #'   ion count on the analysis scale on `--platform mass` (see [count_scale()]),
 #'   0 otherwise.
 #' @return a data.frame ordered by `emd_over_mad`, or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' marker_batch_drift(x$cells, batch_col = "day", markers = c("CD3", "CD4", "CD8", "CD19"))
 #' @export
 marker_batch_drift <- function(cells, batch_col, markers = NULL,
                                max_cells = 20000L, min_cells = 200L,

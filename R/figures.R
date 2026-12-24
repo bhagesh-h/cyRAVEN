@@ -13,6 +13,10 @@
 #' no hex code or named colour is hardcoded anywhere past this point. Override
 #' any subset from --config's `colors:` block; unset keys keep these defaults
 #' (see write_config(), which round-trips the resolved list back out as YAML).
+#' @return a named list of colours: single colours for the parts of a figure
+#'   and vectors for the palettes.
+#' @examples
+#' str(default_colors()[1:3])
 #' @export
 default_colors <- function() list(
   # Discrete: populations, samples, groups. See pop_palette()'s own docstring
@@ -105,6 +109,8 @@ default_colors <- function() list(
 #' WHY modifyList() and not replacing wholesale: a config that overrides only
 #' `gate_highlight` should not silently blank out every other colour to NULL.
 #' @param cfg_colors The cfg colors.
+#' @return the list of [default_colors()] with the colours of the config in
+#'   place of the defaults.
 #' @keywords internal
 apply_color_config <- function(cfg_colors) {
   if (!length(cfg_colors)) return(default_colors())
@@ -156,6 +162,7 @@ apply_color_config <- function(cfg_colors) {
 #' rather than piling several into one family.
 #' @param n Number of items.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return a character vector of `n` colours.
 #' @keywords internal
 pop_palette <- function(n, colors = fcs_colors()) {
   base <- colors$population_palette
@@ -207,6 +214,8 @@ pop_palette <- function(n, colors = fcs_colors()) {
 #' @param levels Character vector of factor levels.
 #' @param reference The group every other group is compared against. Default `reference_group()`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return a character vector of colours named by level, or `NULL` when the
+#'   labels are not of a known kind.
 #' @keywords internal
 semantic_colours <- function(levels, reference = reference_group(), colors = fcs_colors()) {
   lv <- as.character(levels); if (!length(lv)) return(NULL)
@@ -254,6 +263,7 @@ population_colours <- function(levels, other_pattern = "^Other|unclassified",
 #' WHY: a size that reads well at 200k cells is invisible at 3k, and vice versa.
 #' Fixed values are the most common cause of unreadable UMAP panels.
 #' @param n Number of items.
+#' @return a list with `size` and `alpha`.
 #' @keywords internal
 auto_point_aes <- function(n) {
   if (n <= 5000)        list(size = 0.85, alpha = 0.85)
@@ -273,6 +283,7 @@ auto_point_aes <- function(n) {
 #' @param legend_rows The legend rows.
 #' @param palette The palette.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return a ggplot object.
 #' @keywords internal
 umap_discrete <- function(df, colour_by, title = NULL, subtitle = NULL,
                           point_size = NULL, alpha = NULL, legend_rows = NULL,
@@ -316,6 +327,7 @@ umap_discrete <- function(df, colour_by, title = NULL, subtitle = NULL,
 #' @param legend_name The legend name. Default `"asinh"`.
 #' @param compact_bar The compact bar. Default `FALSE`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return a ggplot object.
 #' @keywords internal
 umap_continuous <- function(df, colour_by, title = NULL, subtitle = NULL,
                             point_size = NULL, alpha = NULL, limits = NULL,
@@ -392,6 +404,12 @@ umap_continuous <- function(df, colour_by, title = NULL, subtitle = NULL,
 #'   or patient table and varies across cells is plottable; the exclusion list
 #'   below is structural (coordinates, gate bookkeeping, marker intensities),
 #'   because those are plotted by other figures or are not covariates at all.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' p <- fig_umap_overview(x$cells, out, covariates = c("cohort", "day"), dpi = 100)
+#' file.exists(out)
 #' @export
 fig_umap_overview <- function(cells, outfile, panel_label = "",
                              covariates = NULL, feature_cols = character(0),
@@ -630,6 +648,14 @@ fig_umap_populations <- function(cells, outfile, panel_label = "", width = 11,
 #' @param feature_cols The feature cols. Default `character(0)`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `200`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_umap_overview_by_group(x$cells, out, group_col = "cohort", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_umap_overview_by_group <- function(cells, outfile, group_col,
                                        panel_label = "", covariates = NULL,
@@ -732,6 +758,7 @@ fig_umap_overview_by_group <- function(cells, outfile, group_col,
 
 #' Turn a snake_case column name into a readable axis/panel label
 #' @param x A vector of values.
+#' @return a character vector.
 #' @keywords internal
 pretty_label <- function(x) {
   x <- gsub("_", " ", x)
@@ -756,6 +783,14 @@ pretty_label <- function(x) {
 #' @param scale_label Name of the scale the intensities are on, the run's
 #'   `transform$label` ("asinh intensity", "logicle intensity"). Default
 #'   `"asinh intensity"`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_marker_grid(x$cells, c("CD3", "CD4", "CD8", "CD19"), out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_marker_grid <- function(cells, markers, outfile, panel_label = "",
                             ncol = NULL, dpi = 300, panel_size = 2.5,
@@ -887,6 +922,12 @@ marker_facet_cols <- function(cells, feature_cols = character(0),
 #'   `transform$label` ("asinh intensity", "logicle intensity"). Default
 #'   `"asinh intensity"`.
 #' @return Character vector of the files written, invisibly.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' files <- fig_marker_umaps_by_group(x$cells, c("CD3", "CD38"), tempfile("umaps"),
+#'                                    group_col = "cohort", dpi = 100)
+#' basename(files)
 #' @export
 fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
                                       panel_label = "", dpi = 170,
@@ -1041,6 +1082,14 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `300`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_density_by_sample(x$cells, out, facet_by = "cohort", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_density_by_sample <- function(cells, outfile, panel_label = "",
                                  facet_by = "sample_id", dpi = 300,
@@ -1110,6 +1159,12 @@ fig_density_by_sample <- function(cells, outfile, panel_label = "",
 #'   `transform$label` ("asinh intensity", "logicle intensity"). Default
 #'   `"asinh intensity"`.
 #' @return the composed patchwork object (also written to `outfile`).
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2)
+#' out <- tempfile(fileext = ".png")
+#' p <- fig_recon_diagnostics(x$recon, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
                                   dpi = 300, dens_markers = NULL, colors = fcs_colors(),
@@ -1288,6 +1343,7 @@ hex_drawable <- function(x, y) {
 #' Placeholder panel used when a diagnostic cannot be drawn
 #' @param msg The msg.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return a ggplot object showing `msg`.
 #' @keywords internal
 empty_panel <- function(msg, colors = fcs_colors()) {
   ggplot() + annotate("text", x = 0, y = 0, label = msg, size = 3, colour = colors$empty_panel_text) +
@@ -1336,6 +1392,14 @@ empty_panel <- function(msg, colors = fcs_colors()) {
 #'   `transform$label`. Default `"transformed intensity"`.
 #' @param per_sample Also write one page per sample into a folder named after
 #'   `outfile` (`gating_qc/` for `gating_qc.png`). Default `TRUE`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4)
+#' out <- tempfile(fileext = ".png")
+#' fig_gating_qc(x$recon, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
                           x_label = "transformed intensity", per_sample = TRUE) {
@@ -1479,6 +1543,12 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
 #' @param min_cell Minimum cells a population must have before it is split. Default `20L`.
 #' @param seed Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default `42L`.
 #' @return integer vector, one subcluster id per row of `cells`
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' sub <- subcluster_by_reference(x$cells, c("CD3", "CD4", "CD8", "CD38"),
+#'                                reference = "control", k = 2)
+#' table(x$cells$population_label, sub)
 #' @export
 subcluster_by_reference <- function(cells, markers, group_col = "cohort",
                                     reference = NULL, k = 3L, min_ref = 150L,
@@ -1574,6 +1644,16 @@ weighted_cliff <- function(a, b, wa, wb) {
 #' @param group_col Name of the column holding the biological grouping (cohort). Default `"cohort"`.
 #' @param reference The group every other group is compared against.
 #' @param min_cells Minimum cells a sample must contribute before it is used. Default `20L`.
+#' @return a data.frame with one row per population, subcluster, marker and
+#'   group compared with the reference: the occupancy of the subcluster and the
+#'   median of the marker in both groups, their differences and Cliff's delta,
+#'   sorted by the size of Cliff's delta. `NULL` when nothing could be compared.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' markers <- c("CD3", "CD4", "CD8", "CD38")
+#' sub <- subcluster_by_reference(x$cells, markers, reference = "control", k = 2)
+#' head(stats_subcluster_shifts(x$cells, markers, sub, reference = "control"))
 #' @export
 stats_subcluster_shifts <- function(cells, markers, subcluster, group_col = "cohort",
                                     reference = NULL, min_cells = 20L) {
@@ -1689,6 +1769,15 @@ stats_subcluster_shifts <- function(cells, markers, subcluster, group_col = "coh
 #' @param scale_label Name of the scale the intensities are on, the run's
 #'   `transform$label` ("asinh intensity", "logicle intensity"). Default
 #'   `"asinh intensity"`.
+#' @return invisibly, a list with the two parts of the figure as ggplot
+#'   objects, `umap` and `peaks`, or `NULL` when there was nothing to draw. The
+#'   figure is written to `outfile`.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_multigraph_overlay(x$cells, out, markers = c("CD3", "CD8", "CD38"), dpi = 100)
+#' file.exists(out)
 #' @export
 fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort",
                                    min_cells = 20L, panel_label = "", dpi = 200,

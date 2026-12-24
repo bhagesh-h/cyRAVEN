@@ -42,6 +42,7 @@
 
 #' Is a vector usable as a numeric clinical variable?
 #' @param v vector.
+#' @return `TRUE` or `FALSE`.
 #' @keywords internal
 clin_is_numeric <- function(v) {
   v <- v[!is.na(v)]
@@ -55,6 +56,7 @@ clin_is_numeric <- function(v) {
 #' Reported beside every two-group p-value because a p-value on nine samples
 #' says mostly how many samples there were.
 #' @param a,b numeric vectors.
+#' @return one number between -1 and 1, or `NA` when a group is empty.
 #' @keywords internal
 clin_cliff <- function(a, b) {
   if (!length(a) || !length(b)) return(NA_real_)
@@ -73,6 +75,7 @@ clin_cliff <- function(a, b) {
 #' own column and never coloured on the signed scale.
 #' @param h Kruskal-Wallis statistic.
 #' @param n total number of observations.
+#' @return one number between 0 and 1, or `NA`.
 #' @keywords internal
 clin_epsilon2 <- function(h, n) {
   if (!is.finite(h) || !is.finite(n) || n < 2L) return(NA_real_)
@@ -103,6 +106,8 @@ clin_epsilon2 <- function(h, n) {
 #' @param B resamples.
 #' @param min_n fewest observations for an interval to be reported at all.
 #' @param seed fixed so the same table always yields the same interval.
+#' @return numeric vector of two, the lower and upper end of the 95% interval;
+#'   both `NA` when it cannot be estimated.
 #' @keywords internal
 clin_boot_ci <- function(stat, n, B = 2000L, min_n = 6L, seed = 42L) {
   if (n < min_n) return(c(NA_real_, NA_real_))
@@ -178,6 +183,7 @@ clin_variable_unit <- function(v, patient_of = NULL) {
 #' device's font metrics.
 #' @param txt one or more strings, pasted together.
 #' @param width_in the canvas width in inches, the same value passed to ggsave.
+#' @return the text as one string with line breaks.
 #' @keywords internal
 cap_wrap <- function(txt, width_in) {
   n <- max(40L, floor(width_in * 17))
@@ -210,6 +216,7 @@ clin_levels_all <- function(v) {
 #' and clinical strata come out as distinguishable as cohorts already do.
 #' @param levels category labels.
 #' @param colors palette.
+#' @return a character vector of colours named by `levels`.
 #' @keywords internal
 clin_cat_palette <- function(levels, colors = fcs_colors()) {
   levels <- as.character(levels)
@@ -500,6 +507,14 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
 #' @param value_col the frequency column to use.
 #' @param min_n fewest samples for a test.
 #' @return list(populations, markers)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' clin <- list(age_years = setNames(x$samples$age_years, x$samples$sample_id),
+#'              crp = setNames(rnorm(8, 20 + 60 * (x$samples$cohort == "patient"), 8),
+#'                             x$samples$sample_id))
+#' a <- stats_clinical_association(x$freq, x$mfi, clin)
+#' head(a$populations)
 #' @export
 stats_clinical_association <- function(freq, mfi = NULL, clin = list(),
                                        patient_of = NULL, value_col = NULL,
@@ -550,6 +565,18 @@ stats_clinical_association <- function(freq, mfi = NULL, clin = list(),
 #' @param title figure title.
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' id <- x$samples$sample_id
+#' clin <- list(age_years = setNames(x$samples$age_years, id),
+#'              crp = setNames(rnorm(8, 40, 10), id))
+#' a <- stats_clinical_association(x$freq, clin = clin)
+#' out <- tempfile(fileext = ".png")
+#' fig_clinical_heatmap(a$populations, "population", out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_clinical_heatmap <- function(assoc, key_col, outfile,
                                  title = "Clinical association",
@@ -619,6 +646,15 @@ fig_clinical_heatmap <- function(assoc, key_col, outfile,
 #' @param ncol panels per row.
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' age <- setNames(x$samples$age_years, x$samples$sample_id)
+#' out <- tempfile(fileext = ".png")
+#' fig_clinical_detail(x$freq, age, "age_years", out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
                                 value_col = NULL, ncol = 4L, dpi = 200,
@@ -784,6 +820,16 @@ fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
 #' @param outfile path.
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' clin <- list(age_years = setNames(x$samples$age_years, x$samples$sample_id))
+#' a <- stats_clinical_association(x$freq, clin = clin)
+#' out <- tempfile(fileext = ".png")
+#' fig_clinical_forest(a$populations, "population", "age_years", out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_clinical_forest <- function(assoc, key_col, var_name, outfile, dpi = 200,
                                 colors = fcs_colors()) {
@@ -892,6 +938,17 @@ fig_clinical_forest <- function(assoc, key_col, var_name, outfile, dpi = 200,
 #' @param outfile path.
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' id <- x$samples$sample_id
+#' clin <- list(age_years = setNames(x$samples$age_years, id),
+#'              crp = setNames(rnorm(8, 40, 10), id), lactate = setNames(rnorm(8, 2, 0.5), id))
+#' out <- tempfile(fileext = ".png")
+#' fig_clinical_correlogram(clin, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
                                      colors = fcs_colors()) {
@@ -1021,6 +1078,16 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
 #'   with each strip rather than dropping the later ones.
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' id <- x$samples$sample_id
+#' clin <- list(age_years = setNames(x$samples$age_years, id), cohort = x$group_of)
+#' out <- tempfile(fileext = ".png")
+#' fig_clinical_landscape(x$freq, clin, out, order_by = "age_years", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
                                    value_col = NULL, max_vars = Inf, dpi = 200,
@@ -1216,6 +1283,17 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
 #' @param time_levels order of the timepoints; sorted unique values by default.
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # read the eight samples as four patients, each sampled on two days
+#' patient_of <- setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), x$samples$sample_id)
+#' time_of <- setNames(rep(c("d0", "d7"), 4), x$samples$sample_id)
+#' out <- tempfile(fileext = ".png")
+#' fig_clinical_trajectory(x$freq, time_of, patient_of, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_clinical_trajectory <- function(freq, time_of, patient_of, outfile,
                                     outcome_of = NULL, outcome_name = "outcome",
@@ -1315,6 +1393,14 @@ fig_clinical_trajectory <- function(freq, time_of, patient_of, outfile,
 #' @param ncol panels per row.
 #' @param dpi resolution.
 #' @param colors palette.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_populations_by_batch(x$freq, x$batch_of, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_populations_by_batch <- function(freq, batch_of, outfile, value_col = NULL,
                                      ncol = 4L, dpi = 200, colors = fcs_colors()) {

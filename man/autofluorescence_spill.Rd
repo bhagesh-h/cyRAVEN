@@ -35,3 +35,18 @@ and marker with the medians over samples and a verdict
 \description{
 Markers that move with the extracted autofluorescence
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2, n_cells = 8000)
+# a spectral file has its autofluorescence channel in `af`; here CD38 keeps
+# 1\% of it
+for (s in names(x$reads)) {
+  af <- rlnorm(nrow(x$reads[[s]]$exprs), log(3000), 0.9)
+  x$reads[[s]]$af <- cbind("AF color 1" = af)
+  cd38 <- x$transform$inv(x$pops[[s]]$tmat[, "CD38"], "CD38")
+  x$pops[[s]]$tmat[, "CD38"] <- x$transform$fn(cd38 + 0.01 * af, "CD38")
+}
+s <- autofluorescence_spill(x$reads, x$gates, x$pops, list(panel_1 = x$transform),
+                            x$panel_of, list(panel_1 = x$transform$params$cofactor))
+s$pairs[, c("marker", "median_ssi", "median_trend_z", "verdict")]
+}

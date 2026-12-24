@@ -30,3 +30,10 @@ error as well, from an instrument this pipeline never saw. Overwriting the
 share would hide that, so both travel together and the provenance column
 says so.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+counts <- data.frame(sample_id = x$samples$sample_id, total_cells = 5e6)
+ab <- transform(x$freq, pct_of_gated = pct_of_cd45_pos)
+head(attach_absolute_cells(ab, counts))
+}

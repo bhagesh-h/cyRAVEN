@@ -9,6 +9,9 @@ format_mfi(x)
 \arguments{
 \item{x}{Numeric vector.}
 }
+\value{
+a character vector, empty strings for missing values.
+}
 \description{
 Compact intensity labels for heatmap tiles: 840, 12.3k, 1.2M
 }

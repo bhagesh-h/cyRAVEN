@@ -9,6 +9,9 @@ resolve_input_files(opt)
 \arguments{
 \item{opt}{Named list of options. See build_option_list() for the full set.}
 }
+\value{
+a character vector of file paths; an error when there are none.
+}
 \description{
 WHY the near-miss warning: real archives contain files whose names end in
 something other than a clean ".fcs" -- "sample.fcs copy" from a filesystem

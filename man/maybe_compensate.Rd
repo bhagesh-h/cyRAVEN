@@ -44,3 +44,12 @@ own matrix: a matrix recomputed from single-stain controls, in AutoSpill or in
 the acquisition software, is applied to every file instead of whatever the
 files carry.
 }
+\examples{
+true <- cbind("FITC-A" = c(1000, 0, 5000), "PE-A" = c(0, 3000, 200))
+spill <- matrix(c(1, 0.02, 0.15, 1), 2, dimnames = list(NULL, colnames(true)))
+measured <- true \%*\% spill
+colnames(measured) <- colnames(true)
+result <- maybe_compensate(measured, keywords = list(), external = spill)
+round(result[, 1:2])
+attr(result, "compensation")
+}

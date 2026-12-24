@@ -46,6 +46,10 @@ into "All samples" (mirrors fig_population_frequencies()).}
 \item{group_noun}{what the groups are, completing the title; see
 \code{\link[=fig_group_comparison]{fig_group_comparison()}}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 Delegates to fig_group_comparison(), exactly as fig_population_frequencies()
 does, so a monocyte HLA-DR shift gets the same bar/median/whisker/points
@@ -53,4 +57,12 @@ treatment and the same Wilcoxon brackets as a population-abundance shift --
 before this figure existed, functional_markers.csv was written but never
 plotted, so a functional difference between cohorts was visible only as
 rows in a CSV.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+cd38 <- x$mfi[x$mfi$marker == "CD38", ]
+out <- tempfile(fileext = ".png")
+fig_functional_markers(cd38, out, group_of = x$group_of, reference = "control", dpi = 100)
+file.exists(out)
 }

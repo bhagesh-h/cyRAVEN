@@ -35,10 +35,22 @@ than two levels, draws the single pooled embedding. Default \code{NULL}.}
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY BOTH PANELS: the scatter is what a reader will look at anyway and it shows
 WHERE any batch structure sits; the LISI distribution is what says whether the
 pattern the eye finds is more than chance. Neither alone is enough -- a
 scattered-looking plot can still be significantly structured at these n, and a
 significant score with no visible pattern is usually one small batch.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+r <- batch_mixing_report(x$cells, batch_col = "day", max_cells = 1000, n_perm = 5)
+out <- tempfile(fileext = ".png")
+fig_batch_diagnostic(x$cells, r, out, batch_col = "day", dpi = 100)
+file.exists(out)
 }

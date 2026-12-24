@@ -11,6 +11,10 @@ match_total_counts_samples(tc, smap)
 
 \item{smap}{Sample map joining sample_id to patient_id.}
 }
+\value{
+\code{tc} with its \code{sample_id} column filled in, without the rows that
+matched no single acquisition.
+}
 \description{
 The timepoint half of the key is what separates this from
 \code{match_absolute_counts_samples()}. A yield belongs to one draw, so PT_018
@@ -18,6 +22,10 @@ at d0 and PT_018 at d7 are different measurements and must not be allowed
 to collapse onto each other. Where the sheet carries no timepoint row the
 join falls back to patient alone, and that is accepted only while it stays
 unambiguous: a patient with several acquisitions and one unlabelled yield is
-reported as unmatched rather than broadcast across their timepoints.
+reported as unmatched rather than broadcast across their timepoints. A yield
+that names its timepoint matches only an acquisition at that timepoint, also
+when the patient has a single acquisition in the run: otherwise a sheet run
+on fewer timepoints than the counts file gave that acquisition every
+timepoint's yield.
 }
 \keyword{internal}

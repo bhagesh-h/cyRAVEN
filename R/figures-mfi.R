@@ -99,6 +99,7 @@ mfi_back_transform <- function(y, marker, tr, scatter = character(0)) {
 
 #' Compact intensity labels for heatmap tiles: 840, 12.3k, 1.2M
 #' @param x Numeric vector.
+#' @return a character vector, empty strings for missing values.
 #' @keywords internal
 format_mfi <- function(x) {
   out <- rep("", length(x))
@@ -207,6 +208,7 @@ summarise_mfi <- function(mfi, transforms = NULL, group_of = NULL,
 #' it off the edge of the image.
 #' @param x Subtitle text, or NULL.
 #' @param width_in Figure width in inches.
+#' @return the text as one string with line breaks.
 #' @keywords internal
 wrap_to <- function(x, width_in) {
   if (is.null(x) || !nzchar(x)) return(x)
@@ -219,6 +221,7 @@ wrap_to <- function(x, width_in) {
 #' as CATALYST scales its expression heatmaps. Scaling over every group at once
 #' keeps one colour meaning one intensity across the faceted figure.
 #' @param d Rows of [summarise_mfi()] output for one panel.
+#' @return a numeric vector between 0 and 1, one value per row of `d`.
 #' @keywords internal
 mfi_scale <- function(d) {
   s <- rep(NA_real_, nrow(d))
@@ -238,6 +241,7 @@ mfi_scale <- function(d) {
 #' @param cluster_rows Order rows by hierarchical clustering; otherwise keep
 #'   the order they arrive in, which for declared populations is the order the
 #'   specification lists them.
+#' @return a list with the ordered labels `rows` and `cols`.
 #' @keywords internal
 mfi_axis_order <- function(d, label_col, cluster_rows = FALSE) {
   labs <- unique(as.character(d[[label_col]]))
@@ -343,6 +347,7 @@ fig_mfi_heatmap <- function(summ, outfile, label_col = "population",
 #' Beside it, the title runs into the bar's first label. ggplot2 3.5 moved the
 #' setting from the guide to the theme and warns on the old argument, so the
 #' version decides which one is used.
+#' @return a ggplot2 theme or guides object, depending on the ggplot2 version.
 #' @keywords internal
 legend_title_on_top <- function() {
   if (utils::packageVersion("ggplot2") >= "3.5.0")

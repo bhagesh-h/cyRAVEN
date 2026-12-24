@@ -9,6 +9,9 @@ is_mass_run(opt)
 \arguments{
 \item{opt}{parsed options.}
 }
+\value{
+\code{TRUE} or \code{FALSE}.
+}
 \description{
 Is this run on mass cytometry files
 }

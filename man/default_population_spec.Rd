@@ -6,6 +6,11 @@
 \usage{
 default_population_spec()
 }
+\value{
+a named list with one entry per population: the state required of
+each marker (\code{"above"}, \code{"below"}, \code{"intermediate"}), with the conditions of
+a parent population filled in.
+}
 \description{
 This is DATA, not code: each population is a list of (marker, direction)
 requirements evaluated against the resolved thresholds, all within the CD45+
@@ -29,4 +34,8 @@ CD25 cut across all leukocytes falls wherever the CD25+ cells of every
 lineage put it, and above it sit activated conventional T cells as well as
 regulatory ones; the consensus gate is CD25+ CD127lo within CD4+ T cells
 (Santegoets et al. 2015; Liu et al. 2006; Seddiki et al. 2006).
+}
+\examples{
+names(default_population_spec())
+default_population_spec()[[1]]
 }

@@ -98,6 +98,10 @@ van_elteren_test <- function(y, is_g, stratum, n_perm = 9999L, max_exact = 20000
 #' @param n_perm,max_exact see [van_elteren_test()]
 #' @param seed RNG seed; the global stream is restored on exit
 #' @return data frame, or NULL when there is nothing to compare
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' stats_shared_day_sensitivity(x$freq, x$batch_of, x$group_of, reference = "control")
 #' @export
 stats_shared_day_sensitivity <- function(freq, day_of, group_of, reference,
                                          n_perm = 9999L, max_exact = 20000L,

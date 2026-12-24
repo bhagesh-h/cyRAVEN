@@ -15,6 +15,12 @@ derive_singlet_band(ex, sc, parent_mask, k = 3)
 
 \item{k}{Width of the band below the ridge, in MADs. Default \code{3}.}
 }
+\value{
+a list with the bounds \code{lo} and \code{hi}, the height-to-area \code{ratio} of
+each event and the logical \code{mask} of the singlets; also \code{median} and \code{mad}
+of the ratio and \code{skipped}, which is \code{TRUE} when the file does not allow the
+gate.
+}
 \description{
 WHY: doublet exclusion assumes height and area track together for single
 cells. The RATIO at which they track is instrument- and gain-dependent -- on

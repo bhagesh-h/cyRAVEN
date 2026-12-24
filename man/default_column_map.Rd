@@ -6,6 +6,10 @@
 \usage{
 default_column_map()
 }
+\value{
+a named list: for each canonical column, the header spellings it is
+recognised by.
+}
 \description{
 Default German -> English column mapping (the user's requested seven)
 }

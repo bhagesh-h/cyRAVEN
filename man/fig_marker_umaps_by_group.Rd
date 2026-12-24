@@ -77,3 +77,10 @@ case-control or longitudinal design is usually about.
  as a category and what is excluded.
 }\if{html}{\out{</div>}}
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+files <- fig_marker_umaps_by_group(x$cells, c("CD3", "CD38"), tempfile("umaps"),
+                                   group_col = "cohort", dpi = 100)
+basename(files)
+}

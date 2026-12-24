@@ -7,10 +7,12 @@
 output_relpath(rel)
 }
 \arguments{
-\item{rel}{paths relative to the results folder as the steps write them (\code{"gate_counts.csv"}, \code{"gating_qc/S1.png"}).}
+\item{rel}{paths relative to the results folder as the steps write them
+(\code{"gate_counts.csv"}, \code{"gating_qc/S1.png"}).}
 }
 \value{
-the paths in the layout. A path already in a step folder, and a name no rule covers, are returned unchanged.
+the paths in the layout. A path already in a step folder, and a
+name no rule covers, are returned unchanged.
 }
 \description{
 Where a file of a flat results folder goes in the layout

@@ -41,6 +41,7 @@ kw_get <- function(kw, ...) {
 #' Format a value for the report, naming absence rather than hiding it
 #' @param x a value
 #' @param absent text to use when `x` is missing
+#' @return one string.
 #' @keywords internal
 or_absent <- function(x, absent = "not recorded in the FCS file") {
   if (is.null(x) || !length(x) || is.na(x[1]) || !nzchar(trimws(as.character(x[1]))))
@@ -97,6 +98,12 @@ miflowcyt_parameters <- function(kw) {
 #' @param removal what removed events before gating: `"peacoqc"`,
 #'   `"drop_unstable_events"`, or NULL when nothing did
 #' @return the path, invisibly
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' file <- tempfile(fileext = ".md")
+#' write_miflowcyt(file, x$reads, spec = x$spec, thresholds = x$thresholds)
+#' head(readLines(file), 12)
 #' @export
 write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
                             transforms = NULL, fpr = NULL, thresholds = NULL,
@@ -367,6 +374,7 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
 
 #' Render a data.frame as a GitHub-flavoured markdown table
 #' @param d a data.frame
+#' @return a character vector with one line of the table per element.
 #' @keywords internal
 md_table <- function(d) {
   if (is.null(d) || !nrow(d)) return(character(0))

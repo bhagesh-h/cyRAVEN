@@ -141,6 +141,26 @@ spillover_slopes <- function(x, own) {
 #'   `complete`, `missing` (required detectors without an accepted control),
 #'   `controls` (one row per control) and `pairs` (one row per control and
 #'   receiver).
+#' @examples
+#' set.seed(1)
+#' # 5% of FITC reaches the PE detector and 1% of PE the FITC detector
+#' truth <- rbind("FITC-A" = c(1, 0.05), "PE-A" = c(0.01, 1))
+#' control <- function(dye, file) {
+#'   bright <- ifelse(runif(2000) < 0.5, 20000, 0) * exp(rnorm(2000, 0, 0.3))
+#'   signal <- cbind(if (dye == 1) bright else 0, if (dye == 2) bright else 0) %*% truth
+#'   ex <- cbind(rnorm(2000, 9e4, 5e3), rnorm(2000, 3e4, 3e3),
+#'               signal + rnorm(4000, 0, 50))
+#'   colnames(ex) <- c("FSC-A", "SSC-A", "FITC-A", "PE-A")
+#'   flowCore::write.FCS(flowCore::flowFrame(ex), file)
+#' }
+#' dir <- tempfile("controls"); dir.create(dir)
+#' files <- file.path(dir, c("FITC.fcs", "PE.fcs"))
+#' for (i in 1:2) suppressWarnings(control(i, files[i]))
+#' stains <- lapply(files, read_fcs_resolved)
+#' names(stains) <- basename(files)
+#' s <- compute_spillover(stains)
+#' s$matrix
+#' s$controls
 #' @export
 compute_spillover <- function(stains, required = NULL, unstained = NULL, settings = NULL,
                               tolerance = 0.05, min_events = 200L, n_max = 20000L) {

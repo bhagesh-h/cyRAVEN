@@ -32,6 +32,10 @@ fig_group_volcano(
 
 \item{colors}{palette.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHAT IT IS. One point per population: the effect on the x-axis, the evidence on
 the y-axis. \code{group_comparison.png} gives each population a panel and shows
@@ -54,4 +58,12 @@ WHAT THE TWO HORIZONTAL LINES MEAN. The upper is p = 0.05. The lower is the
 smallest p this design can produce at all (see \code{\link[=rank_sum_p_floor]{rank_sum_p_floor()}}); when it
 sits BELOW the 0.05 line the design can reach significance, and when it sits
 above, no population can, and an empty upper region says nothing about biology.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+out <- tempfile(fileext = ".png")
+fig_group_volcano(s, out, dpi = 100)
+file.exists(out)
 }

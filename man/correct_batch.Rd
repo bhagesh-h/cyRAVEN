@@ -76,3 +76,16 @@ reaches the run manifest.
 This is descriptive of intensity only. It does not touch the gate hierarchy,
 which is derived per sample and is already batch-local by construction.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+markers <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+r <- correct_batch(as.matrix(x$cells[, markers]), batch = x$cells$day,
+                   group = x$cells$cohort)
+r$corrected
+r$cramers_v
+# median of the CD3-positive cells per day, before and after
+cd3 <- x$cells$CD3 > 2
+tapply(x$cells$CD3[cd3], x$cells$day[cd3], median)
+tapply(r$tmat[cd3, "CD3"], x$cells$day[cd3], median)
+}

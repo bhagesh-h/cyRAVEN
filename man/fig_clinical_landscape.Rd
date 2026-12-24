@@ -35,6 +35,10 @@ with each strip rather than dropping the later ones.}
 
 \item{colors}{palette.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHAT IT IS. One column per sample, ordered along the clinical variable named in
 \code{order_by}. Below the strips, one row per population, filled by that sample's
@@ -52,4 +56,13 @@ samples are unusual, which is the question.
 WHAT IT CANNOT SHOW. Nothing here is a test. A gradient that reads clearly
 across twelve ordered columns can still be the ordering the eye was given, and
 the tests in \code{clinical_association.csv} are what decide.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+id <- x$samples$sample_id
+clin <- list(age_years = setNames(x$samples$age_years, id), cohort = x$group_of)
+out <- tempfile(fileext = ".png")
+fig_clinical_landscape(x$freq, clin, out, order_by = "age_years", dpi = 100)
+file.exists(out)
 }

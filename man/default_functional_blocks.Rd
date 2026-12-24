@@ -6,6 +6,11 @@
 \usage{
 default_functional_blocks()
 }
+\value{
+a named list of blocks. Each is a list with \code{markers} and the
+populations they are read in, given by \code{require}, \code{populations} or
+\code{exclude}.
+}
 \description{
 Scope is expressed as a RULE, not a hardcoded population list, so that adding
 a population to the config automatically scores it under the right blocks:
@@ -20,4 +25,7 @@ homing (CCR5/CCR9/CXCR3)            -- "in CD3 pos subsets"
 activation (CD69/HLA-DR/CD25/CD57/CD38) -- "in CD3 pos subsets"
 monocyte (HLA-DR/BTN2A2/BTN3A1/2/3) -- "in CD14 pos, CD16 pos, and
 CD14 int CD16 int subsets"
+}
+\examples{
+str(default_functional_blocks())
 }

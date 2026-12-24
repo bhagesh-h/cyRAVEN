@@ -48,3 +48,12 @@ early, with a diagnosis section first and every output produced up to the
 failure embedded below it. The partial output is usually where the evidence
 is, so it is kept rather than discarded.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+dir <- tempfile("results"); dir.create(dir)
+write.csv(x$freq, file.path(dir, "population_frequencies.csv"), row.names = FALSE)
+fig_population_frequencies(x$freq, file.path(dir, "population_frequencies.png"), dpi = 100)
+write_run_report(dir)
+list.files(dir)
+}

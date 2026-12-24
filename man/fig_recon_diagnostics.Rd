@@ -50,3 +50,10 @@ cutoff, and (c) unstained or failed-staining files, visible as marker
 densities collapsed into a single background peak. It must be inspected
 before any downstream result is trusted.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2)
+out <- tempfile(fileext = ".png")
+p <- fig_recon_diagnostics(x$recon, out, dpi = 100)
+file.exists(out)
+}

@@ -40,3 +40,10 @@ the fallback rate, per-population frequency location and spread, and the
 specification text. It carries no event-level data and no patient data, so it
 can be version-controlled next to the config it describes.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+file <- tempfile(fileext = ".json")
+write_spec_baseline(file, x$thresholds, x$freq, x$spec)
+file.exists(file)
+}

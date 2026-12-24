@@ -9,7 +9,11 @@ output_flat_relpath(phys)
 \arguments{
 \item{phys}{paths relative to the results folder as they are on disk.}
 }
+\value{
+a character vector of relative paths.
+}
 \description{
-The inverse of \code{\link[=output_relpath]{output_relpath()}}, so that code listing a results folder can keep asking for \code{"gating_qc/"} or a name pattern whatever the layout.
+The inverse of \code{\link[=output_relpath]{output_relpath()}}, so that code listing a results folder
+can keep asking for \code{"gating_qc/"} or a name pattern whatever the layout.
 }
 \keyword{internal}

@@ -9,6 +9,9 @@ is_af_index(x)
 \arguments{
 \item{x}{channel names}
 }
+\value{
+a logical vector, one value per element of \code{x}.
+}
 \description{
 Is an autofluorescence channel an index rather than an intensity
 }

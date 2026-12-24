@@ -21,6 +21,16 @@
 #' @param group_of Named character vector mapping sample_id to group label.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `200`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' counts <- data.frame(sample_id = x$freq$sample_id, population = x$freq$population,
+#'                      cells_per_ul = 20 * x$freq$pct_of_cd45_pos)
+#' out <- tempfile(fileext = ".png")
+#' fig_absolute_counts_qc(counts, out, group_of = x$group_of, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_absolute_counts_qc <- function(ac, outfile, group_of = NULL, dpi = 200, colors = fcs_colors()) {
   d <- ac

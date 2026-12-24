@@ -54,6 +54,12 @@
 #' @param labels character/factor vector, one per row of `coords`
 #' @param k neighbourhood size
 #' @return numeric vector of per-cell iLISI
+#' @examples
+#' set.seed(1)
+#' coords <- cbind(rnorm(400), rnorm(400))
+#' mixed <- sample(c("day1", "day2"), 400, TRUE)
+#' split <- ifelse(coords[, 1] > 0, "day1", "day2")
+#' c(mixed = median(lisi_score(coords, mixed)), split = median(lisi_score(coords, split)))
 #' @export
 lisi_score <- function(coords, labels, k = 30L) {
   lisi_from_neighbours(lisi_neighbours(coords, k), labels)
@@ -133,6 +139,12 @@ lisi_from_neighbours <- function(nbm, labels) {
 #' @param n_perm permutations for the null
 #' @param seed Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default `42L`.
 #' @return list(summary = data.frame, per_cell = numeric, confounding = data.frame)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' r <- batch_mixing_report(x$cells, batch_col = "day", max_cells = 1000, n_perm = 5)
+#' r$summary
+#' r$confounding
 #' @export
 batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
                                 k = 30L, max_cells = 4000L, n_perm = 20L,
@@ -254,6 +266,15 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `200`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' r <- batch_mixing_report(x$cells, batch_col = "day", max_cells = 1000, n_perm = 5)
+#' out <- tempfile(fileext = ".png")
+#' fig_batch_diagnostic(x$cells, r, out, batch_col = "day", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
                                  facet_col = NULL, panel_label = "", dpi = 200,
@@ -385,6 +406,14 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
 #' @param spec population spec, used to name which populations each flagged
 #'   marker feeds into
 #' @param min_n Minimum samples per group before a test is attempted. Default `3L`.
+#' @return a data.frame with one row per marker: the group medians of the cut,
+#'   the gap between them relative to the spread within a group, the
+#'   Kruskal-Wallis p-value, its BH-adjusted value and `drift_flag`. `NULL` when
+#'   no marker could be tested.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' stats_threshold_drift(x$thresholds, x$group_of, spec = x$spec)
 #' @export
 stats_threshold_drift <- function(thr, group_of, spec = NULL, min_n = 3L) {
   if (is.null(thr) || !nrow(thr)) return(NULL)
@@ -465,6 +494,15 @@ stats_threshold_drift <- function(thr, group_of, spec = NULL, min_n = 3L) {
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
 #' @param y_label Axis label naming the scale the cuts are on, e.g. the run's
 #'   `transform$label`. Default `"derived threshold (asinh intensity)"`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' s <- stats_threshold_drift(x$thresholds, x$group_of, spec = x$spec)
+#' out <- tempfile(fileext = ".png")
+#' fig_threshold_drift(x$thresholds, out, x$group_of, stats = s, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_threshold_drift <- function(thr, outfile, group_of, stats = NULL,
                                 reference = NULL, panel_label = "", dpi = 200,
@@ -572,6 +610,11 @@ fig_threshold_drift <- function(thr, outfile, group_of, stats = NULL,
 #'   embedding parameters, sample counts)
 #' @param status "running" | "completed" | "failed"
 #' @param started Run start time.
+#' @return invisibly, `path`.
+#' @examples
+#' file <- tempfile(fileext = ".txt")
+#' write_run_manifest(file, opt = list(transform = "arcsinh"), status = "completed")
+#' head(readLines(file), 8)
 #' @export
 write_run_manifest <- function(path, opt = NULL, files = NULL, extra = NULL,
                                status = c("running", "completed", "failed"),

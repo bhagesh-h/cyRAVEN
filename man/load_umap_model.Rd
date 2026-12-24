@@ -9,6 +9,21 @@ load_umap_model(path)
 \arguments{
 \item{path}{File path.}
 }
+\value{
+a list with \code{model} (the uwot model), \code{scale_params}, \code{features},
+\code{meta} and \code{transform}, or \code{NULL} when the model or the \code{.meta.rds} file
+beside it cannot be read.
+}
 \description{
 Load a saved UMAP model
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 500)
+features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+m <- as.matrix(x$cells[, features])
+u <- run_umap(m, n_neighbors = 15, n_epochs = 50, n_threads = 1, ret_model = TRUE)
+file <- tempfile(fileext = ".uwot")
+save_umap_model(u$model, file, u$scale_params, features)
+load_umap_model(file)$features
 }

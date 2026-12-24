@@ -47,3 +47,13 @@ they disagree by more than either can explain and one of them is wrong: a
 derived cut far above the FMO is discarding real signal, and one far below is
 calling spillover positive.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+# cuts from an FMO control for CD38, and the uncertainty of each sample's own cut
+fmo <- data.frame(sample_id = x$samples$sample_id, marker = "CD38", fmo_threshold = 1.4,
+                  fmo_sample = "FMO_CD38", fmo_verdict = "ok")
+unc <- data.frame(sample_id = x$samples$sample_id, marker = "CD38", u_combined = 0.12)
+a <- fmo_agreement(x$thresholds, fmo, unc)
+a[, c("sample_id", "derived_threshold", "distance_in_u", "verdict")]
+}

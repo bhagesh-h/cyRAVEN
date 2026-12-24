@@ -36,3 +36,7 @@ would double-weight every marker, or (d) time. The original template
 selected features by channel-name regex and so retained 26 redundant
 height channels -- the single largest cause of its uninformative UMAP.
 }
+\examples{
+select_umap_features(c(CD3 = 1, CD4 = 2, CD8 = 3, Viability = 4),
+                     prefer = c("CD3", "CD4", "CD8"), exclude = "Viability")
+}

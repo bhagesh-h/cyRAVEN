@@ -17,6 +17,10 @@ mean_silhouette(X, k, sample_n = 1500L, seed = 42L, nstart = 5L)
 
 \item{nstart}{Number of k-means restarts. Default \code{5L}.}
 }
+\value{
+one number, or \code{NA} when there are too few cells or the partition
+failed.
+}
 \description{
 Computed on a subsample: silhouette is O(n^2) in distances, and the mean over
 a few thousand cells is stable to well within the differences between adjacent

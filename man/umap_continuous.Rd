@@ -38,6 +38,9 @@ umap_continuous(
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+a ggplot object.
+}
 \description{
 UMAP coloured by a continuous variable (marker intensity or covariate)
 }

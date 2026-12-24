@@ -20,10 +20,22 @@ load_patient_table(
 
 \item{reference_date}{The reference date. Default \code{Sys.Date()}.}
 }
+\value{
+a data.frame with one row per patient, with canonical column names
+and translated values.
+}
 \description{
 Detects the delimiter and the encoding (German exports are often
 latin1), trims whitespace, tolerates umlaut spelling variants, converts
 decimal commas, and PASSES THROUGH any value not in the dictionary while
 reporting it -- silently mangling an unmapped clinical value would be worse
 than leaving it in German for the user to map.
+}
+\examples{
+# headers are renamed and German values translated
+file <- tempfile(fileext = ".csv")
+write.csv(data.frame(ID = c("D01", "D02"), Alter = c(54, 61), Geschlecht = c("w", "m")),
+          file, row.names = FALSE)
+load_patient_table(file, column_map = list(patient_id = "ID", age_years = "Alter",
+                                           sex = "Geschlecht"))
 }

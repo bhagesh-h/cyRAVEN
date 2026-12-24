@@ -9,6 +9,9 @@ marker_umap_files(outdir)
 \arguments{
 \item{outdir}{The run directory.}
 }
+\value{
+a character vector of paths relative to \code{outdir}.
+}
 \description{
 WHY A HELPER. A run writes one figure per marker and then one per marker per
 category, so the count is a property of the cohort rather than something a

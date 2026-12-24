@@ -302,6 +302,12 @@ reference:
   - as_sce
   - as_fcd
 
+- title: Example data
+  desc: >
+    A small simulated study, used by the help pages and the worked example.
+  contents:
+  - simulate_cohort
+
 - title: Appearance and session state
   contents:
   - default_colors
@@ -311,15 +317,16 @@ reference:
   - set_reference_group
 
 articles:
-# The home page is the quick start. cyRAVEN.Rmd ("Inputs and options") is
-# pkgdown's intro entry. The navbar below lists the same pages in this order.
+# The home page is the quick start. cyRAVEN.Rmd (the worked example) is
+# pkgdown's intro entry; options.Rmd is "Inputs and options". The navbar below lists the same pages in this order.
 - title: The manual
   navbar: ~
   desc: >
-    Input files and options, the methods, the output files, example figures,
-    known limitations and an explanation of the terms.
+    A worked example in R, input files and options, the methods, the output
+    files, example figures, known limitations and an explanation of the terms.
   contents:
   - cyRAVEN
+  - options
   - about
   - advanced
   - gallery
@@ -328,15 +335,18 @@ articles:
 
 navbar:
   structure:
-    left:  [intro, about, advanced, gallery, limitations, flowcyt, news]
+    left:  [intro, options, about, advanced, gallery, limitations, flowcyt, news]
     right: [search, github, lightswitch]
   components:
     # One entry per chapter, in reading order, rather than two dropdown menus
     # grouping fifteen pages. A dropdown hides the order, and the order is the
     # point: each chapter assumes the one before it.
     intro:
-      text: Inputs and options
+      text: Worked example
       href: articles/cyRAVEN.html
+    options:
+      text: Inputs and options
+      href: articles/options.html
     about:
       text: About
       href: articles/about.html

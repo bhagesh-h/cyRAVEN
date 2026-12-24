@@ -9,14 +9,21 @@ organise_outputs(outdir, only = NULL, since = NULL)
 \arguments{
 \item{outdir}{the results folder.}
 
-\item{only}{a flat subfolder to organise alone (\code{"explore"}), or NULL for the whole folder.}
+\item{only}{a flat subfolder to organise alone (\code{"explore"}), or NULL for
+the whole folder.}
 
-\item{since}{move only files modified at or after this time, or NULL for all.}
+\item{since}{move only files modified at or after this time, or NULL for
+all.}
 }
 \value{
 the flat paths moved, invisibly.
 }
 \description{
-Files a rule covers are moved to \code{\link[=output_relpath]{output_relpath()}}; a file already there from an earlier run is replaced. Files no rule covers (a log written beside the run, the user's own files) are left where they are, and so are files older than \code{since}: a run killed before it could move its files leaves them, and the next run should not present them as its own. Folders emptied by the moves are removed.
+Files a rule covers are moved to \code{\link[=output_relpath]{output_relpath()}}; a file already there
+from an earlier run is replaced. Files no rule covers (a log written beside
+the run, the user's own files) are left where they are, and so are files
+older than \code{since}: a run killed before it could move its files leaves
+them, and the next run should not present them as its own. Folders emptied
+by the moves are removed.
 }
 \keyword{internal}

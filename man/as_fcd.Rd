@@ -36,3 +36,16 @@ columns \code{umap_1} and \code{umap_2} of \code{cell_anno} instead.
 \details{
 Nothing from cyCONDOR is needed to build it.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+fcd <- as_fcd(t(as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])),
+              cells = data.frame(sample_id = x$cells$sample_id,
+                                 population = x$cells$population_label,
+                                 file_event = x$cells$event_index),
+              samples = data.frame(sample_id = x$samples$sample_id,
+                                   condition = x$samples$cohort,
+                                   patient_id = x$samples$patient_id))
+class(fcd)
+names(fcd)
+}

@@ -45,6 +45,10 @@
 #'   (`minus_one` where the file leaves out a single reagent, `minus_multiple`
 #'   where it leaves out several) with `n_markers_in_file`; NULL when no FMO
 #'   is declared
+#' @examples
+#' sheet <- data.frame(sample_id = c("S01", "S02", "FMO_CD38", "FMO_PD1"),
+#'                     fmo_for = c(NA, NA, "CD38", "PD-1"))
+#' parse_fmo_map(sheet)
 #' @export
 parse_fmo_map <- function(smap) {
   if (is.null(smap) || !"fmo_for" %in% names(smap)) return(NULL)
@@ -127,6 +131,11 @@ parse_fmo_map <- function(smap) {
 #'   refused. Default `1`.
 #' @return a list carrying `threshold` (`NA_real_` where the control is
 #'   refused), `verdict`, and the two candidate cuts.
+#' @examples
+#' set.seed(1)
+#' stained <- c(rnorm(3000, 0, 0.4), rnorm(1000, 3, 0.5))
+#' fmo <- rnorm(4000, 0, 0.4)
+#' str(control_cut(fmo, stained))
 #' @export
 control_cut <- function(control_x, sample_x = NULL, q = 0.995, k = 3.5,
                         max_mode_shift = 1) {
@@ -192,6 +201,11 @@ control_cut <- function(control_x, sample_x = NULL, q = 0.995, k = 3.5,
 #' @param marker the marker being thresholded
 #' @param group_of named character vector mapping sample_id to control group
 #' @return the controlling sample_id, or NA
+#' @examples
+#' set.seed(1)
+#' sheet <- data.frame(sample_id = c("S01", "S02", "FMO_CD38", "FMO_PD1"),
+#'                     fmo_for = c(NA, NA, "CD38", "PD-1"))
+#' fmo_for_sample(parse_fmo_map(sheet), "S01", "CD38")
 #' @export
 fmo_for_sample <- function(fmo_map, sample_id, marker, group_of = NULL) {
   if (is.null(fmo_map) || !nrow(fmo_map)) return(NA_character_)
@@ -237,6 +251,15 @@ fmo_for_sample <- function(fmo_map, sample_id, marker, group_of = NULL) {
 #' @param agree_at distance in uncertainties within which the two agree
 #' @param disagree_at distance beyond which they are reported as disagreeing
 #' @return a data.frame, or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # cuts from an FMO control for CD38, and the uncertainty of each sample's own cut
+#' fmo <- data.frame(sample_id = x$samples$sample_id, marker = "CD38", fmo_threshold = 1.4,
+#'                   fmo_sample = "FMO_CD38", fmo_verdict = "ok")
+#' unc <- data.frame(sample_id = x$samples$sample_id, marker = "CD38", u_combined = 0.12)
+#' a <- fmo_agreement(x$thresholds, fmo, unc)
+#' a[, c("sample_id", "derived_threshold", "distance_in_u", "verdict")]
 #' @export
 fmo_agreement <- function(thr_all, fmo_thresholds, unc = NULL,
                           agree_at = 1, disagree_at = 3) {

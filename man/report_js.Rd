@@ -6,6 +6,9 @@
 \usage{
 report_js()
 }
+\value{
+the script as one string.
+}
 \description{
 Behaviour for the run report
 }

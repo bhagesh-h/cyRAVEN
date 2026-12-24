@@ -34,3 +34,10 @@ The format anyone can read without an XML parser, and the one to use when
 redrawing the gate by hand at the instrument. Carries both scales side by
 side, so a vertex can be checked against the figure it came from.
 }
+\examples{
+polygon <- data.frame(label = "CD4 T cells", depth = 1, vertex = 1:4,
+                      marker_x = "CD3", marker_y = "CD4",
+                      x_transformed = c(2, 6, 6, 2), y_transformed = c(2, 2, 6, 6))
+tr <- make_transform("arcsinh", cofactor = 150)
+polygons_linear_table(polygon, tr, n_per_edge = 2)
+}

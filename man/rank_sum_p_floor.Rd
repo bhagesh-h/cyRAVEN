@@ -9,6 +9,9 @@ rank_sum_p_floor(n1, n2)
 \arguments{
 \item{n1, n2}{group sizes.}
 }
+\value{
+one number, or \code{NA} when a group is empty.
+}
 \description{
 WHY THIS MATTERS ON A SMALL COHORT. A Wilcoxon rank-sum test has
 \code{choose(n1 + n2, n1)} equally likely rank arrangements under the null, so the

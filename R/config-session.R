@@ -28,6 +28,7 @@
 #' @param colmap The colmap. Default `default_column_map()`.
 #' @param valmap The valmap. Default `default_value_map()`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `default_colors()`.
+#' @return invisibly, the configuration as a list.
 #' @keywords internal
 write_config <- function(path, derived, cofactors, spec = default_population_spec(),
                          blocks = default_functional_blocks(),
@@ -77,6 +78,7 @@ write_config <- function(path, derived, cofactors, spec = default_population_spe
 #' @param path File path.
 #' @param state The state.
 #' @param keep_exprs The keep exprs. Default `FALSE`.
+#' @return invisibly, `path`.
 #' @keywords internal
 save_session <- function(path, state, keep_exprs = FALSE) {
   st <- state
@@ -96,6 +98,7 @@ save_session <- function(path, state, keep_exprs = FALSE) {
 #' Usage:  st <- load_session("results/session_state.RData")
 #'         fig_umap_overview(st$embeddings$panel_1$cells, "new_plot.png")
 #' @param path File path.
+#' @return the saved state, a named list.
 #' @keywords internal
 load_session <- function(path) {
   e <- new.env(parent = emptyenv())

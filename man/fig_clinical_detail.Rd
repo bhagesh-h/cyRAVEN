@@ -32,8 +32,20 @@ fig_clinical_detail(
 
 \item{colors}{palette.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 The heatmap says which associations are worth looking at; this shows the data
 behind them, because a rank correlation of 0.8 on nine points can be one
 outlier and the scatter is the only place that is visible.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+age <- setNames(x$samples$age_years, x$samples$sample_id)
+out <- tempfile(fileext = ".png")
+fig_clinical_detail(x$freq, age, "age_years", out, dpi = 100)
+file.exists(out)
 }

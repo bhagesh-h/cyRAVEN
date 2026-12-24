@@ -11,6 +11,11 @@ abundance_measure(freq, prefer = c("auto", "absolute", "frequency"))
 
 \item{prefer}{Preferred choice; auto picks the best available. Default \code{c("auto", "absolute", "frequency")}.}
 }
+\value{
+a list: \code{col} (the column of \code{freq} to use), \code{label} (its axis
+label), \code{absolute} (\code{TRUE} for cells per microlitre) and \code{caveat} (a
+sentence to print with the figure, or \code{NULL}).
+}
 \description{
 WHY THIS IS A FUNCTION AND NOT A HARDCODED COLUMN: three quantities in the
 frequency table look interchangeable and are not.
@@ -29,4 +34,9 @@ says nothing about the others. Requires wbc_per_ul.
 Prefer absolute when available and fall back to frequency otherwise, carrying
 the axis label and the compositional caveat with the choice so the figure
 cannot silently misrepresent which of the two it is showing.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+abundance_measure(x$freq)
 }

@@ -73,3 +73,23 @@ positives above the unstained 99th percentile on the primary detector (the
 500 brightest), against 500 unstained events, SSI = delta median / (2 x MAD
 of the unstained).
 }
+\examples{
+set.seed(1)
+control <- function(dye, file) {
+  bright <- ifelse(runif(2000) < 0.5, 20000, 0) * exp(rnorm(2000, 0, 0.3))
+  ex <- cbind(rnorm(2000, 9e4, 5e3), rnorm(2000, 3e4, 3e3),
+              rnorm(2000, 0, 50), rnorm(2000, 0, 50))
+  ex[, 2 + dye] <- ex[, 2 + dye] + bright
+  # the other detector receives spreading, but no spillover
+  ex[, 5 - dye] <- ex[, 5 - dye] + rnorm(2000, 0, sqrt(bright))
+  colnames(ex) <- c("FSC-A", "SSC-A", "FITC-A", "PE-A")
+  flowCore::write.FCS(flowCore::flowFrame(ex), file)
+}
+dir <- tempfile("controls"); dir.create(dir)
+files <- file.path(dir, c("FITC.fcs", "PE.fcs"))
+for (i in 1:2) suppressWarnings(control(i, files[i]))
+stains <- lapply(files, read_fcs_resolved)
+names(stains) <- basename(files)
+m <- spillover_spreading_matrix(stains)
+m[, c("source_detector", "receiver_detector", "ss", "spill")]
+}

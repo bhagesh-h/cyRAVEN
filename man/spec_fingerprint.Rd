@@ -21,3 +21,8 @@ different population, however similar its frequency.
 The full text is stored rather than a hash, so a mismatch can name the
 population that changed instead of only asserting that something did.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2)
+spec_fingerprint(x$spec)
+}

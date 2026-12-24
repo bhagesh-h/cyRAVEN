@@ -124,6 +124,7 @@ output_dir_rule <- function(name) {
 #'
 #' The reports, and the per-cell and binary files a script loads directly.
 #' @param name base name.
+#' @return a logical vector, one value per element of `name`.
 #' @keywords internal
 output_stays_on_top <- function(name) {
   name %in% c("report.html", "explore_report.html") |
@@ -132,6 +133,7 @@ output_stays_on_top <- function(name) {
 
 #' The format folder of a file: its extension, lower case
 #' @param name base name.
+#' @return a character vector of folder names.
 #' @keywords internal
 output_format <- function(name) {
   e <- tolower(sub("^.*[.]", "", name))
@@ -182,6 +184,7 @@ output_relpath <- function(rel) {
 #' The inverse of [output_relpath()], so that code listing a results folder
 #' can keep asking for `"gating_qc/"` or a name pattern whatever the layout.
 #' @param phys paths relative to the results folder as they are on disk.
+#' @return a character vector of relative paths.
 #' @keywords internal
 output_flat_relpath <- function(phys) {
   steps <- output_steps()
@@ -213,6 +216,7 @@ output_find <- function(outdir, rel) {
 
 #' The full path of a results file, moved into the layout or not
 #' @inheritParams output_find
+#' @return the path, one string per element of `rel`.
 #' @keywords internal
 output_path <- function(outdir, rel) file.path(outdir, output_find(outdir, rel))
 
@@ -244,6 +248,7 @@ output_list <- function(outdir, pattern = NULL, dir = NULL, recursive = FALSE) {
 
 #' The flat subfolders of a flat folder, as list.dirs(recursive = FALSE)
 #' @inheritParams output_list
+#' @return a character vector of folder names.
 #' @keywords internal
 output_list_dirs <- function(outdir, dir) {
   f <- output_list(outdir, dir = dir, recursive = TRUE)
@@ -364,6 +369,7 @@ out_dir <- function(..., format = NULL) {
 #' Set the results folder for out_file() for the rest of the calling function
 #' @param outdir the run's `--outdir`.
 #' @param envir the frame whose exit restores the previous value.
+#' @return invisibly, the previous options.
 #' @keywords internal
 local_output_root <- function(outdir, envir = parent.frame()) {
   old <- options(cyraven.output_root = sub("/+$", "", gsub("/+", "/", outdir)))

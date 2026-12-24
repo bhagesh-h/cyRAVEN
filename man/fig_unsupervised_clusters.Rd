@@ -30,9 +30,21 @@ fig_unsupervised_clusters(
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY SIDE BY SIDE AND NOT TWO FILES: the entire value is the comparison. A
 cluster panel alone is a pretty picture; against the gate panel it is an
 audit, and a reader can see in one glance which islands the spec named and
 which it missed.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+cluster <- kmeans(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")], 6)$cluster
+out <- tempfile(fileext = ".png")
+fig_unsupervised_clusters(x$cells, cluster, out, dpi = 100)
+file.exists(out)
 }

@@ -11,6 +11,9 @@ clin_epsilon2(h, n)
 
 \item{n}{total number of observations.}
 }
+\value{
+one number between 0 and 1, or \code{NA}.
+}
 \description{
 WHY IT WAS ADDED. A three-level variable such as infection focus produced a
 p-value and nothing else, so it appeared in the heatmap as a grey tile: the

@@ -55,3 +55,9 @@ modes, in units of the sample's own spread, catches that before it reaches a
 frequency table. A refused control is reported, not silently dropped, and the
 threshold falls back to the sample's own data.
 }
+\examples{
+set.seed(1)
+stained <- c(rnorm(3000, 0, 0.4), rnorm(1000, 3, 0.5))
+fmo <- rnorm(4000, 0, 0.4)
+str(control_cut(fmo, stained))
+}

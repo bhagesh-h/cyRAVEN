@@ -33,3 +33,9 @@ embedding, so row \emph{i} of one table is not row \emph{i} of the other and a
 positional join silently mislabels every cell. Requiring the event index makes
 the mismatch an error instead of a result.
 }
+\examples{
+file <- tempfile(fileext = ".csv")
+write.csv(data.frame(sample_id = "S01", event_index = 1:4, label = c("A", "A", "B", "B")),
+          file, row.names = FALSE)
+read_external_labels(file)
+}

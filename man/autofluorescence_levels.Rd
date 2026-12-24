@@ -21,3 +21,12 @@ data.frame: \code{sample_id}, \code{channel}, \code{population} ("CD45+" first),
 \description{
 Autofluorescence per sample and population
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+# a spectral file has its autofluorescence channel in `af`
+reads <- lapply(x$reads, function(r) {
+  r$af <- cbind("AF color 1" = rnorm(nrow(r$exprs), 500, 100)); r
+})
+head(autofluorescence_levels(reads, x$gates, x$pops))
+}

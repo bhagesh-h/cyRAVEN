@@ -9,6 +9,9 @@ pretty_label(x)
 \arguments{
 \item{x}{A vector of values.}
 }
+\value{
+a character vector.
+}
 \description{
 Turn a snake_case column name into a readable axis/panel label
 }

@@ -6,6 +6,9 @@
 \usage{
 legend_title_on_top()
 }
+\value{
+a ggplot2 theme or guides object, depending on the ggplot2 version.
+}
 \description{
 Beside it, the title runs into the bar's first label. ggplot2 3.5 moved the
 setting from the guide to the theme and warns on the old argument, so the

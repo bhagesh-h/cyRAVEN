@@ -64,3 +64,11 @@ list(masks, labels, unavailable, overlaps, overlap_resolution).
 \description{
 Find the cells of each defined population in one file
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+p <- x$pops$S01
+s <- score_populations(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, x$spec)
+vapply(s$masks, sum, integer(1))
+table(s$labels)
+}

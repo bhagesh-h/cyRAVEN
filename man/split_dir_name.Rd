@@ -9,6 +9,9 @@ split_dir_name(x)
 \arguments{
 \item{x}{Character.}
 }
+\value{
+a character vector.
+}
 \description{
 A filesystem-safe directory name for a split level
 }

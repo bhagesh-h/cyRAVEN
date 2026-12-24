@@ -11,6 +11,9 @@ theme_panel_borders(colors = fcs_colors(), spacing = 0.7)
 
 \item{spacing}{Gutter between panels, in lines. Default \code{0.7}.}
 }
+\value{
+a ggplot2 theme object, to be added to another theme.
+}
 \description{
 WHY THIS IS NOT IN \code{theme_cyto()}: putting a border on every panel would box
 the single-panel figures too, where there is nothing to divide and the frame
@@ -24,4 +27,9 @@ gap to find. A thin border and a wider gutter make the division explicit at a
 glance. \verb{umap_<marker>_by_<category>.png} has always done this; every other
 multi-panel figure in the package now does it through this one function, so a
 report cannot contain framed and unframed versions of the same kind of figure.
+}
+\examples{
+library(ggplot2)
+ggplot(mtcars, aes(wt, mpg)) + geom_point() + facet_wrap(~cyl) +
+  theme_cyto() + theme_panel_borders()
 }

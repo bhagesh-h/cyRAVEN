@@ -32,3 +32,10 @@ the transform the same way and none of them needs to know which method is in
 force. Adding a method here reaches the gating, scoring, embedding and
 figure code without touching any of them.
 }
+\examples{
+tr <- make_transform("arcsinh", cofactor = 150)
+tr$label
+y <- tr$fn(c(0, 150, 10000), "CD3")
+y
+tr$inv(y, "CD3")
+}

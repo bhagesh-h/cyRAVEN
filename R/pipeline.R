@@ -38,7 +38,19 @@ fill_option_defaults <- function(opt) {
 #'
 #' @param opt Named list of options; anything omitted takes its command-line
 #'   default. See build_option_list() for the full set.
+#' @return invisibly, `TRUE` after a run and `NULL` when a mode that only
+#'   writes a template or checks the input was asked for. The results are the
+#'   files in `opt$outdir`.
 #' @keywords internal
+#' @examples
+#' set.seed(1)
+#' paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
+#' # `check_only` reads the inputs and reports what the run would do; leave it out
+#' # to run the analysis
+#' if (requireNamespace("optparse", quietly = TRUE)) {
+#'   run_cyraven(list(dir = paths$fcs, samples = paths$samples, config = paths$config,
+#'                    outdir = tempfile("results"), check_only = TRUE))
+#' }
 #' @export
 run_cyraven <- function(opt) {
   log_reset()
@@ -58,6 +70,8 @@ run_cyraven <- function(opt) {
 
 #' The pipeline itself
 #' @param opt Parsed options.
+#' @return invisibly, `TRUE` after a run and `NULL` when a mode that only
+#'   writes a template or checks the input was asked for.
 #' @keywords internal
 run_cyraven_impl <- function(opt) {
   opt <- fill_option_defaults(opt)

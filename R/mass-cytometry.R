@@ -67,6 +67,7 @@ spread_counts <- function(x, spike) {
 
 #' Is this run on mass cytometry files
 #' @param opt parsed options.
+#' @return `TRUE` or `FALSE`.
 #' @keywords internal
 is_mass_run <- function(opt) identical(opt[["platform", exact = TRUE]], "mass")
 
@@ -517,6 +518,7 @@ mass_event_tables <- function(reads, gates) {
 
 #' Stop on options that have no meaning for mass cytometry
 #' @param opt parsed options.
+#' @return invisibly, `TRUE`; an error when such an option was given.
 #' @keywords internal
 check_mass_options <- function(opt) {
   bad <- c(single_stains = "--single-stains", raw_files = "--raw-files",

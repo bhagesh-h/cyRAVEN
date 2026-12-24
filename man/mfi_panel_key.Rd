@@ -9,6 +9,9 @@ mfi_panel_key(mfi)
 \arguments{
 \item{mfi}{Per-sample x population x marker summary table.}
 }
+\value{
+\code{mfi} with the key in its \code{population} column.
+}
 \description{
 WHY: fig_group_comparison() panels on \code{population}. A marker only means
 something inside the population it was measured in -- CD16 in monocytes and

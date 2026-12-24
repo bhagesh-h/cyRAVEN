@@ -52,6 +52,16 @@
 #' @param cores donors run at once, by forking
 #' @param seed seed for the draws
 #' @return list(summary, per_donor), or NULL. Shares are fractions from 0 to 1.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+#' # give 50 B cells of donor D01 a wrong label
+#' i <- which(x$cells$patient_id == "D01" & x$cells$population_label == "B cells")[1:50]
+#' x$cells$external_label <- x$cells$population_label
+#' x$cells$external_label[i] <- "Monocytes"
+#' d <- label_disagreement(x$cells, features, donor = x$cells$patient_id)
+#' d$summary
 #' @export
 label_disagreement <- function(cells, features, donor, k = 15L, prob = 0.8,
                                max_cells = 20000L, min_train = 100L,

@@ -28,6 +28,10 @@ panels show the pooled mean/median/SD/points.}
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 Delegates to fig_group_comparison() so the frequency overview and the
 between-group comparison are THE SAME LAYOUT. The previous version was one
@@ -39,4 +43,11 @@ because every population shared one x-axis.
 \details{
 Giving each population its own panel gives each its own y-scale, so a
 population at 0.3\% is as legible as one at 40\%.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+fig_population_frequencies(x$freq, out, dpi = 100)
+file.exists(out)
 }

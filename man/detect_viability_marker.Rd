@@ -14,6 +14,9 @@ detect_viability_marker(markers, explicit = NULL)
 
 \item{explicit}{The explicit.}
 }
+\value{
+the name of the marker, or \code{NA} when none is found.
+}
 \description{
 Locate the viability dye among the available markers
 WHY: the dye differs per panel (Zombie-NIR, Zombie-Violet, L/D, 7-AAD, DAPI,

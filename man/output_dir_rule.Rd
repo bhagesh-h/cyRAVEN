@@ -13,6 +13,7 @@ output_dir_rule(name)
 row numbers in \code{\link[=output_dir_rules]{output_dir_rules()}}, NA for none.
 }
 \description{
-A folder a multi-panel run writes once per panel carries \code{_panel_N} (\code{marker_umaps_by_group_panel_1}) and goes where the plain one goes.
+A folder a multi-panel run writes once per panel carries \verb{_panel_N}
+(\code{marker_umaps_by_group_panel_1}) and goes where the plain one goes.
 }
 \keyword{internal}

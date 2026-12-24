@@ -17,6 +17,9 @@ computed here is the colour ggplot draws}
 
 \item{dark}{the dark ink to use when the fill is light}
 }
+\value{
+a character vector of colours, one per value.
+}
 \description{
 WHY: a single fixed text colour cannot work on a sequential fill. The
 composition heatmap used one grey for every label, so numbers sitting on the

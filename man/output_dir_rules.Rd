@@ -11,11 +11,12 @@ data.frame of \code{dir}, \code{step}, \code{mode}.
 }
 \description{
 \code{mode} says how a folder's files are placed:
-
 \itemize{
-\item \code{"grouped"}: \code{<step>/<format>/<folder>/<file>}, a set of files kept together inside a step (one figure per sample, say);
-\item \code{"own"}: \code{<step>/<format>/<file>}, a folder that is a step of its own;
-\item \code{"bundle"}: \code{<step>/<folder>/...} unchanged inside, for a folder that another program reads as it is (CATALYST, Spectre, cyCONDOR, FlowJo).
+\item \code{"grouped"}: \verb{<step>/<format>/<folder>/<file>}, a set of files kept
+together inside a step (one figure per sample, say);
+\item \code{"own"}: \verb{<step>/<format>/<file>}, a folder that is a step of its own;
+\item \code{"bundle"}: \verb{<step>/<folder>/...} unchanged inside, for a folder that
+another program reads as it is (CATALYST, Spectre, cyCONDOR, FlowJo).
 }
 }
 \keyword{internal}

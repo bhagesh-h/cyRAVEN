@@ -35,6 +35,10 @@ there is nothing to compare side by side.}
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHAT: for each colouring fig_umap_overview() already draws (gated
 population, sample, and discovered covariates -- excluding the group column
@@ -70,4 +74,11 @@ rather than shifting every alphabetically-later population in that facet.
 facet_wrap()'s default \code{scales = "fixed"} gives every facet the same x/y
 range for the same reason -- coordinates only mean the same thing across
 panels if the axes are literally the same.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+fig_umap_overview_by_group(x$cells, out, group_col = "cohort", dpi = 100)
+file.exists(out)
 }

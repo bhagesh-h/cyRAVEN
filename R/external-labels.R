@@ -42,6 +42,11 @@
 #' @param path CSV path
 #' @param sample_col,event_col,label_col column names; NULL matches by convention
 #' @return data.frame(sample_id, event_index, label)
+#' @examples
+#' file <- tempfile(fileext = ".csv")
+#' write.csv(data.frame(sample_id = "S01", event_index = 1:4, label = c("A", "A", "B", "B")),
+#'           file, row.names = FALSE)
+#' read_external_labels(file)
 #' @export
 read_external_labels <- function(path, sample_col = NULL, event_col = NULL,
                                  label_col = NULL) {
@@ -98,6 +103,13 @@ read_external_labels <- function(path, sample_col = NULL, event_col = NULL,
 #' @param cells embedding cell table with sample_id and file_event (or event_index)
 #' @param labels the table from [read_external_labels()]
 #' @return `cells` with an `external_label` column, or NULL when nothing matched
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' labels <- data.frame(sample_id = x$cells$sample_id, event_index = x$cells$event_index,
+#'                      label = ifelse(x$cells$CD19 > 2, "B cluster", "rest"))
+#' cells <- join_external_labels(x$cells, labels)
+#' table(cells$population_label, cells$external_label)
 #' @export
 join_external_labels <- function(cells, labels) {
   if (is.null(cells) || !nrow(cells)) return(NULL)
@@ -136,6 +148,14 @@ join_external_labels <- function(cells, labels) {
 #' @param strategy the list returned by [explain_cluster()]
 #' @param depth stop after this many levels; NULL uses all of them
 #' @return logical vector, TRUE for cells inside every gate
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 1500)
+#' X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8")])
+#' target <- x$cells$population_label == "CD4 T cells"
+#' strategy <- explain_cluster(X, target)
+#' inside <- apply_gate_strategy(X, strategy)
+#' table(target, inside)
 #' @export
 apply_gate_strategy <- function(X, strategy, depth = NULL) {
   X <- as.matrix(X)
@@ -184,6 +204,13 @@ apply_gate_strategy <- function(X, strategy, depth = NULL) {
 #' @param seed seed for the local RNG stream
 #' @param ... passed to [explain_cluster()]
 #' @return list(per_donor = data.frame, summary = data.frame), or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 1500)
+#' X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8")])
+#' g <- gate_transferability(X, x$cells$population_label == "CD4 T cells",
+#'                           donor = x$cells$patient_id, max_donors = 3)
+#' g$summary
 #' @export
 gate_transferability <- function(X, y, donor, min_donors = 3L, max_donors = 8L,
                                  max_cells = 20000L, seed = 42L, ...) {
@@ -285,6 +312,14 @@ gate_transferability <- function(X, y, donor, min_donors = 3L, max_donors = 8L,
 #' @param seed seed for the local RNG stream
 #' @param ... passed to [explain_cluster()]
 #' @return list(summary, polygons, transfer, transfer_summary, strategies), or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 600)
+#' # any labels work, for example clusters from another tool
+#' x$cells$external_label <- ifelse(x$cells$population_label == "B cells", "cluster 1", "rest")
+#' e <- explain_external_labels(x$cells, c("CD3", "CD4", "CD19"), max_labels = 1)
+#' e$summary
+#' e$transfer_summary
 #' @export
 explain_external_labels <- function(cells, features, min_cells = 200L,
                                     max_labels = 6L, donor_col = "sample_id",

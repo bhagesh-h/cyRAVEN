@@ -46,3 +46,10 @@ The instrument and data-file sections are read from the FCS keyword block. The
 data-analysis section is read from the run itself, so it cannot disagree with
 what was actually computed.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+file <- tempfile(fileext = ".md")
+write_miflowcyt(file, x$reads, spec = x$spec, thresholds = x$thresholds)
+head(readLines(file), 12)
+}
