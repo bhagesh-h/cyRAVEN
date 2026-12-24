@@ -14,7 +14,7 @@
 #     bhagesh/cyraven:latest /src/.github/check.sh
 on:
   push:
-    branches: [main]
+    branches: [source]
   pull_request:
   workflow_dispatch:
 

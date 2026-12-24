@@ -82,7 +82,7 @@ Files are in `results/<step>/<format>/`, for example
 | `10_filtered_fcs/fcs/06_cd45/` | the cells every result is based on, one FCS file per sample |
 
 Which step writes which folder, and the tools each step uses:
-https://github.com/bhagesh-h/cyRAVEN/blob/main/PIPELINE.md
+https://github.com/bhagesh-h/cyRAVEN/blob/source/PIPELINE.md
 
 ## Your data
 
@@ -154,7 +154,7 @@ docker run --rm --entrypoint Rscript bhagesh/cyraven:0.99.0 -e 'cat(as.character
 ## Build it yourself
 
 ```bash
-git clone https://github.com/bhagesh-h/cyRAVEN.git
+git clone -b source https://github.com/bhagesh-h/cyRAVEN.git
 ```
 
 ```bash

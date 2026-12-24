@@ -1,12 +1,12 @@
-# No `release` trigger: a release tags a commit that is already on main, and the
+# No `release` trigger: a release tags a commit that is already on source, and the
 # push has built the same site. Two deployments at once also made the second one
 # time out.
 on:
   push:
-    branches: [main]
+    branches: [source]
   # A pull request builds the site without publishing it.
   pull_request:
-    branches: [main]
+    branches: [source]
   workflow_dispatch:
 
 name: pkgdown

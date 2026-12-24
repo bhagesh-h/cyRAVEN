@@ -72,7 +72,7 @@ docker tag bhagesh/cyraven:0.99.0 cyraven:0.99.0
 To build the image from source (15 to 30 minutes):
 
 ```bash
-git clone https://github.com/bhagesh-h/cyRAVEN
+git clone -b source https://github.com/bhagesh-h/cyRAVEN
 cd cyRAVEN
 docker build -t cyraven:0.99.0 -f inst/scripts/Dockerfile .
 ```
@@ -89,7 +89,7 @@ Or build the container from its definition file, without the Docker image
 (15 to 30 minutes, about 10 GB of temporary space):
 
 ```bash
-git clone https://github.com/bhagesh-h/cyRAVEN
+git clone -b source https://github.com/bhagesh-h/cyRAVEN
 cd cyRAVEN
 apptainer build cyraven.sif inst/scripts/cyraven.def
 ```
