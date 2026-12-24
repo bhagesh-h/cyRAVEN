@@ -33,7 +33,7 @@ Beside the declared analysis:
 ```bash
 docker run --rm \
   -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
-  cyraven:1.0.0 \
+  cyraven:0.99.0 \
   --dir /data/fcs --samples /data/samples.csv --config /data/analysis.yaml \
   --group-column cohort --reference-group "Healthy controls" \
   --cluster --explore \

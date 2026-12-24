@@ -1,4 +1,9 @@
-# cyRAVEN (development)
+# cyRAVEN 0.99.0
+
+The version number is 0.99.0, which Bioconductor asks of a new package. The same
+code was numbered 1.0.0 until December 2026, and container images built before
+then keep their `1.0.0` tags. They are older than 0.99.0, although the number is
+higher.
 
 ## The acquisition check no longer calls stable files unstable
 
@@ -2724,7 +2729,7 @@ the declared path. Explore's cluster tests are the same test on a different
 partition of the same cells, and are just as unsupportable when the donors run
 out, so the flag now suppresses those too.
 
-# cyRAVEN 1.0.0
+## Explore mode, the statistics catalogue and the input format
 
 Explore mode, the statistics catalogue and the input format, together with
 parametric tests beside the rank tests, a feasibility check before either, the

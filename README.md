@@ -24,14 +24,14 @@ front of each command.
 Docker:
 
 ```bash
-docker pull bhagesh/cyraven:1.0.0
-docker tag bhagesh/cyraven:1.0.0 cyraven:1.0.0
+docker pull bhagesh/cyraven:0.99.0
+docker tag bhagesh/cyraven:0.99.0 cyraven:0.99.0
 ```
 
 Singularity or Apptainer:
 
 ```bash
-apptainer pull cyraven.sif docker://bhagesh/cyraven:1.0.0
+apptainer pull cyraven.sif docker://bhagesh/cyraven:0.99.0
 ```
 
 The container holds everything except your files, and a run needs no network.
@@ -41,7 +41,7 @@ The container holds everything except your files, and a run needs no network.
 Write 35 small FCS files, a sample sheet and a config into `demo/`:
 
 ```bash
-docker run --rm -v "$PWD:/w" cyraven:1.0.0 --demo /w/demo
+docker run --rm -v "$PWD:/w" cyraven:0.99.0 --demo /w/demo
 ```
 
 ```bash
@@ -53,7 +53,7 @@ Analyse them. With Docker:
 ```bash
 docker run --rm \
   -v "$PWD/demo:/data:ro" -v "$PWD/results:/results" \
-  cyraven:1.0.0 \
+  cyraven:0.99.0 \
   --dir /data/fcs \
   --samples /data/samples.csv \
   --config /data/panel.yaml \
@@ -91,8 +91,8 @@ the same.
 |---|---|---|
 | Start | `docker run --rm` | `apptainer run` |
 | Show a folder to the container | `-v "$PWD/data:/data"` | `--bind "$PWD/data:/data"` |
-| Container | `cyraven:1.0.0` | `cyraven.sif` |
-| Run R in it | `docker run --rm --entrypoint Rscript cyraven:1.0.0` | `apptainer exec cyraven.sif Rscript` |
+| Container | `cyraven:0.99.0` | `cyraven.sif` |
+| Run R in it | `docker run --rm --entrypoint Rscript cyraven:0.99.0` | `apptainer exec cyraven.sif Rscript` |
 | Results folder | made for you | make it first: `mkdir -p results` |
 
 ## Your data
@@ -130,7 +130,7 @@ These are the names `analysis.yaml` must use.
 
 ```bash
 docker run --rm -v "$PWD/data:/data:ro" \
-  cyraven:1.0.0 --dir /data/fcs --recursive --list-channels
+  cyraven:0.99.0 --dir /data/fcs --recursive --list-channels
 ```
 
 ```bash
@@ -142,7 +142,7 @@ apptainer run --bind "$PWD/data:/data:ro" \
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-  cyraven:1.0.0 --dir /data/fcs --recursive \
+  cyraven:0.99.0 --dir /data/fcs --recursive \
   --write-samples /data/samples.csv
 ```
 
@@ -161,7 +161,7 @@ don't have it.
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-  cyraven:1.0.0 --write-template /data/analysis.yaml
+  cyraven:0.99.0 --write-template /data/analysis.yaml
 ```
 
 ```bash
@@ -195,7 +195,7 @@ Skip this if the files carry their own `$SPILLOVER` matrix; the log says
 CSV:
 
 ```bash
-docker run --rm -v "$PWD/data:/data" --entrypoint Rscript cyraven:1.0.0 -e '
+docker run --rm -v "$PWD/data:/data" --entrypoint Rscript cyraven:0.99.0 -e '
 f  <- list.files("/data/fcs", "[.]fcs$", full.names = TRUE, recursive = TRUE)[1]
 ff <- flowCore::read.FCS(f, transformation = FALSE)
 sp <- Filter(Negate(is.null), flowCore::spillover(ff))[[1]]
@@ -218,7 +218,7 @@ control cannot be trusted.
 ```bash
 docker run --rm \
   -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
-  cyraven:1.0.0 \
+  cyraven:0.99.0 \
   --dir /data/fcs --recursive \
   --samples /data/samples.csv \
   --config /data/analysis.yaml \
@@ -242,7 +242,7 @@ command without `--check`, with your groups:
 ```bash
 docker run --rm \
   -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
-  cyraven:1.0.0 \
+  cyraven:0.99.0 \
   --dir /data/fcs --recursive \
   --samples /data/samples.csv \
   --config /data/analysis.yaml \
@@ -377,7 +377,7 @@ From a copy of the source (`git clone https://github.com/bhagesh-h/cyRAVEN`),
 in its top folder. Takes 15 to 30 minutes.
 
 ```bash
-docker build -t cyraven:1.0.0 -f inst/scripts/Dockerfile .
+docker build -t cyraven:0.99.0 -f inst/scripts/Dockerfile .
 ```
 
 ```bash

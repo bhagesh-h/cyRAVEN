@@ -36,14 +36,14 @@
 #   Markdown with the R in the image, build with --build-arg WITH_PANDOC=1.
 #
 # BUILD (from the package root -- the directory holding DESCRIPTION):
-#   docker build -f inst/scripts/Dockerfile -t cyraven:1.0.0 .
+#   docker build -f inst/scripts/Dockerfile -t cyraven:0.99.0 .
 #
 # RUN -- mount the data directory and write results back out. Nothing is baked
 # into the image: no FCS file, no patient table, no cohort name.
 #   docker run --rm \
 #     -v "$PWD:/data:ro" \
 #     -v "$PWD/results:/results" \
-#     cyraven:1.0.0 \
+#     cyraven:0.99.0 \
 #     --dir /data --recursive \
 #     --config /data/config_cohorts.yaml \
 #     --sample-map /data/sample_map.csv \

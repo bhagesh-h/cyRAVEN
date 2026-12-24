@@ -41,9 +41,10 @@ carries the uncertainty of its cuts and of its event count.
 
 | Tag | Contents |
 |---|---|
-| `1.0.0` | cyRAVEN 1.0.0, rebuilt when a fix is released |
-| `1.0.0-<commit>` | one build, fixed to the commit it was built from, for example `1.0.0-8491a26`. Pin this for anything you publish |
-| `latest` | the same image as `1.0.0` |
+| `0.99.0` | cyRAVEN 0.99.0, rebuilt when a fix is released |
+| `0.99.0-<commit>` | one build, fixed to the commit it was built from. Pin this for anything you publish |
+| `latest` | the newest image |
+| `1.0.0`, `1.0.0-<commit>` | older builds, from before the version was renumbered to 0.99.0 |
 
 `linux/amd64`, 875 MB unpacked. R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20.
 A run needs no network and nothing but your files.
@@ -51,15 +52,15 @@ A run needs no network and nothing but your files.
 ## Demo
 
 ```bash
-docker pull bhagesh/cyraven:1.0.0
+docker pull bhagesh/cyraven:0.99.0
 ```
 
 ```bash
-docker run --rm -v "$PWD:/w" bhagesh/cyraven:1.0.0 --demo /w/demo
+docker run --rm -v "$PWD:/w" bhagesh/cyraven:0.99.0 --demo /w/demo
 ```
 
 ```bash
-docker run --rm -v "$PWD/demo:/data:ro" -v "$PWD/results:/results" bhagesh/cyraven:1.0.0 --dir /data/fcs --samples /data/samples.csv --config /data/panel.yaml --group-column cohort --reference-group "GvHD grade 1" --outdir /results
+docker run --rm -v "$PWD/demo:/data:ro" -v "$PWD/results:/results" bhagesh/cyraven:0.99.0 --dir /data/fcs --samples /data/samples.csv --config /data/panel.yaml --group-column cohort --reference-group "GvHD grade 1" --outdir /results
 ```
 
 Open `results/report.html`. Only one of the demo's five patients is in grade 1,
@@ -92,25 +93,25 @@ Put the FCS files in `data/fcs/` (uncompensated values with their
 Marker names to use in the config:
 
 ```bash
-docker run --rm -v "$PWD/data:/data:ro" bhagesh/cyraven:1.0.0 --dir /data/fcs --recursive --list-channels
+docker run --rm -v "$PWD/data:/data:ro" bhagesh/cyraven:0.99.0 --dir /data/fcs --recursive --list-channels
 ```
 
 Sample sheet, one row per file; fill in `patient_id`, `cohort`, `is_control`:
 
 ```bash
-docker run --rm -v "$PWD/data:/data" bhagesh/cyraven:1.0.0 --dir /data/fcs --recursive --write-samples /data/samples.csv
+docker run --rm -v "$PWD/data:/data" bhagesh/cyraven:0.99.0 --dir /data/fcs --recursive --write-samples /data/samples.csv
 ```
 
 Config template; edit `populations:`:
 
 ```bash
-docker run --rm -v "$PWD/data:/data" bhagesh/cyraven:1.0.0 --write-template /data/analysis.yaml
+docker run --rm -v "$PWD/data:/data" bhagesh/cyraven:0.99.0 --write-template /data/analysis.yaml
 ```
 
 Check, then run without `--check`:
 
 ```bash
-docker run --rm -v "$PWD/data:/data:ro" -v "$PWD/results:/results" bhagesh/cyraven:1.0.0 --dir /data/fcs --recursive --samples /data/samples.csv --config /data/analysis.yaml --group-column cohort --reference-group "Healthy controls" --outdir /results --check
+docker run --rm -v "$PWD/data:/data:ro" -v "$PWD/results:/results" bhagesh/cyraven:0.99.0 --dir /data/fcs --recursive --samples /data/samples.csv --config /data/analysis.yaml --group-column cohort --reference-group "Healthy controls" --outdir /results --check
 ```
 
 Compensation, gating adjustments and every option:
@@ -123,7 +124,7 @@ folder. PowerShell: `${PWD}`. Git Bash: prefix `MSYS_NO_PATHCONV=1`.
 ## Singularity or Apptainer
 
 ```bash
-apptainer pull cyraven.sif docker://bhagesh/cyraven:1.0.0
+apptainer pull cyraven.sif docker://bhagesh/cyraven:0.99.0
 ```
 
 ```bash
@@ -142,13 +143,13 @@ image name.
 Every option, under the logo and the version:
 
 ```bash
-docker run --rm bhagesh/cyraven:1.0.0 --help
+docker run --rm bhagesh/cyraven:0.99.0 --help
 ```
 
 Package and R versions:
 
 ```bash
-docker run --rm --entrypoint Rscript bhagesh/cyraven:1.0.0 -e 'cat(as.character(packageVersion("cyRAVEN")), R.version.string)'
+docker run --rm --entrypoint Rscript bhagesh/cyraven:0.99.0 -e 'cat(as.character(packageVersion("cyRAVEN")), R.version.string)'
 ```
 
 ## Build it yourself
@@ -162,7 +163,7 @@ cd cyRAVEN
 ```
 
 ```bash
-docker build -f inst/scripts/Dockerfile -t cyraven:1.0.0 .
+docker build -f inst/scripts/Dockerfile -t cyraven:0.99.0 .
 ```
 
 The build ends by running `--help` and a runtime self-check, so a broken image

@@ -226,7 +226,7 @@ declared_controls <- function(smap = NULL) {
 #' @param warn_ratio Ratio of per-sample values above which a warning is emitted. Default `2`.
 #' @param cells When `TRUE` (default) each sample's cofactor is estimated on its
 #'   scatter-gated single cells (see [cofactor_rows()]); `FALSE` uses every
-#'   event, as versions before 1.0.0's audit did.
+#'   event, as earlier versions did.
 #' @param ... Passed to derive_cofactor().
 #' @return single numeric cofactor, with attributes recording what it came from:
 #'   `per_marker_negative`, the median over samples of each marker's
