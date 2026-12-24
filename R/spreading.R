@@ -402,7 +402,7 @@ spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NU
       pos <- which(is.finite(x) & x > thr_u)
       if (length(pos) > 500L) pos <- pos[order(x[pos], decreasing = TRUE)[seq_len(500L)]]
       ui <- seq_len(nrow(un$exprs))
-      if (length(ui) > 500L) ui <- without_spending_draws({ set.seed(42); sample(ui, 500L) })
+      if (length(ui) > 500L) ui <- withr::with_seed(42, sample(ui, 500L))
       if (length(pos) >= 10L)
         sec <- list(pos = pos, ui = ui, own = stats::median(x[pos]) - stats::median(un$exprs[ui, uj]))
       else warn <- c(warn, "fewer than 10 events above the unstained 99th percentile")

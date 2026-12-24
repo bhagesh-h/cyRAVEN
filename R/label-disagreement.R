@@ -74,15 +74,8 @@ label_disagreement <- function(cells, features, donor, k = 15L, prob = 0.8,
     return(NULL)
   }
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-
   one_donor <- function(i) {
-    set.seed(seed + i)
+    local_draws(seed + i)
     d <- ds[i]
     rest <- split(which(donor != d), lab[donor != d])
     n_rest <- lengths(rest)

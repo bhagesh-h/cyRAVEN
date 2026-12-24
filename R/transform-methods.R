@@ -112,13 +112,7 @@ derive_logicle_pooled <- function(reads, sids, markers = NULL, m = 4.5, a = 0,
                                   seed = 42L) {
   sids <- intersect(sids, names(reads))
   if (!length(sids)) return(NULL)
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   pick <- function(x) if (length(x) > max_samples)
     x[round(seq(1, length(x), length.out = max_samples))] else x

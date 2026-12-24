@@ -106,13 +106,7 @@ clin_epsilon2 <- function(h, n) {
 #' @keywords internal
 clin_boot_ci <- function(stat, n, B = 2000L, min_n = 6L, seed = 42L) {
   if (n < min_n) return(c(NA_real_, NA_real_))
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
   v <- vapply(seq_len(B), function(i) {
     r <- try(stat(sample.int(n, n, replace = TRUE)), silent = TRUE)
     if (inherits(r, "try-error") || !is.finite(r)) NA_real_ else r

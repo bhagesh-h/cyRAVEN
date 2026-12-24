@@ -39,6 +39,22 @@ without_spending_draws <- function(expr) {
   force(expr)
 }
 
+#' Seed the random stream for the rest of the calling function
+#'
+#' The caller's stream comes back when that function ends, so a seeded step
+#' cannot change which random numbers a later step draws. Both withr calls are
+#' needed: `local_seed()` of withr 3.0.2 sets the seed but does not restore the
+#' stream, `local_preserve_seed()` does.
+#' @param seed the seed.
+#' @param envir frame of the calling function.
+#' @return invisibly, `seed`.
+#' @keywords internal
+local_draws <- function(seed, envir = parent.frame()) {
+  withr::local_preserve_seed(.local_envir = envir)
+  withr::local_seed(seed, .local_envir = envir)
+  invisible(seed)
+}
+
 #' Sanity figure for externally supplied total cell counts
 #'
 #' WHY A LOG SCALE. Yields across a clinical cohort routinely span an order of

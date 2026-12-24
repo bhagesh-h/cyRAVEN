@@ -127,13 +127,7 @@ drift_over_time <- function(dates, thr = NULL, freq = NULL, mfi = NULL,
                         sel$rule, length(ref), length(unique(dates[ref])),
                         min_samples, min_dates)))
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   one <- function(type, population, marker, sid, y, units) {
     t <- as.numeric(dates[sid])

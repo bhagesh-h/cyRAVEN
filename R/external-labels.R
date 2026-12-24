@@ -196,13 +196,7 @@ gate_transferability <- function(X, y, donor, min_donors = 3L, max_donors = 8L,
     return(NULL)
   }
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   n_all <- length(ds)
   if (n_all > max_donors) {

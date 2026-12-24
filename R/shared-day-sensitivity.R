@@ -114,13 +114,7 @@ stats_shared_day_sensitivity <- function(freq, day_of, group_of, reference,
   others <- setdiff(sort(unique(d$group)), reference)
   if (!length(others)) return(NULL)
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   pair_diffs <- function(a, b) as.vector(outer(a, b, "-"))
   out <- list()

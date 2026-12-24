@@ -36,8 +36,9 @@ Imports:
     stats,
     tools,
     utils,
-    uwot,
+    uwot (>= 0.1.15),
     viridisLite,
+    withr,
     yaml
 Suggests:
     edgeR,
@@ -55,7 +56,6 @@ Suggests:
     SingleCellExperiment,
     SummarizedExperiment,
     testthat (>= 3.0.0),
-    withr,
     XML
 biocViews: FlowCytometry, SingleCell, DimensionReduction, Clustering,
     DifferentialExpression, QualityControl, Visualization

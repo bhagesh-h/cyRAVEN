@@ -116,13 +116,7 @@ marker_batch_drift <- function(cells, batch_col, markers = NULL,
   keep_b <- names(which(table(b) >= min_cells))
   if (length(keep_b) < 2L) return(NULL)
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   idx <- lapply(keep_b, function(bb) {
     i <- which(b == bb)
