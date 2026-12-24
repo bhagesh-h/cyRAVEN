@@ -405,6 +405,9 @@ run_cyraven(list(
 citation("cyRAVEN")
 ```
 
+The DOI [10.5281/zenodo.25611718](https://doi.org/10.5281/zenodo.25611718) stands for all
+versions and leads to the newest one. Each release also has its own DOI on Zenodo.
+
 Also cite FlowSOM (Van Gassen et al., 2015, *Cytometry A* 87:636) if you use
 the clustering, and diffcyt (Weber et al., 2019, *Commun Biol* 2:183) for the
 differential state tests. With `--edger`, also cite edgeR (Robinson et al.,

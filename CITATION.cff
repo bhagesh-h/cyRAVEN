@@ -19,6 +19,8 @@ authors:
     email: "bhunakun@uni-bonn.de"
     orcid: "https://orcid.org/0000-0002-5957-8005"
 version: 0.99.0
+# The DOI of all versions; it leads to the newest one.
+doi: 10.5281/zenodo.25611718
 license: GPL-3.0-or-later
 repository-code: "https://github.com/bhagesh-h/cyRAVEN"
 url: "https://bhagesh-h.github.io/cyRAVEN/"

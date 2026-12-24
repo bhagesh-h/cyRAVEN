@@ -4,6 +4,7 @@
 [![R-CMD-check](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml/badge.svg?branch=source)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml/badge.svg?branch=source)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25611718-blue.svg)](https://doi.org/10.5281/zenodo.25611718)
 <!-- badges: end -->
 
 cyRAVEN is an R package for automated gating of flow, spectral and mass cytometry
@@ -410,6 +411,9 @@ run_cyraven(list(
 ```r
 citation("cyRAVEN")
 ```
+
+The DOI [10.5281/zenodo.25611718](https://doi.org/10.5281/zenodo.25611718) stands for all
+versions and leads to the newest one. Each release also has its own DOI on Zenodo.
 
 Also cite FlowSOM (Van Gassen et al., 2015, *Cytometry A* 87:636) if you use
 the clustering, and diffcyt (Weber et al., 2019, *Commun Biol* 2:183) for the
