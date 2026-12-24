@@ -284,7 +284,7 @@ an FMO put it lower.
 | `population_ratios.csv` | declared ratios |
 | `populations_unavailable.csv` | populations a sample cannot score, and why |
 | `cell_labels.csv.gz` | `--export-cell-labels`: every gated event's labels and event number |
-| `population_frequencies.png`, `population_marker_heatmap.png`, `population_mfi_heatmap.png`, `population_mfi_dotplot.png`, `population_mfi_heatmap_by_group.png`, `cohort_composition_heatmap.png` | figures (see [Gallery](gallery.html)) |
+| `population_frequencies.png`, `population_marker_heatmap.png`, `population_mfi_heatmap.png`, `population_mfi_dotplot.png`, `population_mfi_heatmap_by_group.png`, `cohort_composition_heatmap.png` | figures (see [Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.html)) |
 
 `count` is an event count and scales with acquisition time; report
 `pct_of_cd45_pos` or absolute counts. `mfi` is in the instrument's units:

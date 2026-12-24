@@ -1,8 +1,8 @@
 # [cyRAVEN](https://bhagesh-h.github.io/cyRAVEN/) <img src="man/figures/logo.png" alt="cyRAVEN logo" width="140" align="right"/>
 
 <!-- badges: start -->
-[![R-CMD-check](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml)
-[![pkgdown](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml)
+[![R-CMD-check](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml/badge.svg?branch=source)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/R-CMD-check.yaml)
+[![pkgdown](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml/badge.svg?branch=source)](https://github.com/bhagesh-h/cyRAVEN/actions/workflows/pkgdown.yaml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 <!-- badges: end -->
 
@@ -364,7 +364,7 @@ positive cells. Check that population before you report it.
 | [Worked example](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html) | the main steps in R, on a small simulated study |
 | [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/options.html) | every input column, config section and option |
 | [About](https://bhagesh-h.github.io/cyRAVEN/articles/about.html) | how each step works and the reasons for the methods |
-| [Pipeline diagram](PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
+| [Pipeline diagram](https://github.com/bhagesh-h/cyRAVEN/blob/source/PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
 | [Advanced](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html) | explore mode, diagnostics, every output file, statistics |
 | [Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.html) | every figure, and what to check in it |
 | [Limitations](https://bhagesh-h.github.io/cyRAVEN/articles/limitations.html) | known limitations and how to handle them |
@@ -372,7 +372,7 @@ positive cells. Check that population before you report it.
 
 ## Build the container yourself
 
-From a copy of the source (`git clone https://github.com/bhagesh-h/cyRAVEN`),
+From a copy of the source (`git clone -b source https://github.com/bhagesh-h/cyRAVEN`),
 in its top folder. Takes 15 to 30 minutes.
 
 ```bash

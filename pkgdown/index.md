@@ -358,7 +358,7 @@ positive cells. Check that population before you report it.
 | [Worked example](articles/cyRAVEN.html) | the main steps in R, on a small simulated study |
 | [Inputs and options](articles/options.html) | every input column, config section and option |
 | [About](articles/about.html) | how each step works and the reasons for the methods |
-| [Pipeline diagram](https://github.com/bhagesh-h/cyRAVEN/blob/main/PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
+| [Pipeline diagram](https://github.com/bhagesh-h/cyRAVEN/blob/source/PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
 | [Advanced](articles/advanced.html) | explore mode, diagnostics, every output file, statistics |
 | [Gallery](articles/gallery.html) | every figure, and what to check in it |
 | [Limitations](articles/limitations.html) | known limitations and how to handle them |
@@ -366,7 +366,7 @@ positive cells. Check that population before you report it.
 
 ## Build the container yourself
 
-From a copy of the source (`git clone https://github.com/bhagesh-h/cyRAVEN`),
+From a copy of the source (`git clone -b source https://github.com/bhagesh-h/cyRAVEN`),
 in its top folder. Takes 15 to 30 minutes.
 
 ```bash
