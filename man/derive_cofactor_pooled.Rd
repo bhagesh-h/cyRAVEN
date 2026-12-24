@@ -24,7 +24,7 @@ derive_cofactor_pooled(
 
 \item{cells}{When \code{TRUE} (default) each sample's cofactor is estimated on its
 scatter-gated single cells (see \code{\link[=cofactor_rows]{cofactor_rows()}}); \code{FALSE} uses every
-event, as versions before 1.0.0's audit did.}
+event, as earlier versions did.}
 
 \item{...}{Passed to derive_cofactor().}
 }

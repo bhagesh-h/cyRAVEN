@@ -1,7 +1,7 @@
 Package: cyRAVEN
 Type: Package
 Title: Per-Sample Gating and Donor-Level Statistics for Flow and Mass Cytometry
-Version: 1.0.0
+Version: 0.99.0
 Authors@R: c(
     person(given = "Bhagesh", family = "Hunakunti",
            email = "bhunakun@uni-bonn.de", role = c("aut", "cre", "cph"),

@@ -26,7 +26,7 @@ results/           output
 ```bash
 docker run --rm \
   -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
-  cyraven:1.0.0 \
+  cyraven:0.99.0 \
   --dir /data/fcs --recursive \
   --samples /data/samples.csv \
   --config /data/analysis.yaml \
@@ -52,8 +52,8 @@ Singularity, change only its start:
 |---|---|
 | `docker run --rm` | `apptainer run` |
 | `-v "$PWD/data:/data"`, once per folder | `--bind "$PWD/data:/data"`, more folders after a comma |
-| `cyraven:1.0.0` | `cyraven.sif` |
-| `docker run --rm --entrypoint Rscript ... cyraven:1.0.0 -e '...'` | `apptainer exec ... cyraven.sif Rscript -e '...'` |
+| `cyraven:0.99.0` | `cyraven.sif` |
+| `docker run --rm --entrypoint Rscript ... cyraven:0.99.0 -e '...'` | `apptainer exec ... cyraven.sif Rscript -e '...'` |
 | `-e NAME=value` | `--env NAME=value` |
 
 Paths in flags are paths inside the container. `--outdir` must be inside a
@@ -65,8 +65,8 @@ backtick.
 ### Docker
 
 ```bash
-docker pull bhagesh/cyraven:1.0.0
-docker tag bhagesh/cyraven:1.0.0 cyraven:1.0.0
+docker pull bhagesh/cyraven:0.99.0
+docker tag bhagesh/cyraven:0.99.0 cyraven:0.99.0
 ```
 
 To build the image from source (15 to 30 minutes):
@@ -74,7 +74,7 @@ To build the image from source (15 to 30 minutes):
 ```bash
 git clone https://github.com/bhagesh-h/cyRAVEN
 cd cyRAVEN
-docker build -t cyraven:1.0.0 -f inst/scripts/Dockerfile .
+docker build -t cyraven:0.99.0 -f inst/scripts/Dockerfile .
 ```
 
 ### Singularity or Apptainer
@@ -82,7 +82,7 @@ docker build -t cyraven:1.0.0 -f inst/scripts/Dockerfile .
 For clusters without Docker. Convert the Docker image:
 
 ```bash
-apptainer pull cyraven.sif docker://bhagesh/cyraven:1.0.0
+apptainer pull cyraven.sif docker://bhagesh/cyraven:0.99.0
 ```
 
 Or build the container from its definition file, without the Docker image
@@ -125,7 +125,7 @@ List the names the config must use:
 
 ```bash
 docker run --rm -v "$PWD/data:/data:ro" \
-  cyraven:1.0.0 --dir /data/fcs --recursive --list-channels
+  cyraven:0.99.0 --dir /data/fcs --recursive --list-channels
 ```
 
 | Situation | Option |
@@ -144,7 +144,7 @@ cofactor, thresholds and UMAP.
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-  cyraven:1.0.0 --dir /data/fcs --recursive \
+  cyraven:0.99.0 --dir /data/fcs --recursive \
   --write-samples /data/samples.csv
 ```
 
@@ -212,7 +212,7 @@ The older three-file input still works and cannot be combined with
 
 ```bash
 docker run --rm -v "$PWD/data:/data" \
-  cyraven:1.0.0 --write-template /data/analysis.yaml
+  cyraven:0.99.0 --write-template /data/analysis.yaml
 ```
 
 Only `populations:` is required. A section left out uses its default, which
@@ -421,7 +421,7 @@ The file's `$SPILLOVER` matrix is applied by default; the log line says
 unmixed). To apply another matrix to every file, give a CSV:
 
 ```bash
-docker run --rm -v "$PWD/data:/data" --entrypoint Rscript cyraven:1.0.0 -e '
+docker run --rm -v "$PWD/data:/data" --entrypoint Rscript cyraven:0.99.0 -e '
 f  <- list.files("/data/fcs", "[.]fcs$", full.names = TRUE, recursive = TRUE)[1]
 ff <- flowCore::read.FCS(f, transformation = FALSE)
 sp <- Filter(Negate(is.null), flowCore::spillover(ff))[[1]]
@@ -491,7 +491,7 @@ some refused ones are usable. How it works:
 ```bash
 docker run --rm \
   -v "$PWD/data:/data:ro" -v "$PWD/results:/results" -v "$PWD/beads:/beads:ro" \
-  cyraven:1.0.0 \
+  cyraven:0.99.0 \
   --dir /data/fcs --samples /data/samples.csv --config /data/analysis.yaml \
   --calibration-beads /beads/rainbow.fcs \
   --calibration-values /beads/lot.csv \
@@ -621,7 +621,7 @@ a result.
 
 ## Every option
 
-`docker run --rm cyraven:1.0.0 --help` prints them for the installed version.
+`docker run --rm cyraven:0.99.0 --help` prints them for the installed version.
 
 ### Input and templates
 
