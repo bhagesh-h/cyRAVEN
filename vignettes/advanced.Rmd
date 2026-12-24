@@ -347,7 +347,7 @@ tables give each cell one label.
 | File | Content |
 |---|---|
 | `clinical_variables_correlation.png` | the variables against each other. Read first |
-| `clinical_association.csv`, `.png` | per population and variable: test, n, `n_patients`, `repeated_measures`, effect with 95% bootstrap interval, p, BH p, `underpowered` |
+| `clinical_association.csv`, `.png` | per population and variable: test, n, `n_patients`, `repeated_measures` (tested within patients), effect with 95% interval, p, BH p, `underpowered` |
 | `clinical_association_markers.csv`, `.png` | the same against marker medians |
 | `clinical_effects_<variable>.png` | effects with intervals, ordered |
 | `clinical_<variable>.png` | the data behind one variable |
@@ -499,7 +499,7 @@ named, not embedded (`options(cyRAVEN.report_table_max_mb = )`).
 | Moderated marker state | limma, donor-blocked when paired, BH and Benjamini-Bogomolov | sample | `--state-test limma` |
 | Confounding | imbalance plus partial Spearman with group fixed | sample | `stats_confounding()` |
 | Covariate adjustment | rank ANCOVA, exploratory | sample | `--rank-ancova` |
-| Clinical variables | Spearman (numeric), Wilcoxon + Cliff's delta (2 levels), Kruskal-Wallis + epsilon-squared (3+), 95% percentile bootstrap intervals, BH within each variable | patient for patient-constant columns, sample otherwise | `stats_clinical_association()` |
+| Clinical variables | Spearman (numeric), Wilcoxon + Cliff's delta (2 levels), Kruskal-Wallis + epsilon-squared (3+), 95% percentile bootstrap intervals; the same on ranks within patients where the variable changes between their samples; BH within each variable | patient for patient-constant columns, sample within patient otherwise | `stats_clinical_association()` |
 | Batch | iLISI with permutation null, Cramér's *V* | cell, descriptive | `batch_mixing_report()` |
 | Gate artefact | threshold drift, gate-cluster agreement | sample and cell | `stats_threshold_drift()`, `cluster_gate_agreement()` |
 | Difference vs gate uncertainty | `difference_over_gate_u`, `difference_over_total_u` | sample | `annotate_gate_uncertainty()` |
@@ -532,8 +532,15 @@ Details:
   for abundance over visits, with every sample and a parametric-bootstrap p;
   see `mixed_abundance_stats.csv`. On a 13-donor null simulation the
   chi-squared p rejected 7-18% at 0.05 and the bootstrap 2-5%.
-- **Not implemented.** CytoGLMM for marker expression, repeated-measures
-  correlation (`rmcorr`) and beta regression.
+- **Clinical variable that changes between visits.** The samples of a patient
+  are compared with each other, on ranks with the patient held fixed (the
+  repeated-measures correlation of
+  [Bland & Altman 1995](https://doi.org/10.1136/bmj.310.6977.446) and
+  [Bakdash & Marusich 2017](https://doi.org/10.3389/fpsyg.2017.00456)). Taken as
+  independent samples, 14 to 27% of simulated tests without an association gave
+  p < 0.05; within patients 4 to 6%. Fewer than 3 residual degrees of freedom
+  are not tested.
+- **Not implemented.** CytoGLMM for marker expression and beta regression.
 
 Sources: Weber and others (2019, *Commun Biol* 2:183) for one value per sample;
 Warton and Hui (2011, *Ecology* 92:3) and Seiffert and others (2024, *Front Mol
