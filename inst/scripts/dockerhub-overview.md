@@ -43,8 +43,7 @@ carries the uncertainty of its cuts and of its event count.
 |---|---|
 | `0.99.0` | cyRAVEN 0.99.0, rebuilt when a fix is released |
 | `0.99.0-<commit>` | one build, fixed to the commit it was built from. Pin this for anything you publish |
-| `latest` | the newest image |
-| `1.0.0`, `1.0.0-<commit>` | older builds, from before the version was renumbered to 0.99.0 |
+| `latest` | the same image as `0.99.0` |
 
 `linux/amd64`, 875 MB unpacked. R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20.
 A run needs no network and nothing but your files.
