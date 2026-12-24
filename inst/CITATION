@@ -7,6 +7,7 @@ bibentry(
                     comment = c(ORCID = "0000-0002-5957-8005")),
   year     = "2026",
   note     = sprintf("R package version %s", meta$Version),
+  doi      = "10.5281/zenodo.25611718",
   url      = "https://github.com/bhagesh-h/cyRAVEN"
 )
 
