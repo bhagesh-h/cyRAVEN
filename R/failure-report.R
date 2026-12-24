@@ -160,7 +160,7 @@ diagnose_failure <- function(msg) {
 failure_block <- function(err, outdir, opt = NULL) {
   msg <- if (inherits(err, "condition")) conditionMessage(err) else as.character(err)
   cl  <- if (inherits(err, "condition") && !is.null(conditionCall(err)))
-    paste(deparse(conditionCall(err)), collapse = " ") else NA_character_
+    failing_call(conditionCall(err)) else NA_character_
   stage <- .cyraven_log$stage
   d <- diagnose_failure(msg)
   logl <- .cyraven_log$lines
@@ -222,4 +222,16 @@ failure_block <- function(err, outdir, opt = NULL) {
       "\\\n  --outdir /results --check")),
     "</pre>",
     "</div></details></section>")
+}
+
+# The call that failed, as text. For a step of the pipeline the name is enough:
+# its arguments are the same in every run (see run_step()).
+failing_call <- function(call) {
+    step <- is.call(call) &&
+        any(c("run", "own") %in% all.vars(call)) &&
+        is.name(call[[1]])
+    if (step) {
+        return(paste0(as.character(call[[1]]), "()"))
+    }
+    paste(deparse(call), collapse = " ")
 }
