@@ -393,6 +393,30 @@ particle | bead-like or cell-like.
 status | Whether the control was used or refused.
 warnings | Points to check, for example a file name that names another detector.
 
+[spillover_controls.csv]
+detector | Detector the control belongs to.
+detector_from | How it was found: from the file name, or as the brightest detector.
+n_events | Events used.
+n_main_population | Events in the main scatter population.
+n_saturated_removed | Events removed because they were at the maximum of a detector.
+brightness_over_unstained | 99th percentile of the control divided by that of the unstained control, in the control's own detector.
+signal_share | Share of the variation in the control's own detector that is signal and not background. At least 0.95 is needed.
+estimate_used | Events the coefficients come from.
+largest_difference | Largest difference between the three estimates. At most 0.05 is allowed.
+difference_in | The receiving detector with this difference.
+status | used, refused, or not used because another control of the same detector is brighter.
+warnings | Points to check, for example a file name that names another detector.
+
+[spillover_check.csv]
+spillover | Share of the dye signal that the receiving detector records. This value is used.
+main_population | Slope of a robust regression on the main scatter population.
+all_events | The same on all events.
+medians | Difference between the medians of positive and negative events, as a share of that in the dye's own detector.
+largest_difference | Largest difference between the three estimates.
+control_status | Whether the control was used or refused.
+file_value | The value in the first sample's own matrix. Empty if it has none.
+difference_to_file | spillover minus file_value.
+
 [threshold_scale_qc.csv]
 n | Number of samples.
 median | Median cut.

@@ -203,6 +203,10 @@ The CSV has one column per detector and ones on the diagonal (the layout
 FlowJo and AutoSpill export). Add `--spillover /data/spillover.csv` to the run
 to apply it to every file.
 
+Conventional files without a matrix: `--single-stains /data/single_stains
+--compute-spillover` computes one from single-stain controls. The run stops if a
+control cannot be trusted.
+
 ### 5. Check, then run
 
 ```bash
