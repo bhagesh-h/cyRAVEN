@@ -54,6 +54,10 @@ Default \code{400L}.}
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
 \code{"asinh intensity"}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY IT DELEGATES RATHER THAN DRAWING: fig_group_comparison() already renders
 exactly this shape -- one panel per unit, bar = mean, rule = median, whiskers =
@@ -72,4 +76,13 @@ there. pct_positive is bounded 0 to 100, is a genuine differential-state
 measure, and is what a bimodal shift moves most. The median_asinh results are
 not discarded -- they carry the full test in the CSV and are the quantity the
 state heatmap in fig_population_marker_heatmap() draws, where a diverging scale handles sign correctly.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+s <- stats_marker_state(x$mfi, x$group_of, reference = "control")
+out <- tempfile(fileext = ".png")
+fig_marker_state(x$mfi[x$mfi$marker == "CD38", ], out, group_of = x$group_of,
+                 stats = s, reference = "control", dpi = 100)
+file.exists(out)
 }

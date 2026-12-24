@@ -83,6 +83,13 @@
 #' @param cd45_name the CD45 marker the run gated on.
 #' @inheritParams write_gating_ml
 #' @return `path` invisibly, or NULL when the transform has no Gating-ML form.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2)
+#' file <- tempfile(fileext = ".xml")
+#' write_declared_gating_ml("S01", x$gates$S01, x$pops$S01, x$spec, file, x$transform,
+#'                          channel_map = x$reads$S01$channel_names)
+#' grep("Gate gating:id", readLines(file), value = TRUE)
 #' @export
 write_declared_gating_ml <- function(sample_id, gate, pop, spec, path, transform,
                                      scatter_map = NULL, channel_map = NULL,

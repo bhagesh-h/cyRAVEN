@@ -7,9 +7,12 @@
 output_step_patterns()
 }
 \value{
-data.frame of \code{pattern} (regex on the base name) and \code{step} (key in \code{\link[=output_steps]{output_steps()}}), in order of precedence.
+data.frame of \code{pattern} (regex on the base name) and \code{step} (key in
+\code{\link[=output_steps]{output_steps()}}), in order of precedence.
 }
 \description{
-The first pattern that matches the file's base name decides. A name no pattern matches stays at the top of the results folder, so a file from an unknown source is moved nowhere.
+The first pattern that matches the file's base name decides. A name no
+pattern matches stays at the top of the results folder, so a file from an
+unknown source is moved nowhere.
 }
 \keyword{internal}

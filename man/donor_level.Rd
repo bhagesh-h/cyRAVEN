@@ -27,7 +27,8 @@ as if they were inflates n and gives too many small p-values
 (pseudoreplication; Lazic 2010, BMC Neurosci 11:5,
 https://doi.org/10.1186/1471-2202-11-5). With no true difference, three
 donors per group with seven visits each gave p < 0.05 in 34 to 45\% of
-simulated rank-sum tests. Where a donor has several samples in one group,
+simulated rank-sum tests (half and four fifths of the variance between
+donors). Where a donor has several samples in one group,
 the samples are therefore reduced to one row per donor, group and
 population before a between-group test: the median of every measured column,
 as the clinical associations already do, and the sum of the event counts,

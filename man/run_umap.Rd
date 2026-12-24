@@ -25,7 +25,8 @@ run_umap(
 
 \item{n_neighbors, min_dist, metric, n_epochs}{uwot parameters.}
 
-\item{seed}{RNG seed for reproducible coordinates.}
+\item{seed}{RNG seed for reproducible coordinates. It is handed to uwot, which
+calls \code{set.seed()} with it, so the session's random stream is reset.}
 
 \item{n_threads}{threads for uwot.}
 
@@ -64,4 +65,11 @@ z-scored a debris-dominated matrix, so its feature means and SDs
 described noise rather than cell populations. Robust scaling (median /
 MAD) is used by default because marker distributions are bimodal, and
 an outlier-sensitive mean/SD compresses the informative separation.
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 500)
+m <- as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])
+u <- run_umap(m, n_neighbors = 15, n_epochs = 50, n_threads = 1)
+head(u$coords)
 }

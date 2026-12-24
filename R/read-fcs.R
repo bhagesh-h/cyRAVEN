@@ -78,6 +78,12 @@ ignore_channel_match <- function(sym, patterns) {
 #'   keywords, channel_range, margin, n_events, n_events_file, subsampled,
 #'   file, sample_id, scatter_saturated: NULL or list(fsc, ssc) of logical per
 #'   kept event, saturated in a forward or side scatter channel)
+#' @examples
+#' set.seed(1)
+#' paths <- simulate_cohort(tempfile("cohort"), n_donors = 2, n_cells = 500)
+#' rd <- read_fcs_resolved(list.files(paths$fcs, full.names = TRUE)[1])
+#' rd$marker_cols
+#' rd$n_events
 #' @export
 read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
                               ignore_channels = NULL, keep_af = character(0),
@@ -723,6 +729,7 @@ clamp_to_declared_range <- function(ex, scale, used = seq_len(ncol(ex)),
 #' sample map is supplied. $WELLID is preferred, then $SMNO, then the filename.
 #' @param fname The fname.
 #' @param kw The kw.
+#' @return the sample label, one string.
 #' @keywords internal
 derive_sample_id <- function(fname, kw = NULL) {
   for (k in c("$WELLID", "$SMNO", "WELL ID", "$SRC")) {
@@ -748,6 +755,12 @@ derive_sample_id <- function(fname, kw = NULL) {
 #'   reagent present in only some files does not split the cohort into two
 #'   panels. Scored where present, UNAVAILABLE where absent. Default none.
 #' @return list(assignment = named character (sample_id -> panel), panels = list)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' fp <- fingerprint_panels(x$reads)
+#' fp$assignment
+#' fp$panels[[1]]$markers
 #' @export
 fingerprint_panels <- function(reads, labels = NULL, optional = character(0)) {
   # MARKERS THAT DO NOT DEFINE THE PANEL. A reagent stained in some files and

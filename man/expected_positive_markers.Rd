@@ -9,9 +9,19 @@ expected_positive_markers(spec)
 \arguments{
 \item{spec}{Population specification mapping population name to marker directions. See \code{\link[=default_population_spec]{default_population_spec()}}.}
 }
+\value{
+a named list with one character vector per population: the markers
+it is required to be positive for. Populations without one are left out;
+\code{NULL} for an empty \code{spec}.
+}
 \description{
 Feeds the heatmap's gate-audit outline. Reads the same \verb{populations:} spec the
 scoring uses, so the audit cannot drift from the definitions it audits.
 \code{any_of} members are included: any one of them being bright satisfies the gate,
 so all are legitimate places to look.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+expected_positive_markers(x$spec)
 }

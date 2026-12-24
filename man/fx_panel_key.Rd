@@ -11,6 +11,9 @@ fx_panel_key(fx)
 \arguments{
 \item{fx}{The fx.}
 }
+\value{
+\code{fx} with the key in its \code{population} column.
+}
 \description{
 Collapse functional_markers' (block, population, marker) into one panel
 key, shared by fig_functional_markers() and the stats call in main() so a

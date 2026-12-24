@@ -60,3 +60,12 @@ folder never mixes the samples of two runs.
 A step with no events is recorded in the index and not written: an FCS file
 without events cannot be read back by flowCore.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2)
+paths <- setNames(file.path(x$files$fcs, x$samples$file), x$samples$sample_id)
+out <- tempfile("filtered")
+index <- export_filtered_fcs(x$reads, x$gates, x$pops, paths, out)
+index
+list.files(out, recursive = TRUE)
+}

@@ -27,6 +27,7 @@
 #' @param name Population name.
 #' @param req Named list of marker -> direction.
 #' @param comment Optional comment line placed above the entry.
+#' @return a character vector of YAML lines, empty when `req` is empty.
 #' @keywords internal
 .pop_yaml_lines <- function(name, req, comment = NULL) {
   if (!length(req)) return(character(0))
@@ -60,6 +61,17 @@
 #' @param ex What `run_explore()` returned: `dir` and `gaps`.
 #' @param outfile Destination YAML.
 #' @return `list(n_declared, n_added, path)`, or NULL when there is nothing to add.
+#' @examples
+#' # what an explore run leaves behind: a table of gaps and a draft per cluster
+#' dir <- file.path(tempfile("results"), "explore"); dir.create(dir, recursive = TRUE)
+#' yaml::write_yaml(list(populations = list(k3 = list(CD3 = "below", CD56 = "above"))),
+#'                  file.path(dir, "explore_suggested_spec_panel_1.yaml"))
+#' gaps <- data.frame(issue = "cluster no declared population covers", panel = "panel_1",
+#'                    subject = "k3", detail = "12% of the cells")
+#' cfg <- list(populations = list("T cells" = list(CD3 = "above")))
+#' file <- tempfile(fileext = ".yaml")
+#' r <- write_suggested_config(cfg, list(dir = dir, gaps = gaps), file)
+#' r$n_added
 #' @export
 write_suggested_config <- function(cfg, ex, outfile) {
   declared <- cfg$populations %||% list()

@@ -35,3 +35,8 @@ Bead sets are discrete populations, so the peaks of the density are the
 populations. Peaks are returned in ascending order, which is the order
 assigned-value tables conventionally use.
 }
+\examples{
+set.seed(1)
+beads <- unlist(lapply(c(200, 2000, 20000), function(m) rnorm(500, m, m * 0.03)))
+bead_peaks(beads, n_expected = 3)
+}

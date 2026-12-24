@@ -28,3 +28,8 @@ per sample, those labels partition the parent, which is what a
 compositional analysis needs; the declared populations' own gates overlap
 and nest, and do not.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+head(exclusive_label_frequencies(x$pops, x$gates, x$verdicts, x$panel_of))
+}

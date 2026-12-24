@@ -11,6 +11,10 @@ match_absolute_counts_samples(ac, smap)
 
 \item{smap}{Sample map joining sample_id to patient_id.}
 }
+\value{
+\code{ac} with its \code{sample_id} column filled in, without the rows that
+matched no sample.
+}
 \description{
 Tries patient_id first, then the acquisition filename (both
 case/whitespace-insensitive, extension and a trailing " copy" stripped),

@@ -14,6 +14,9 @@ resolve_block_populations(block, spec, available)
 
 \item{available}{The available.}
 }
+\value{
+a character vector of population names.
+}
 \description{
 Resolve a functional block's scope to concrete population names
 Precedence: explicit \code{populations}, else \code{require}, else all minus \code{exclude}.

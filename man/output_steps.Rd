@@ -10,6 +10,7 @@ output_steps()
 named character vector, short key to folder name.
 }
 \description{
-Named by the part of the analysis that writes into them, numbered in the order of the run.
+Named by the part of the analysis that writes into them, numbered in the
+order of the run.
 }
 \keyword{internal}

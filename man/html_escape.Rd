@@ -9,6 +9,9 @@ html_escape(x)
 \arguments{
 \item{x}{character vector}
 }
+\value{
+a character vector.
+}
 \description{
 Escape text for inclusion in HTML
 }

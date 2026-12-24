@@ -11,6 +11,9 @@ html_table(d, max_rows = 20L)
 
 \item{max_rows}{rows beyond which the table is truncated, with a note}
 }
+\value{
+the table as one HTML string.
+}
 \description{
 Retained because the interactive tables are rendered from JSON in the
 browser; this is the static fallback used when a table is too small for

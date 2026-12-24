@@ -26,3 +26,9 @@ tails, and costs one pass over the column.
 Values are scaled to the unit interval first, so a marker on a wider axis
 cannot outrank a more informative one purely by having larger numbers.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])
+rank_gate_markers(X, x$cells$population_label == "B cells")
+}

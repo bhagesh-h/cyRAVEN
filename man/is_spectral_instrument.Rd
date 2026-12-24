@@ -7,7 +7,7 @@
 is_spectral_instrument(cyt)
 }
 \arguments{
-\item{cyt}{the files' \code{$CYT}}
+\item{cyt}{the files' \verb{$CYT}}
 }
 \value{
 logical vector; FALSE when the keyword is missing

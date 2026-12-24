@@ -26,6 +26,13 @@ stats_paired_comparison(
 
 \item{min_pairs}{Minimum complete pairs before a paired test is attempted. Default \code{3L}.}
 }
+\value{
+a data.frame with one row per population and condition compared with
+the reference: number of pairs, medians, median paired difference,
+matched-pairs rank-biserial correlation, signed-rank p-value, Friedman
+p-value over all conditions and the BH-adjusted p-value. \code{NULL} when no
+comparison has \code{min_pairs} pairs.
+}
 \description{
 WHAT: when samples pair up (pre/post, longitudinal, matched donors), compares
 WITHIN pair instead of between groups.
@@ -43,4 +50,13 @@ exactly the failure this function exists to prevent.
 WHY WILCOXON SIGNED-RANK / FRIEDMAN: the paired counterparts of the rank tests
 used everywhere else here. Friedman generalises to 3+ conditions and is the
 conventional choice for repeated-measures frequency data at this scale.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+# read the eight samples as four patients, each sampled before and after treatment
+ids <- x$samples$sample_id
+pair_of <- setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), ids)
+cond_of <- setNames(rep(c("before", "after"), 4), ids)
+stats_paired_comparison(x$freq, pair_of, cond_of, reference = "before")
 }

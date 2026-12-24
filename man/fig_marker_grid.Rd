@@ -37,10 +37,21 @@ fig_marker_grid(
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
 \code{"asinh intensity"}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHAT: one small UMAP per marker, coloured by that marker's asinh intensity.
 WHY:  this is the check that the embedding is biologically structured -- each
 lineage marker should light up a coherent region. If markers are
 smeared uniformly, the embedding is driven by noise (which is exactly
 what the ungated template produced).
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+fig_marker_grid(x$cells, c("CD3", "CD4", "CD8", "CD19"), out, dpi = 100)
+file.exists(out)
 }

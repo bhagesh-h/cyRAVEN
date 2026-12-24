@@ -17,6 +17,10 @@ clin_boot_ci(stat, n, B = 2000L, min_n = 6L, seed = 42L)
 
 \item{seed}{fixed so the same table always yields the same interval.}
 }
+\value{
+numeric vector of two, the lower and upper end of the 95\% interval;
+both \code{NA} when it cannot be estimated.
+}
 \description{
 WHY AN INTERVAL AND NOT ONLY A POINT ESTIMATE. On nine samples a rho of 0.61
 and a rho of 0.05 can be the same underlying quantity, and the point estimate

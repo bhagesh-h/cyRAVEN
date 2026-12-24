@@ -53,3 +53,10 @@ marker's cut (\code{thresholds_used.csv}), each population's abundance, and each
 population x marker median intensity on the analysis scale where the
 population's median cell count is at least \code{min_cells}.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+dates <- setNames(as.Date("2024-01-01") + 7 * seq_along(x$group_of), names(x$group_of))
+d <- drift_over_time(dates, thr = x$thresholds, n_boot = 99)
+d$table
+}

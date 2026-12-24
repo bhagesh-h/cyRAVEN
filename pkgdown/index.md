@@ -355,7 +355,8 @@ positive cells. Check that population before you report it.
 
 | Page | Contents |
 |---|---|
-| [Inputs and options](articles/cyRAVEN.html) | every input column, config section and option |
+| [Worked example](articles/cyRAVEN.html) | the main steps in R, on a small simulated study |
+| [Inputs and options](articles/options.html) | every input column, config section and option |
 | [About](articles/about.html) | how each step works and the reasons for the methods |
 | [Pipeline diagram](https://github.com/bhagesh-h/cyRAVEN/blob/main/PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
 | [Terms](articles/flow-cytometry.html) | flow cytometry terms used here |

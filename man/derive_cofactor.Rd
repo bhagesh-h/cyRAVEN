@@ -31,6 +31,11 @@ derive_cofactor(
 NULL for every event. The pipeline passes the scatter- and singlet-gated
 cells, so debris does not set the background.}
 }
+\value{
+one number, the pooled cofactor, with two attributes: \code{per_marker}
+(the cofactor of each marker) and \code{per_marker_negative} (the cofactor from
+the negative values of each marker, \code{NA} below 100 of them).
+}
 \description{
 WHAT: for each marker, bisect the cofactor so the inter-quartile range of the
 transformed background bulk equals \code{target_iqr}; the panel cofactor is the
@@ -64,4 +69,10 @@ is reconstructed from its values below zero, mirrored about zero, which
 positive cells never reach; the same bisection is run on that. Returned as
 attribute \code{per_marker_negative}, NA where fewer than 100 values sit below
 zero (uncompensated or linearised log data, for instance).
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+rd <- x$reads$S01
+derive_cofactor(rd$exprs, rd$marker_cols)
 }

@@ -35,3 +35,9 @@ list(k = named integer population -> k, curve = data.frame of scores)
 \description{
 Choose k per population from the reference group's cells
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+choose_subcluster_k(x$cells, c("CD3", "CD4", "CD8", "CD38"), reference = "control",
+                    k_range = 2:3)
+}

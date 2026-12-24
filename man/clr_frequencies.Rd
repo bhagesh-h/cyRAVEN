@@ -46,3 +46,8 @@ WHY THE GEOMETRIC MEAN IS PER SAMPLE: the constraint is per sample -- one
 sample's populations sum to 100, not one population's samples. Centring across
 samples instead would be a different, and wrong, operation.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+head(clr_frequencies(x$freq))
+}

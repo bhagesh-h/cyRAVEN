@@ -12,7 +12,8 @@ output_find(outdir, rel)
 \item{rel}{flat relative paths, as the steps write them.}
 }
 \value{
-relative paths that exist on disk: the layout's when that file is there, otherwise \code{rel} unchanged (which may not exist).
+relative paths that exist on disk: the layout's when that file is
+there, otherwise \code{rel} unchanged (which may not exist).
 }
 \description{
 Find a file of a results folder, moved into the layout or not

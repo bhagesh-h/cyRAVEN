@@ -16,6 +16,9 @@ resulting line is wrapped independently (captions rely on this)}
 
 \item{margin_in}{Margin to reserve, in inches. Default \code{0.35}.}
 }
+\value{
+the text as one string with line breaks.
+}
 \description{
 WHY THIS IS NEEDED AT ALL: ggplot2 does not wrap plot titles, subtitles or
 captions. A long one is drawn as a single line and CLIPPED at the device edge,

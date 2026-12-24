@@ -16,8 +16,24 @@ project_umap(saved, mat, n_threads = 1L, transform = NULL)
 \item{transform}{this run's transform; where it differs from the one the
 model stored, each feature is carried onto the stored one first.}
 }
+\value{
+a matrix with the columns \code{umap_1} and \code{umap_2}, one row per row of
+\code{mat}, or \code{NULL} when the projection was refused; the reason is logged.
+}
 \description{
 Refuses rather than improvises when the feature sets differ: a model trained
 on 11 markers cannot place cells described by 9, and quietly filling the gap
 with zeros would produce coordinates that look plausible and mean nothing.
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 500)
+features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+m <- as.matrix(x$cells[, features])
+old <- x$cells$sample_id != "S04"
+u <- run_umap(m[old, ], n_neighbors = 15, n_epochs = 50, n_threads = 1, ret_model = TRUE)
+file <- tempfile(fileext = ".uwot")
+save_umap_model(u$model, file, u$scale_params, features)
+# place the cells of S04 on the map of the other samples
+head(project_umap(load_umap_model(file), m[!old, ]))
 }

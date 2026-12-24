@@ -20,6 +20,11 @@ compositional_concordance(
 
 \item{p_col}{Which p-value column to compare on. Default \code{c("p_value", "p_adj_BH")}.}
 }
+\value{
+a data.frame with one row per population and comparison tested in
+both tables: the two p-values, the two effect sizes, the group medians and a
+\code{verdict}. \code{NULL} when the tables share no comparison.
+}
 \description{
 WHAT THE READER GETS: for every population x comparison, whether the
 conclusion survives removing the compositional constraint, with a one-word
@@ -30,4 +35,12 @@ WHY A TABLE AND NOT A LOG LINE: "significant on raw but not on CLR" is a
 per-population fact and populations behave differently. A single summary
 sentence would let a reader carry a global impression onto the one population
 where it does not hold.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+clr <- clr_frequencies(x$freq)
+raw_stats <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+clr_stats <- stats_group_comparison(clr, x$group_of, reference = "control", value_col = "clr")
+compositional_concordance(raw_stats, clr_stats)
 }

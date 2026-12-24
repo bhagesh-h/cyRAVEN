@@ -28,6 +28,10 @@ fig_gating_qc(
 \item{per_sample}{Also write one page per sample into a folder named after
 \code{outfile} (\verb{gating_qc/} for \code{gating_qc.png}). Default \code{TRUE}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY THIS IS A DELIVERABLE: a gated analysis is only as trustworthy as its
 gates, and a threshold that is numerically plausible can still sit in the
@@ -62,4 +66,11 @@ with NO loss of fidelity and no subsampling. It is also RNG-free, so unlike a
 sampling-based fix it cannot shift the .Random.seed stream that STEP 6's UMAP
 cell selection (sample(), line ~3559) draws from -- the embedding is
 bit-identical to before this change.
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4)
+out <- tempfile(fileext = ".png")
+fig_gating_qc(x$recon, out, dpi = 100)
+file.exists(out)
 }

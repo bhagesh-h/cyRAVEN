@@ -44,3 +44,12 @@ would give clusters of the PICTURE. Every established tool -- FlowSOM and
 Phenograph among them -- clusters the high-dimensional space and uses the
 embedding only to display the result, which is what this does.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+if (requireNamespace("FlowSOM", quietly = TRUE)) {
+  cl <- run_unsupervised_clusters(x$cells, c("CD3", "CD4", "CD8", "CD19", "CD14"),
+                                  n_clusters = 6, grid = 5)
+  table(x$cells$population_label, cl$cluster)
+}
+}

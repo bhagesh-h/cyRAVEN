@@ -56,3 +56,10 @@ INTENSITY  the cells that are there express a marker differently
 A cluster whose reference has too few cells to subcluster safely is left whole
 (subcluster 1), which is the honest answer rather than splitting noise.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+sub <- subcluster_by_reference(x$cells, c("CD3", "CD4", "CD8", "CD38"),
+                               reference = "control", k = 2)
+table(x$cells$population_label, sub)
+}

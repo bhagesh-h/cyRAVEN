@@ -30,3 +30,6 @@ The uncertainty a frequency carries from the number of events behind it,
 independent of where the thresholds were placed. Returned in percentage points
 so it combines directly with the gate placement uncertainty.
 }
+\examples{
+counting_uncertainty(k = c(5, 30, 400), n = 20000)
+}

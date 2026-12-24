@@ -35,6 +35,10 @@ fig_drift_over_time(
 
 \item{colors}{palette from \code{\link[=fcs_colors]{fcs_colors()}}}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 The reference samples \code{\link[=drift_over_time]{drift_over_time()}} used, as filled points, with their
 mean and mean +/- 2 SD (a Levey-Jennings chart); every other sample as an

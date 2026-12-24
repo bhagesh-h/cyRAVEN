@@ -34,3 +34,15 @@ data.frame, one row per ordered (source, receiver) pair, or NULL
 \description{
 Residual spillover screen for every ordered marker pair of one sample
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+p <- x$pops$S01
+# 3\% of CD8 is left in the CD38 channel
+tmat <- p$tmat
+cd38 <- x$transform$inv(tmat[, "CD38"], "CD38") + 0.03 * x$transform$inv(tmat[, "CD8"], "CD8")
+tmat[, "CD38"] <- x$transform$fn(cd38, "CD38")
+r <- residual_spillover_pairs(tmat, p$thresholds, x$gates$S01$masks$cd45_pos,
+                              inv = x$transform$inv)
+r[r$source == "CD8", ]
+}

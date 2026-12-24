@@ -19,3 +19,10 @@ data.frame(sample_id, sample_raw, population, cells_per_ul) or NULL
 \description{
 Load, normalize, parse and sample-match an --absolute-counts input
 }
+\examples{
+file <- tempfile(fileext = ".csv")
+writeLines(c("in 1 uL blood,CD4 T cells,B cells", "D01,812,240", "D02,455,198"), file)
+smap <- data.frame(file = c("S01.fcs", "S02.fcs"), sample_id = c("S01", "S02"), patient_id = c("D01", "D02"))
+out <- tempfile("counts"); dir.create(out)
+load_absolute_counts(file, smap, out)
+}

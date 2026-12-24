@@ -23,6 +23,15 @@
 #' @param group_of Named character vector mapping sample_id to group label.
 #' @param dpi Resolution in dots per inch. Default `200`.
 #' @param colors Named list of colours; defaults to the package palette. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2, n_cells = 1000)
+#' u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+#' out <- tempfile(fileext = ".png")
+#' fig_frequency_uncertainty(u$frequencies, out, group_of = x$group_of, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200,
                                       colors = fcs_colors()) {
@@ -110,6 +119,15 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
 #' @param outfile Path to write the figure to.
 #' @param dpi Resolution in dots per inch. Default `200`.
 #' @param colors Named list of colours; defaults to the package palette. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2, n_cells = 1000)
+#' u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+#' out <- tempfile(fileext = ".png")
+#' fig_detection_limits(u$frequencies, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_detection_limits <- function(ufreq, outfile, dpi = 200,
                                  colors = fcs_colors()) {
@@ -182,6 +200,15 @@ fig_detection_limits <- function(ufreq, outfile, dpi = 200,
 #' @param outfile Path to write the figure to.
 #' @param dpi Resolution in dots per inch. Default `200`.
 #' @param colors Named list of colours; defaults to the package palette. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2, n_cells = 1000)
+#' u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+#' out <- tempfile(fileext = ".png")
+#' fig_uncertainty_budget(u$budget, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_uncertainty_budget <- function(budget, outfile, dpi = 200,
                                    colors = fcs_colors()) {

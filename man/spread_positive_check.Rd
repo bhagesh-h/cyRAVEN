@@ -45,3 +45,12 @@ asks for the marker above its cut); or NULL
 \description{
 Positive cells that lie within the spreading they receive
 }
+\examples{
+set.seed(1)
+# B receives spreading from A: its variance grows by 4 per unit of A
+a <- ifelse(runif(5000) < 0.5, 50000, 0) + rnorm(5000, sd = 100)
+b <- rnorm(5000, sd = sqrt(100^2 + 4 * pmax(a, 0)))
+ssm <- data.frame(source_marker = "A", receiver_marker = "B", ss = 2,
+                  ss_scatter_matched = NA)
+spread_positive_check(cbind(A = a, B = b), c(A = 10000, B = 300), ssm)
+}

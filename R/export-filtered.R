@@ -19,12 +19,14 @@
 # =============================================================================
 
 #' The steps `--export-filtered-fcs` can write, in the order they are applied
+#' @return a named character vector: the folder of each step.
 #' @keywords internal
 FILTER_STEPS <- c(margins = "01_margins", acquisition = "02_acquisition_qc",
                   leukocytes = "03_leukocytes", singlets = "04_singlets",
                   live = "05_live", cd45 = "06_cd45")
 
 #' The keywords an FCS file may keep its spillover matrix under
+#' @return a character vector.
 #' @keywords internal
 SPILL_KEYWORDS <- c("$SPILLOVER", "SPILL", "$SPILL", "spillover")
 
@@ -132,6 +134,7 @@ filtered_source_frame <- function(path, values = "stored", external = NULL,
 }
 
 #' Integers as text, never in scientific notation
+#' @return a character vector.
 #' @keywords internal
 format_int <- function(x) sprintf("%d", as.integer(x))
 
@@ -184,6 +187,14 @@ write_filtered_fcs <- function(ff, rows, path, keywords = list()) {
 #' @param acquisition whether unstable or PeacoQC-flagged events were removed
 #' @param cap whether saturated events were capped (`--keep-margin-events`)
 #' @return the index, invisibly
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2)
+#' paths <- setNames(file.path(x$files$fcs, x$samples$file), x$samples$sample_id)
+#' out <- tempfile("filtered")
+#' index <- export_filtered_fcs(x$reads, x$gates, x$pops, paths, out)
+#' index
+#' list.files(out, recursive = TRUE)
 #' @export
 export_filtered_fcs <- function(reads, gates, pops, paths, outdir,
                                 steps = parse_filter_steps("cd45"),

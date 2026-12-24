@@ -6,6 +6,9 @@
 \usage{
 format_int(x)
 }
+\value{
+a character vector.
+}
 \description{
 Integers as text, never in scientific notation
 }

@@ -145,6 +145,25 @@ export_sample_cells <- function(rd, gate, pop, tr, markers, umap = NULL,
 #'   sample variables, such as `condition` and `patient_id`. A factor keeps the
 #'   order of its levels; other columns take their order of appearance
 #' @return a SingleCellExperiment
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' markers <- c("CD3", "CD4", "CD8", "CD19", "CD14", "CD38")
+#' transformed <- t(as.matrix(x$cells[, markers]))
+#' linear <- transformed
+#' for (m in markers) linear[m, ] <- x$transform$inv(transformed[m, ], m)
+#' if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
+#'   as_sce(linear, transformed,
+#'          cells = data.frame(sample_id = x$cells$sample_id,
+#'                             population = x$cells$population_label,
+#'                             file_event = x$cells$event_index),
+#'          markers = data.frame(fcs_colname = markers, antigen = markers,
+#'                               marker_class = "type",
+#'                               cofactor = as.numeric(x$transform$params$cofactor)),
+#'          samples = data.frame(sample_id = x$samples$sample_id,
+#'                               condition = x$samples$cohort,
+#'                               patient_id = x$samples$patient_id))
+#' }
 #' @export
 as_sce <- function(linear, transformed, cells, markers, samples) {
   if (!requireNamespace("SingleCellExperiment", quietly = TRUE) ||
@@ -215,6 +234,18 @@ as_sce <- function(linear, transformed, cells, markers, samples) {
 #' @param transform name of the transform the values went through, kept in
 #'   `extras$prep_param`
 #' @return list of class `flow_cytometry_dataframe`
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' fcd <- as_fcd(t(as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])),
+#'               cells = data.frame(sample_id = x$cells$sample_id,
+#'                                  population = x$cells$population_label,
+#'                                  file_event = x$cells$event_index),
+#'               samples = data.frame(sample_id = x$samples$sample_id,
+#'                                    condition = x$samples$cohort,
+#'                                    patient_id = x$samples$patient_id))
+#' class(fcd)
+#' names(fcd)
 #' @export
 as_fcd <- function(transformed, cells, samples, transform = NULL) {
   if (is.null(rownames(transformed)) || ncol(transformed) != nrow(cells))
@@ -277,6 +308,13 @@ as_fcd <- function(transformed, cells, samples, transform = NULL) {
 #' @param external,cap see [export_filtered_fcs()]
 #' @return data.frame with one row per panel and output: folder, samples, cells,
 #'   markers, invisibly
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4)
+#' out <- tempfile("single_cell")
+#' export_single_cell(x$reads, x$gates, x$pops, list(panel_1 = x$transform), x$panel_of,
+#'                    out, spec = x$spec, samples = x$samples)
+#' list.files(out, recursive = TRUE)
 #' @export
 export_single_cell <- function(reads, gates, pops, transforms, panel_of, outdir,
                                catalyst = TRUE, spectre = FALSE, spec = NULL,

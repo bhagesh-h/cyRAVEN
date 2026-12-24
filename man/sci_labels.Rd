@@ -9,6 +9,9 @@ sci_labels(x)
 \arguments{
 \item{x}{A vector of values.}
 }
+\value{
+an expression vector, one label per value.
+}
 \description{
 WHY NOT scales::label_scientific(): it renders "1e+07", which is code notation.
 WHY NOT plain numerals: absolute cell concentrations span 10^3 to 10^7 across

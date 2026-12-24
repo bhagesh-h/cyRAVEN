@@ -35,6 +35,21 @@ percentile is below 100 times the median RMSE, or the share is within three
 standard errors of zero. The 100 is a convention, set on two public Aurora
 sets in which dyes absent from the cells stayed below it.
 }
+\examples{
+set.seed(1)
+# three dyes on twelve detectors; the reference of dye 2 is slightly wrong
+spectrum <- function(peak) exp(-(1:12 - peak)^2 / 4)
+used <- rbind(spectrum(3), spectrum(6), spectrum(10))
+true <- rbind(spectrum(3), spectrum(6.5), spectrum(10))
+amount <- matrix(rexp(12000, 1 / 20000) * rbinom(12000, 1, 0.4), ncol = 3)
+raw <- amount \%*\% true + rnorm(4000 * 12, sd = 60)
+colnames(raw) <- paste0("CH", 1:12, "-A")
+unmixed <- raw \%*\% t(used) \%*\% solve(used \%*\% t(used))
+colnames(unmixed) <- c("dye1-A", "dye2-A", "dye3-A")
+r <- unmixing_residual(raw, unmixed)
+r$status
+r$dyes
+}
 \references{
 Kmet R, Novo D (2026), https://doi.org/10.1002/cytoa.70005, the recovery
 of the matrix from the two files.

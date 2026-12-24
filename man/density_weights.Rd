@@ -29,3 +29,10 @@ a volume. Weights are returned scaled so their largest is 1.
 Distances are computed on a bounded random reference subset rather than
 between all pairs, which makes the cost linear in cells rather than quadratic.
 }
+\examples{
+set.seed(1)
+# 1000 common and 20 rare cells: the rare ones get larger weights
+X <- rbind(matrix(rnorm(2000), ncol = 2), matrix(rnorm(40, 8), ncol = 2))
+w <- density_weights(X)
+tapply(w, rep(c("common", "rare"), c(1000, 20)), median)
+}

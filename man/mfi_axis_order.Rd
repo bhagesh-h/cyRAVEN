@@ -15,6 +15,9 @@ mfi_axis_order(d, label_col, cluster_rows = FALSE)
 the order they arrive in, which for declared populations is the order the
 specification lists them.}
 }
+\value{
+a list with the ordered labels \code{rows} and \code{cols}.
+}
 \description{
 Row and column order for the MFI figures
 }

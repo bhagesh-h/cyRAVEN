@@ -55,6 +55,7 @@
 #' Set with `options(cyRAVEN.report_table_max_mb = )`. The default of 8 MB sits
 #' above every summary table a run writes and below the per-cell exports, whose
 #' row count is the number of cells rather than the number of samples.
+#' @return the limit in bytes, one number.
 #' @keywords internal
 report_table_max_bytes <- function() {
   mb <- getOption("cyRAVEN.report_table_max_mb", 8)
@@ -64,6 +65,7 @@ report_table_max_bytes <- function() {
 
 #' Escape text for inclusion in HTML
 #' @param x character vector
+#' @return a character vector.
 #' @keywords internal
 html_escape <- function(x) {
   x <- as.character(x)
@@ -79,6 +81,7 @@ html_escape <- function(x) {
 #' of any closing tag is escaped. JSON treats `\/` as `/`, so the data is
 #' unchanged by it.
 #' @param x character vector.
+#' @return a character vector.
 #' @keywords internal
 json_escape <- function(x) {
   x <- as.character(x)
@@ -95,6 +98,7 @@ json_escape <- function(x) {
 
 #' Render a data.frame as a JSON array-of-arrays with a header
 #' @param d a data.frame
+#' @return one JSON string with `cols` and `rows`.
 #' @keywords internal
 json_table <- function(d) {
   cols <- paste0("[", paste0("\"", json_escape(names(d)), "\"", collapse = ","), "]")
@@ -398,6 +402,7 @@ report_figure_note <- function(file) {
 #' searching to be worth the controls.
 #' @param d a data.frame
 #' @param max_rows rows beyond which the table is truncated, with a note
+#' @return the table as one HTML string.
 #' @keywords internal
 html_table <- function(d, max_rows = 20L) {
   if (is.null(d) || !nrow(d)) return("<p class='none'>No rows.</p>")
@@ -421,6 +426,7 @@ html_table <- function(d, max_rows = 20L) {
 #' than assumed. Returns NA rather than failing: a report is worth writing
 #' without its logo, and this runs at the end of an analysis that may have taken
 #' an hour.
+#' @return the data URI as one string, or `NA`.
 #' @keywords internal
 report_logo_uri <- function() {
   for (p in c(system.file("help", "figures", "logo.png", package = "cyRAVEN"),
@@ -440,6 +446,7 @@ report_logo_uri <- function() {
 #' Ordering is deliberate: the pooled view of a marker comes before its splits,
 #' so the reader sees the whole embedding before any comparison drawn on it.
 #' @param outdir The run directory.
+#' @return a character vector of paths relative to `outdir`.
 #' @keywords internal
 marker_umap_files <- function(outdir) {
   f <- output_list(outdir, "[.]png$", dir = "marker_umaps_by_group")
@@ -744,6 +751,7 @@ report_section <- function(outdir, id, title, description, figures = character(0
 #' `options(cyRAVEN.report_images = "link")`. Embedding makes the report one
 #' file that survives being moved; linking makes it a few megabytes that opens
 #' at once but shows its figures only while it sits in the results directory.
+#' @return `"embed"` or `"link"`.
 #' @keywords internal
 report_image_mode <- function() {
   m <- tolower(as.character(getOption("cyRAVEN.report_images", "embed"))[1])
@@ -841,6 +849,7 @@ report_page <- function(secs, title, masthead, banner = "") {
 }
 
 #' Stylesheet for the run report
+#' @return the stylesheet as one string.
 #' @keywords internal
 report_css <- function() {
   paste0(
@@ -1188,6 +1197,7 @@ report_css <- function() {
 }
 
 #' Behaviour for the run report
+#' @return the script as one string.
 #' @keywords internal
 report_js <- function() {
   paste0(
@@ -1533,6 +1543,14 @@ window.addEventListener('beforeprint',function(){cyImgs(true);});
 #'   directory. Defaults to `opt$report_images`, then to
 #'   `getOption("cyRAVEN.report_images", "embed")`.
 #' @return the path, invisibly, or NULL when there is nothing to report
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' dir <- tempfile("results"); dir.create(dir)
+#' write.csv(x$freq, file.path(dir, "population_frequencies.csv"), row.names = FALSE)
+#' fig_population_frequencies(x$freq, file.path(dir, "population_frequencies.png"), dpi = 100)
+#' write_run_report(dir)
+#' list.files(dir)
 #' @export
 write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
                              failure = NULL, images = NULL) {

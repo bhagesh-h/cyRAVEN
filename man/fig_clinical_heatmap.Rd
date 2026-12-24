@@ -26,6 +26,10 @@ fig_clinical_heatmap(
 
 \item{colors}{palette.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHAT IS ON THE TILE. The signed effect where one exists -- Spearman's rho, or
 Cliff's delta -- so the colour carries direction as well as strength. A
@@ -36,4 +40,15 @@ because a three-level variable has no single direction to show.
 Significance is marked on the tile rather than encoded in the colour, so a
 large effect that did not survive correction still reads as large. On a cohort
 this size that distinction is most of the message.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+id <- x$samples$sample_id
+clin <- list(age_years = setNames(x$samples$age_years, id),
+             crp = setNames(rnorm(8, 40, 10), id))
+a <- stats_clinical_association(x$freq, clin = clin)
+out <- tempfile(fileext = ".png")
+fig_clinical_heatmap(a$populations, "population", out, dpi = 100)
+file.exists(out)
 }

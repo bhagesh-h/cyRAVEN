@@ -26,3 +26,11 @@ without \code{file_event} (written by an older version) falls back to
 \code{event_index}, the row in the run's event matrix, which matches the file only
 when nothing was subsampled or removed.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+labels <- data.frame(sample_id = x$cells$sample_id, event_index = x$cells$event_index,
+                     label = ifelse(x$cells$CD19 > 2, "B cluster", "rest"))
+cells <- join_external_labels(x$cells, labels)
+table(cells$population_label, cells$external_label)
+}

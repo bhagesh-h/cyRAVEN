@@ -16,3 +16,12 @@ data.frame: \code{sample_id}, \code{population}, \code{af_index}, \code{n_cells}
 \description{
 Cells per AutoSpectral autofluorescence spectrum
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+# AutoSpectral writes the number of the spectrum it used for each cell
+reads <- lapply(x$reads, function(r) {
+  r$af <- cbind("AF Index" = sample(1:3, nrow(r$exprs), TRUE)); r
+})
+head(autofluorescence_index(reads, x$gates, x$pops))
+}

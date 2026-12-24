@@ -46,3 +46,12 @@ cyCONDOR label, every held-out F1 came out between 0.02 and 0.11 for that
 reason. To score cells the other tool removed as negatives, give them a
 label of their own in the label file (for example \code{removed}).
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 600)
+# any labels work, for example clusters from another tool
+x$cells$external_label <- ifelse(x$cells$population_label == "B cells", "cluster 1", "rest")
+e <- explain_external_labels(x$cells, c("CD3", "CD4", "CD19"), max_labels = 1)
+e$summary
+e$transfer_summary
+}

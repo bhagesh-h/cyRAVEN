@@ -58,3 +58,8 @@ WHY: an unstained or failed-staining file has essentially no CD45+ events.
 Embedding it silently places a cloud of background-only cells in the shared
 space and corrupts every frequency table. Flag and exclude, but still report.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+staining_verdict(x$gates$S01, declared_control = FALSE)
+}

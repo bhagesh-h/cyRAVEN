@@ -56,3 +56,10 @@ WHY:  one shared embedding viewed many ways is what makes populations
 comparable across patients; separate embeddings per sample would give
 coordinates that cannot be compared.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+p <- fig_umap_overview(x$cells, out, covariates = c("cohort", "day"), dpi = 100)
+file.exists(out)
+}

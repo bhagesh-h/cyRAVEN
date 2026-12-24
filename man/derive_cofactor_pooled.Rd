@@ -60,3 +60,8 @@ BEHAVIOUR CHANGE, stated plainly: this alters derived numbers relative to the
 baseline whenever samples disagree. Pass --cofactor-from-first-sample to
 restore the previous single-sample behaviour exactly.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+as.numeric(derive_cofactor_pooled(x$reads, names(x$reads)))
+}

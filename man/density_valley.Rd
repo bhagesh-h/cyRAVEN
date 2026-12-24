@@ -103,6 +103,12 @@ population of a few percent no longer counts as a peak. Values up to
 \code{spike} are left out of the histogram, and the lowest bin may then be the
 negative mode. Default: \code{\link[=count_scale]{count_scale()}}, which is empty for fluorescence.}
 }
+\value{
+the position of the valley, or \code{NA} when there is none. With
+\code{details = TRUE}, a list with \code{cut}, \code{rel_depth} (depth of the valley
+relative to the lower peak), \code{n_peaks} and \code{reason} (why there is no cut,
+otherwise \code{NA}).
+}
 \description{
 WHAT: smooths a histogram, locates peaks above \code{peak_frac} of the maximum,
 and returns the valley between the peak pair maximising depth * min(height).
@@ -110,4 +116,9 @@ Returns NA when the distribution is unimodal -- the honest answer, which then
 routes threshold resolution to the unstained-control fallback.
 WHY: for a bimodal marker the valley is the least-arbitrary cutoff available
 and adapts to each sample's own staining intensity.
+}
+\examples{
+set.seed(1)
+x <- c(rnorm(3000, 0, 0.5), rnorm(2000, 4, 0.6))
+density_valley(x)
 }

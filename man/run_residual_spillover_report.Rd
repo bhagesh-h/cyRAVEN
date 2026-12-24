@@ -40,3 +40,9 @@ and the dimmest segment, how many samples cross -1 and +1, median residual
 slope, slope among the source-positives and its z, coverage, and the verdict
 from \code{\link[=residual_spillover_verdict]{residual_spillover_verdict()}}.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+r <- run_residual_spillover_report(x$pops, x$gates, list(panel_1 = x$transform), x$panel_of)
+head(r$pairs)
+}

@@ -74,6 +74,14 @@
 #'   [threshold_uncertainty()] uses the list form, because how deep a valley is
 #'   determines how far the cut can move under resampling, and recomputing the
 #'   smoothed histogram elsewhere would let the two drift apart.
+#' @return the position of the valley, or `NA` when there is none. With
+#'   `details = TRUE`, a list with `cut`, `rel_depth` (depth of the valley
+#'   relative to the lower peak), `n_peaks` and `reason` (why there is no cut,
+#'   otherwise `NA`).
+#' @examples
+#' set.seed(1)
+#' x <- c(rnorm(3000, 0, 0.5), rnorm(2000, 4, 0.6))
+#' density_valley(x)
 #' @export
 density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
                            min_gap_frac = 0.06, range_q = c(0.001, 0.999),
@@ -282,6 +290,17 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 #'   from `thresholds: <marker>: {tail: lower}`. See [tail_gate_cut()].
 #' @param low_peak search for a minimum below a weak bright population when
 #'   the usual search finds none ([low_peak_valley()]). Default TRUE.
+#' @return a list: `threshold`, `source` (which rule placed it),
+#'   `needs_review`, `override_reason` and `override_by` for a manual cut,
+#'   `derived_threshold` and `derived_source` (the cut the sample's own density
+#'   gave, when a control placed it), the settings used (`floor`, `prefer`,
+#'   `tail`, `min_rel_depth`) and `main_peak`.
+#' @examples
+#' set.seed(1)
+#' values <- c(rnorm(3000, 0, 0.4), rnorm(1500, 4, 0.5))
+#' r <- resolve_threshold("CD8", values)
+#' r$threshold
+#' r$source
 #' @export
 resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
                               control_x = NULL, control_q = 0.995,
@@ -565,6 +584,11 @@ untie_cut <- function(x, cut, target_above = NA_real_) {
 #' @param sample_id sample identifier
 #' @param marker marker name
 #' @return a list carrying at least `threshold`, or NULL when none applies
+#' @examples
+#' overrides <- list(S01 = list(CCR7 = list(threshold = 2.1, reason = "shoulder, not a valley",
+#'                                          set_by = "analyst")))
+#' sample_override(overrides, "S01", "CCR7")$threshold
+#' sample_override(overrides, "S02", "CCR7")
 #' @export
 sample_override <- function(overrides, sample_id, marker) {
   if (is.null(overrides) || !length(overrides)) return(NULL)

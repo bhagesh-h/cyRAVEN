@@ -21,3 +21,22 @@ recovered spectra agree within 1\% of the peak in every detector
 \description{
 Unmixing residuals of every sample with a raw file
 }
+\examples{
+set.seed(1)
+# a raw file of twelve detectors and the file unmixed from it
+spectrum <- function(peak) exp(-(1:12 - peak)^2 / 4)
+ref <- rbind(spectrum(3), spectrum(6), spectrum(10))
+amount <- matrix(rexp(6000, 1 / 20000) * rbinom(6000, 1, 0.4), ncol = 3)
+raw <- amount \%*\% ref + rnorm(2000 * 12, sd = 60)
+colnames(raw) <- paste0("CH", 1:12, "-A")
+unmixed <- raw \%*\% t(ref) \%*\% solve(ref \%*\% t(ref))
+colnames(unmixed) <- c("dye1-A", "dye2-A", "dye3-A")
+dir <- tempfile("raw"); dir.create(dir)
+time <- cumsum(rexp(2000))
+write_fcs <- function(m, file) suppressWarnings(
+  flowCore::write.FCS(flowCore::flowFrame(cbind(m, Time = time)), file))
+write_fcs(raw, file.path(dir, "raw_S01.fcs"))
+file <- write_fcs(unmixed, tempfile(fileext = ".fcs"))
+r <- run_unmixing_residual(c(S01 = file), dir)
+r$samples
+}

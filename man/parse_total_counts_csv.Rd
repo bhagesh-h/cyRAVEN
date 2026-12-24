@@ -9,6 +9,10 @@ parse_total_counts_csv(csv_path)
 \arguments{
 \item{csv_path}{The csv path.}
 }
+\value{
+a data.frame with \code{patient_raw}, \code{timepoint} and \code{total_cells}; the
+attribute \code{scale_label} holds the unit that was read.
+}
 \description{
 Blocks are located by their header cell rather than by a fixed column
 offset, because the spacer columns between blocks are a formatting choice

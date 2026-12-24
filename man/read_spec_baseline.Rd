@@ -15,3 +15,10 @@ the baseline list
 \description{
 Read a conformance baseline
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+file <- tempfile(fileext = ".json")
+write_spec_baseline(file, x$thresholds, x$freq, x$spec)
+names(read_spec_baseline(file))
+}

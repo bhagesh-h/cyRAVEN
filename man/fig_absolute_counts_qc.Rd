@@ -23,6 +23,10 @@ fig_absolute_counts_qc(
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}.
+}
 \description{
 WHAT: log10(cells/uL) as tile colour, one row per matched sample, one
 column per population, ordered by group where available. Blank tiles are
@@ -38,4 +42,13 @@ look anomalous in a single boxplot the way it jumps out in a full grid.
 Controls and QC-failed samples are labelled rather than dropped, on the
 same principle fig_gating_qc() uses: a QC figure that hides the excluded
 rows cannot be used to catch a problem with them.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+counts <- data.frame(sample_id = x$freq$sample_id, population = x$freq$population,
+                     cells_per_ul = 20 * x$freq$pct_of_cd45_pos)
+out <- tempfile(fileext = ".png")
+fig_absolute_counts_qc(counts, out, group_of = x$group_of, dpi = 100)
+file.exists(out)
 }

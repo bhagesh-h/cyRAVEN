@@ -15,6 +15,10 @@ out_dir(..., format = NULL)
 the folder's path.
 }
 \description{
-For a folder whose files all have one format (\code{gating_qc/} of PNG pages, \code{declared_gates/} of XML), or that another program reads as it is (\code{catalyst/<panel>/}): its place in the layout during a run, as \code{\link[=out_file]{out_file()}} would place a file of that format in it. The folder is not created.
+For a folder whose files all have one format (\verb{gating_qc/} of PNG pages,
+\verb{declared_gates/} of XML), or that another program reads as it is
+(\verb{catalyst/<panel>/}): its place in the layout during a run, as
+\code{\link[=out_file]{out_file()}} would place a file of that format in it. The folder is not
+created.
 }
 \keyword{internal}

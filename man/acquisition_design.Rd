@@ -55,3 +55,11 @@ acquisition.
 kept as labels and left out of the date-ordered checks.
 }
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+dates <- vapply(x$reads, function(r) r$keywords[["$DATE"]], "")
+d <- acquisition_design(dates, group_of = x$group_of)
+d$table
+d$checks
+}

@@ -75,6 +75,10 @@
 #' @param delta_frac Fraction of the detection limit used to replace zeros.
 #'   Default `0.65`.
 #' @return `freq` plus a `clr` column, or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' head(clr_frequencies(x$freq))
 #' @export
 clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
                             populations = NULL, delta_frac = 0.65) {
@@ -130,6 +134,10 @@ clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
 #' @return data.frame with `sample_id`, `panel`, `population` (the label),
 #'   `count`, `pct_of_cd45_pos`, `is_control` and `qc_status`, every label
 #'   seen in the run present for every sample (zero where absent), or NULL.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' head(exclusive_label_frequencies(x$pops, x$gates, x$verdicts, x$panel_of))
 #' @export
 exclusive_label_frequencies <- function(pops, gates, verdicts = NULL, panel_of = NULL) {
   per <- lapply(names(pops), function(s) {
@@ -170,6 +178,16 @@ exclusive_label_frequencies <- function(pops, gates, verdicts = NULL, panel_of =
 #' @param clr_stats The clr stats.
 #' @param alpha Significance threshold. Default `0.05`.
 #' @param p_col Which p-value column to compare on. Default `c("p_value", "p_adj_BH")`.
+#' @return a data.frame with one row per population and comparison tested in
+#'   both tables: the two p-values, the two effect sizes, the group medians and a
+#'   `verdict`. `NULL` when the tables share no comparison.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' clr <- clr_frequencies(x$freq)
+#' raw_stats <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+#' clr_stats <- stats_group_comparison(clr, x$group_of, reference = "control", value_col = "clr")
+#' compositional_concordance(raw_stats, clr_stats)
 #' @export
 compositional_concordance <- function(raw_stats, clr_stats, alpha = 0.05,
                                       p_col = c("p_value", "p_adj_BH")) {
@@ -317,6 +335,13 @@ rank_f_within <- function(y, f, g) {
 #' @param min_n Minimum samples per group before a test is attempted. Default `3L`.
 #' @return data.frame; rows with population = NA carry the covariate-vs-cohort
 #'   balance test, the rest carry covariate-vs-outcome association
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years,
+#'                        sex = x$samples$sex)
+#' s <- stats_confounding(x$freq, patients, x$samples, x$group_of)
+#' head(s)
 #' @export
 stats_confounding <- function(freq, patients, smap, group_of,
                               covariates = c("age", "sex"),
@@ -470,6 +495,16 @@ stats_confounding <- function(freq, patients, smap, group_of,
 #' @param value_col Column to test or plot instead of the default measure.
 #' @param min_resid_df Minimum residual degrees of freedom before a model is fitted. Default `5L`.
 #' @param min_n Minimum samples per group before a test is attempted. Default `3L`.
+#' @return a data.frame with one row per population: sample size, residual
+#'   degrees of freedom, F statistic and p-value of the group after adjustment
+#'   for the covariates, and the BH-adjusted p-value. `NULL` when no population
+#'   could be tested.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years)
+#' stats_rank_ancova(x$freq, patients, x$samples, x$group_of, covariates = "age",
+#'                   min_resid_df = 4)
 #' @export
 stats_rank_ancova <- function(freq, patients, smap, group_of,
                               covariates = c("age", "sex"),
@@ -590,6 +625,19 @@ matched_rank_biserial <- function(d) {
 #' @param reference The group every other group is compared against.
 #' @param value_col Column to test or plot instead of the default measure.
 #' @param min_pairs Minimum complete pairs before a paired test is attempted. Default `3L`.
+#' @return a data.frame with one row per population and condition compared with
+#'   the reference: number of pairs, medians, median paired difference,
+#'   matched-pairs rank-biserial correlation, signed-rank p-value, Friedman
+#'   p-value over all conditions and the BH-adjusted p-value. `NULL` when no
+#'   comparison has `min_pairs` pairs.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # read the eight samples as four patients, each sampled before and after treatment
+#' ids <- x$samples$sample_id
+#' pair_of <- setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), ids)
+#' cond_of <- setNames(rep(c("before", "after"), 4), ids)
+#' stats_paired_comparison(x$freq, pair_of, cond_of, reference = "before")
 #' @export
 stats_paired_comparison <- function(freq, pair_of, cond_of, reference = NULL,
                                     value_col = NULL, min_pairs = 3L) {

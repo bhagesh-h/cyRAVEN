@@ -11,6 +11,10 @@ apply_color_config(cfg_colors)
 \arguments{
 \item{cfg_colors}{The cfg colors.}
 }
+\value{
+the list of \code{\link[=default_colors]{default_colors()}} with the colours of the config in
+place of the defaults.
+}
 \description{
 Merge a --config \verb{colors:} block over the defaults
 WHY modifyList() and not replacing wholesale: a config that overrides only

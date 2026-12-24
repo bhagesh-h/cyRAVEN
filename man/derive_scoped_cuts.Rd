@@ -58,3 +58,14 @@ its own scoped cuts.
 A parent with fewer than \code{min_events} events gives no cut: its children are
 reported unavailable in that sample rather than cut on a handful of cells.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+# CD38 is cut within the CD8 T cells, not on all CD45+ cells
+spec <- resolve_population_parents(c(x$spec, list(
+  "CD38+ CD8 T cells" = list(parent = "CD8 T cells", CD38 = "above"))))
+p <- x$pops$S01
+cuts <- derive_scoped_cuts(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, spec,
+                           min_events = 100)
+cuts[["CD8 T cells"]]$thr
+}

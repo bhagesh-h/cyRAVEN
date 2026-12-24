@@ -9,6 +9,9 @@ clin_is_numeric(v)
 \arguments{
 \item{v}{vector.}
 }
+\value{
+\code{TRUE} or \code{FALSE}.
+}
 \description{
 Is a vector usable as a numeric clinical variable?
 }

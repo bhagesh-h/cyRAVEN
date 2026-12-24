@@ -42,6 +42,8 @@
 #' study variable, usable as `--group-column`, `--batch-column` or a covariate.
 #'
 #' @return list(acquisition, subject, required, count_prefix)
+#' @examples
+#' samplesheet_columns()$acquisition
 #' @export
 samplesheet_columns <- function() {
   list(
@@ -151,6 +153,12 @@ parse_sheet_number <- function(x, delim = ",") {
 #' @param reference_date The reference date. Default `Sys.Date()`.
 #' @param count_unit "cells/uL" or "cells/mL"; the latter is divided by 1000.
 #' @return list(smap, patients, counts, study_columns)
+#' @examples
+#' set.seed(1)
+#' paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
+#' s <- read_samplesheet(paths$samples, list.files(paths$fcs, full.names = TRUE))
+#' s$smap
+#' s$patients
 #' @export
 read_samplesheet <- function(path, fcs_files, column_map = default_column_map(),
                              value_map = default_value_map(),
@@ -312,6 +320,7 @@ read_samplesheet <- function(path, fcs_files, column_map = default_column_map(),
 #' @param path File path to write.
 #' @param sample_ids Optional identifiers; derived from the filenames otherwise.
 #' @param populations Optional population names; one `count.` column each.
+#' @return invisibly, the template as a data.frame.
 #' @keywords internal
 write_samplesheet_template <- function(fcs_files, path, sample_ids = NULL,
                                        populations = character(0)) {
@@ -376,6 +385,10 @@ write_samplesheet_template <- function(fcs_files, path, sample_ids = NULL,
 #'
 #' @param dir directory to write into; created if absent.
 #' @return invisibly, `dir`.
+#' @examples
+#' dir <- tempfile("demo")
+#' write_demo_cohort(dir)
+#' list.files(dir)
 #' @export
 write_demo_cohort <- function(dir) {
   script <- system.file("scripts", "demo_data.R", package = "cyRAVEN")
@@ -396,6 +409,10 @@ write_demo_cohort <- function(dir) {
 #'
 #' @param path file to write; an existing file is not overwritten.
 #' @return invisibly, `path`.
+#' @examples
+#' file <- tempfile(fileext = ".yaml")
+#' write_config_template(file)
+#' head(readLines(file), 10)
 #' @export
 write_config_template <- function(path) {
   src <- system.file("examples", "analysis_template.yaml", package = "cyRAVEN")

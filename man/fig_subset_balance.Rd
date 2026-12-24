@@ -23,6 +23,9 @@ fig_subset_balance(
 
 \item{value_col}{Column to plot.}
 }
+\value{
+invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY A DEDICATED FIGURE. A pair of subsets that divide one compartment --
 Vd1 and Vd2 inside the gamma-delta compartment, CD4 and CD8 inside T cells --

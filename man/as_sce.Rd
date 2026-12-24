@@ -34,3 +34,23 @@ name, in \code{population}.
 \details{
 Needs the Bioconductor package SingleCellExperiment.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+markers <- c("CD3", "CD4", "CD8", "CD19", "CD14", "CD38")
+transformed <- t(as.matrix(x$cells[, markers]))
+linear <- transformed
+for (m in markers) linear[m, ] <- x$transform$inv(transformed[m, ], m)
+if (requireNamespace("SingleCellExperiment", quietly = TRUE)) {
+  as_sce(linear, transformed,
+         cells = data.frame(sample_id = x$cells$sample_id,
+                            population = x$cells$population_label,
+                            file_event = x$cells$event_index),
+         markers = data.frame(fcs_colname = markers, antigen = markers,
+                              marker_class = "type",
+                              cofactor = as.numeric(x$transform$params$cofactor)),
+         samples = data.frame(sample_id = x$samples$sample_id,
+                              condition = x$samples$cohort,
+                              patient_id = x$samples$patient_id))
+}
+}

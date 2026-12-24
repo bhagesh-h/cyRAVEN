@@ -76,7 +76,7 @@ sep_text <- function(x, word = getOption("cyRAVEN.separation", separation_word(N
 .column_notes <- new.env(parent = emptyenv())
 
 #' The column explanations, read once
-#' @return named character vector; names are "file.csv\rcolumn", "*" for a
+#' @return named character vector; names are "file.csv\\rcolumn", "*" for a
 #'   column that means the same in every file
 #' @keywords internal
 column_descriptions <- function() {

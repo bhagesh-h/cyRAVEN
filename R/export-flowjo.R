@@ -82,6 +82,11 @@ FLOWJO_META_COLS <- c("patient_id", "sample_id", "population_label", "panel",
 #' @param log    message sink; the main pipeline passes its own log_msg so the
 #'   export's progress lands in the same run log as everything else.
 #' @return character vector of written FCS paths, invisibly.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2)
+#' files <- export_flowjo_fcs(x$cells, tempfile("flowjo"))
+#' basename(files)
 #' @export
 export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
                               group_col = "cohort", log = message) {

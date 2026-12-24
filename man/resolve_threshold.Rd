@@ -101,6 +101,13 @@ viability gate passes a lower value (see \code{\link[=apply_gate_hierarchy]{appl
 \item{low_peak}{search for a minimum below a weak bright population when
 the usual search finds none (\code{\link[=low_peak_valley]{low_peak_valley()}}). Default TRUE.}
 }
+\value{
+a list: \code{threshold}, \code{source} (which rule placed it),
+\code{needs_review}, \code{override_reason} and \code{override_by} for a manual cut,
+\code{derived_threshold} and \code{derived_source} (the cut the sample's own density
+gave, when a control placed it), the settings used (\code{floor}, \code{prefer},
+\code{tail}, \code{min_rel_depth}) and \code{main_peak}.
+}
 \description{
 Priority (per the agreed contract):
 0. per-sample manual override     -- wins over everything, and is recorded
@@ -144,4 +151,11 @@ a named person moved this one sample's cut for a stated reason on a stated
 run. An override that is recorded and attributed is more defensible than an
 automated cut nobody was permitted to correct, and less defensible than one
 nobody needed to.
+}
+\examples{
+set.seed(1)
+values <- c(rnorm(3000, 0, 0.4), rnorm(1500, 4, 0.5))
+r <- resolve_threshold("CD8", values)
+r$threshold
+r$source
 }

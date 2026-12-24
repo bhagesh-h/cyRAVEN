@@ -21,3 +21,8 @@ two-column matrix of vertices in the units the FCS file stores
 \description{
 Subdivide polygon edges and return them in linear units
 }
+\examples{
+tr <- make_transform("arcsinh", cofactor = 150)
+square <- cbind(c(1, 4, 4, 1), c(1, 1, 4, 4))
+polygon_to_linear(square, tr, "CD3", "CD4", n_per_edge = 2)
+}

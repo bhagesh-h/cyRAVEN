@@ -116,6 +116,7 @@ gate_needs_autofix <- function(source, enabled = FALSE, kept = NA_real_,
 #' @param reason Free text.
 #' @param n_parent Events entering the gate.
 #' @param n_kept Events the gate retained.
+#' @return a data.frame with one row.
 #' @keywords internal
 gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
                                 action, reason, n_parent, n_kept) {

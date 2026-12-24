@@ -42,6 +42,7 @@
 #'   ranked by abundance removes the rarest first, which on a PBMC panel is
 #'   exactly the gamma delta and NK compartments. A caller drawing dozens of
 #'   unsupervised clusters passes a finite cap.
+#' @return invisibly, `outfile`, or `NULL` when there was nothing to draw.
 #' @keywords internal
 fig_timepoint_trajectories <- function(freq, smap, outfile,
                                        value_col = "pct_of_cd45_pos",
@@ -114,6 +115,7 @@ fig_timepoint_trajectories <- function(freq, smap, outfile,
 #' @param outfile Destination PNG.
 #' @param pairs List of two-element character vectors naming the subsets.
 #' @param value_col Column to plot.
+#' @return invisibly, `outfile`, or `NULL` when there was nothing to draw.
 #' @keywords internal
 fig_subset_balance <- function(freq, smap, outfile,
                                pairs = list(c("Vd1 T cells", "Vd2 T cells"),
@@ -180,6 +182,7 @@ fig_subset_balance <- function(freq, smap, outfile,
 #' @param scale_label Name of the scale the intensities are on, the run's
 #'   `transform$label` ("asinh intensity", "logicle intensity"). Default
 #'   `"asinh intensity"`.
+#' @return invisibly, `outfile`, or `NULL` when there was nothing to draw.
 #' @keywords internal
 fig_marker_by_timepoint <- function(mfi, smap, outfile, max_pops = Inf,
                                     scale_label = "asinh intensity") {

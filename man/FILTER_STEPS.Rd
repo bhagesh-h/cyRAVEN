@@ -6,6 +6,9 @@
 \usage{
 FILTER_STEPS
 }
+\value{
+a named character vector: the folder of each step.
+}
 \description{
 The steps \code{--export-filtered-fcs} can write, in the order they are applied
 }

@@ -24,3 +24,10 @@ have no common space, so binding them and embedding gives meaningless
 coordinates -- the original template's blind row-bind produced NA columns for
 every non-shared channel and then aborted on its own finiteness check.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+fp <- fingerprint_panels(x$reads)
+fp$assignment
+fp$panels[[1]]$markers
+}

@@ -15,6 +15,6 @@ sep_text(x, word = getOption("cyRAVEN.separation", separation_word(NULL)))
 character vector
 }
 \description{
-\code{@@SEP@@} becomes the word, \code{@@Sep@@} the word with a capital.
+\verb{@SEP@} becomes the word, \verb{@Sep@} the word with a capital.
 }
 \keyword{internal}

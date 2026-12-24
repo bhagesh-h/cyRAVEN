@@ -13,8 +13,8 @@ sample_detectors(paths, ignore = NULL)
 }
 \value{
 list of \code{detectors} (all fluorescence detectors, \code{make.names} form),
-\code{labelled} (those carrying a marker name in \code{$PnS} in any file), \code{original}
-(their \code{$PnN} as written), \code{settings}, and \code{not_conventional}: a text when
+\code{labelled} (those carrying a marker name in \verb{$PnS} in any file), \code{original}
+(their \verb{$PnN} as written), \code{settings}, and \code{not_conventional}: a text when
 the files are spectral, unmixed or already compensated, else NULL.
 }
 \description{

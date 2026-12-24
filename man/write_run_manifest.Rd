@@ -27,6 +27,14 @@ embedding parameters, sample counts)}
 
 \item{started}{Run start time.}
 }
+\value{
+invisibly, \code{path}.
+}
 \description{
 Write the run manifest
+}
+\examples{
+file <- tempfile(fileext = ".txt")
+write_run_manifest(file, opt = list(transform = "arcsinh"), status = "completed")
+head(readLines(file), 8)
 }

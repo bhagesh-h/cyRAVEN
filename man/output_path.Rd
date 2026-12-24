@@ -11,6 +11,9 @@ output_path(outdir, rel)
 
 \item{rel}{flat relative paths, as the steps write them.}
 }
+\value{
+the path, one string per element of \code{rel}.
+}
 \description{
 The full path of a results file, moved into the layout or not
 }

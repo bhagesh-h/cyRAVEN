@@ -37,3 +37,11 @@ detector each row was fitted on is returned in \code{channel}, so the fit is
 applied to the samples by detector (\verb{$PnN} names the detector, Spidlen et al.
 2010) rather than by a stain name the bead file does not have.
 }
+\examples{
+set.seed(1)
+# five bead populations with known values, on a detector with gain 20
+assigned <- c(100, 1000, 5000, 20000, 80000)
+beads <- cbind(PE = unlist(lapply(assigned * 20, function(m) rnorm(400, m, m * 0.03))))
+known <- data.frame(marker = "CD8", p1 = 100, p2 = 1000, p3 = 5000, p4 = 20000, p5 = 80000)
+fit_bead_calibration(beads, c(CD8 = 1L), known)
+}

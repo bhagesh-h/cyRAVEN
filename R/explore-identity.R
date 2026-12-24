@@ -137,6 +137,7 @@ cluster_identity_table <- function(ct) {
 #' @param outfile Destination PNG.
 #' @param panel_label Panel name for the title; empty for none.
 #' @param colors Palette.
+#' @return invisibly, `outfile`, or `NULL` when there was nothing to draw.
 #' @keywords internal
 fig_cluster_identity <- function(ct, ident, outfile, panel_label = "",
                                  colors = fcs_colors()) {

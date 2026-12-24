@@ -11,6 +11,9 @@ auto_point_aes(n)
 \arguments{
 \item{n}{Number of items.}
 }
+\value{
+a list with \code{size} and \code{alpha}.
+}
 \description{
 Point size / alpha that stay legible across two orders of magnitude of N
 WHY: a size that reads well at 200k cells is invisible at 3k, and vice versa.

@@ -11,6 +11,11 @@ load_sample_map(path, fcs_files)
 
 \item{fcs_files}{The fcs files.}
 }
+\value{
+the sample map as a data.frame, one row per file, with lower-case
+column names, \code{file} without its folder and, when present, \code{is_control} as a
+logical.
+}
 \description{
 Schema (see README): file, well, sample_id, patient_id, timepoint,
 is_control, panel, fmo_for, control_group. Only \code{file} is required.
@@ -21,4 +26,10 @@ comma separated; \code{control_group} confines a control to the samples sharing 
 value. Both are optional and inert when absent. See \code{\link[=parse_fmo_map]{parse_fmo_map()}}.
 A supplied map that does not cover every input file is a FATAL error: guessing
 well->patient assignment from plate order would silently mislabel patients.
+}
+\examples{
+set.seed(1)
+paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
+smap <- load_sample_map(paths$samples, list.files(paths$fcs, full.names = TRUE))
+head(smap)
 }

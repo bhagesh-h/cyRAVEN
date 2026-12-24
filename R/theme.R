@@ -7,6 +7,10 @@
 #'
 #' @param base_size Base font size in points. Default `11`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return a ggplot2 theme object.
+#' @examples
+#' library(ggplot2)
+#' ggplot(mtcars, aes(wt, mpg)) + geom_point() + theme_cyto()
 #' @export
 theme_cyto <- function(base_size = 11, colors = fcs_colors()) {
   theme_minimal(base_size = base_size) +
@@ -42,6 +46,11 @@ theme_cyto <- function(base_size = 11, colors = fcs_colors()) {
 #' report cannot contain framed and unframed versions of the same kind of figure.
 #' @param colors Named list of colours; defaults to the package palette. Default `fcs_colors()`.
 #' @param spacing Gutter between panels, in lines. Default `0.7`.
+#' @return a ggplot2 theme object, to be added to another theme.
+#' @examples
+#' library(ggplot2)
+#' ggplot(mtcars, aes(wt, mpg)) + geom_point() + facet_wrap(~cyl) +
+#'   theme_cyto() + theme_panel_borders()
 #' @export
 theme_panel_borders <- function(colors = fcs_colors(), spacing = 0.7) {
   theme(panel.border     = element_rect(colour = colors$axis_ticks,
@@ -58,6 +67,8 @@ theme_panel_borders <- function(colors = fcs_colors(), spacing = 0.7) {
 #' matching stops being possible at a glance.
 #' @param x Character vector of cluster ids.
 #' @return `x` as a factor in natural order.
+#' @examples
+#' levels(natural_cluster_factor(c("10", "2", "1", "2")))
 #' @export
 natural_cluster_factor <- function(x) {
   u <- unique(as.character(x))

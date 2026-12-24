@@ -13,6 +13,9 @@
 
 \item{comment}{Optional comment line placed above the entry.}
 }
+\value{
+a character vector of YAML lines, empty when \code{req} is empty.
+}
 \description{
 Render one population's marker requirements as config YAML lines
 }

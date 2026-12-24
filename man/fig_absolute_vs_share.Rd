@@ -27,6 +27,9 @@ declared run writes \code{pct_of_cd45_pos}; resolved rather than hard-coded so
 one figure serves both, and so a table carrying neither is skipped rather
 than drawn against a column of NULL.}
 }
+\value{
+invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY BOTH PANELS AND NOT JUST THE ABSOLUTE ONE. The pair is the argument. A
 cluster that moves on the right panel and not the left is a compartment that

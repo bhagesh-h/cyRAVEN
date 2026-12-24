@@ -35,6 +35,9 @@ umap_discrete(
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+a ggplot object.
+}
 \description{
 UMAP coloured by a discrete variable
 }

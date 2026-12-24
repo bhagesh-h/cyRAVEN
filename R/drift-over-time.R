@@ -107,6 +107,12 @@ drift_reference_samples <- function(ids, group_of = NULL, reference = NULL,
 #' @param seed RNG seed; the global stream is restored on exit
 #' @return list(table, samples, outside, rule, date_range); `table` is NULL,
 #'   and `reason` says why, when there is too little to describe
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' dates <- setNames(as.Date("2024-01-01") + 7 * seq_along(x$group_of), names(x$group_of))
+#' d <- drift_over_time(dates, thr = x$thresholds, n_boot = 99)
+#' d$table
 #' @export
 drift_over_time <- function(dates, thr = NULL, freq = NULL, mfi = NULL,
                             group_of = NULL, reference = NULL, timepoint_of = NULL,
@@ -221,6 +227,8 @@ drift_over_time <- function(dates, thr = NULL, freq = NULL, mfi = NULL,
 #' @param y_label axis label
 #' @param dpi resolution
 #' @param colors palette from [fcs_colors()]
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
 #' @keywords internal
 fig_drift_over_time <- function(thr, dates, ref, outfile, stats = NULL, rule = "",
                                 y_label = "cut (analysis scale)", dpi = 200,

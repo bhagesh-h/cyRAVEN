@@ -15,3 +15,6 @@ properties of the patient, which repeat across that patient's rows. Any
 column not listed here and not carrying the count prefix is kept as a
 study variable, usable as \code{--group-column}, \code{--batch-column} or a covariate.
 }
+\examples{
+samplesheet_columns()$acquisition
+}

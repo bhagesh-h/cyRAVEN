@@ -55,3 +55,11 @@ synthetic run it reported a marker carried by 90\% of cells at 0.02\%, with a
 cut uncertainty of 0.05 points. \code{cuts_without_minimum} and
 \code{cut_above_positive_peak} in the frequency table point at such cuts.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 6, n_cells = 800)
+u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 5)
+stats <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+a <- annotate_gate_uncertainty(stats, u$frequencies)
+a[, c("population", "gate_u_pct_points", "difference_over_gate_u")]
+}

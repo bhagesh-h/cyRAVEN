@@ -26,3 +26,10 @@ different labels. Each ratio supplies its own numerator/denominator
 population name, the same way each functional_blocks entry supplies its
 own marker list, so this stays generic across cohorts and panels.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+ratios <- list(cd4_cd8 = list(label = "CD4:CD8 ratio", numerator = "CD4 T cells",
+                              denominator = "CD8 T cells"))
+compute_population_ratios(x$freq, ratios)
+}

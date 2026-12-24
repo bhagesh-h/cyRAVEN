@@ -27,10 +27,21 @@ other covariate the patient table carried through.}
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY: side-by-side 2D density of the SAME embedding shows where each sample
 or group gains or loses cells -- the comparison the shared embedding
 exists for. Called with \code{facet_by = "sample_id"} (the default) for
 per-sample QC, and again with the resolved group column when 2+ groups
 exist, so cohorts can be compared the same way sample_id already is.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+fig_density_by_sample(x$cells, out, facet_by = "cohort", dpi = 100)
+file.exists(out)
 }

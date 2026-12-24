@@ -115,7 +115,7 @@ docker run --rm -v "$PWD/data:/data:ro" -v "$PWD/results:/results" bhagesh/cyrav
 
 Compensation, gating adjustments and every option:
 https://bhagesh-h.github.io/cyRAVEN/ and
-https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.html
+https://bhagesh-h.github.io/cyRAVEN/articles/options.html
 
 Paths in flags are inside the container; `--outdir` must be in a mounted
 folder. PowerShell: `${PWD}`. Git Bash: prefix `MSYS_NO_PATHCONV=1`.
