@@ -43,9 +43,9 @@ at a density minimum (\verb{valley_*}, \code{otsu}):
 \item At least \code{min_peers} and at least \code{min_peer_frac} of the samples did. The
 marker is then bimodal in this assay, and a sample without a minimum, a
 \code{quantile_fallback} or a \verb{tailgate*} cut, takes the median of the minima.
-On the whole-blood cohort one sample's CD19 tail cut at 3.24, against minima
-between 2.28 and 2.50 elsewhere, counted 0.9\% B cells where manual gating
-counted 5.7\%.
+On the whole-blood cohort one sample's CD19 tail cut at 3.24, against
+minima between 2.28 and 2.50 elsewhere, counted 0.9\% B cells where manual
+gating counted 5.7\%.
 \item Fewer did. The other samples' cuts, fallbacks excluded, are the reference:
 a fallback takes their median, and a tail cut more than \code{z_max} robust SDs
 from them (MAD floored at 0.25, as for \code{scale_outlier}) does too.

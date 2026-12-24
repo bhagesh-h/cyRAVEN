@@ -14,7 +14,8 @@ van_elteren_stat(y, is_g, stratum)
 \item{stratum}{stratum label per value}
 }
 \value{
-the weighted sum over strata of (rank sum of the group - its expectation)
+the weighted sum over strata of (rank sum of the group - its
+expectation)
 }
 \description{
 Stratified rank-sum statistic (van Elteren)

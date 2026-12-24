@@ -23,15 +23,19 @@ fig_marker_grid(
 
 \item{outfile}{Path to write the figure to.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas roughly square.}
+\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas
+roughly square.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
 \item{panel_size}{The panel size. Default \code{2.5}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{scale_label}{Name of the scale the intensities are on, the run's
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
@@ -43,8 +47,8 @@ written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
 One small UMAP per marker, coloured by the transformed intensity. A lineage
-marker should be bright in one coherent region. Markers that are spread evenly
-over the map mean that the embedding is driven by noise.
+marker should be bright in one coherent region. Markers that are spread
+evenly over the map mean that the embedding is driven by noise.
 }
 \examples{
 set.seed(1)

@@ -11,8 +11,13 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
-                      fig.width = 6, fig.height = 4)
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    message = FALSE,
+    fig.width = 6,
+    fig.height = 4
+)
 options(cyRAVEN.verbose = "none", width = 90)
 ```
 
@@ -49,8 +54,9 @@ from the data.
 # Installation
 
 ```{r install, eval = FALSE}
-if (!requireNamespace("BiocManager", quietly = TRUE))
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
     install.packages("BiocManager")
+}
 BiocManager::install("cyRAVEN")
 ```
 
@@ -103,10 +109,16 @@ build, the run uses a smaller cohort and 10 instead of 100 resamples per cut.
 
 ```{r run, results = "hide", warning = FALSE}
 small <- simulate_cohort(tempfile("cohort"), n_donors = 6, n_cells = 1000)
-res <- run_cyraven(small$fcs, samples = small$samples, config = small$config,
-                   group_column = "cohort", reference_group = "control",
-                   outdir = tempfile("results"),
-                   uncertainty_boot = 10, threads = 1)
+res <- run_cyraven(
+    small$fcs,
+    samples = small$samples,
+    config = small$config,
+    group_column = "cohort",
+    reference_group = "control",
+    outdir = tempfile("results"),
+    uncertainty_boot = 10,
+    threads = 1
+)
 ```
 
 The result is a `SummarizedExperiment` with one row per population and one column per
@@ -123,7 +135,13 @@ The comparison of the groups, with one value per donor:
 
 ```{r run-tests}
 tests <- metadata(res)$group_tests
-tests[, c("population", "median_reference", "median_comparison", "p_value", "p_adj_BH")]
+tests[, c(
+    "population",
+    "median_reference",
+    "median_comparison",
+    "p_value",
+    "p_adj_BH"
+)]
 ```
 
 With three donors per group, 0.1 is the smallest p value the test can give.
@@ -148,8 +166,9 @@ The rest of this page does the main steps one at a time.
 
 ```{r read}
 ids <- setNames(sheet$sample_id, sheet$sample_id)
-reads <- lapply(ids, function(s)
-  read_fcs_resolved(file.path(paths$fcs, paste0(s, ".fcs")), sample_id = s))
+reads <- lapply(ids, function(s) {
+    read_fcs_resolved(file.path(paths$fcs, paste0(s, ".fcs")), sample_id = s)
+})
 reads$S01$marker_cols
 ```
 
@@ -179,8 +198,12 @@ Debris, doublets, dead cells and CD45-negative events are removed in this order.
 Each limit comes from the sample itself.
 
 ```{r gate}
-gates <- lapply(reads, apply_gate_hierarchy, cofactor = transform$params$cofactor,
-                transform = transform)
+gates <- lapply(
+    reads,
+    apply_gate_hierarchy,
+    cofactor = transform$params$cofactor,
+    transform = transform
+)
 gates$S01$counts
 ```
 
@@ -191,11 +214,17 @@ in the density of that sample.
 
 ```{r cuts}
 markers <- c("CD3", "CD4", "CD8", "CD19", "CD14", "CD38")
-values <- lapply(ids, function(s) sapply(markers, function(m)
-  transform$fn(reads[[s]]$exprs[, reads[[s]]$marker_cols[[m]]], m)))
+values <- lapply(ids, function(s) {
+    sapply(markers, function(m) {
+        transform$fn(reads[[s]]$exprs[, reads[[s]]$marker_cols[[m]]], m)
+    })
+})
 parent <- lapply(gates, function(g) g$masks$cd45_pos)
-cuts <- lapply(ids, function(s) lapply(setNames(markers, markers), function(m)
-  resolve_threshold(m, values[[s]][parent[[s]], m])))
+cuts <- lapply(ids, function(s) {
+    lapply(setNames(markers, markers), function(m) {
+        resolve_threshold(m, values[[s]][parent[[s]], m])
+    })
+})
 
 round(sapply(cuts, function(s) sapply(s, function(m) m$threshold)), 2)
 table(unlist(lapply(cuts, function(s) sapply(s, function(m) m$source))))
@@ -209,8 +238,13 @@ the cut is at the lower end of this gap:
 ```{r cut-figure, fig.height = 4.5, fig.alt = "Density of six markers in one sample, with the cut drawn at the minimum between the negative and the positive cells"}
 op <- par(mfrow = c(2, 3), mar = c(3, 3, 2, 1))
 for (m in markers) {
-  plot(density(values$S01[parent$S01, m], bw = 0.15), main = m, xlab = "", ylab = "")
-  abline(v = cuts$S01[[m]]$threshold, col = "red")
+    plot(
+        density(values$S01[parent$S01, m], bw = 0.15),
+        main = m,
+        xlab = "",
+        ylab = ""
+    )
+    abline(v = cuts$S01[[m]]$threshold, col = "red")
 }
 par(op)
 ```
@@ -219,8 +253,14 @@ par(op)
 
 ```{r score}
 spec <- resolve_population_parents(yaml::read_yaml(paths$config)$populations)
-scored <- lapply(ids, function(s) score_populations(
-  values[[s]], sapply(cuts[[s]], function(m) m$threshold), parent[[s]], spec))
+scored <- lapply(ids, function(s) {
+    score_populations(
+        values[[s]],
+        sapply(cuts[[s]], function(m) m$threshold),
+        parent[[s]],
+        spec
+    )
+})
 sapply(scored, function(s) sapply(s$masks, sum))
 ```
 
@@ -241,8 +281,19 @@ settings of the density estimate. `B` is the number of resamples; use the defaul
 of 100 in an analysis.
 
 ```{r uncertainty}
-u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
-aggregate(cbind(u_pct_points, u_counting_pct_points) ~ population, u$frequencies, max)
+u <- run_gate_uncertainty(
+    x$pops,
+    x$gates,
+    x$verdicts,
+    x$panel_of,
+    x$spec,
+    B = 10
+)
+aggregate(
+    cbind(u_pct_points, u_counting_pct_points) ~ population,
+    u$frequencies,
+    max
+)
 ```
 
 The table shows the largest value over the samples, in percentage points.
@@ -257,8 +308,15 @@ The test uses one value per donor, not one per cell.
 
 ```{r compare}
 s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
-s[, c("population", "n_reference", "n_comparison", "median_reference",
-      "median_comparison", "p_value", "p_adj_BH")]
+s[, c(
+    "population",
+    "n_reference",
+    "n_comparison",
+    "median_reference",
+    "median_comparison",
+    "p_value",
+    "p_adj_BH"
+)]
 ```
 
 The CD4 T cells are close to the values put in, 34% and 20%. With four donors per
@@ -267,8 +325,15 @@ group, 0.029 is the smallest p value the test can give.
 ```{r compare-figure, out.width = "100%", fig.alt = "Percentage of CD45+ cells of four populations in controls and patients, one point per donor"}
 png <- knitr::fig_path(".png")
 dir.create(dirname(png), recursive = TRUE, showWarnings = FALSE)
-fig_group_comparison(x$freq, png, x$group_of, stats = s, reference = "control",
-                     ncol = 4, dpi = 100)
+fig_group_comparison(
+    x$freq,
+    png,
+    x$group_of,
+    stats = s,
+    reference = "control",
+    ncol = 4,
+    dpi = 100
+)
 knitr::include_graphics(png)
 ```
 
@@ -279,10 +344,22 @@ whether a result depends on this.
 `stats_marker_state()` compares a marker within a population:
 
 ```{r state}
-m <- stats_marker_state(x$mfi, x$group_of, reference = "control",
-                        measures = "pct_positive")
-m[m$population == "CD8 T cells" & m$marker == "CD38",
-  c("population", "marker", "median_reference", "median_comparison", "p_value")]
+m <- stats_marker_state(
+    x$mfi,
+    x$group_of,
+    reference = "control",
+    measures = "pct_positive"
+)
+m[
+    m$population == "CD8 T cells" & m$marker == "CD38",
+    c(
+        "population",
+        "marker",
+        "median_reference",
+        "median_comparison",
+        "p_value"
+    )
+]
 ```
 
 The values put in were 25% and 60%.
@@ -295,7 +372,12 @@ here between the days:
 
 ```{r drift}
 d <- stats_threshold_drift(x$thresholds, x$batch_of)
-d[, c("marker", "median_gap_between_groups", "typical_within_group_sd", "p_value")]
+d[, c(
+    "marker",
+    "median_gap_between_groups",
+    "typical_within_group_sd",
+    "p_value"
+)]
 ```
 
 The cuts are higher on the second day, by about as much as a 1.25 times brighter
@@ -324,11 +406,29 @@ acquisition_design(dates, group_of = x$group_of)$table
 
 ```{r umap, fig.height = 4.5, fig.alt = "UMAP of the gated cells, coloured by population"}
 lineage <- c("CD3", "CD4", "CD8", "CD19", "CD14")
-map <- run_umap(as.matrix(x$cells[, lineage]), n_epochs = 100, n_threads = 1)$coords
+map <- run_umap(
+    as.matrix(x$cells[, lineage]),
+    n_epochs = 100,
+    n_threads = 1
+)$coords
 population <- factor(x$cells$population_label)
 colour <- fcs_colors()$population_palette[seq_along(levels(population))]
-plot(map, pch = 16, cex = 0.3, col = colour[population], xlab = "UMAP 1", ylab = "UMAP 2")
-legend("topright", levels(population), col = colour, pch = 16, cex = 0.7, bg = "white")
+plot(
+    map,
+    pch = 16,
+    cex = 0.3,
+    col = colour[population],
+    xlab = "UMAP 1",
+    ylab = "UMAP 2"
+)
+legend(
+    "topright",
+    levels(population),
+    col = colour,
+    pch = 16,
+    cex = 0.7,
+    bg = "white"
+)
 ```
 
 # Export {#export}
@@ -340,17 +440,29 @@ measured and `exprs` the transformed ones.
 ```{r sce, eval = requireNamespace("SingleCellExperiment", quietly = TRUE)}
 exprs <- t(as.matrix(x$cells[, markers]))
 counts <- exprs
-for (m in markers) counts[m, ] <- x$transform$inv(exprs[m, ], m)
-sce <- as_sce(counts, exprs,
-              cells = data.frame(sample_id = x$cells$sample_id,
-                                 population = x$cells$population_label,
-                                 file_event = x$cells$event_index),
-              markers = data.frame(fcs_colname = markers, antigen = markers,
-                                   marker_class = ifelse(markers == "CD38", "state", "type"),
-                                   cofactor = as.numeric(x$transform$params$cofactor)),
-              samples = data.frame(sample_id = x$samples$sample_id,
-                                   condition = x$samples$cohort,
-                                   patient_id = x$samples$patient_id))
+for (m in markers) {
+    counts[m, ] <- x$transform$inv(exprs[m, ], m)
+}
+sce <- as_sce(
+    counts,
+    exprs,
+    cells = data.frame(
+        sample_id = x$cells$sample_id,
+        population = x$cells$population_label,
+        file_event = x$cells$event_index
+    ),
+    markers = data.frame(
+        fcs_colname = markers,
+        antigen = markers,
+        marker_class = ifelse(markers == "CD38", "state", "type"),
+        cofactor = as.numeric(x$transform$params$cofactor)
+    ),
+    samples = data.frame(
+        sample_id = x$samples$sample_id,
+        condition = x$samples$cohort,
+        patient_id = x$samples$patient_id
+    )
+)
 sce
 table(sce$population, sce$condition)
 ```

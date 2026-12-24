@@ -1,18 +1,18 @@
 # The state of a run.
 #
-# The pipeline is a sequence of steps. A step is a function that names the values
-# it needs as arguments and returns what it made; it does not see the rest of the
-# run. The values are kept in one environment, `run`, and run_step() hands them
-# over by name. The order of the steps is in pipeline.R.
+# The pipeline is a sequence of steps. A step is a function that names the
+# values it needs as arguments and returns what it made; it does not see the
+# rest of the run. The values are kept in one environment, `run`, and run_step()
+# hands them over by name. The order of the steps is in pipeline.R.
 
 # A new run with its options and files.
 new_run <- function(opt, fcs) {
-  run <- new.env(parent = emptyenv())
-  run$opt <- opt
-  run$fcs <- fcs
-  run$started <- Sys.time()
-  run$finished <- FALSE
-  run
+    run <- new.env(parent = emptyenv())
+    run$opt <- opt
+    run$fcs <- fcs
+    run$started <- Sys.time()
+    run$finished <- FALSE
+    run
 }
 
 # Calls a step with the values of the run that its arguments name.
@@ -55,21 +55,27 @@ run_step <- function(run, fun, ..., release = character(0)) {
 
 # Adds the values that a step returned to the run.
 keep <- function(run, values) {
-  list2env(values, envir = run)
-  invisible(run)
+    list2env(values, envir = run)
+    invisible(run)
 }
 
 # Reads a value and removes it from the run.
 take <- function(run, name) {
-  value <- run[[name]]
-  rm(list = name, envir = run)
-  value
+    value <- run[[name]]
+    rm(list = name, envir = run)
+    value
 }
 
 # Runs a step that adds to a finished analysis. The tables are written before
 # these steps, so an error in one of them is logged and the run goes on.
 ext_ok <- function(label, expr) {
-    tryCatch(expr, error = function(e)
-      log_msg("  WARNING ", label, " failed: ", conditionMessage(e),
-              ", every other output is unaffected"))
+    tryCatch(expr, error = function(e) {
+        log_msg(
+            "  WARNING ",
+            label,
+            " failed: ",
+            conditionMessage(e),
+            ", every other output is unaffected"
+        )
+    })
 }

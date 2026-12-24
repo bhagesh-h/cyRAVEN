@@ -11,19 +11,19 @@ run_cyraven(x = NULL, ...)
 \link[flowCore:flowSet]{flowCore::flowSet}. A named list of options is accepted too.
 
 The values of a \code{flowSet} must be untransformed
-(\code{read.flowSet(..., transformation = FALSE, truncate_max_range = FALSE)}) and
-not yet compensated if the files contain a spillover matrix, because cyRAVEN
-does both. Its phenotype data are used as the sample sheet unless \code{samples}
-is given.}
+(\code{read.flowSet(..., transformation = FALSE, truncate_max_range = FALSE)})
+and not yet compensated if the files contain a spillover matrix, because
+cyRAVEN does both. Its phenotype data are used as the sample sheet unless
+\code{samples} is given.}
 
 \item{...}{options by name.}
 }
 \value{
-Invisibly, a \link[SummarizedExperiment:SummarizedExperiment]{SummarizedExperiment::SummarizedExperiment} with the cell
-counts and percentages per population and sample, as \code{\link[=read_results]{read_results()}} returns
-it. The other results are files in \code{metadata(result)$outdir}. \code{NULL} when the
-run only checked the input, wrote a template, or scored no populations
-(\code{explore_only}).
+Invisibly, a \link[SummarizedExperiment:SummarizedExperiment]{SummarizedExperiment::SummarizedExperiment} with the
+cell counts and percentages per population and sample, as \code{\link[=read_results]{read_results()}}
+returns it. The other results are files in \code{metadata(result)$outdir}.
+\code{NULL} when the run only checked the input, wrote a template, or scored no
+populations (\code{explore_only}).
 }
 \description{
 Reads the FCS files, gates them, counts the populations, calculates the UMAP,
@@ -32,13 +32,13 @@ folder. If a run stops with an error, the report is still written. It then
 shows the error and the results produced up to that point.
 }
 \details{
-The options are those of the command line, with underscores instead of dashes:
-\code{--group-column} is \code{group_column}. The article "Inputs and options"
+The options are those of the command line, with underscores instead of
+dashes: \code{--group-column} is \code{group_column}. The article "Inputs and options"
 (\code{vignette("options", package = "cyRAVEN")}) describes all of them. The most
 used are:
 \itemize{
-\item \code{samples}: the sample sheet, a CSV file or a data frame with one row per file
-and the column \code{file}; see \code{\link[=samplesheet_columns]{samplesheet_columns()}}
+\item \code{samples}: the sample sheet, a CSV file or a data frame with one row per
+file and the column \code{file}; see \code{\link[=samplesheet_columns]{samplesheet_columns()}}
 \item \code{config}: the populations, a YAML file or a list such as
 \code{list(populations = list("T cells" = list(CD3 = "above")))}
 \item \code{outdir}: the results folder. Default: a new folder in \code{\link[=tempdir]{tempdir()}}
@@ -55,13 +55,23 @@ set.seed(1)
 paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
 
 # read the inputs and report problems, without an analysis
-run_cyraven(paths$fcs, samples = paths$samples, config = paths$config,
-            check = TRUE)
+run_cyraven(
+    paths$fcs,
+    samples = paths$samples,
+    config = paths$config,
+    check = TRUE
+)
 
 # the analysis; without the resampling of the cuts, to save time
-res <- run_cyraven(paths$fcs, samples = paths$samples, config = paths$config,
-                   group_column = "cohort", reference_group = "control",
-                   no_uncertainty = TRUE, threads = 1)
+res <- run_cyraven(
+    paths$fcs,
+    samples = paths$samples,
+    config = paths$config,
+    group_column = "cohort",
+    reference_group = "control",
+    no_uncertainty = TRUE,
+    threads = 1
+)
 res
 SummarizedExperiment::assay(res, "counts")
 }

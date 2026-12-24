@@ -52,7 +52,10 @@ The figure contains no test. The tests are in \code{clinical_association.csv}.
 set.seed(1)
 x <- example_cohort()
 id <- x$samples$sample_id
-clin <- list(age_years = setNames(x$samples$age_years, id), cohort = x$group_of)
+clin <- list(
+    age_years = setNames(x$samples$age_years, id),
+    cohort = x$group_of
+)
 out <- tempfile(fileext = ".png")
 fig_clinical_landscape(x$freq, clin, out, order_by = "age_years", dpi = 100)
 file.exists(out)

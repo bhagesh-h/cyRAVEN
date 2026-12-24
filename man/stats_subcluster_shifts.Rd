@@ -14,17 +14,21 @@ stats_subcluster_shifts(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table: one row per cell, carrying \code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per marker.}
+\item{cells}{Embedded cell table: one row per cell, carrying
+\code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per
+marker.}
 
 \item{markers}{Character vector of marker names to use.}
 
 \item{subcluster}{Integer vector of subcluster assignments, one per cell.}
 
-\item{group_col}{Name of the column holding the biological grouping (cohort). Default \code{"cohort"}.}
+\item{group_col}{Name of the column holding the biological grouping (cohort).
+Default \code{"cohort"}.}
 
 \item{reference}{The group every other group is compared against.}
 
-\item{min_cells}{Minimum cells a sample must contribute before it is used. Default \code{20L}.}
+\item{min_cells}{Minimum cells a sample must contribute before it is used.
+Default \code{20L}.}
 }
 \value{
 a data.frame with one row per population, subcluster, marker and
@@ -45,6 +49,11 @@ outliers have little influence.
 set.seed(1)
 x <- example_cohort()
 markers <- c("CD3", "CD4", "CD8", "CD38")
-sub <- subcluster_by_reference(x$cells, markers, reference = "control", k = 2)
+sub <- subcluster_by_reference(
+    x$cells,
+    markers,
+    reference = "control",
+    k = 2
+)
 head(stats_subcluster_shifts(x$cells, markers, sub, reference = "control"))
 }

@@ -37,10 +37,10 @@ an anecdote}
 list(per_donor = data.frame, summary = data.frame), or NULL
 }
 \description{
-Refits the whole strategy with one donor withheld and scores it on that donor,
-once per donor. Returns the scores per donor and their spread. Read the
-minimum: a gate transfers when its worst donor is acceptable, and the mean can
-hide a donor on which it fails.
+Refits the whole strategy with one donor withheld and scores it on that
+donor, once per donor. Returns the scores per donor and their spread. Read
+the minimum: a gate transfers when its worst donor is acceptable, and the
+mean can hide a donor on which it fails.
 }
 \details{
 Every fold refits the whole strategy, so the time grows with the number of
@@ -54,7 +54,11 @@ apply.
 set.seed(1)
 x <- example_cohort(n_donors = 4, n_cells = 1500)
 X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8")])
-g <- gate_transferability(X, x$cells$population_label == "CD4 T cells",
-                          donor = x$cells$patient_id, max_donors = 3)
+g <- gate_transferability(
+    X,
+    x$cells$population_label == "CD4 T cells",
+    donor = x$cells$patient_id,
+    max_donors = 3
+)
 g$summary
 }

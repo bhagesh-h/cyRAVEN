@@ -4,16 +4,16 @@
 #'
 #' Smooths a histogram, finds the peaks above `peak_frac` of the maximum, and
 #' returns the valley between the pair of peaks with the largest depth *
-#' min(height). Returns NA when the distribution has one mode; the threshold then
-#' comes from a control or from the tail gate.
+#' min(height). Returns NA when the distribution has one mode; the threshold
+#' then comes from a control or from the tail gate.
 #'
 #' The valley follows the staining intensity of each sample.
-#' @param min_rel_depth minimum depth of the valley, as a fraction of the smaller
-#'   of the two peaks beside it. It decides whether small positive populations are
-#'   found.
-#' @param min_upper_frac the upper mode must hold at least this fraction of events,
-#'   so a cut cannot be placed out in the extreme tail where a handful of events
-#'   form a bump.
+#' @param min_rel_depth minimum depth of the valley, as a fraction of the
+#'   smaller of the two peaks beside it. It decides whether small positive
+#'   populations are found.
+#' @param min_upper_frac the upper mode must hold at least this fraction of
+#'   events, so a cut cannot be placed out in the extreme tail where a handful
+#'   of events form a bump.
 #'
 #' Fewer than 500 finite values give no cut. Retested on the final runs of
 #' the open fluorescence sets: 92 sample-marker pairs with a minimum on at
@@ -43,13 +43,13 @@
 #'   it (see [apply_gate_hierarchy()]).
 #' @param prefer which qualifying valley to return. `"deepest"`, the default,
 #'   takes the best-separated pair of modes. `"lowest"` takes the qualifying
-#'   valley nearest the bottom of the scale, which is what a gate meant to remove
-#'   only NEGATIVE events needs: in whole blood the CD45 distribution has a
-#'   negative mode, a dim mode (granulocytes) and a bright one (lymphocytes), the
-#'   dim/bright valley is often the deepest, and taking it removed the
+#'   valley nearest the bottom of the scale, which is what a gate meant to
+#'   remove only NEGATIVE events needs: in whole blood the CD45 distribution has
+#'   a negative mode, a dim mode (granulocytes) and a bright one (lymphocytes),
+#'   the dim/bright valley is often the deepest, and taking it removed the
 #'   granulocytes from the CD45+ parent. Used for the CD45 gate. Under
-#'   `"lowest"` a valley also needs `min_lower_frac` of the events below it, so a
-#'   ripple in the tail of the negative mode does not count as a separation.
+#'   `"lowest"` a valley also needs `min_lower_frac` of the events below it, so
+#'   a ripple in the tail of the negative mode does not count as a separation.
 #' @param min_lower_frac see `prefer`. Default `0.01`.
 #' @param noise_alpha the family-wise rate at which counting noise alone may
 #'   pass for a slope. A valley counts only where the density falls
@@ -82,107 +82,192 @@
 #' x <- c(rnorm(3000, 0, 0.5), rnorm(2000, 4, 0.6))
 #' density_valley(x)
 #' @export
-density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
-                           min_gap_frac = 0.06, range_q = c(0.001, 0.999),
-                           min_rel_depth = 0.30, min_upper_frac = 0.002,
-                           floor = -Inf, prefer = c("deepest", "lowest"),
-                           min_lower_frac = 0.01, details = FALSE, noise_alpha = 0.05,
-                           ceiling = Inf, spike = count_scale()$spike %||% -Inf) {
-  prefer <- match.arg(prefer)
-  none <- function(reason)
-    if (details) list(cut = NA_real_, rel_depth = NA_real_, n_peaks = NA_integer_,
-                      reason = reason) else NA_real_
-  x <- x[is.finite(x)]
-  if (is.finite(spike)) { x <- spread_counts(x, spike); x <- x[x > spike] }
-  if (length(x) < 500L) return(none("fewer than 500 finite values"))
-  rg <- quantile(x, range_q, na.rm = TRUE)
-  if (!all(is.finite(rg)) || diff(rg) <= 0) return(none("degenerate range"))
-  h <- graphics::hist(x[x >= rg[1] & x <= rg[2]], breaks = seq(rg[1], rg[2], length.out = bins + 1L),
-            plot = FALSE)
-  y <- h$counts
-  # Moving-average smoothing, the window truncated at the two ends rather than
-  # the end bins left raw. A raw end bin holding a few events beside an empty
-  # one is a "peak" and a "valley" of relative depth 1, which outscores every
-  # real separation: on one sample of 2,956 cells it cut Vd2 below every cell
-  # and emptied every population defined as Vd2-negative.
-  k <- max(1L, as.integer(smooth))
-  nb <- length(y); cs <- c(0, cumsum(y))
-  lo_b <- pmax(1L, seq_len(nb) - k); hi_b <- pmin(nb, seq_len(nb) + k)
-  wb <- hi_b - lo_b + 1L
-  ys <- (cs[hi_b + 1L] - cs[lo_b]) / wb
-  ctr <- h$mids
-  mx <- max(ys)
-  pk <- which(c(FALSE, ys[-1] >= ys[-length(ys)]) &
-              c(ys[-length(ys)] >= ys[-1], FALSE) & ys > peak_frac * mx)
-  if (is.finite(spike) && nb > 1L && ys[1] >= ys[2]) pk <- union(1L, pk)
-  if (length(pk) < 2L) return(none("unimodal: fewer than two peaks"))
-  min_gap <- min_gap_frac * diff(range(ctr))
-  tot <- sum(ys[is.finite(ys)])
-  # Significant slope, as in SiZer (Chaudhuri and Marron 1999). At each bin the
-  # slope is estimated by the events in the w bins to its right minus those in
-  # the w bins to its left. The counts are Poisson, so the variance of the
-  # difference is their sum. A slope is significant beyond a two-sided
-  # Bonferroni quantile over the nb / w windows that do not overlap.
-  #
-  # A minimum is accepted only where the density falls significantly between the
-  # first peak and the valley and rises significantly between the valley and the
-  # second peak. The heights alone are not sufficient, because they are extremes
-  # of many noisy bins. The slope is judged at several scales, the smoothing
-  # window and 2, 4 and 8 times it, because a few thousand events are too few at
-  # the finest scale. The Bonferroni count covers all windows at all scales.
-  sig_dn <- sig_up <- rep(FALSE, nb)
-  if (is.finite(noise_alpha)) {
-    ws <- (2L * k + 1L) * c(1L, 2L, 4L, 8L)
-    ws <- ws[nb > 2L * ws]
-    zc <- stats::qnorm(1 - noise_alpha / (2 * max(1, sum(nb %/% ws))))
-    for (w in ws) {
-      js <- w:(nb - w)
-      rs <- cs[js + w + 1L] - cs[js + 1L]; ls <- cs[js + 1L] - cs[js - w + 1L]
-      zs <- (rs - ls) / sqrt(pmax(rs + ls, 1))
-      sig_dn[js] <- sig_dn[js] | zs < -zc; sig_up[js] <- sig_up[js] | zs > zc
+density_valley <- function(
+    x,
+    bins = 220L,
+    smooth = 4,
+    peak_frac = 0.02,
+    min_gap_frac = 0.06,
+    range_q = c(0.001, 0.999),
+    min_rel_depth = 0.30,
+    min_upper_frac = 0.002,
+    floor = -Inf,
+    prefer = c("deepest", "lowest"),
+    min_lower_frac = 0.01,
+    details = FALSE,
+    noise_alpha = 0.05,
+    ceiling = Inf,
+    spike = count_scale()$spike %||% -Inf
+) {
+    prefer <- match.arg(prefer)
+    none <- function(reason) {
+        if (details) {
+            list(
+                cut = NA_real_,
+                rel_depth = NA_real_,
+                n_peaks = NA_integer_,
+                reason = reason
+            )
+        } else {
+            NA_real_
+        }
     }
-  }
-  best <- NULL; cands <- list()
-  for (i in seq_len(length(pk) - 1L)) for (j in (i + 1L):length(pk)) {
-    a <- pk[i]; b <- pk[j]
-    if (ctr[b] - ctr[a] < min_gap) next
-    vi <- a + which.min(ys[a:b]) - 1L
-    if (ctr[vi] <= floor || ctr[vi] >= ceiling) next
-    lo <- min(ys[a], ys[b])
-    depth <- lo - ys[vi]
-    if (depth <= 0) next
-    # RELATIVE depth: how completely the two modes separate, independent of how
-    # tall they are. The previous scoring used depth * min(height), which is an
-    # ABSOLUTE quantity and therefore preferred whichever peak pair contained the
-    # most events. That is wrong whenever the positive population is a minority:
-    # in a sample where CD45+ cells are ~5% of events, a shallow ripple inside the
-    # enormous negative peak scores higher than the clean, deep separation between
-    # negative and positive, so the threshold lands inside the negative
-    # distribution and calls background positive. For CD45 that
-    # would change every population, because all of them lie inside its gate.
-    rel <- depth / lo
-    if (rel < min_rel_depth) next
-    # The upper mode must be a population, not a tail artefact.
-    if (sum(ys[vi:length(ys)], na.rm = TRUE) < min_upper_frac * tot) next
-    # And, when the lowest valley is wanted, so must the lower one.
-    if (prefer == "lowest" && sum(ys[seq_len(vi)], na.rm = TRUE) < min_lower_frac * tot) next
-    # A dip counting noise could have made; see noise_alpha.
-    if (is.finite(noise_alpha) && !(any(sig_dn[a:vi]) && any(sig_up[vi:b]))) next
-    # Among candidates that genuinely separate, prefer the deepest separation and
-    # break ties toward the wider peak spacing (a better-resolved pair).
-    cands[[length(cands) + 1L]] <- list(
-      score = rel + 0.05 * (ctr[b] - ctr[a]) / diff(range(ctr)),
-      cut = ctr[vi], rel_depth = rel)
-  }
-  for (cd in cands) {
-    better <- if (prefer == "lowest")
-      is.null(best) || cd$cut < best$cut || (cd$cut == best$cut && cd$score > best$score)
-    else is.null(best) || cd$score > best$score
-    if (better) best <- cd
-  }
-  if (is.null(best)) return(none("no peak pair separates enough"))
-  if (details) list(cut = best$cut, rel_depth = best$rel_depth,
-                    n_peaks = length(pk), reason = NA_character_) else best$cut
+    x <- x[is.finite(x)]
+    if (is.finite(spike)) {
+        x <- spread_counts(x, spike)
+        x <- x[x > spike]
+    }
+    if (length(x) < 500L) {
+        return(none("fewer than 500 finite values"))
+    }
+    rg <- quantile(x, range_q, na.rm = TRUE)
+    if (!all(is.finite(rg)) || diff(rg) <= 0) {
+        return(none("degenerate range"))
+    }
+    h <- graphics::hist(
+        x[x >= rg[1] & x <= rg[2]],
+        breaks = seq(rg[1], rg[2], length.out = bins + 1L),
+        plot = FALSE
+    )
+    y <- h$counts
+    # Moving-average smoothing, the window truncated at the two ends rather than
+    # the end bins left raw. A raw end bin holding a few events beside an empty
+    # one is a "peak" and a "valley" of relative depth 1, which outscores every
+    # real separation: on one sample of 2,956 cells it cut Vd2 below every cell
+    # and emptied every population defined as Vd2-negative.
+    k <- max(1L, as.integer(smooth))
+    nb <- length(y)
+    cs <- c(0, cumsum(y))
+    lo_b <- pmax(1L, seq_len(nb) - k)
+    hi_b <- pmin(nb, seq_len(nb) + k)
+    wb <- hi_b - lo_b + 1L
+    ys <- (cs[hi_b + 1L] - cs[lo_b]) / wb
+    ctr <- h$mids
+    mx <- max(ys)
+    pk <- which(
+        c(FALSE, ys[-1] >= ys[-length(ys)]) &
+            c(ys[-length(ys)] >= ys[-1], FALSE) &
+            ys > peak_frac * mx
+    )
+    if (is.finite(spike) && nb > 1L && ys[1] >= ys[2]) {
+        pk <- union(1L, pk)
+    }
+    if (length(pk) < 2L) {
+        return(none("unimodal: fewer than two peaks"))
+    }
+    min_gap <- min_gap_frac * diff(range(ctr))
+    tot <- sum(ys[is.finite(ys)])
+    # Significant slope, as in SiZer (Chaudhuri and Marron 1999). At each bin
+    # the slope is estimated by the events in the w bins to its right minus
+    # those in the w bins to its left. The counts are Poisson, so the variance
+    # of the difference is their sum. A slope is significant beyond a two-sided
+    # Bonferroni quantile over the nb / w windows that do not overlap.
+    #
+    # A minimum is accepted only where the density falls significantly between
+    # the first peak and the valley and rises significantly between the valley
+    # and the second peak. The heights alone are not sufficient, because they
+    # are extremes of many noisy bins. The slope is judged at several scales,
+    # the smoothing window and 2, 4 and 8 times it, because a few thousand
+    # events are too few at the finest scale. The Bonferroni count covers all
+    # windows at all scales.
+    sig_dn <- sig_up <- rep(FALSE, nb)
+    if (is.finite(noise_alpha)) {
+        ws <- (2L * k + 1L) * c(1L, 2L, 4L, 8L)
+        ws <- ws[nb > 2L * ws]
+        zc <- stats::qnorm(1 - noise_alpha / (2 * max(1, sum(nb %/% ws))))
+        for (w in ws) {
+            js <- w:(nb - w)
+            rs <- cs[js + w + 1L] - cs[js + 1L]
+            ls <- cs[js + 1L] - cs[js - w + 1L]
+            zs <- (rs - ls) / sqrt(pmax(rs + ls, 1))
+            sig_dn[js] <- sig_dn[js] | zs < -zc
+            sig_up[js] <- sig_up[js] | zs > zc
+        }
+    }
+    best <- NULL
+    cands <- list()
+    for (i in seq_len(length(pk) - 1L)) {
+        for (j in (i + 1L):length(pk)) {
+            a <- pk[i]
+            b <- pk[j]
+            if (ctr[b] - ctr[a] < min_gap) {
+                next
+            }
+            vi <- a + which.min(ys[a:b]) - 1L
+            if (ctr[vi] <= floor || ctr[vi] >= ceiling) {
+                next
+            }
+            lo <- min(ys[a], ys[b])
+            depth <- lo - ys[vi]
+            if (depth <= 0) {
+                next
+            }
+            # RELATIVE depth: how completely the two modes separate, independent
+            # of how tall they are. The previous scoring used depth *
+            # min(height), which is an ABSOLUTE quantity and therefore preferred
+            # whichever peak pair contained the most events. That is wrong
+            # whenever the positive population is a minority: in a sample where
+            # CD45+ cells are ~5% of events, a shallow ripple inside the
+            # enormous negative peak scores higher than the clean, deep
+            # separation between negative and positive, so the threshold lands
+            # inside the negative distribution and calls background positive.
+            # For CD45 that would change every population, because all of them
+            # lie inside its gate.
+            rel <- depth / lo
+            if (rel < min_rel_depth) {
+                next
+            }
+            # The upper mode must be a population, not a tail artefact.
+            if (sum(ys[vi:length(ys)], na.rm = TRUE) < min_upper_frac * tot) {
+                next
+            }
+            # And, when the lowest valley is wanted, so must the lower one.
+            if (
+                prefer == "lowest" &&
+                    sum(ys[seq_len(vi)], na.rm = TRUE) < min_lower_frac * tot
+            ) {
+                next
+            }
+            # A dip counting noise could have made; see noise_alpha.
+            if (
+                is.finite(noise_alpha) &&
+                    !(any(sig_dn[a:vi]) && any(sig_up[vi:b]))
+            ) {
+                next
+            }
+            # Among candidates that genuinely separate, prefer the deepest
+            # separation and break ties toward the wider peak spacing (a
+            # better-resolved pair).
+            cands[[length(cands) + 1L]] <- list(
+                score = rel + 0.05 * (ctr[b] - ctr[a]) / diff(range(ctr)),
+                cut = ctr[vi],
+                rel_depth = rel
+            )
+        }
+    }
+    for (cd in cands) {
+        better <- if (prefer == "lowest") {
+            is.null(best) ||
+                cd$cut < best$cut ||
+                (cd$cut == best$cut && cd$score > best$score)
+        } else {
+            is.null(best) || cd$score > best$score
+        }
+        if (better) best <- cd
+    }
+    if (is.null(best)) {
+        return(none("no peak pair separates enough"))
+    }
+    if (details) {
+        list(
+            cut = best$cut,
+            rel_depth = best$rel_depth,
+            n_peaks = length(pk),
+            reason = NA_character_
+        )
+    } else {
+        best$cut
+    }
 }
 
 #' Resolve a threshold for one marker, recording where the value came from
@@ -205,14 +290,14 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 #' positive cells reports almost none. It serves the same case as openCyto's
 #' `gate_tail`, one mode with a positive tail (Finak et al. 2014), with a
 #' different rule; see [tail_threshold()]. It assumes that the dominant mode is
-#' negative, which one mode cannot confirm (see [tail_gate_cut()]), so the cut is
-#' flagged for review. The quantile remains for distributions without a
+#' negative, which one mode cannot confirm (see [tail_gate_cut()]), so the cut
+#' is flagged for review. The quantile remains for distributions without a
 #' measurable spread.
 #'
 #' An override (0) changes the cut of one sample, while a value under
-#' `thresholds:` (1) changes it for every sample. The two have different `source`
-#' values: `manual` is a cut that a person moved in one sample, with a recorded
-#' reason, and `config` a cut declared for the assay.
+#' `thresholds:` (1) changes it for every sample. The two have different
+#' `source` values: `manual` is a cut that a person moved in one sample, with a
+#' recorded reason, and `config` a cut declared for the assay.
 #'
 #' @param marker Marker name.
 #' @param x_parent The x parent.
@@ -285,171 +370,298 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 #' r$threshold
 #' r$source
 #' @export
-resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
-                              control_x = NULL, control_q = 0.995,
-                              fallback_q = 0.90, override = NULL,
-                              control_kind = c("control_q995", "fmo_q995",
-                                               "fmm_q995"),
-                              control_threshold = NULL,
-                              adaptive = FALSE, floor = -Inf,
-                              prefer = c("deepest", "lowest"),
-                              fmo_sets_cut = FALSE, tail = c("upper", "lower"),
-                              tail_gate = !identical(prefer, "lowest"),
-                              min_rel_depth = 0.30, low_peak = TRUE) {
-  prefer <- match.arg(prefer)
-  tail <- match.arg(tail)
-  control_kind <- match.arg(control_kind)
-  # A pair projection or contour level is not an ion count, even on a mass
-  # run: it is centred on the parent's median, and the count rules (values at
-  # or below one count dropped, the background limit) removed half its cells.
-  # On one public bone-marrow CyTOF set pair(CD4, -CD8) within T cells went
-  # from a valley with 0.996 agreement with the manual gates to a tail gate
-  # with 0.438.
-  if (isTRUE(is_derived_key(marker[1]))) withr::local_options(list(cyraven.count_scale = NULL))
-  out <- function(threshold, source, needs_review,
-                  reason = NA_character_, by = NA_character_,
-                  derived = NA_real_, derived_source = NA_character_)
-    list(threshold = if (source %in% c("manual", "config")) threshold
-                     else untie_cut(x_parent, threshold,
-                                    if (identical(source, "quantile_fallback"))
-                                      1 - fallback_q else NA_real_),
-         source = source, needs_review = needs_review,
-         override_reason = reason, override_by = by,
-         # Carried so a control-anchored cut can still be compared against the
-         # cut the sample's own density implied. Without this the agreement
-         # diagnostic compares the control against itself and reports zero.
-         derived_threshold = derived, derived_source = derived_source,
-         # Kept so threshold_uncertainty() re-derives the cut under the same rule.
-         floor = floor, prefer = prefer, tail = tail, min_rel_depth = min_rel_depth,
-         main_peak = if (source %in% c("tailgate", "quantile_fallback") &&
-                         identical(tail, "upper"))
-           main_peak_above_zero(x_parent, floor) else c(peak = NA_real_, sd = NA_real_))
-
-  ov <- suppressWarnings(as.numeric(override$threshold %||% NA_real_))
-  if (is.finite(ov))
-    return(out(ov, "manual", FALSE,
-               reason = as.character(override$reason %||% NA_character_)[1],
-               by = as.character(override$set_by %||% NA_character_)[1]))
-
-  if (!is.null(cfg_value) && is.finite(cfg_value))
-    return(out(cfg_value, "config", FALSE))
-  # A caller that has already placed and validated the cut on the control passes
-  # it here; see control_cut(). Everything downstream is identical either way.
-  ctrl <- suppressWarnings(as.numeric(control_threshold %||% NA_real_))[1]
-  if (!is.finite(ctrl))
-    ctrl <- if (!is.null(control_x) && length(control_x) > 100L)
-      untie_cut(control_x, as.numeric(quantile(control_x, control_q, na.rm = TRUE)),
-                1 - control_q) else NA_real_
-  # Adaptive. `best_threshold()` tries several bandwidths, adds the tail gate
-  # and Otsu's threshold, and scores every candidate in the same way. Off by
-  # default, because a different cut changes every frequency below it.
-  #
-  # When a cut from a control is used:
-  # * The derived cut has no support (`quantile_fallback`). The control is used
-  #   whether it is higher or lower, and the review flag is removed
-  #   (`control_q995`, `fmo_q995`, `fmm_q995`).
-  # * The derived cut lies below the control. The control shows that the
-  #   negative population reaches further than the density of the sample
-  #   suggested. The control is used, and the derived cut stays in the row.
-  #
-  # A derived cut above the control is kept. The negative population of an
-  # unstained or minus-multiple tube lacks the spreading of the panel and is at
-  # most as wide as that of the sample. A true FMO has this spreading; with
-  # fmo_sets_cut it defines positivity in both directions.
-  take_control <- function(b) {
-    if (!is.finite(ctrl)) return(NULL)
-    # No density minimum: the quantile and the tail gate both stand in for a
-    # cut the data did not show, and an independent control beats either.
-    blind <- b$source %in% c("quantile_fallback", "tailgate", "count_background")
-    lower <- isTRUE(fmo_sets_cut) && identical(control_kind, "fmo_q995") &&
-      b$threshold > ctrl
-    if (!blind && !(b$threshold < ctrl) && !lower) return(NULL)
-    out(ctrl, if (blind) control_kind
-              else if (lower) paste0(control_kind, "_valley_lowered")
-              else paste0(control_kind, "_valley_rejected"),
-        FALSE, derived = b$threshold, derived_source = b$source)
-  }
-
-  # A weak bright population. density_valley() does not accept a mode below 2%
-  # of the height of the negative one, so a rare bright population would get a
-  # tail gate; see low_peak_valley().
-  lp <- if (isTRUE(low_peak) && identical(tail, "upper")) low_peak_valley(x_parent, floor = floor, prefer = prefer,
-                                                       min_rel_depth = min_rel_depth)
-        else NA_real_
-  if (isTRUE(adaptive)) {
-    b <- best_threshold(x_parent, fallback_q = fallback_q, floor = floor, prefer = prefer,
-                        tail = tail)
-    if (is.finite(lp) && (identical(b$source, "quantile_fallback") ||
-                          startsWith(b$source %||% "", "tailgate") || !is.finite(b$threshold)))
-      b <- list(threshold = lp, source = "valley_low_peak")
-    if (is.finite(b$threshold)) {
-      tc <- take_control(b)
-      if (!is.null(tc)) return(tc)
-      # No density minimum (a fixed quantile or a tail rule) is flagged for
-      # review on this path as on the default one below: a tail cut is a
-      # convention, not a boundary the data show.
-      return(out(b$threshold, b$source,
-                 identical(b$source, "quantile_fallback") ||
-                   startsWith(b$source %||% "", "tailgate")))
+resolve_threshold <- function(
+    marker,
+    x_parent,
+    cfg_value = NULL,
+    control_x = NULL,
+    control_q = 0.995,
+    fallback_q = 0.90,
+    override = NULL,
+    control_kind = c("control_q995", "fmo_q995", "fmm_q995"),
+    control_threshold = NULL,
+    adaptive = FALSE,
+    floor = -Inf,
+    prefer = c("deepest", "lowest"),
+    fmo_sets_cut = FALSE,
+    tail = c("upper", "lower"),
+    tail_gate = !identical(prefer, "lowest"),
+    min_rel_depth = 0.30,
+    low_peak = TRUE
+) {
+    prefer <- match.arg(prefer)
+    tail <- match.arg(tail)
+    control_kind <- match.arg(control_kind)
+    # A pair projection or contour level is not an ion count, even on a mass
+    # run: it is centred on the parent's median, and the count rules (values at
+    # or below one count dropped, the background limit) removed half its cells.
+    # On one public bone-marrow CyTOF set pair(CD4, -CD8) within T cells went
+    # from a valley with 0.996 agreement with the manual gates to a tail gate
+    # with 0.438.
+    if (isTRUE(is_derived_key(marker[1]))) {
+        withr::local_options(list(cyraven.count_scale = NULL))
     }
-  }
-
-  v <- density_valley(x_parent, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth)
-  if (is.finite(v)) {
-    tc <- take_control(list(threshold = v, source = "valley"))
-    if (!is.null(tc)) return(tc)
-    return(out(v, "valley", FALSE))
-  }
-  if (is.finite(lp)) {
-    tc <- take_control(list(threshold = lp, source = "valley_low_peak"))
-    if (!is.null(tc)) return(tc)
-    return(out(lp, "valley_low_peak", FALSE))
-  }
-  # No minimum. The tail gate above the dominant mode, where it can be placed
-  # sensibly; see tail_gate_cut(). The quantile it used to fall through to
-  # reported 10% positive whatever the sample held.
-  tg <- if (!isTRUE(tail_gate)) NA_real_ else tail_gate_cut(x_parent, floor, tail)
-  # Ion counts have a true zero. Mass cytometry counts the metal ions of the
-  # antibody tags (Bandura et al. 2009, https://doi.org/10.1021/ac901049w). A
-  # cell without the tag shows a few counts at most, from oxide and isotope
-  # spillover, and there is no autofluorescence.
-  #
-  # Where a marker has no minimum but most events lie above the background
-  # limit, most cells carry the tag, and the limit is the cut, as for CD45 with
-  # --platform mass. The tail gate would lie above the positive cells: in one
-  # public PBMC data set it put the CD3 cut above every event in all eight
-  # files. The same applies where the tail gate leaves no event above it while a
-  # quarter or more lie above the limit. In an open bone-marrow file each CD3
-  # isotope had 34-46% of the events above 10 counts.
-  #
-  # Where fewer events lie above the limit, or the negative cells themselves
-  # reach far above 10 counts, the tail gate is used. It is also used when the
-  # caller sets a floor above the limit, because the dominant mode is then
-  # negative. The viability gate does this, since live cells take up some
-  # intercalator.
-  .cs <- count_scale()
-  if (!is.null(.cs) && is.finite(.cs$background %||% NA_real_) && isTRUE(tail_gate) &&
-      identical(tail, "upper") && !(is.finite(floor) && floor >= .cs$background)) {
-    .above <- mean(x_parent > .cs$background, na.rm = TRUE)
-    if (.above > 0.5 ||
-        (.above >= 0.25 && is.finite(tg) && !any(x_parent > tg, na.rm = TRUE))) {
-      tc <- take_control(list(threshold = .cs$background, source = "count_background"))
-      if (!is.null(tc)) return(tc)
-      return(out(.cs$background, "count_background", TRUE))
+    out <- function(
+        threshold,
+        source,
+        needs_review,
+        reason = NA_character_,
+        by = NA_character_,
+        derived = NA_real_,
+        derived_source = NA_character_
+    ) {
+        list(
+            threshold = if (source %in% c("manual", "config")) {
+                threshold
+            } else {
+                untie_cut(
+                    x_parent,
+                    threshold,
+                    if (identical(source, "quantile_fallback")) {
+                        1 - fallback_q
+                    } else {
+                        NA_real_
+                    }
+                )
+            },
+            source = source,
+            needs_review = needs_review,
+            override_reason = reason,
+            override_by = by,
+            # Carried so a control-anchored cut can still be compared against
+            # the cut the sample's own density implied. Without this the
+            # agreement diagnostic compares the control against itself and
+            # reports zero.
+            derived_threshold = derived,
+            derived_source = derived_source,
+            # Kept so threshold_uncertainty() re-derives the cut under the same
+            # rule.
+            floor = floor,
+            prefer = prefer,
+            tail = tail,
+            min_rel_depth = min_rel_depth,
+            main_peak = if (
+                source %in%
+                    c("tailgate", "quantile_fallback") &&
+                    identical(tail, "upper")
+            ) {
+                main_peak_above_zero(x_parent, floor)
+            } else {
+                c(peak = NA_real_, sd = NA_real_)
+            }
+        )
     }
-  }
-  if (is.finite(tg)) {
-    tc <- take_control(list(threshold = tg, source = "tailgate"))
-    if (!is.null(tc)) return(tc)
-    return(out(tg, "tailgate", TRUE))
-  }
-  # Floored like every derived cut: a quantile below zero signal would call
-  # events positive that no stain put there.
-  qf <- untie_cut(x_parent, max(as.numeric(quantile(x_parent, fallback_q, na.rm = TRUE)),
-                                floor), 1 - fallback_q)
-  tc <- take_control(list(threshold = qf, source = "quantile_fallback"))
-  if (!is.null(tc)) return(tc)
-  out(qf, "quantile_fallback", TRUE)
+
+    ov <- suppressWarnings(as.numeric(override$threshold %||% NA_real_))
+    if (is.finite(ov)) {
+        return(out(
+            ov,
+            "manual",
+            FALSE,
+            reason = as.character(override$reason %||% NA_character_)[1],
+            by = as.character(override$set_by %||% NA_character_)[1]
+        ))
+    }
+
+    if (!is.null(cfg_value) && is.finite(cfg_value)) {
+        return(out(cfg_value, "config", FALSE))
+    }
+    # A caller that has already placed and validated the cut on the control
+    # passes it here; see control_cut(). Everything downstream is identical
+    # either way.
+    ctrl <- suppressWarnings(as.numeric(control_threshold %||% NA_real_))[1]
+    if (!is.finite(ctrl)) {
+        ctrl <- if (!is.null(control_x) && length(control_x) > 100L) {
+            untie_cut(
+                control_x,
+                as.numeric(quantile(control_x, control_q, na.rm = TRUE)),
+                1 - control_q
+            )
+        } else {
+            NA_real_
+        }
+    }
+    # Adaptive. `best_threshold()` tries several bandwidths, adds the tail gate
+    # and Otsu's threshold, and scores every candidate in the same way. Off by
+    # default, because a different cut changes every frequency below it.
+    #
+    # When a cut from a control is used:
+    # * The derived cut has no support (`quantile_fallback`). The control is
+    #   used whether it is higher or lower, and the review flag is removed
+    #   (`control_q995`, `fmo_q995`, `fmm_q995`).
+    # * The derived cut lies below the control. The control shows that the
+    #   negative population reaches further than the density of the sample
+    #   suggested. The control is used, and the derived cut stays in the row.
+    #
+    # A derived cut above the control is kept. The negative population of an
+    # unstained or minus-multiple tube lacks the spreading of the panel and is
+    # at most as wide as that of the sample. A true FMO has this spreading; with
+    # fmo_sets_cut it defines positivity in both directions.
+    take_control <- function(b) {
+        if (!is.finite(ctrl)) {
+            return(NULL)
+        }
+        # No density minimum: the quantile and the tail gate both stand in for a
+        # cut the data did not show, and an independent control beats either.
+        blind <- b$source %in%
+            c("quantile_fallback", "tailgate", "count_background")
+        lower <- isTRUE(fmo_sets_cut) &&
+            identical(control_kind, "fmo_q995") &&
+            b$threshold > ctrl
+        if (!blind && !(b$threshold < ctrl) && !lower) {
+            return(NULL)
+        }
+        out(
+            ctrl,
+            if (blind) {
+                control_kind
+            } else if (lower) {
+                paste0(control_kind, "_valley_lowered")
+            } else {
+                paste0(control_kind, "_valley_rejected")
+            },
+            FALSE,
+            derived = b$threshold,
+            derived_source = b$source
+        )
+    }
+
+    # A weak bright population. density_valley() does not accept a mode below 2%
+    # of the height of the negative one, so a rare bright population would get a
+    # tail gate; see low_peak_valley().
+    lp <- if (isTRUE(low_peak) && identical(tail, "upper")) {
+        low_peak_valley(
+            x_parent,
+            floor = floor,
+            prefer = prefer,
+            min_rel_depth = min_rel_depth
+        )
+    } else {
+        NA_real_
+    }
+    if (isTRUE(adaptive)) {
+        b <- best_threshold(
+            x_parent,
+            fallback_q = fallback_q,
+            floor = floor,
+            prefer = prefer,
+            tail = tail
+        )
+        if (
+            is.finite(lp) &&
+                (identical(b$source, "quantile_fallback") ||
+                    startsWith(b$source %||% "", "tailgate") ||
+                    !is.finite(b$threshold))
+        ) {
+            b <- list(threshold = lp, source = "valley_low_peak")
+        }
+        if (is.finite(b$threshold)) {
+            tc <- take_control(b)
+            if (!is.null(tc)) {
+                return(tc)
+            }
+            # No density minimum (a fixed quantile or a tail rule) is flagged
+            # for review on this path as on the default one below: a tail cut is
+            # a convention, not a boundary the data show.
+            return(out(
+                b$threshold,
+                b$source,
+                identical(b$source, "quantile_fallback") ||
+                    startsWith(b$source %||% "", "tailgate")
+            ))
+        }
+    }
+
+    v <- density_valley(
+        x_parent,
+        floor = floor,
+        prefer = prefer,
+        min_rel_depth = min_rel_depth
+    )
+    if (is.finite(v)) {
+        tc <- take_control(list(threshold = v, source = "valley"))
+        if (!is.null(tc)) {
+            return(tc)
+        }
+        return(out(v, "valley", FALSE))
+    }
+    if (is.finite(lp)) {
+        tc <- take_control(list(threshold = lp, source = "valley_low_peak"))
+        if (!is.null(tc)) {
+            return(tc)
+        }
+        return(out(lp, "valley_low_peak", FALSE))
+    }
+    # No minimum. The tail gate above the dominant mode, where it can be placed
+    # sensibly; see tail_gate_cut(). The quantile it used to fall through to
+    # reported 10% positive whatever the sample held.
+    tg <- if (!isTRUE(tail_gate)) {
+        NA_real_
+    } else {
+        tail_gate_cut(x_parent, floor, tail)
+    }
+    # Ion counts have a true zero. Mass cytometry counts the metal ions of the
+    # antibody tags (Bandura et al. 2009, https://doi.org/10.1021/ac901049w). A
+    # cell without the tag shows a few counts at most, from oxide and isotope
+    # spillover, and there is no autofluorescence.
+    #
+    # Where a marker has no minimum but most events lie above the background
+    # limit, most cells carry the tag, and the limit is the cut, as for CD45
+    # with --platform mass. The tail gate would lie above the positive cells: in
+    # one public PBMC data set it put the CD3 cut above every event in all eight
+    # files. The same applies where the tail gate leaves no event above it while
+    # a quarter or more lie above the limit. In an open bone-marrow file each
+    # CD3 isotope had 34-46% of the events above 10 counts.
+    #
+    # Where fewer events lie above the limit, or the negative cells themselves
+    # reach far above 10 counts, the tail gate is used. It is also used when the
+    # caller sets a floor above the limit, because the dominant mode is then
+    # negative. The viability gate does this, since live cells take up some
+    # intercalator.
+    .cs <- count_scale()
+    if (
+        !is.null(.cs) &&
+            is.finite(.cs$background %||% NA_real_) &&
+            isTRUE(tail_gate) &&
+            identical(tail, "upper") &&
+            !(is.finite(floor) && floor >= .cs$background)
+    ) {
+        .above <- mean(x_parent > .cs$background, na.rm = TRUE)
+        if (
+            .above > 0.5 ||
+                (.above >= 0.25 &&
+                    is.finite(tg) &&
+                    !any(x_parent > tg, na.rm = TRUE))
+        ) {
+            tc <- take_control(list(
+                threshold = .cs$background,
+                source = "count_background"
+            ))
+            if (!is.null(tc)) {
+                return(tc)
+            }
+            return(out(.cs$background, "count_background", TRUE))
+        }
+    }
+    if (is.finite(tg)) {
+        tc <- take_control(list(threshold = tg, source = "tailgate"))
+        if (!is.null(tc)) {
+            return(tc)
+        }
+        return(out(tg, "tailgate", TRUE))
+    }
+    # Floored like every derived cut: a quantile below zero signal would call
+    # events positive that no stain put there.
+    qf <- untie_cut(
+        x_parent,
+        max(as.numeric(quantile(x_parent, fallback_q, na.rm = TRUE)), floor),
+        1 - fallback_q
+    )
+    tc <- take_control(list(threshold = qf, source = "quantile_fallback"))
+    if (!is.null(tc)) {
+        return(tc)
+    }
+    out(qf, "quantile_fallback", TRUE)
 }
 
 #' The fixed cut a `thresholds:` configuration entry declares, if any
@@ -468,8 +680,15 @@ cfg_threshold <- function(v) if (is.list(v)) v$threshold else v
 #' @param v the entry, or NULL.
 #' @return `"lower"` where declared, `"upper"` otherwise.
 #' @keywords internal
-cfg_tail <- function(v)
-  if (is.list(v) && identical(tolower(as.character(v$tail %||% "")), "lower")) "lower" else "upper"
+cfg_tail <- function(v) {
+    if (
+        is.list(v) && identical(tolower(as.character(v$tail %||% "")), "lower")
+    ) {
+        "lower"
+    } else {
+        "upper"
+    }
+}
 
 #' Whether a cut was placed without a density minimum
 #'
@@ -480,7 +699,9 @@ cfg_tail <- function(v)
 #' @param source `source` strings from [resolve_threshold()].
 #' @return logical vector.
 #' @keywords internal
-no_minimum <- function(source) as.character(source) %in% c("quantile_fallback", "tailgate")
+no_minimum <- function(source) {
+    as.character(source) %in% c("quantile_fallback", "tailgate")
+}
 
 #' Whether a cut was placed from a control tube rather than the sample's data
 #'
@@ -490,16 +711,17 @@ no_minimum <- function(source) as.character(source) %in% c("quantile_fallback", 
 #' @param source the `source` column of thresholds_used.csv
 #' @return logical vector
 #' @noRd
-control_anchored <- function(source)
-  grepl("^(control|fmo|fmm)_q995|^background_q999", as.character(source))
+control_anchored <- function(source) {
+    grepl("^(control|fmo|fmm)_q995|^background_q999", as.character(source))
+}
 
 #' Move a cut off a block of identical values
 #'
 #' Populations are scored with `>` and `<`, so an event equal to the cut belongs
-#' to neither side. This matters where many events share one value, as in integer
-#' channel data or with the capped values of `--keep-margin-events`. If the top
-#' 15% of the events have the same value, a high quantile equals that value and
-#' `> cut` selects nothing.
+#' to neither side. This matters where many events share one value, as in
+#' integer channel data or with the capped values of `--keep-margin-events`. If
+#' the top 15% of the events have the same value, a high quantile equals that
+#' value and `> cut` selects nothing.
 #'
 #' The cut is moved to the midpoint between the shared value and its nearest
 #' neighbour on one side. With `target_above` (the intended positive fraction of
@@ -512,15 +734,28 @@ control_anchored <- function(source)
 #' @return the cut, unchanged unless some value of `x` equals it.
 #' @keywords internal
 untie_cut <- function(x, cut, target_above = NA_real_) {
-  if (length(cut) != 1L || !is.finite(cut)) return(cut)
-  x <- x[is.finite(x)]
-  if (!any(x == cut)) return(cut)
-  below <- x[x < cut]; above <- x[x > cut]
-  step <- max(abs(cut), 1) * 1e-9
-  lo <- if (length(below)) (max(below) + cut) / 2 else cut - step   # block counted above
-  hi <- if (length(above)) (cut + min(above)) / 2 else cut + step   # block counted below
-  if (!is.finite(target_above)) return(hi)
-  if (abs(mean(x > lo) - target_above) <= abs(mean(x > hi) - target_above)) lo else hi
+    if (length(cut) != 1L || !is.finite(cut)) {
+        return(cut)
+    }
+    x <- x[is.finite(x)]
+    if (!any(x == cut)) {
+        return(cut)
+    }
+    below <- x[x < cut]
+    above <- x[x > cut]
+    step <- max(abs(cut), 1) * 1e-9
+    # block counted above
+    lo <- if (length(below)) (max(below) + cut) / 2 else cut - step
+    # block counted below
+    hi <- if (length(above)) (cut + min(above)) / 2 else cut + step
+    if (!is.finite(target_above)) {
+        return(hi)
+    }
+    if (abs(mean(x > lo) - target_above) <= abs(mean(x > hi) - target_above)) {
+        lo
+    } else {
+        hi
+    }
 }
 
 #' Look up a per-sample, per-marker threshold override
@@ -538,8 +773,8 @@ untie_cut <- function(x, cut, target_above = NA_real_) {
 #' ```
 #'
 #' Sample and marker names must match `thresholds_used.csv` exactly. Entries for
-#' samples or markers that are not in the run have no effect, so that a config can
-#' be used for several cohorts. They are listed once by
+#' samples or markers that are not in the run have no effect, so that a config
+#' can be used for several cohorts. They are listed once by
 #' [report_unused_overrides()].
 #'
 #' @param overrides the `sample_overrides` list, or NULL
@@ -547,21 +782,38 @@ untie_cut <- function(x, cut, target_above = NA_real_) {
 #' @param marker marker name
 #' @return a list carrying at least `threshold`, or NULL when none applies
 #' @examples
-#' overrides <- list(S01 = list(CCR7 = list(threshold = 2.1, reason = "shoulder, not a valley",
-#'                                          set_by = "analyst")))
+#' overrides <- list(
+#'     S01 = list(
+#'         CCR7 = list(
+#'             threshold = 2.1,
+#'             reason = "shoulder, not a valley",
+#'             set_by = "analyst"
+#'         )
+#'     )
+#' )
 #' sample_override(overrides, "S01", "CCR7")$threshold
 #' sample_override(overrides, "S02", "CCR7")
 #' @export
 sample_override <- function(overrides, sample_id, marker) {
-  if (is.null(overrides) || !length(overrides)) return(NULL)
-  s <- overrides[[as.character(sample_id)]]
-  if (is.null(s) || !length(s)) return(NULL)
-  e <- s[[as.character(marker)]]
-  if (is.null(e)) return(NULL)
-  # A number alone is accepted; it then has no reason and no name.
-  if (!is.list(e)) e <- list(threshold = e)
-  if (!is.finite(suppressWarnings(as.numeric(e$threshold %||% NA_real_)))) return(NULL)
-  e
+    if (is.null(overrides) || !length(overrides)) {
+        return(NULL)
+    }
+    s <- overrides[[as.character(sample_id)]]
+    if (is.null(s) || !length(s)) {
+        return(NULL)
+    }
+    e <- s[[as.character(marker)]]
+    if (is.null(e)) {
+        return(NULL)
+    }
+    # A number alone is accepted; it then has no reason and no name.
+    if (!is.list(e)) {
+        e <- list(threshold = e)
+    }
+    if (!is.finite(suppressWarnings(as.numeric(e$threshold %||% NA_real_)))) {
+        return(NULL)
+    }
+    e
 }
 
 #' Report override entries that matched nothing
@@ -575,19 +827,34 @@ sample_override <- function(overrides, sample_id, marker) {
 #' @return invisibly, the character vector of unused keys
 #' @keywords internal
 report_unused_overrides <- function(overrides, applied) {
-  if (is.null(overrides) || !length(overrides)) return(invisible(character(0)))
-  want <- unlist(lapply(names(overrides), function(s)
-    paste0(s, "\r", names(overrides[[s]]))), use.names = FALSE)
-  unused <- setdiff(want, applied)
-  if (length(unused)) {
-    log_msg("WARNING ", length(unused), " sample_overrides entr(y/ies) matched no ",
-            "sample and marker in this run and were NOT applied:")
-    for (u in utils::head(unused, 8L))
-      log_msg("    ", sub("\r", " / ", u))
-    if (length(unused) > 8L) log_msg("    ... and ", length(unused) - 8L, " more")
-    log_msg("  names are matched exactly as they appear in thresholds_used.csv")
-  }
-  invisible(unused)
+    if (is.null(overrides) || !length(overrides)) {
+        return(invisible(character(0)))
+    }
+    want <- unlist(
+        lapply(names(overrides), function(s) {
+            paste0(s, "\r", names(overrides[[s]]))
+        }),
+        use.names = FALSE
+    )
+    unused <- setdiff(want, applied)
+    if (length(unused)) {
+        log_msg(
+            "WARNING ",
+            length(unused),
+            " sample_overrides entr(y/ies) matched no ",
+            "sample and marker in this run and were NOT applied:"
+        )
+        for (u in utils::head(unused, 8L)) {
+            log_msg("    ", sub("\r", " / ", u))
+        }
+        if (length(unused) > 8L) {
+            log_msg("    ... and ", length(unused) - 8L, " more")
+        }
+        log_msg(
+            "  names are matched exactly as they appear in thresholds_used.csv"
+        )
+    }
+    invisible(unused)
 }
 
 # =============================================================================
@@ -621,20 +888,37 @@ report_unused_overrides <- function(overrides, applied) {
 #' @param z_max,mad_floor see above. Defaults 3.5 and 0.25.
 #' @return data.frame(peer_median, robust_z, scale_outlier, n_peers).
 #' @keywords internal
-cut_scale_outliers <- function(v, peer, min_peers = 4L, z_max = 3.5, mad_floor = 0.25) {
-  n <- length(v)
-  out <- data.frame(peer_median = rep(NA_real_, n), robust_z = NA_real_,
-                    scale_outlier = FALSE, n_peers = NA_integer_)
-  if (sum(is.finite(v[peer])) < min_peers + 1L) return(out)
-  for (j in seq_len(n)) {
-    others <- v[-j][peer[-j]]; others <- others[is.finite(others)]
-    if (length(others) < min_peers || !is.finite(v[j])) next
-    med <- stats::median(others)
-    z <- abs(v[j] - med) / max(stats::mad(others), mad_floor)
-    out$peer_median[j] <- round(med, 4); out$robust_z[j] <- round(z, 2)
-    out$scale_outlier[j] <- z > z_max; out$n_peers[j] <- length(others)
-  }
-  out
+cut_scale_outliers <- function(
+    v,
+    peer,
+    min_peers = 4L,
+    z_max = 3.5,
+    mad_floor = 0.25
+) {
+    n <- length(v)
+    out <- data.frame(
+        peer_median = rep(NA_real_, n),
+        robust_z = NA_real_,
+        scale_outlier = FALSE,
+        n_peers = NA_integer_
+    )
+    if (sum(is.finite(v[peer])) < min_peers + 1L) {
+        return(out)
+    }
+    for (j in seq_len(n)) {
+        others <- v[-j][peer[-j]]
+        others <- others[is.finite(others)]
+        if (length(others) < min_peers || !is.finite(v[j])) {
+            next
+        }
+        med <- stats::median(others)
+        z <- abs(v[j] - med) / max(stats::mad(others), mad_floor)
+        out$peer_median[j] <- round(med, 4)
+        out$robust_z[j] <- round(z, 2)
+        out$scale_outlier[j] <- z > z_max
+        out$n_peers[j] <- length(others)
+    }
+    out
 }
 
 #' Do the cuts of one marker fall into two groups?
@@ -662,14 +946,25 @@ cut_scale_outliers <- function(v, peer, min_peers = 4L, z_max = 3.5, mad_floor =
 #'   names of the two groups.
 #' @keywords internal
 cut_two_groups <- function(v, min_gap = 1, min_side = 2L) {
-  v <- v[is.finite(v)]
-  if (length(v) < 2L * min_side) return(NULL)
-  o <- sort(v); g <- diff(o)
-  ok <- seq_along(g) >= min_side & seq_along(g) <= length(o) - min_side
-  if (!any(ok)) return(NULL)
-  i <- which(ok)[which.max(g[ok])]
-  if (g[i] < min_gap) return(NULL)
-  list(low = names(o)[seq_len(i)], high = names(o)[-seq_len(i)], gap = unname(g[i]))
+    v <- v[is.finite(v)]
+    if (length(v) < 2L * min_side) {
+        return(NULL)
+    }
+    o <- sort(v)
+    g <- diff(o)
+    ok <- seq_along(g) >= min_side & seq_along(g) <= length(o) - min_side
+    if (!any(ok)) {
+        return(NULL)
+    }
+    i <- which(ok)[which.max(g[ok])]
+    if (g[i] < min_gap) {
+        return(NULL)
+    }
+    list(
+        low = names(o)[seq_len(i)],
+        high = names(o)[-seq_len(i)],
+        gap = unname(g[i])
+    )
 }
 
 #' The populations whose definition uses one cut
@@ -679,12 +974,17 @@ cut_two_groups <- function(v, min_gap = 1, min_side = 2L) {
 #' @return character vector of population names.
 #' @keywords internal
 populations_using_cut <- function(spec, marker, within = NA_character_) {
-  cs <- attr(spec, "cut_scope") %||% list()
-  Filter(function(P) {
-    if (!marker %in% names(spec[[P]])) return(FALSE)
-    sc <- cs[[P]][[marker]] %||% NA_character_
-    if (is.na(within)) is.na(sc) else identical(sc, within)
-  }, names(spec))
+    cs <- attr(spec, "cut_scope") %||% list()
+    Filter(
+        function(P) {
+            if (!marker %in% names(spec[[P]])) {
+                return(FALSE)
+            }
+            sc <- cs[[P]][[marker]] %||% NA_character_
+            if (is.na(within)) is.na(sc) else identical(sc, within)
+        },
+        names(spec)
+    )
 }
 
 #' Upper limit of a marker's negative population from cells known to lack it
@@ -759,41 +1059,75 @@ populations_using_cut <- function(spec, marker, within = NA_character_) {
 #'   and between the two cuts; `negative_frac_band` the estimated fraction of
 #'   negatives among the events between the cuts.
 #' @keywords internal
-negative_reference_cut <- function(m, x, thr, spec, q = 0.995, min_events = 500L,
-                                   current = NULL) {
-  r <- negative_reference_cells(m, x, thr, spec)
-  if (is.null(r)) return(NULL)
-  ok <- is.finite(x[, m])
-  v <- x[r$ref & ok, m]
-  if (length(v) < min_events) return(NULL)
-  cut <- as.numeric(stats::quantile(v, q, names = FALSE))
-  share <- function(z) {
-    a <- ok & x[, m] > z
-    if (!any(a)) NA_real_ else mean(r$ref[a])
-  }
-  out <- list(threshold = cut, n = length(v), from = r$from,
-              ref_share_current = NA_real_, ref_share_raised = NA_real_,
-              ref_share_below = NA_real_, ref_share_band = NA_real_,
-              negative_frac_band = NA_real_, accepted = TRUE)
-  if (!is.null(current) && is.finite(current)) {
-    out$ref_share_current <- share(current); out$ref_share_raised <- share(cut)
-    below <- ok & x[, m] <= current
-    band <- ok & x[, m] > current & x[, m] <= cut
-    if (any(below)) out$ref_share_below <- mean(r$ref[below])
-    if (any(band)) out$ref_share_band <- mean(r$ref[band])
-    sb <- out$ref_share_below; sa <- out$ref_share_raised; sd <- out$ref_share_band
-    if (is.finite(sb) && is.finite(sa) && is.finite(sd) && sb > sa)
-      out$negative_frac_band <- min(1, max(0, (sd - sa) / (sb - sa)))
-    # Where the negatives hold no larger share of reference cells than the
-    # events above the raised cut, the mixture cannot be read; a band richer
-    # in reference cells than both sides is then the reference's own tail.
-    band_is_tail <- is.finite(sb) && is.finite(sa) && is.finite(sd) && sb <= sa && sd > sa
-    if (band_is_tail) out$negative_frac_band <- 1
-    out$accepted <- is.finite(out$ref_share_current) && is.finite(sa) &&
-      sa < out$ref_share_current && is.finite(out$negative_frac_band) &&
-      out$negative_frac_band >= 0.5
-  }
-  out
+negative_reference_cut <- function(
+    m,
+    x,
+    thr,
+    spec,
+    q = 0.995,
+    min_events = 500L,
+    current = NULL
+) {
+    r <- negative_reference_cells(m, x, thr, spec)
+    if (is.null(r)) {
+        return(NULL)
+    }
+    ok <- is.finite(x[, m])
+    v <- x[r$ref & ok, m]
+    if (length(v) < min_events) {
+        return(NULL)
+    }
+    cut <- as.numeric(stats::quantile(v, q, names = FALSE))
+    share <- function(z) {
+        a <- ok & x[, m] > z
+        if (!any(a)) NA_real_ else mean(r$ref[a])
+    }
+    out <- list(
+        threshold = cut,
+        n = length(v),
+        from = r$from,
+        ref_share_current = NA_real_,
+        ref_share_raised = NA_real_,
+        ref_share_below = NA_real_,
+        ref_share_band = NA_real_,
+        negative_frac_band = NA_real_,
+        accepted = TRUE
+    )
+    if (!is.null(current) && is.finite(current)) {
+        out$ref_share_current <- share(current)
+        out$ref_share_raised <- share(cut)
+        below <- ok & x[, m] <= current
+        band <- ok & x[, m] > current & x[, m] <= cut
+        if (any(below)) {
+            out$ref_share_below <- mean(r$ref[below])
+        }
+        if (any(band)) {
+            out$ref_share_band <- mean(r$ref[band])
+        }
+        sb <- out$ref_share_below
+        sa <- out$ref_share_raised
+        sd <- out$ref_share_band
+        if (is.finite(sb) && is.finite(sa) && is.finite(sd) && sb > sa) {
+            out$negative_frac_band <- min(1, max(0, (sd - sa) / (sb - sa)))
+        }
+        # Where the negatives hold no larger share of reference cells than the
+        # events above the raised cut, the mixture cannot be read; a band richer
+        # in reference cells than both sides is then the reference's own tail.
+        band_is_tail <- is.finite(sb) &&
+            is.finite(sa) &&
+            is.finite(sd) &&
+            sb <= sa &&
+            sd > sa
+        if (band_is_tail) {
+            out$negative_frac_band <- 1
+        }
+        out$accepted <- is.finite(out$ref_share_current) &&
+            is.finite(sa) &&
+            sa < out$ref_share_current &&
+            is.finite(out$negative_frac_band) &&
+            out$negative_frac_band >= 0.5
+    }
+    out
 }
 
 #' Cells the configuration places outside every population positive for a marker
@@ -809,21 +1143,44 @@ negative_reference_cut <- function(m, x, thr, spec, q = 0.995, min_events = 500L
 #'   the excluding markers.
 #' @keywords internal
 negative_reference_cells <- function(m, x, thr, spec) {
-  cs <- attr(spec, "cut_scope") %||% list()
-  ps <- Filter(function(P) identical(spec[[P]][[m]], "above") &&
-                 is.na(cs[[P]][[m]] %||% NA_character_), names(spec))
-  if (!length(ps)) return(NULL)
-  ex <- Reduce(intersect, lapply(ps, function(P) {
-    d <- spec[[P]]
-    names(d)[vapply(names(d), function(k) identical(d[[k]], "below") &&
-                      is.na(cs[[P]][[k]] %||% NA_character_), logical(1))]
-  }))
-  ex <- setdiff(ex[!is_derived_key(ex)], m)
-  ex <- ex[ex %in% colnames(x) & ex %in% names(thr)]
-  ex <- ex[is.finite(unlist(thr[ex]))]
-  if (!length(ex) || !m %in% colnames(x)) return(NULL)
-  list(ref = Reduce(`|`, lapply(ex, function(k) is.finite(x[, k]) & x[, k] > thr[[k]])),
-       from = ex)
+    cs <- attr(spec, "cut_scope") %||% list()
+    ps <- Filter(
+        function(P) {
+            identical(spec[[P]][[m]], "above") &&
+                is.na(cs[[P]][[m]] %||% NA_character_)
+        },
+        names(spec)
+    )
+    if (!length(ps)) {
+        return(NULL)
+    }
+    ex <- Reduce(
+        intersect,
+        lapply(ps, function(P) {
+            d <- spec[[P]]
+            names(d)[vapply(
+                names(d),
+                function(k) {
+                    identical(d[[k]], "below") &&
+                        is.na(cs[[P]][[k]] %||% NA_character_)
+                },
+                logical(1)
+            )]
+        })
+    )
+    ex <- setdiff(ex[!is_derived_key(ex)], m)
+    ex <- ex[ex %in% colnames(x) & ex %in% names(thr)]
+    ex <- ex[is.finite(unlist(thr[ex]))]
+    if (!length(ex) || !m %in% colnames(x)) {
+        return(NULL)
+    }
+    list(
+        ref = Reduce(
+            `|`,
+            lapply(ex, function(k) is.finite(x[, k]) & x[, k] > thr[[k]])
+        ),
+        from = ex
+    )
 }
 
 #' Choose between the lowest and the deepest density minimum
@@ -852,23 +1209,37 @@ negative_reference_cells <- function(m, x, thr, spec) {
 #'   the shares are NA without a reference.
 #' @keywords internal
 valley_by_reference <- function(m, x, thr, spec, low, deep, min_events = 500L) {
-  r <- negative_reference_cells(m, x, thr, spec)
-  v <- if (m %in% colnames(x)) x[, m] else numeric(0)
-  ok <- is.finite(v)
-  out <- list(choice = "deepest", threshold = deep, n_reference = 0L,
-              ref_above_low = NA_real_, other_above_low = NA_real_,
-              ref_above_deep = NA_real_, other_above_deep = NA_real_,
-              from = if (is.null(r)) character(0) else r$from)
-  if (is.null(r)) return(out)
-  ref <- r$ref & ok; oth <- !r$ref & ok
-  out$n_reference <- sum(ref)
-  if (sum(ref) < min_events || sum(oth) < min_events) return(out)
-  out$ref_above_low <- mean(v[ref] > low); out$other_above_low <- mean(v[oth] > low)
-  out$ref_above_deep <- mean(v[ref] > deep); out$other_above_deep <- mean(v[oth] > deep)
-  if (out$ref_above_low < out$other_above_low) {
-    out$choice <- "lowest"; out$threshold <- low
-  }
-  out
+    r <- negative_reference_cells(m, x, thr, spec)
+    v <- if (m %in% colnames(x)) x[, m] else numeric(0)
+    ok <- is.finite(v)
+    out <- list(
+        choice = "deepest",
+        threshold = deep,
+        n_reference = 0L,
+        ref_above_low = NA_real_,
+        other_above_low = NA_real_,
+        ref_above_deep = NA_real_,
+        other_above_deep = NA_real_,
+        from = if (is.null(r)) character(0) else r$from
+    )
+    if (is.null(r)) {
+        return(out)
+    }
+    ref <- r$ref & ok
+    oth <- !r$ref & ok
+    out$n_reference <- sum(ref)
+    if (sum(ref) < min_events || sum(oth) < min_events) {
+        return(out)
+    }
+    out$ref_above_low <- mean(v[ref] > low)
+    out$other_above_low <- mean(v[oth] > low)
+    out$ref_above_deep <- mean(v[ref] > deep)
+    out$other_above_deep <- mean(v[oth] > deep)
+    if (out$ref_above_low < out$other_above_low) {
+        out$choice <- "lowest"
+        out$threshold <- low
+    }
+    out
 }
 
 #' Share of reference cells among the events above each cut
@@ -890,14 +1261,22 @@ valley_by_reference <- function(m, x, thr, spec, low, deep, min_events = 500L) {
 #'   NULL without a reference.
 #' @keywords internal
 reference_share_above <- function(m, x, thr, spec, cuts, min_events = 500L) {
-  r <- negative_reference_cells(m, x, thr, spec)
-  if (is.null(r)) return(NULL)
-  ok <- is.finite(x[, m])
-  if (sum(r$ref & ok) < min_events) return(NULL)
-  vapply(cuts, function(z) {
-    a <- ok & x[, m] > z
-    if (!any(a)) NA_real_ else mean(r$ref[a])
-  }, numeric(1))
+    r <- negative_reference_cells(m, x, thr, spec)
+    if (is.null(r)) {
+        return(NULL)
+    }
+    ok <- is.finite(x[, m])
+    if (sum(r$ref & ok) < min_events) {
+        return(NULL)
+    }
+    vapply(
+        cuts,
+        function(z) {
+            a <- ok & x[, m] > z
+            if (!any(a)) NA_real_ else mean(r$ref[a])
+        },
+        numeric(1)
+    )
 }
 
 #' A density minimum below a weak bright population
@@ -920,22 +1299,42 @@ reference_share_above <- function(m, x, thr, spec, cuts, min_events = 500L) {
 #' where an ordinary minimum in lymph node of the same panel gave 10.3%.
 #' @param x values on the analysis scale.
 #' @param floor,prefer,min_rel_depth as [density_valley()].
-#' @param peak_frac smallest mode height, relative to the tallest. Default 0.005.
+#' @param peak_frac smallest mode height, relative to the tallest.
+#'   Default 0.005.
 #' @param min_upper smallest share of events above the minimum. Default 0.002.
 #' @param min_extent smallest reach of the upper population above the minimum,
 #'   in units of the analysis scale. Default 1.5.
 #' @return the cut, or `NA_real_`.
 #' @keywords internal
-low_peak_valley <- function(x, floor = -Inf, prefer = "deepest", min_rel_depth = 0.30,
-                            peak_frac = 0.005, min_upper = 0.002, min_extent = 1.5) {
-  x <- x[is.finite(x)]
-  if (length(x) < 500L) return(NA_real_)
-  v <- density_valley(x, floor = floor, prefer = prefer, min_rel_depth = min_rel_depth,
-                      peak_frac = peak_frac)
-  if (!is.finite(v)) return(NA_real_)
-  up <- x[x > v]
-  if (length(up) < min_upper * length(x)) return(NA_real_)
-  if (as.numeric(stats::quantile(up, 0.9, names = FALSE)) - v < min_extent) return(NA_real_)
-  v
+low_peak_valley <- function(
+    x,
+    floor = -Inf,
+    prefer = "deepest",
+    min_rel_depth = 0.30,
+    peak_frac = 0.005,
+    min_upper = 0.002,
+    min_extent = 1.5
+) {
+    x <- x[is.finite(x)]
+    if (length(x) < 500L) {
+        return(NA_real_)
+    }
+    v <- density_valley(
+        x,
+        floor = floor,
+        prefer = prefer,
+        min_rel_depth = min_rel_depth,
+        peak_frac = peak_frac
+    )
+    if (!is.finite(v)) {
+        return(NA_real_)
+    }
+    up <- x[x > v]
+    if (length(up) < min_upper * length(x)) {
+        return(NA_real_)
+    }
+    if (as.numeric(stats::quantile(up, 0.9, names = FALSE)) - v < min_extent) {
+        return(NA_real_)
+    }
+    v
 }
-

@@ -21,14 +21,14 @@ standard uncertainty, matching the convention used for the gate terms}
 quantified}
 }
 \value{
-a data.frame with one row per element of \code{k}, carrying the counts, the
-standard uncertainty, both limits expressed as percentages of the parent
-gate, and a verdict
+a data.frame with one row per element of \code{k}, carrying the counts,
+the standard uncertainty, both limits expressed as percentages of the
+parent gate, and a verdict
 }
 \description{
 The uncertainty a frequency carries from the number of events behind it,
-independent of where the thresholds were placed. Returned in percentage points
-so it combines directly with the gate placement uncertainty.
+independent of where the thresholds were placed. Returned in percentage
+points so it combines directly with the gate placement uncertainty.
 }
 \examples{
 counting_uncertainty(k = c(5, 30, 400), n = 20000)

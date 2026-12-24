@@ -27,12 +27,13 @@ Default \code{0.65}.}
 \code{freq} plus a \code{clr} column, or NULL
 }
 \description{
-Rare subsets often have no cell in a small sample, and the logarithm of zero is
-not defined. Each zero is therefore replaced by a small delta and the other
-parts are scaled down so that the total is kept (multiplicative replacement,
-Martin-Fernandez et al. 2003). Delta is 65\% of the detection limit, which is
-one event in the parent of the sample, \code{100 / n_parent_events} percent. In a
-table without \code{n_parent_events}, delta is 65\% of the smallest non-zero part.
+Rare subsets often have no cell in a small sample, and the logarithm of zero
+is not defined. Each zero is therefore replaced by a small delta and the
+other parts are scaled down so that the total is kept (multiplicative
+replacement, Martin-Fernandez et al. 2003). Delta is 65\% of the detection
+limit, which is one event in the parent of the sample,
+\code{100 / n_parent_events} percent. In a table without \code{n_parent_events}, delta
+is 65\% of the smallest non-zero part.
 }
 \details{
 The geometric mean is taken within each sample, because the shares of one

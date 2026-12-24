@@ -9,9 +9,11 @@ semantic_colours(levels, reference = reference_group(), colors = fcs_colors())
 \arguments{
 \item{levels}{Character vector of factor levels.}
 
-\item{reference}{The group every other group is compared against. Default \code{reference_group()}.}
+\item{reference}{The group every other group is compared against. Default
+\code{reference_group()}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 a character vector of colours named by level, or \code{NULL} when the

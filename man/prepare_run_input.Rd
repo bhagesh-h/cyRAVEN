@@ -7,7 +7,8 @@
 prepare_run_input(x, dots)
 }
 \arguments{
-\item{x}{a named list of options, a \code{flowSet}, a folder, file names, or \code{NULL}.}
+\item{x}{a named list of options, a \code{flowSet}, a folder, file names, or
+\code{NULL}.}
 
 \item{dots}{the named arguments of the call.}
 }

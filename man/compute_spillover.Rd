@@ -36,28 +36,28 @@ with the gain of either.}
 }
 \value{
 list of \code{matrix} (square, detectors in rows and columns; the row of a
-refused control holds its unconfirmed estimate, that of a missing one zeros),
-\code{complete}, \code{missing} (required detectors without an accepted control),
-\code{controls} (one row per control) and \code{pairs} (one row per control and
-receiver).
+refused control holds its unconfirmed estimate, that of a missing one
+zeros), \code{complete}, \code{missing} (required detectors without an accepted
+control), \code{controls} (one row per control) and \code{pairs} (one row per control
+and receiver).
 }
 \description{
 Row i holds the share of dye i's signal that every other detector receives.
-Each coefficient is the slope of a robust linear regression of the receiver on
-the dye's own detector, on the main scatter population (AutoSpill's first
-step, Roca et al. 2021), or on all events where fewer than \code{min_events} lie in
-that population. Events saturated in a fluorescence detector must have been
-removed, as \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} does.
+Each coefficient is the slope of a robust linear regression of the receiver
+on the dye's own detector, on the main scatter population (AutoSpill's first
+step, Roca et al. 2021), or on all events where fewer than \code{min_events} lie
+in that population. Events saturated in a fluorescence detector must have
+been removed, as \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} does.
 }
 \details{
 A control is accepted when three estimates agree within \code{tolerance} for every
 receiver: the regression on the main scatter population, the regression on
 all events, and the difference of the medians of positives and negatives. At
 least 1 - \code{tolerance} of its variation on its own detector must also be
-signal: noise there lowers a slope by its share of the variance (attenuation),
-equally in all three estimates, so a control without any stain gives
-coefficients of zero that agree. The matrix is \code{complete} when every detector in \code{required} has an accepted
-control.
+signal: noise there lowers a slope by its share of the variance
+(attenuation), equally in all three estimates, so a control without any stain
+gives coefficients of zero that agree. The matrix is \code{complete} when every
+detector in \code{required} has an accepted control.
 
 The dye's own detector is the one the file name states, and otherwise the
 brightest (highest 99th percentile, less the unstained control's).
@@ -67,16 +67,26 @@ set.seed(1)
 # 5\% of FITC reaches the PE detector and 1\% of PE the FITC detector
 truth <- rbind("FITC-A" = c(1, 0.05), "PE-A" = c(0.01, 1))
 control <- function(dye, file) {
-  bright <- ifelse(runif(2000) < 0.5, 20000, 0) * exp(rnorm(2000, 0, 0.3))
-  signal <- cbind(if (dye == 1) bright else 0, if (dye == 2) bright else 0) \%*\% truth
-  ex <- cbind(rnorm(2000, 9e4, 5e3), rnorm(2000, 3e4, 3e3),
-              signal + rnorm(4000, 0, 50))
-  colnames(ex) <- c("FSC-A", "SSC-A", "FITC-A", "PE-A")
-  flowCore::write.FCS(flowCore::flowFrame(ex), file)
+    bright <- ifelse(runif(2000) < 0.5, 20000, 0) * exp(rnorm(2000, 0, 0.3))
+    signal <- cbind(
+        if (dye == 1) bright else 0,
+        if (dye == 2) bright else 0
+    ) \%*\%
+        truth
+    ex <- cbind(
+        rnorm(2000, 9e4, 5e3),
+        rnorm(2000, 3e4, 3e3),
+        signal + rnorm(4000, 0, 50)
+    )
+    colnames(ex) <- c("FSC-A", "SSC-A", "FITC-A", "PE-A")
+    flowCore::write.FCS(flowCore::flowFrame(ex), file)
 }
-dir <- tempfile("controls"); dir.create(dir)
+dir <- tempfile("controls")
+dir.create(dir)
 files <- file.path(dir, c("FITC.fcs", "PE.fcs"))
-for (i in 1:2) suppressWarnings(control(i, files[i]))
+for (i in 1:2) {
+    suppressWarnings(control(i, files[i]))
+}
 stains <- lapply(files, read_fcs_resolved)
 names(stains) <- basename(files)
 s <- compute_spillover(stains)

@@ -58,5 +58,9 @@ separate the two. Read Cramer's V from \code{batch_mixing_report()} first.
 \examples{
 set.seed(1)
 x <- example_cohort()
-marker_batch_drift(x$cells, batch_col = "day", markers = c("CD3", "CD4", "CD8", "CD19"))
+marker_batch_drift(
+    x$cells,
+    batch_col = "day",
+    markers = c("CD3", "CD4", "CD8", "CD19")
+)
 }

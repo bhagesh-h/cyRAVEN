@@ -27,15 +27,18 @@ but not between markers)}
 
 \item{min_cells}{per-sample floor before a sample contributes to a cell}
 
-\item{annotate_expected}{optional named list population -> character vector of
-markers the gate definition REQUIRES to be positive. Drawn as an outline on
-those cells, turning the figure into an explicit gate audit.}
+\item{annotate_expected}{optional named list population -> character vector
+of markers the gate definition REQUIRES to be positive. Drawn as an outline
+on those cells, turning the figure into an explicit gate audit.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{scale_label}{Name of the scale the intensities are on, the run's
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
@@ -43,8 +46,8 @@ those cells, turning the figure into an explicit gate audit.}
 }
 \value{
 invisibly, the data.frame behind the tiles (one row per population
-and marker), or \code{NULL} when there was nothing to draw. The figure is written
-to \code{outfile}.
+and marker), or \code{NULL} when there was nothing to draw. The figure is
+written to \code{outfile}.
 }
 \description{
 Population x marker phenotype heatmap
@@ -53,7 +56,11 @@ Population x marker phenotype heatmap
 set.seed(1)
 x <- example_cohort()
 out <- tempfile(fileext = ".png")
-fig_population_marker_heatmap(x$mfi, out, dpi = 100,
-                              annotate_expected = expected_positive_markers(x$spec))
+fig_population_marker_heatmap(
+    x$mfi,
+    out,
+    dpi = 100,
+    annotate_expected = expected_positive_markers(x$spec)
+)
 file.exists(out)
 }

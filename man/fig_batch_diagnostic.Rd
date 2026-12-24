@@ -17,7 +17,9 @@ fig_batch_diagnostic(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table: one row per cell, carrying \code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per marker.}
+\item{cells}{Embedded cell table: one row per cell, carrying
+\code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per
+marker.}
 
 \item{report}{The report.}
 
@@ -29,11 +31,14 @@ fig_batch_diagnostic(
 UMAP per level, the timepoint, typically. NULL, or a column with fewer
 than two levels, draws the single pooled embedding. Default \code{NULL}.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was
@@ -46,7 +51,12 @@ the separation is larger than expected by chance.
 \examples{
 set.seed(1)
 x <- example_cohort()
-r <- batch_mixing_report(x$cells, batch_col = "day", max_cells = 1000, n_perm = 5)
+r <- batch_mixing_report(
+    x$cells,
+    batch_col = "day",
+    max_cells = 1000,
+    n_perm = 5
+)
 out <- tempfile(fileext = ".png")
 fig_batch_diagnostic(x$cells, r, out, batch_col = "day", dpi = 100)
 file.exists(out)

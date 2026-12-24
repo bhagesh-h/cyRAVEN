@@ -41,8 +41,8 @@ or NULL when nothing is testable
 }
 \description{
 For every pair of population and marker, compares each group with the
-reference group on the per-sample values of population_marker_mfi.csv. One row
-per pair and comparison.
+reference group on the per-sample values of population_marker_mfi.csv. One
+row per pair and comparison.
 }
 \details{
 Two measures are tested and reported separately:
@@ -56,8 +56,8 @@ threshold. It changes when a part of the population becomes positive.
 If 30\% of the cells become bright and the rest do not change, \code{pct_positive}
 rises clearly and the median hardly at all.
 
-Values from fewer than \code{min_cells} cells are removed before testing, because a
-rank test would give a median of 12 cells the same weight as one of 4,000.
+Values from fewer than \code{min_cells} cells are removed before testing, because
+a rank test would give a median of 12 cells the same weight as one of 4,000.
 
 The false discovery rate is controlled over the whole table, since every
 marker is tested in every population.

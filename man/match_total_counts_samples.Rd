@@ -17,10 +17,10 @@ matched no single acquisition.
 }
 \description{
 A yield belongs to one draw, so the same patient at d0 and d7 has two
-measurements. If the sheet has no timepoint row, the patient alone is used, and
-only where this is unambiguous: a patient with several acquisitions and one
-yield without a timepoint is reported as unmatched. A yield with a timepoint
-matches only an acquisition at that timepoint, also when the run holds a
-single acquisition of the patient.
+measurements. If the sheet has no timepoint row, the patient alone is used,
+and only where this is unambiguous: a patient with several acquisitions and
+one yield without a timepoint is reported as unmatched. A yield with a
+timepoint matches only an acquisition at that timepoint, also when the run
+holds a single acquisition of the patient.
 }
 \keyword{internal}

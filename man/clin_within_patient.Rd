@@ -21,13 +21,13 @@ too little variation within patients to test. \code{ci} is Fisher's interval for
 a partial correlation, NA for more than two levels.
 }
 \description{
-The within-subject correlation of Bland and Altman (1995, BMJ 310:446),
-known as the repeated-measures correlation (Bakdash and Marusich 2017, Front
-Psychol 8:456, \doi{10.3389/fpsyg.2017.00456}): each patient has an intercept,
-and only the changes within patients are compared. It is taken on ranks here
-(\code{\link[=partial_spearman_within]{partial_spearman_within()}}, \code{\link[=rank_f_within]{rank_f_within()}}), as every other test of this
-file is. With two levels it is the correlation with the 0/1 variable; with
-more, the rank F test of the variable after the patients.
+The within-subject correlation of Bland and Altman (1995, BMJ 310:446), known
+as the repeated-measures correlation (Bakdash and Marusich 2017, Front
+Psychol 8:456, \doi{10.3389/fpsyg.2017.00456}): each patient has an
+intercept, and only the changes within patients are compared. It is taken on
+ranks here (\code{\link[=partial_spearman_within]{partial_spearman_within()}}, \code{\link[=rank_f_within]{rank_f_within()}}), as every other
+test of this file is. With two levels it is the correlation with the 0/1
+variable; with more, the rank F test of the variable after the patients.
 }
 \details{
 The visits of a patient used to be tested as independent samples. With

@@ -31,12 +31,12 @@ Default 0.125, in the gap between debris below a valley (0.0004-0.019,
 and a PBMC cohort.}
 
 \item{min_ratio}{lineage markers, and CD45 on the analysis scale: the events
-below are debris when their stained share is below this fraction of the share
-above. Default 0.8. Spreading makes some debris look stained, so its share
-is not zero: in open bone-marrow organoid files the ratio was 0.54 to 0.65
-for debris, and in eleven other open data sets 0.91 to 1.00 for cells. The
-markers must cover the cells: if more than about a fifth of the cells below
-the cut carry none of them, they are read as debris.}
+below are debris when their stained share is below this fraction of the
+share above. Default 0.8. Spreading makes some debris look stained, so its
+share is not zero: in open bone-marrow organoid files the ratio was 0.54
+to 0.65 for debris, and in eleven other open data sets 0.91 to 1.00 for
+cells. The markers must cover the cells: if more than about a fifth of the
+cells below the cut carry none of them, they are read as debris.}
 
 \item{max_events}{events used to place each marker's cut. Default 20000.}
 
@@ -57,19 +57,19 @@ Debris carries neither CD45 nor a lineage marker, so the events below the cut
 are compared with those above.
 }
 \details{
-With CD45 in the panel: if both groups were the same cells, half of the events
-below would exceed the median of those above, and fewer than \code{min_share} means
-debris. Smaller cells also carry less CD45, so where CD45 is on the analysis
-scale the stained shares are compared too, and the events below are debris
-only when both tests say so. In two open spleen files 87\% of the events below
-the cut were CD45+, against 95\% above, although few reached the median of the
-larger cells.
+With CD45 in the panel: if both groups were the same cells, half of the
+events below would exceed the median of those above, and fewer than
+\code{min_share} means debris. Smaller cells also carry less CD45, so where CD45
+is on the analysis scale the stained shares are compared too, and the events
+below are debris only when both tests say so. In two open spleen files 87\% of
+the events below the cut were CD45+, against 95\% above, although few reached
+the median of the larger cells.
 
 Without CD45, each lineage marker is cut at its lowest density minimum, or
 with a tail gate where there is none. An event counts as stained when it is
 above the cut of at least one marker. The events below are debris when their
-stained share is less than \code{min_ratio} times the share above. The average over
-the markers is not used, because monocytes are bright in many channels and
-lymphocytes would then look like debris.
+stained share is less than \code{min_ratio} times the share above. The average
+over the markers is not used, because monocytes are bright in many channels
+and lymphocytes would then look like debris.
 }
 \keyword{internal}

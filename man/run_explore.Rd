@@ -31,18 +31,21 @@ run_explore(
 
 \item{transforms}{Per-panel transforms. Derived here if absent.}
 
-\item{gates}{Per-sample gate objects, for thresholds and the viability marker.}
+\item{gates}{Per-sample gate objects, for thresholds and the viability
+marker.}
 
-\item{verdicts}{Per-sample staining QC verdicts. They are recorded in a column
-and do not exclude a sample: explore mode does not depend on the CD45 gate,
-so a sample that failed in the declared analysis can still be used.}
+\item{verdicts}{Per-sample staining QC verdicts. They are recorded in a
+column and do not exclude a sample: explore mode does not depend on the
+CD45 gate, so a sample that failed in the declared analysis can still be
+used.}
 
 \item{pops}{Per-sample scored populations, for the bridge tables.}
 
 \item{group_of}{Named character vector, sample id -> group.}
 
 \item{donor_of}{Named character vector, sample id -> donor, or NULL. Repeated
-samples of a donor within a group are tested as one value; see \code{\link[=donor_level]{donor_level()}}.}
+samples of a donor within a group are tested as one value; see
+\code{\link[=donor_level]{donor_level()}}.}
 
 \item{confounding}{One-row data frame from the batch/group confounding check.}
 
@@ -51,16 +54,17 @@ when the declared pipeline has already freed the event matrices, because
 \code{reads[[s]]} records a basename and cannot be re-opened on its own.}
 }
 \value{
-Invisibly, \code{list(dir, files, gaps)}. \code{gaps} is what explore has to say
-about the declared specification, populations spanning several clusters,
-and clusters no population covers. The caller writes it to \code{spec_gaps.csv}
-only under \code{--maybe-learn}; this function never writes outside \verb{explore/}.
+Invisibly, \code{list(dir, files, gaps)}. \code{gaps} is what explore has to
+say about the declared specification, populations spanning several
+clusters, and clusters no population covers. The caller writes it to
+\code{spec_gaps.csv} only under \code{--maybe-learn}; this function never writes
+outside \verb{explore/}.
 }
 \description{
 Unsupervised discovery over every eligible channel, writing into
 \verb{<outdir>/explore/}. Every argument beyond \code{reads}, \code{fpr}, \code{opt} and \code{outdir}
-is optional: supplied, it makes the output better; absent, the run degrades to
-what a standalone clusterer would produce and records that it did so in
+is optional: supplied, it makes the output better; absent, the run degrades
+to what a standalone clusterer would produce and records that it did so in
 \code{explore_provenance.csv}.
 }
 \keyword{internal}

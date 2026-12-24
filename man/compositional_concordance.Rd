@@ -18,23 +18,33 @@ compositional_concordance(
 
 \item{alpha}{Significance threshold. Default \code{0.05}.}
 
-\item{p_col}{Which p-value column to compare on. Default \code{c("p_value", "p_adj_BH")}.}
+\item{p_col}{Which p-value column to compare on. Default
+\code{c("p_value", "p_adj_BH")}.}
 }
 \value{
 a data.frame with one row per population and comparison tested in
-both tables: the two p-values, the two effect sizes, the group medians and a
-\code{verdict}. \code{NULL} when the tables share no comparison.
+both tables: the two p-values, the two effect sizes, the group medians and
+a \code{verdict}. \code{NULL} when the tables share no comparison.
 }
 \description{
-For every population and comparison, whether the conclusion is the same for the
-percentages and for the centred log-ratios. One word names which of the four
-possible cases applies.
+For every population and comparison, whether the conclusion is the same for
+the percentages and for the centred log-ratios. One word names which of the
+four possible cases applies.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
 clr <- clr_frequencies(x$freq)
-raw_stats <- stats_group_comparison(x$freq, x$group_of, reference = "control")
-clr_stats <- stats_group_comparison(clr, x$group_of, reference = "control", value_col = "clr")
+raw_stats <- stats_group_comparison(
+    x$freq,
+    x$group_of,
+    reference = "control"
+)
+clr_stats <- stats_group_comparison(
+    clr,
+    x$group_of,
+    reference = "control",
+    value_col = "clr"
+)
 compositional_concordance(raw_stats, clr_stats)
 }

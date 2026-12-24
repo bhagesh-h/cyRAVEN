@@ -9,27 +9,28 @@ read_results(outdir, samples = NULL)
 \arguments{
 \item{outdir}{the results folder of a run.}
 
-\item{samples}{optional sample sheet (a CSV file or a data frame). Its columns
-are added to the \code{colData}.}
+\item{samples}{optional sample sheet (a CSV file or a data frame). Its
+columns are added to the \code{colData}.}
 }
 \value{
 A \link[SummarizedExperiment:SummarizedExperiment]{SummarizedExperiment::SummarizedExperiment} with
 \itemize{
 \item the assays \code{counts} (cells per population), \code{percent} (percentage of the
-CD45+ cells) and \code{uncertainty} (standard uncertainty of the percentage from
-the cuts and the counts, in percentage points; \code{NA} if it was not estimated)
-\item \code{colData}: panel, quality verdict (\code{qc_status}), number of CD45+ cells, and
-the columns of \code{samples}
-\item \code{metadata}: \code{outdir}, \code{report} (the path of \code{report.html}), and the tables
-\code{thresholds} and \code{group_tests} where the run wrote them
+CD45+ cells) and \code{uncertainty} (standard uncertainty of the percentage
+from the cuts and the counts, in percentage points; \code{NA} if it was not
+estimated)
+\item \code{colData}: panel, quality verdict (\code{qc_status}), number of CD45+ cells,
+and the columns of \code{samples}
+\item \code{metadata}: \code{outdir}, \code{report} (the path of \code{report.html}), and the
+tables \code{thresholds} and \code{group_tests} where the run wrote them
 }
 
 A value is \code{NA} where the panel of a sample cannot score the population.
 }
 \description{
 Reads the population table of a results folder into a \code{SummarizedExperiment}
-with one row per population and one column per sample. The folder can come from
-\code{\link[=run_cyraven]{run_cyraven()}}, from the command line or from the container.
+with one row per population and one column per sample. The folder can come
+from \code{\link[=run_cyraven]{run_cyraven()}}, from the command line or from the container.
 }
 \details{
 The counts can be passed on to packages that test counts per population, such
@@ -39,8 +40,13 @@ each sample, which the percentages refer to.
 \examples{
 set.seed(1)
 paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
-res <- run_cyraven(paths$fcs, samples = paths$samples, config = paths$config,
-                   no_uncertainty = TRUE, threads = 1)
+res <- run_cyraven(
+    paths$fcs,
+    samples = paths$samples,
+    config = paths$config,
+    no_uncertainty = TRUE,
+    threads = 1
+)
 res
 round(SummarizedExperiment::assay(res, "percent"), 1)
 

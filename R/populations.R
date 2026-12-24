@@ -3,9 +3,10 @@
 #' Default population definitions
 #'
 #' Each population is a list of (marker, direction) requirements, with the
-#' direction "above", "below" or "intermediate", evaluated against the thresholds
-#' within the CD45+ parent. Populations are added or changed in the YAML config.
-#' A population whose markers are not in the panel is reported as unavailable.
+#' direction "above", "below" or "intermediate", evaluated against the
+#' thresholds within the CD45+ parent. Populations are added or changed in the
+#' YAML config. A population whose markers are not in the panel is reported as
+#' unavailable.
 #'
 #' The list follows a written gating strategy with 15 populations. Dendritic
 #' cells, double-negative T cells and NKT cells are not part of it. `lineage`
@@ -16,36 +17,53 @@
 #' activated conventional T cells. The consensus gate is CD25+ CD127lo within
 #' CD4+ T cells (Santegoets et al. 2015; Liu et al. 2006; Seddiki et al. 2006).
 #' @return a named list with one entry per population: the state required of
-#'   each marker (`"above"`, `"below"`, `"intermediate"`), with the conditions of
-#'   a parent population filled in.
+#'   each marker (`"above"`, `"below"`, `"intermediate"`), with the conditions
+#'   of a parent population filled in.
 #' @examples
 #' names(default_population_spec())
 #' default_population_spec()[[1]]
 #' @export
 default_population_spec <- function() {
-  resolve_population_parents(list(
-    "CD14 pos"                        = list(CD14 = "above"),
-    "CD16 pos"                        = list(CD16 = "above"),
-    "CD14 int CD16 int"               = list(CD14 = "intermediate",
-                                            CD16 = "intermediate"),
-    "CD3 pos"                         = list(CD3 = "above"),
-    "CD3 pos CD4 pos"                 = list(CD3 = "above", CD4 = "above"),
-    "CD3 pos CD4 pos CD127 lo CD25 hi"= list(parent = "CD3 pos CD4 pos",
-                                            CD127 = "below", CD25 = "above"),
-    "CD3 pos CD4 pos Vd1 pos"         = list(CD3 = "above", CD4 = "above",
-                                            `TCR-Vd1` = "above"),
-    "CD3 pos CD4 pos Vd2 pos"         = list(CD3 = "above", CD4 = "above",
-                                            `TCR-Vd2` = "above"),
-    "CD3 pos CD8 pos"                 = list(CD3 = "above", CD8 = "above"),
-    "CD3 pos CD8 pos Vd1 pos"         = list(CD3 = "above", CD8 = "above",
-                                            `TCR-Vd1` = "above"),
-    "CD3 pos CD8 pos Vd2 pos"         = list(CD3 = "above", CD8 = "above",
-                                            `TCR-Vd2` = "above"),
-    "CD3 pos Vd1 pos"                 = list(CD3 = "above", `TCR-Vd1` = "above"),
-    "CD3 pos Vd2 pos"                 = list(CD3 = "above", `TCR-Vd2` = "above"),
-    "CD56 pos NKG2D pos"              = list(CD56 = "above", NKG2D = "above"),
-    "CD19 pos"                        = list(CD19 = "above")
-  ))
+    resolve_population_parents(list(
+        "CD14 pos" = list(CD14 = "above"),
+        "CD16 pos" = list(CD16 = "above"),
+        "CD14 int CD16 int" = list(
+            CD14 = "intermediate",
+            CD16 = "intermediate"
+        ),
+        "CD3 pos" = list(CD3 = "above"),
+        "CD3 pos CD4 pos" = list(CD3 = "above", CD4 = "above"),
+        "CD3 pos CD4 pos CD127 lo CD25 hi" = list(
+            parent = "CD3 pos CD4 pos",
+            CD127 = "below",
+            CD25 = "above"
+        ),
+        "CD3 pos CD4 pos Vd1 pos" = list(
+            CD3 = "above",
+            CD4 = "above",
+            `TCR-Vd1` = "above"
+        ),
+        "CD3 pos CD4 pos Vd2 pos" = list(
+            CD3 = "above",
+            CD4 = "above",
+            `TCR-Vd2` = "above"
+        ),
+        "CD3 pos CD8 pos" = list(CD3 = "above", CD8 = "above"),
+        "CD3 pos CD8 pos Vd1 pos" = list(
+            CD3 = "above",
+            CD8 = "above",
+            `TCR-Vd1` = "above"
+        ),
+        "CD3 pos CD8 pos Vd2 pos" = list(
+            CD3 = "above",
+            CD8 = "above",
+            `TCR-Vd2` = "above"
+        ),
+        "CD3 pos Vd1 pos" = list(CD3 = "above", `TCR-Vd1` = "above"),
+        "CD3 pos Vd2 pos" = list(CD3 = "above", `TCR-Vd2` = "above"),
+        "CD56 pos NKG2D pos" = list(CD56 = "above", NKG2D = "above"),
+        "CD19 pos" = list(CD19 = "above")
+    ))
 }
 
 #' The three monocyte subsets, named as in the population spec
@@ -54,7 +72,9 @@ default_population_spec <- function() {
 #' every other population.
 #' @return a character vector of population names.
 #' @keywords internal
-monocyte_populations <- function() c("CD14 pos", "CD16 pos", "CD14 int CD16 int")
+monocyte_populations <- function() {
+    c("CD14 pos", "CD16 pos", "CD14 int CD16 int")
+}
 
 #' Derive the upper bound of an "intermediate" gate
 #'
@@ -65,24 +85,33 @@ monocyte_populations <- function() c("CD14 pos", "CD16 pos", "CD14 int CD16 int"
 #' @param tmat The tmat.
 #' @param thr The thr.
 #' @param parent The parent.
-#' @param spec Population specification mapping population name to marker directions. See [default_population_spec()].
+#' @param spec Population specification mapping population name to marker
+#'   directions. See [default_population_spec()].
 #' @return a named list with one upper bound per marker. Markers without a
 #'   second valley above their cut are left out.
 #' @keywords internal
 derive_intermediate_bounds <- function(tmat, thr, parent, spec) {
-  want <- unique(unlist(lapply(spec, function(d)
-    names(d)[vapply(d, function(x)
-      identical(x, "intermediate") || identical(x, "bright"), logical(1))])))
-  want <- intersect(want, colnames(tmat))
-  out <- setNames(rep(NA_real_, length(want)), want)
-  for (mk in want) {
-    lo <- thr[[mk]]
-    if (!is.finite(lo)) next
-    x <- tmat[parent & tmat[, mk] > lo, mk]
-    v <- density_valley(x, bins = 180L, smooth = 4, min_gap_frac = 0.08)
-    if (is.finite(v) && v > lo) out[[mk]] <- v
-  }
-  as.list(out)
+    want <- unique(unlist(lapply(spec, function(d) {
+        names(d)[vapply(
+            d,
+            function(x) {
+                identical(x, "intermediate") || identical(x, "bright")
+            },
+            logical(1)
+        )]
+    })))
+    want <- intersect(want, colnames(tmat))
+    out <- setNames(rep(NA_real_, length(want)), want)
+    for (mk in want) {
+        lo <- thr[[mk]]
+        if (!is.finite(lo)) {
+            next
+        }
+        x <- tmat[parent & tmat[, mk] > lo, mk]
+        v <- density_valley(x, bins = 180L, smooth = 4, min_gap_frac = 0.08)
+        if (is.finite(v) && v > lo) out[[mk]] <- v
+    }
+    as.list(out)
 }
 
 #' Default functional marker blocks
@@ -107,41 +136,63 @@ derive_intermediate_bounds <- function(tmat, thr, parent, spec) {
 #' str(default_functional_blocks())
 #' @export
 default_functional_blocks <- function() {
-  list(
-    exhaustion = list(markers = c("LAG-3", "TIM-3", "PD-1", "CTLA-4"),
-                      exclude = monocyte_populations()),
-    homing     = list(markers = c("CCR5", "CCR9", "CXCR3"),
-                      require = "CD3"),
-    activation = list(markers = c("CD69", "HLA-DR", "CD25", "CD57", "CD38"),
-                      require = "CD3"),
-    monocyte   = list(markers = c("HLA-DR", "BTN2A2", "BTN3A1/2/3"),
-                      populations = monocyte_populations()),
-    # EXTENSION, not from the baseline gating-strategy document: intracellular
-    # cytokine / degranulation markers, present in the second panel of the test
-    # batch. Scoped to lymphocyte subsets (all non-monocyte populations) because
-    # these are effector-function readouts. Markers absent from a panel are
-    # skipped, so this block is simply inert on the baseline panel.
-    cytokine   = list(markers = c("IFNg", "TNF", "IL-17a", "Granzyme B",
-                                  "Perforin", "CD107a"),
-                      exclude = monocyte_populations())
-  )
+    list(
+        exhaustion = list(
+            markers = c("LAG-3", "TIM-3", "PD-1", "CTLA-4"),
+            exclude = monocyte_populations()
+        ),
+        homing = list(markers = c("CCR5", "CCR9", "CXCR3"), require = "CD3"),
+        activation = list(
+            markers = c("CD69", "HLA-DR", "CD25", "CD57", "CD38"),
+            require = "CD3"
+        ),
+        monocyte = list(
+            markers = c("HLA-DR", "BTN2A2", "BTN3A1/2/3"),
+            populations = monocyte_populations()
+        ),
+        # EXTENSION, not from the baseline gating-strategy document:
+        # intracellular cytokine / degranulation markers, present in the second
+        # panel of the test batch. Scoped to lymphocyte subsets (all
+        # non-monocyte populations) because these are effector-function
+        # readouts. Markers absent from a panel are skipped, so this block is
+        # simply inert on the baseline panel.
+        cytokine = list(
+            markers = c(
+                "IFNg",
+                "TNF",
+                "IL-17a",
+                "Granzyme B",
+                "Perforin",
+                "CD107a"
+            ),
+            exclude = monocyte_populations()
+        )
+    )
 }
 
 #' Resolve a functional block's scope to concrete population names
 #' Precedence: explicit `populations`, else `require`, else all minus `exclude`.
 #' @param block The block.
-#' @param spec Population specification mapping population name to marker directions. See [default_population_spec()].
+#' @param spec Population specification mapping population name to marker
+#'   directions. See [default_population_spec()].
 #' @param available The available.
 #' @return a character vector of population names.
 #' @keywords internal
 resolve_block_populations <- function(block, spec, available) {
-  if (!is.null(block$populations)) return(intersect(block$populations, available))
-  if (!is.null(block$require)) {
-    hit <- names(spec)[vapply(spec, function(d)
-      isTRUE(d[[block$require]] == "above"), logical(1))]
-    return(intersect(hit, available))
-  }
-  setdiff(available, block$exclude %||% character(0))
+    if (!is.null(block$populations)) {
+        return(intersect(block$populations, available))
+    }
+    if (!is.null(block$require)) {
+        hit <- names(spec)[vapply(
+            spec,
+            function(d) {
+                isTRUE(d[[block$require]] == "above")
+            },
+            logical(1)
+        )]
+        return(intersect(hit, available))
+    }
+    setdiff(available, block$exclude %||% character(0))
 }
 
 #' The markers an `any_of` group reads
@@ -153,9 +204,13 @@ resolve_block_populations <- function(block, spec, available) {
 #' @return character vector of marker names.
 #' @keywords internal
 any_of_markers <- function(a) {
-  if (is.null(a) || !length(a)) return(character(0))
-  unique(unlist(lapply(names(a), function(k) if (is.list(a[[k]])) names(a[[k]]) else k),
-                use.names = FALSE))
+    if (is.null(a) || !length(a)) {
+        return(character(0))
+    }
+    unique(unlist(
+        lapply(names(a), function(k) if (is.list(a[[k]])) names(a[[k]]) else k),
+        use.names = FALSE
+    ))
 }
 
 #' Find the cells of each defined population in one file
@@ -163,15 +218,22 @@ any_of_markers <- function(a) {
 #' @param tmat matrix of transformed marker values (cells x markers, named cols)
 #' @param thr named numeric vector of thresholds
 #' @param parent logical mask (the CD45+ parent)
-#' @param spec Population specification mapping population name to marker directions. See [default_population_spec()]. Default `default_population_spec()`.
-#' @param hi_thr named numeric: upper bound for "intermediate" requirements, from
-#'   derive_intermediate_bounds(). A population that needs a marker
+#' @param spec Population specification mapping population name to marker
+#'   directions. See [default_population_spec()]. Default
+#'   `default_population_spec()`.
+#' @param hi_thr named numeric: upper bound for "intermediate" requirements,
+#'   from derive_intermediate_bounds(). A population that needs a marker
 #'   "intermediate" is unavailable when that marker has no upper bound.
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
 #' p <- x$pops$S01
-#' s <- score_populations(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, x$spec)
+#' s <- score_populations(
+#'     p$tmat,
+#'     p$thresholds,
+#'     x$gates$S01$masks$cd45_pos,
+#'     x$spec
+#' )
 #' vapply(s$masks, sum, integer(1))
 #' table(s$labels)
 #' @export
@@ -198,118 +260,204 @@ any_of_markers <- function(a) {
 #' @param labels Compute the single label per cell. Callers that need only the
 #'   masks (the uncertainty bootstrap, scoped cuts) pass `FALSE`.
 #' @return list(masks, labels, unavailable, overlaps, overlap_resolution).
-score_populations <- function(tmat, thr, parent, spec = default_population_spec(),
-                              hi_thr = NULL, quiet = FALSE, scoped = NULL,
-                              ambiguous = getOption("cyraven.ambiguous_label", FALSE),
-                              overlap_rule = getOption("cyraven.overlap_label",
-                                                       default_overlap_rule()),
-                              labels = TRUE) {
-  avail <- colnames(tmat)
-  masks <- list(); unavailable <- list()
-  cut_scope <- attr(spec, "cut_scope")
-  for (nm in names(spec)) {
-    req <- spec[[nm]]
-    sc <- cut_scope[[nm]]
-    pc <- population_cuts(nm, spec, thr, hi_thr, scoped)
-    thr_pop <- pc$thr; hi_pop <- pc$hi
-    # Check only the DIRECT marker requirements here. "any_of" is a reserved key
-    # holding a nested disjunction, not a marker name, and its members are checked
-    # separately below with different semantics: a direct requirement that is
-    # missing makes the population unavailable, whereas a disjunction survives as
-    # long as one member remains. Including the literal key here marks every
-    # population carrying a disjunction as "marker not in panel".
-    direct <- setdiff(names(req), "any_of")
-    miss <- setdiff(direct, avail)
-    miss <- c(miss, direct[!is.na(match(direct, avail)) & !is.finite(thr_pop[direct])])
-    miss <- unique(miss[!is.na(miss)])
-    if (length(miss)) {
-      within <- miss[miss %in% names(sc)[!is.na(sc)] & miss %in% avail]
-      unavailable[[nm]] <- if (length(within) && !is.null(scoped))
-        paste0("no cut derivable within ", sc[[within[1]]], " for: ",
-               paste(within, collapse = ", "))
-      else paste("marker(s) not in panel:", paste(miss, collapse = ", "))
-      next
+score_populations <- function(
+    tmat,
+    thr,
+    parent,
+    spec = default_population_spec(),
+    hi_thr = NULL,
+    quiet = FALSE,
+    scoped = NULL,
+    ambiguous = getOption("cyraven.ambiguous_label", FALSE),
+    overlap_rule = getOption("cyraven.overlap_label", default_overlap_rule()),
+    labels = TRUE
+) {
+    avail <- colnames(tmat)
+    masks <- list()
+    unavailable <- list()
+    cut_scope <- attr(spec, "cut_scope")
+    for (nm in names(spec)) {
+        req <- spec[[nm]]
+        sc <- cut_scope[[nm]]
+        pc <- population_cuts(nm, spec, thr, hi_thr, scoped)
+        thr_pop <- pc$thr
+        hi_pop <- pc$hi
+        # Check only the DIRECT marker requirements here. "any_of" is a reserved
+        # key holding a nested disjunction, not a marker name, and its members
+        # are checked separately below with different semantics: a direct
+        # requirement that is missing makes the population unavailable, whereas
+        # a disjunction survives as long as one member remains. Including the
+        # literal key here marks every population carrying a disjunction as
+        # "marker not in panel".
+        direct <- setdiff(names(req), "any_of")
+        miss <- setdiff(direct, avail)
+        miss <- c(
+            miss,
+            direct[!is.na(match(direct, avail)) & !is.finite(thr_pop[direct])]
+        )
+        miss <- unique(miss[!is.na(miss)])
+        if (length(miss)) {
+            within <- miss[miss %in% names(sc)[!is.na(sc)] & miss %in% avail]
+            unavailable[[nm]] <- if (length(within) && !is.null(scoped)) {
+                paste0(
+                    "no cut derivable within ",
+                    sc[[within[1]]],
+                    " for: ",
+                    paste(within, collapse = ", ")
+                )
+            } else {
+                paste("marker(s) not in panel:", paste(miss, collapse = ", "))
+            }
+            next
+        }
+        # "any_of" requirements: a (marker -> direction) map under the reserved
+        # key any_of, satisfied when any of its members is. NK cells, for
+        # example, are CD3- CD19- and (CD16+ or CD56+). Two separate populations
+        # would count the CD16+CD56+ cells twice and give one population two
+        # entries in the legend.
+        any_req <- req[["any_of"]]
+        req_simple <- req[setdiff(names(req), "any_of")]
+        # An any_of inherited from a parent is evaluated at the parent's cuts.
+        any_owner <- attr(spec, "any_of_owner")[[nm]] %||% nm
+        thr_any <- if (identical(any_owner, nm)) {
+            thr_pop
+        } else {
+            population_cuts(any_owner, spec, thr, hi_thr, scoped)$thr
+        }
+        if (!is.null(any_req)) {
+            ua <- usable_any_of(any_req, avail, thr_any)
+            amiss <- ua$missing
+            # A group of alternatives can be used while one of its markers is in
+            # the panel; the missing ones are reported. If every member is
+            # missing, the population is unavailable.
+            any_req <- ua$members
+            if (!length(any_req)) {
+                unavailable[[nm]] <- paste(
+                    "no any_of marker available:",
+                    paste(unique(amiss), collapse = ", ")
+                )
+                next
+            }
+            if (length(amiss) && !isTRUE(quiet)) {
+                log_msg(
+                    "  NOTE ",
+                    nm,
+                    ": any_of reduced to ",
+                    paste(names(any_req), collapse = "/"),
+                    " (missing ",
+                    paste(unique(amiss), collapse = ", "),
+                    ")"
+                )
+            }
+        }
+        req <- req_simple
+        # "bright" needs the same upper bound as "intermediate", it is the band
+        # ABOVE it. Both are checked together, or a bright requirement with no
+        # derivable bound would fall through and be scored as if it were
+        # "above", silently returning the whole positive population under a name
+        # that claims only its upper mode.
+        int_mk <- names(req)[vapply(
+            req,
+            function(d) {
+                identical(d, "intermediate") || identical(d, "bright")
+            },
+            logical(1)
+        )]
+        no_hi <- int_mk[
+            !vapply(
+                int_mk,
+                function(mk) {
+                    is.finite(hi_pop[[mk]] %||% NA_real_)
+                },
+                logical(1)
+            )
+        ]
+        if (length(no_hi)) {
+            unavailable[[nm]] <- paste(
+                "no upper bound derivable for intermediate marker(s):",
+                paste(no_hi, collapse = ", ")
+            )
+            next
+        }
+        m <- parent
+        for (mk in names(req)) {
+            m <- m &
+                switch(
+                    req[[mk]],
+                    above = tmat[, mk] > thr_pop[[mk]],
+                    below = tmat[, mk] < thr_pop[[mk]],
+                    intermediate = tmat[, mk] > thr_pop[[mk]] &
+                        tmat[, mk] < hi_pop[[mk]],
+                    # The band above the intermediate one: CD56-bright NK cells
+                    # and the like, where the canonical subset is the upper mode
+                    # of a bimodal positive population rather than the whole of
+                    # it.
+                    bright = tmat[, mk] > hi_pop[[mk]],
+                    stop(
+                        "unknown direction '",
+                        req[[mk]],
+                        "' for marker ",
+                        mk,
+                        " (use above/below/intermediate/bright)"
+                    )
+                )
+        }
+        if (!is.null(any_req)) {
+            cond <- function(mk, dir) {
+                switch(
+                    dir,
+                    above = tmat[, mk] > thr_any[[mk]],
+                    below = tmat[, mk] < thr_any[[mk]],
+                    stop("any_of supports only above/below (marker ", mk, ")")
+                )
+            }
+            any_m <- rep(FALSE, nrow(tmat))
+            for (k in names(any_req)) {
+                v <- any_req[[k]]
+                any_m <- any_m |
+                    if (is.list(v)) {
+                        Reduce(
+                            `&`,
+                            Map(cond, names(v), as.character(unlist(v))),
+                            rep(TRUE, nrow(tmat))
+                        )
+                    } else {
+                        cond(k, v)
+                    }
+            }
+            m <- m & any_m
+        }
+        masks[[nm]] <- m
     }
-    # "any_of" requirements: a (marker -> direction) map under the reserved key
-    # any_of, satisfied when any of its members is. NK cells, for example, are
-    # CD3- CD19- and (CD16+ or CD56+). Two separate populations would count the
-    # CD16+CD56+ cells twice and give one population two entries in the legend.
-    any_req <- req[["any_of"]]
-    req_simple <- req[setdiff(names(req), "any_of")]
-    # An any_of inherited from a parent is evaluated at the parent's cuts.
-    any_owner <- attr(spec, "any_of_owner")[[nm]] %||% nm
-    thr_any <- if (identical(any_owner, nm)) thr_pop
-               else population_cuts(any_owner, spec, thr, hi_thr, scoped)$thr
-    if (!is.null(any_req)) {
-      ua <- usable_any_of(any_req, avail, thr_any)
-      amiss <- ua$missing
-      # A group of alternatives can be used while one of its markers is in the
-      # panel; the missing ones are reported. If every member is missing, the
-      # population is unavailable.
-      any_req <- ua$members
-      if (!length(any_req)) {
-        unavailable[[nm]] <- paste("no any_of marker available:",
-                                   paste(unique(amiss), collapse = ", "))
-        next
-      }
-      if (length(amiss) && !isTRUE(quiet))
-        log_msg("  NOTE ", nm, ": any_of reduced to ",
-                paste(names(any_req), collapse = "/"), " (missing ",
-                paste(unique(amiss), collapse = ", "), ")")
+    if (length(unavailable) && !isTRUE(quiet)) {
+        log_msg(
+            "  UNAVAILABLE populations: ",
+            paste(names(unavailable), collapse = "; ")
+        )
     }
-    req <- req_simple
-    # "bright" needs the same upper bound as "intermediate", it is the band
-    # ABOVE it. Both are checked together, or a bright requirement with no
-    # derivable bound would fall through and be scored as if it were "above",
-    # silently returning the whole positive population under a name that claims
-    # only its upper mode.
-    int_mk <- names(req)[vapply(req, function(d)
-      identical(d, "intermediate") || identical(d, "bright"), logical(1))]
-    no_hi <- int_mk[!vapply(int_mk, function(mk)
-      is.finite(hi_pop[[mk]] %||% NA_real_), logical(1))]
-    if (length(no_hi)) {
-      unavailable[[nm]] <- paste("no upper bound derivable for intermediate marker(s):",
-                                 paste(no_hi, collapse = ", "))
-      next
+    if (!isTRUE(labels)) {
+        return(list(
+            masks = masks,
+            labels = NULL,
+            unavailable = unavailable,
+            overlaps = NULL,
+            overlap_resolution = NULL
+        ))
     }
-    m <- parent
-    for (mk in names(req)) {
-      m <- m & switch(req[[mk]],
-        above        = tmat[, mk] > thr_pop[[mk]],
-        below        = tmat[, mk] < thr_pop[[mk]],
-        intermediate = tmat[, mk] > thr_pop[[mk]] & tmat[, mk] < hi_pop[[mk]],
-        # The band above the intermediate one: CD56-bright NK cells and the
-        # like, where the canonical subset is the upper mode of a bimodal
-        # positive population rather than the whole of it.
-        bright       = tmat[, mk] > hi_pop[[mk]],
-        stop("unknown direction '", req[[mk]], "' for marker ", mk,
-             " (use above/below/intermediate/bright)"))
-    }
-    if (!is.null(any_req)) {
-      cond <- function(mk, dir) switch(dir,
-        above = tmat[, mk] > thr_any[[mk]],
-        below = tmat[, mk] < thr_any[[mk]],
-        stop("any_of supports only above/below (marker ", mk, ")"))
-      any_m <- rep(FALSE, nrow(tmat))
-      for (k in names(any_req)) {
-        v <- any_req[[k]]
-        any_m <- any_m | if (is.list(v))
-          Reduce(`&`, Map(cond, names(v), as.character(unlist(v))), rep(TRUE, nrow(tmat)))
-        else cond(k, v)
-      }
-      m <- m & any_m
-    }
-    masks[[nm]] <- m
-  }
-  if (length(unavailable) && !isTRUE(quiet))
-    log_msg("  UNAVAILABLE populations: ", paste(names(unavailable), collapse = "; "))
-  if (!isTRUE(labels))
-    return(list(masks = masks, labels = NULL, unavailable = unavailable,
-                overlaps = NULL, overlap_resolution = NULL))
-  sl <- assign_single_labels(masks, spec, parent, rule = overlap_rule,
-                             ambiguous_all = ambiguous)
-  list(masks = masks, labels = sl$labels, unavailable = unavailable,
-       overlaps = sl$overlaps, overlap_resolution = sl$resolution)
+    sl <- assign_single_labels(
+        masks,
+        spec,
+        parent,
+        rule = overlap_rule,
+        ambiguous_all = ambiguous
+    )
+    list(
+        masks = masks,
+        labels = sl$labels,
+        unavailable = unavailable,
+        overlaps = sl$overlaps,
+        overlap_resolution = sl$resolution
+    )
 }
 
 #' The cuts one population is scored with in one sample
@@ -327,16 +475,21 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
 #' @return list(thr, hi).
 #' @keywords internal
 population_cuts <- function(nm, spec, thr, hi_thr = NULL, scoped = NULL) {
-  sc <- attr(spec, "cut_scope")[[nm]]
-  thr_pop <- thr; hi_pop <- hi_thr %||% list()
-  if (length(sc) && !is.null(scoped)) {
-    for (mk in names(sc)[!is.na(sc)]) {
-      ws <- scoped[[sc[[mk]]]]
-      thr_pop[[mk]] <- if (mk %in% names(ws$thr)) ws$thr[[mk]] else NA_real_
-      hi_pop[[mk]] <- ws$hi[[mk]] %||% NA_real_
+    sc <- attr(spec, "cut_scope")[[nm]]
+    thr_pop <- thr
+    hi_pop <- hi_thr %||% list()
+    if (length(sc) && !is.null(scoped)) {
+        for (mk in names(sc)[!is.na(sc)]) {
+            ws <- scoped[[sc[[mk]]]]
+            thr_pop[[mk]] <- if (mk %in% names(ws$thr)) {
+                ws$thr[[mk]]
+            } else {
+                NA_real_
+            }
+            hi_pop[[mk]] <- ws$hi[[mk]] %||% NA_real_
+        }
     }
-  }
-  list(thr = thr_pop, hi = hi_pop)
+    list(thr = thr_pop, hi = hi_pop)
 }
 
 #' The members of an any_of group a sample can score
@@ -349,11 +502,16 @@ population_cuts <- function(nm, spec, thr, hi_thr = NULL, scoped = NULL) {
 #' @return list(members (the usable ones), missing (markers that removed one)).
 #' @keywords internal
 usable_any_of <- function(any_req, avail, thr_pop) {
-  member_mk <- lapply(names(any_req), function(k)
-    if (is.list(any_req[[k]])) names(any_req[[k]]) else k)
-  lost <- lapply(member_mk, function(mk)
-    mk[!mk %in% avail | !is.finite(suppressWarnings(as.numeric(thr_pop[mk])))])
-  list(members = any_req[lengths(lost) == 0L], missing = unique(unlist(lost)))
+    member_mk <- lapply(names(any_req), function(k) {
+        if (is.list(any_req[[k]])) names(any_req[[k]]) else k
+    })
+    lost <- lapply(member_mk, function(mk) {
+        mk[
+            !mk %in% avail |
+                !is.finite(suppressWarnings(as.numeric(thr_pop[mk])))
+        ]
+    })
+    list(members = any_req[lengths(lost) == 0L], missing = unique(unlist(lost)))
 }
 
 #' The single label of each cell
@@ -372,9 +530,9 @@ usable_any_of <- function(any_req, avail, thr_pop) {
 #'
 #' * `cross_cut`: a third declared definition is contained in both. CD4 T cells
 #'   and NKT cells both contain T cells. A cell can belong to both and takes the
-#'   label with more conditions. A pair is also a cross-cut when either one names
-#'   the other in `cuts_across:`. `label: false` excludes a subset from the
-#'   labels.
+#'   label with more conditions. A pair is also a cross-cut when either one
+#'   names the other in `cuts_across:`. `label: false` excludes a subset from
+#'   the labels.
 #' * `competing`: no declared definition is contained in both, for example NK
 #'   cells (CD3- CD56+) and non-classical monocytes (CD3- CD14- CD16+). `rule`
 #'   decides: `"ambiguous"` (default) gives the label "Several definitions", and
@@ -400,103 +558,194 @@ usable_any_of <- function(any_req, avail, thr_pop) {
 #'   `common_ancestor`. `resolution`: per set of competing definitions, how
 #'   many cells got which label by which rule.
 #' @keywords internal
-assign_single_labels <- function(masks, spec, parent,
-                                 rule = c("ambiguous", "conditions"),
-                                 ambiguous_all = FALSE) {
-  rule <- match.arg(rule)
-  n <- length(parent)
-  labels <- rep(NA_character_, n)
-  nms <- names(masks)
-  conds <- lapply(spec, definition_conditions)
-  subset_of <- function(a, b) all(conds[[a]] %in% conds[[b]])
-  nested <- function(a, b) subset_of(a, b) || subset_of(b, a)
-  across <- attr(spec, "cuts_across") %||% list()
-  ancestor <- function(a, b) {
-    if (b %in% across[[a]] || a %in% across[[b]]) return("(declared: cuts_across)")
-    for (c in setdiff(names(spec), c(a, b)))
-      if (length(conds[[c]]) && subset_of(c, a) && subset_of(c, b)) return(c)
-    NA_character_
-  }
-  no_label <- intersect(attr(spec, "no_label") %||% character(0), nms)
-  lab_nms <- setdiff(nms, no_label)
-  depth <- vapply(spec[lab_nms], function(d)
-    length(setdiff(names(d), "any_of")) + (!is.null(d[["any_of"]])), integer(1))
-  ord <- lab_nms[order(depth, decreasing = TRUE)]
-  resolution <- NULL
+assign_single_labels <- function(
+    masks,
+    spec,
+    parent,
+    rule = c("ambiguous", "conditions"),
+    ambiguous_all = FALSE
+) {
+    rule <- match.arg(rule)
+    n <- length(parent)
+    labels <- rep(NA_character_, n)
+    nms <- names(masks)
+    conds <- lapply(spec, definition_conditions)
+    subset_of <- function(a, b) all(conds[[a]] %in% conds[[b]])
+    nested <- function(a, b) subset_of(a, b) || subset_of(b, a)
+    across <- attr(spec, "cuts_across") %||% list()
+    ancestor <- function(a, b) {
+        if (b %in% across[[a]] || a %in% across[[b]]) {
+            return("(declared: cuts_across)")
+        }
+        for (c in setdiff(names(spec), c(a, b))) {
+            if (length(conds[[c]]) && subset_of(c, a) && subset_of(c, b)) {
+                return(c)
+            }
+        }
+        NA_character_
+    }
+    no_label <- intersect(attr(spec, "no_label") %||% character(0), nms)
+    lab_nms <- setdiff(nms, no_label)
+    depth <- vapply(
+        spec[lab_nms],
+        function(d) {
+            length(setdiff(names(d), "any_of")) + (!is.null(d[["any_of"]]))
+        },
+        integer(1)
+    )
+    ord <- lab_nms[order(depth, decreasing = TRUE)]
+    resolution <- NULL
 
-  if (length(ord)) {
-    # Cells are grouped by the set of definitions they match: every cell with
-    # the same set gets the same treatment, so the rules run per set, not per
-    # cell. The key is exact for up to 52 definitions (powers of two in a double).
-    M <- vapply(ord, function(nm) masks[[nm]] & parent, logical(n))
-    if (n == 1L) M <- matrix(M, nrow = 1L)
-    any_m <- rowSums(M) > 0
-    key <- if (length(ord) <= 52L) as.vector(M %*% 2^(seq_along(ord) - 1))
-           else apply(M, 1, function(r) paste(as.integer(r), collapse = ""))
-    keys <- unique(key[any_m])
-    first <- match(keys, key)
-    plan <- lapply(seq_along(keys), function(i) {
-      matched <- ord[M[first[i], ]]
-      default <- matched[1]
-      leaves <- matched[!vapply(matched, function(a) any(vapply(setdiff(matched, a), function(b)
-        subset_of(a, b) && !subset_of(b, a), logical(1))), logical(1))]
-      # lineages among the leaves: joined when nested or cross-cutting
-      grp <- seq_along(leaves)
-      if (length(leaves) > 1L) for (x in seq_along(leaves)) for (y in seq_along(leaves))
-        if (x < y && grp[x] != grp[y] &&
-            (nested(leaves[x], leaves[y]) || !is.na(ancestor(leaves[x], leaves[y]))))
-          grp[grp == grp[y]] <- grp[x]
-      competing <- length(unique(grp)) > 1L
-      non_nested <- length(leaves) > 1L &&
-        any(utils::combn(leaves, 2, function(p) !nested(p[1], p[2])))
-      cand <- vapply(unique(grp), function(g) ord[ord %in% leaves[grp == g]][1], "")
-      how <- if (isTRUE(ambiguous_all) && non_nested) "ambiguous"
-             else if (competing) rule else "conditions"
-      list(default = default, cand = cand, how = how, competing = competing)
-    })
-    how <- vapply(plan, `[[`, "", "how")
-    for (i in seq_along(keys)) {
-      cells <- which(key == keys[i] & any_m)
-      labels[cells] <- if (how[i] == "ambiguous") ambiguous_label() else plan[[i]]$default
+    if (length(ord)) {
+        # Cells are grouped by the set of definitions they match: every cell
+        # with the same set gets the same treatment, so the rules run per set,
+        # not per cell. The key is exact for up to 52 definitions (powers of two
+        # in a double).
+        M <- vapply(ord, function(nm) masks[[nm]] & parent, logical(n))
+        if (n == 1L) {
+            M <- matrix(M, nrow = 1L)
+        }
+        any_m <- rowSums(M) > 0
+        key <- if (length(ord) <= 52L) {
+            as.vector(M %*% 2^(seq_along(ord) - 1))
+        } else {
+            apply(M, 1, function(r) paste(as.integer(r), collapse = ""))
+        }
+        keys <- unique(key[any_m])
+        first <- match(keys, key)
+        plan <- lapply(seq_along(keys), function(i) {
+            matched <- ord[M[first[i], ]]
+            default <- matched[1]
+            leaves <- matched[
+                !vapply(
+                    matched,
+                    function(a) {
+                        any(vapply(
+                            setdiff(matched, a),
+                            function(b) {
+                                subset_of(a, b) && !subset_of(b, a)
+                            },
+                            logical(1)
+                        ))
+                    },
+                    logical(1)
+                )
+            ]
+            # lineages among the leaves: joined when nested or cross-cutting
+            grp <- seq_along(leaves)
+            if (length(leaves) > 1L) {
+                for (x in seq_along(leaves)) {
+                    for (y in seq_along(leaves)) {
+                        if (
+                            x < y &&
+                                grp[x] != grp[y] &&
+                                (nested(leaves[x], leaves[y]) ||
+                                    !is.na(ancestor(leaves[x], leaves[y])))
+                        ) {
+                            grp[grp == grp[y]] <- grp[x]
+                        }
+                    }
+                }
+            }
+            competing <- length(unique(grp)) > 1L
+            non_nested <- length(leaves) > 1L &&
+                any(utils::combn(leaves, 2, function(p) !nested(p[1], p[2])))
+            cand <- vapply(
+                unique(grp),
+                function(g) ord[ord %in% leaves[grp == g]][1],
+                ""
+            )
+            how <- if (isTRUE(ambiguous_all) && non_nested) {
+                "ambiguous"
+            } else if (competing) {
+                rule
+            } else {
+                "conditions"
+            }
+            list(
+                default = default,
+                cand = cand,
+                how = how,
+                competing = competing
+            )
+        })
+        how <- vapply(plan, `[[`, "", "how")
+        for (i in seq_along(keys)) {
+            cells <- which(key == keys[i] & any_m)
+            labels[cells] <- if (how[i] == "ambiguous") {
+                ambiguous_label()
+            } else {
+                plan[[i]]$default
+            }
+        }
+
+        comp <- which(vapply(plan, `[[`, TRUE, "competing"))
+        if (length(comp)) {
+            res_rows <- list()
+            cand_of <- vapply(
+                plan[comp],
+                function(p) paste(sort(p$cand), collapse = " | "),
+                ""
+            )
+            for (cs in unique(cand_of)) {
+                ii <- comp[cand_of == cs]
+                cells <- which(key %in% keys[ii] & any_m)
+                h <- how[ii[1]]
+                tb <- table(labels[cells])
+                res_rows[[length(res_rows) + 1L]] <- data.frame(
+                    competing_definitions = cs,
+                    rule = h,
+                    label = names(tb),
+                    cells = as.integer(tb),
+                    pct_of_parent = 100 * as.integer(tb) / max(1L, sum(parent)),
+                    stringsAsFactors = FALSE
+                )
+            }
+            resolution <- do.call(rbind, res_rows)
+        }
     }
 
-    comp <- which(vapply(plan, `[[`, TRUE, "competing"))
-    if (length(comp)) {
-      res_rows <- list()
-      cand_of <- vapply(plan[comp], function(p) paste(sort(p$cand), collapse = " | "), "")
-      for (cs in unique(cand_of)) {
-        ii <- comp[cand_of == cs]
-        cells <- which(key %in% keys[ii] & any_m)
-        h <- how[ii[1]]
-        tb <- table(labels[cells])
-        res_rows[[length(res_rows) + 1L]] <- data.frame(
-          competing_definitions = cs, rule = h, label = names(tb),
-          cells = as.integer(tb), pct_of_parent = 100 * as.integer(tb) / max(1L, sum(parent)),
-          stringsAsFactors = FALSE)
-      }
-      resolution <- do.call(rbind, res_rows)
+    # Every pair that is not nested and shares cells, whatever the label rule.
+    ov <- list()
+    if (length(nms) > 1L) {
+        for (i in seq_len(length(nms) - 1L)) {
+            for (j in (i + 1L):length(nms)) {
+                a <- nms[i]
+                b <- nms[j]
+                if (nested(a, b)) {
+                    next
+                }
+                both <- masks[[a]] & masks[[b]] & parent
+                n_ab <- sum(both)
+                if (!n_ab) {
+                    next
+                }
+                anc <- ancestor(a, b)
+                ov[[length(ov) + 1L]] <- data.frame(
+                    definition_a = a,
+                    definition_b = b,
+                    kind = if (a %in% no_label || b %in% no_label) {
+                        "outside_label"
+                    } else if (is.na(anc)) {
+                        "competing"
+                    } else {
+                        "cross_cut"
+                    },
+                    common_ancestor = anc,
+                    cells_matching_both = n_ab,
+                    pct_of_parent = 100 * n_ab / max(1L, sum(parent)),
+                    label_given = labels[which(both)[1]],
+                    stringsAsFactors = FALSE
+                )
+            }
+        }
     }
-  }
-
-  # Every pair that is not nested and shares cells, whatever the label rule.
-  ov <- list()
-  if (length(nms) > 1L) for (i in seq_len(length(nms) - 1L)) for (j in (i + 1L):length(nms)) {
-    a <- nms[i]; b <- nms[j]
-    if (nested(a, b)) next
-    both <- masks[[a]] & masks[[b]] & parent
-    n_ab <- sum(both)
-    if (!n_ab) next
-    anc <- ancestor(a, b)
-    ov[[length(ov) + 1L]] <- data.frame(definition_a = a, definition_b = b,
-      kind = if (a %in% no_label || b %in% no_label) "outside_label"
-             else if (is.na(anc)) "competing" else "cross_cut",
-      common_ancestor = anc,
-      cells_matching_both = n_ab, pct_of_parent = 100 * n_ab / max(1L, sum(parent)),
-      label_given = labels[which(both)[1]], stringsAsFactors = FALSE)
-  }
-  labels[is.na(labels) & parent] <- catch_all_label()
-  list(labels = labels, overlaps = if (length(ov)) do.call(rbind, ov) else NULL,
-       resolution = resolution)
+    labels[is.na(labels) & parent] <- catch_all_label()
+    list(
+        labels = labels,
+        overlaps = if (length(ov)) do.call(rbind, ov) else NULL,
+        resolution = resolution
+    )
 }
 
 #' The conditions of one definition, as strings
@@ -508,11 +757,23 @@ assign_single_labels <- function(masks, spec, parent,
 #' @return character vector.
 #' @keywords internal
 definition_conditions <- function(d) {
-  direct <- d[setdiff(names(d), c("any_of", "parent"))]
-  out <- paste0(names(direct), "=", vapply(direct, function(v) paste(v, collapse = ","), ""))
-  if (!is.null(d[["any_of"]]))
-    out <- c(out, paste0("any_of(", paste(sort(names(d[["any_of"]])), collapse = "|"), ")"))
-  out
+    direct <- d[setdiff(names(d), c("any_of", "parent"))]
+    out <- paste0(
+        names(direct),
+        "=",
+        vapply(direct, function(v) paste(v, collapse = ","), "")
+    )
+    if (!is.null(d[["any_of"]])) {
+        out <- c(
+            out,
+            paste0(
+                "any_of(",
+                paste(sort(names(d[["any_of"]])), collapse = "|"),
+                ")"
+            )
+        )
+    }
+    out
 }
 
 #' How cells claimed by competing definitions are labelled by default
@@ -522,7 +783,8 @@ definition_conditions <- function(d) {
 #' @keywords internal
 default_overlap_rule <- function() "ambiguous"
 
-#' The label for cells matching two definitions neither of which contains the other
+#' The label for cells matching two definitions neither of which contains the
+#' other
 #' @return A single string.
 #' @keywords internal
 ambiguous_label <- function() "Several definitions"
@@ -579,126 +841,214 @@ ambiguous_label <- function() "Several definitions"
 #'   attributes `cut_scope` and `parents` (absent when no population names a
 #'   parent) and `no_label`.
 #' @examples
-#' spec <- list("T cells" = list(CD3 = "above"),
-#'              "CD4 T cells" = list(parent = "T cells", CD4 = "above"))
+#' spec <- list(
+#'     "T cells" = list(CD3 = "above"),
+#'     "CD4 T cells" = list(parent = "T cells", CD4 = "above")
+#' )
 #' resolved <- resolve_population_parents(spec)
 #' resolved[["CD4 T cells"]]
 #' attr(resolved, "parents")
 #' @export
 resolve_population_parents <- function(spec) {
-  if (!length(spec)) return(spec)
-  # `label: false` and `cuts_across:` steer the single label per cell (see
-  # [assign_single_labels()]). Neither is a marker, so both are removed here,
-  # before anything reads the definition's names as markers, and kept as
-  # attributes.
-  no_label <- character(0); across <- list()
-  for (nm in names(spec)) {
-    d <- spec[[nm]]
-    if (!is.list(d)) next
-    v <- d[["label"]]
-    if (!is.null(v)) {
-      if (!is.logical(v) || length(v) != 1L || is.na(v))
-        stop("population '", nm, "': label must be true or false, got '",
-             paste(v, collapse = " "), "'", call. = FALSE)
-      if (!v) no_label <- c(no_label, nm)
-      d[["label"]] <- NULL
+    if (!length(spec)) {
+        return(spec)
     }
-    ca <- d[["cuts_across"]]
-    if (!is.null(ca)) {
-      ca <- as.character(unlist(ca))
-      bad <- setdiff(ca, names(spec))
-      if (length(bad))
-        stop("population '", nm, "': cuts_across names ", paste(bad, collapse = ", "),
-             ", which the specification does not declare", call. = FALSE)
-      across[[nm]] <- setdiff(ca, nm)
-      d[["cuts_across"]] <- NULL
+    # `label: false` and `cuts_across:` steer the single label per cell (see
+    # [assign_single_labels()]). Neither is a marker, so both are removed here,
+    # before anything reads the definition's names as markers, and kept as
+    # attributes.
+    no_label <- character(0)
+    across <- list()
+    for (nm in names(spec)) {
+        d <- spec[[nm]]
+        if (!is.list(d)) {
+            next
+        }
+        v <- d[["label"]]
+        if (!is.null(v)) {
+            if (!is.logical(v) || length(v) != 1L || is.na(v)) {
+                stop(
+                    "population '",
+                    nm,
+                    "': label must be true or false, got '",
+                    paste(v, collapse = " "),
+                    "'",
+                    call. = FALSE
+                )
+            }
+            if (!v) {
+                no_label <- c(no_label, nm)
+            }
+            d[["label"]] <- NULL
+        }
+        ca <- d[["cuts_across"]]
+        if (!is.null(ca)) {
+            ca <- as.character(unlist(ca))
+            bad <- setdiff(ca, names(spec))
+            if (length(bad)) {
+                stop(
+                    "population '",
+                    nm,
+                    "': cuts_across names ",
+                    paste(bad, collapse = ", "),
+                    ", which the specification does not declare",
+                    call. = FALSE
+                )
+            }
+            across[[nm]] <- setdiff(ca, nm)
+            d[["cuts_across"]] <- NULL
+        }
+        spec[[nm]] <- d
     }
-    spec[[nm]] <- d
-  }
-  # `pair:` becomes a condition on a derived channel (see R/pair-gates.R), so
-  # from here on it is cut, scoped and scored like a marker.
-  spec <- translate_pair_conditions(spec)
-  pairs <- attr(spec, "pairs")
-  # `contour:` likewise (see R/contour-gates.R): a channel holding each cell's
-  # contour level under a fitted mixture cluster.
-  spec <- translate_contour_conditions(spec)
-  contours <- attr(spec, "contours")
-  out <- resolve_parent_chains(spec)
-  attr(out, "pairs") <- pairs
-  attr(out, "contours") <- contours
-  attr(out, "no_label") <- if (length(no_label)) no_label else NULL
-  attr(out, "cuts_across") <- if (length(across)) across else NULL
-  out
+    # `pair:` becomes a condition on a derived channel (see R/pair-gates.R), so
+    # from here on it is cut, scoped and scored like a marker.
+    spec <- translate_pair_conditions(spec)
+    pairs <- attr(spec, "pairs")
+    # `contour:` likewise (see R/contour-gates.R): a channel holding each cell's
+    # contour level under a fitted mixture cluster.
+    spec <- translate_contour_conditions(spec)
+    contours <- attr(spec, "contours")
+    out <- resolve_parent_chains(spec)
+    attr(out, "pairs") <- pairs
+    attr(out, "contours") <- contours
+    attr(out, "no_label") <- if (length(no_label)) no_label else NULL
+    attr(out, "cuts_across") <- if (length(across)) across else NULL
+    out
 }
 
-#' Merge `parent:` conditions into each child (see [resolve_population_parents()])
+#' Merge `parent:` conditions into each child (see
+#' [resolve_population_parents()])
 #' @param spec population specification without `label:` or `cuts_across:` keys.
 #' @return the resolved specification with attributes `cut_scope`, `parents`
 #'   and `any_of_owner` (for each population carrying an any_of group, the
 #'   population that declared it, whose cuts it is evaluated with).
 #' @keywords internal
 resolve_parent_chains <- function(spec) {
-  has_par <- vapply(spec, function(d) is.list(d) && !is.null(d[["parent"]]), logical(1))
-  if (!any(has_par)) return(spec)
-  resolved <- list(); scope <- list(); owner <- list(); visiting <- character(0)
-  marker_keys <- function(d) unique(c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]])))
-  res <- function(nm) {
-    if (!is.null(resolved[[nm]])) return(resolved[[nm]])
-    if (nm %in% visiting)
-      stop("population specification: the parent chain through '", nm,
-           "' loops back on itself", call. = FALSE)
-    d <- spec[[nm]]
-    p <- d[["parent"]]; d[["parent"]] <- NULL
-    own <- marker_keys(d)
-    if (is.null(p)) {
-      resolved[[nm]] <<- d
-      scope[[nm]] <<- stats::setNames(rep(NA_character_, length(own)), own)
-      return(d)
+    has_par <- vapply(
+        spec,
+        function(d) is.list(d) && !is.null(d[["parent"]]),
+        logical(1)
+    )
+    if (!any(has_par)) {
+        return(spec)
     }
-    p <- as.character(p)[1]
-    if (!p %in% names(spec))
-      stop("population '", nm, "' names parent '", p, "', which the ",
-           "specification does not declare", call. = FALSE)
-    visiting <<- c(visiting, nm)
-    pd <- res(p)
-    visiting <<- setdiff(visiting, nm)
-    merged <- pd[setdiff(names(pd), "any_of")]
-    sc <- scope[[p]]
-    for (k in setdiff(names(d), "any_of")) {
-      if (k %in% names(merged)) {
-        if (!identical(as.character(merged[[k]]), as.character(d[[k]])))
-          stop("population '", nm, "' requires ", k, " ", d[[k]], " but its ",
-               "parent '", p, "' requires ", k, " ", merged[[k]], call. = FALSE)
-        next                     # restated: still the parent's condition and cut
-      }
-      merged[[k]] <- d[[k]]
-      sc[[k]] <- p
+    resolved <- list()
+    scope <- list()
+    owner <- list()
+    visiting <- character(0)
+    marker_keys <- function(d) {
+        unique(c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]])))
     }
-    if (!is.null(d[["any_of"]]) && !is.null(pd[["any_of"]]))
-      stop("population '", nm, "' and its parent '", p, "' both carry an any_of ",
-           "group; a population holds one disjunction", call. = FALSE)
-    if (!is.null(d[["any_of"]])) {
-      merged[["any_of"]] <- d[["any_of"]]
-      for (k in any_of_markers(d[["any_of"]])) sc[[k]] <- p
-      owner[[nm]] <<- nm
-    } else if (!is.null(pd[["any_of"]])) {
-      # The parent's disjunction, which stays the parent's condition at the
-      # parent's cuts: evaluated at this population's cuts, a marker it re-cuts
-      # within the parent would loosen or tighten the parent's own condition,
-      # and the child would no longer lie inside its parent.
-      merged[["any_of"]] <- pd[["any_of"]]
-      owner[[nm]] <<- owner[[p]] %||% p
+    res <- function(nm) {
+        if (!is.null(resolved[[nm]])) {
+            return(resolved[[nm]])
+        }
+        if (nm %in% visiting) {
+            stop(
+                "population specification: the parent chain through '",
+                nm,
+                "' loops back on itself",
+                call. = FALSE
+            )
+        }
+        d <- spec[[nm]]
+        p <- d[["parent"]]
+        d[["parent"]] <- NULL
+        own <- marker_keys(d)
+        if (is.null(p)) {
+            resolved[[nm]] <<- d
+            scope[[nm]] <<- stats::setNames(
+                rep(NA_character_, length(own)),
+                own
+            )
+            return(d)
+        }
+        p <- as.character(p)[1]
+        if (!p %in% names(spec)) {
+            stop(
+                "population '",
+                nm,
+                "' names parent '",
+                p,
+                "', which the specification does not declare",
+                call. = FALSE
+            )
+        }
+        visiting <<- c(visiting, nm)
+        pd <- res(p)
+        visiting <<- setdiff(visiting, nm)
+        merged <- pd[setdiff(names(pd), "any_of")]
+        sc <- scope[[p]]
+        for (k in setdiff(names(d), "any_of")) {
+            if (k %in% names(merged)) {
+                if (
+                    !identical(as.character(merged[[k]]), as.character(d[[k]]))
+                ) {
+                    stop(
+                        "population '",
+                        nm,
+                        "' requires ",
+                        k,
+                        " ",
+                        d[[k]],
+                        " but its parent '",
+                        p,
+                        "' requires ",
+                        k,
+                        " ",
+                        merged[[k]],
+                        call. = FALSE
+                    )
+                }
+                next # restated: still the parent's condition and cut
+            }
+            merged[[k]] <- d[[k]]
+            sc[[k]] <- p
+        }
+        if (!is.null(d[["any_of"]]) && !is.null(pd[["any_of"]])) {
+            stop(
+                "population '",
+                nm,
+                "' and its parent '",
+                p,
+                "' both carry an any_of ",
+                "group; a population holds one disjunction",
+                call. = FALSE
+            )
+        }
+        if (!is.null(d[["any_of"]])) {
+            merged[["any_of"]] <- d[["any_of"]]
+            for (k in any_of_markers(d[["any_of"]])) {
+                sc[[k]] <- p
+            }
+            owner[[nm]] <<- nm
+        } else if (!is.null(pd[["any_of"]])) {
+            # The parent's disjunction, which stays the parent's condition at
+            # the parent's cuts: evaluated at this population's cuts, a marker
+            # it re-cuts within the parent would loosen or tighten the parent's
+            # own condition, and the child would no longer lie inside its
+            # parent.
+            merged[["any_of"]] <- pd[["any_of"]]
+            owner[[nm]] <<- owner[[p]] %||% p
+        }
+        resolved[[nm]] <<- merged
+        scope[[nm]] <<- sc
+        merged
     }
-    resolved[[nm]] <<- merged; scope[[nm]] <<- sc
-    merged
-  }
-  for (nm in names(spec)) res(nm)
-  out <- resolved[names(spec)]
-  attr(out, "cut_scope") <- scope[names(spec)]
-  attr(out, "parents") <- vapply(spec, function(d)
-    as.character(d[["parent"]] %||% NA_character_)[1], "")
-  attr(out, "any_of_owner") <- if (length(owner)) owner else NULL
-  out
+    for (nm in names(spec)) {
+        res(nm)
+    }
+    out <- resolved[names(spec)]
+    attr(out, "cut_scope") <- scope[names(spec)]
+    attr(out, "parents") <- vapply(
+        spec,
+        function(d) {
+            as.character(d[["parent"]] %||% NA_character_)[1]
+        },
+        ""
+    )
+    attr(out, "any_of_owner") <- if (length(owner)) owner else NULL
+    out
 }
 
 #' Derive the cuts a specification places within parent populations
@@ -738,100 +1088,200 @@ resolve_parent_chains <- function(spec) {
 #' set.seed(1)
 #' x <- example_cohort()
 #' # CD38 is cut within the CD8 T cells, not on all CD45+ cells
-#' spec <- resolve_population_parents(c(x$spec, list(
-#'   "CD38+ CD8 T cells" = list(parent = "CD8 T cells", CD38 = "above"))))
+#' spec <- resolve_population_parents(c(
+#'     x$spec,
+#'     list(
+#'         "CD38+ CD8 T cells" = list(parent = "CD8 T cells", CD38 = "above")
+#'     )
+#' ))
 #' p <- x$pops$S01
-#' cuts <- derive_scoped_cuts(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, spec,
-#'                            min_events = 100)
+#' cuts <- derive_scoped_cuts(
+#'     p$tmat,
+#'     p$thresholds,
+#'     x$gates$S01$masks$cd45_pos,
+#'     spec,
+#'     min_events = 100
+#' )
 #' cuts[["CD8 T cells"]]$thr
 #' @export
-derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
-                               resolve = NULL, min_events = 200L, small_parent = NULL) {
-  cs <- attr(spec, "cut_scope")
-  scopes <- unique(stats::na.omit(unlist(cs, use.names = FALSE)))
-  if (!length(scopes)) return(NULL)
-  resolve <- resolve %||% function(m, x) resolve_threshold(m, x)
-  pars <- attr(spec, "parents")
-  depth <- function(p) {
-    d <- 0L
-    while (!is.null(p) && p %in% names(pars) && !is.na(pars[[p]])) {
-      p <- pars[[p]]; d <- d + 1L
+derive_scoped_cuts <- function(
+    tmat,
+    thr,
+    parent,
+    spec,
+    hi_thr = NULL,
+    resolve = NULL,
+    min_events = 200L,
+    small_parent = NULL
+) {
+    cs <- attr(spec, "cut_scope")
+    scopes <- unique(stats::na.omit(unlist(cs, use.names = FALSE)))
+    if (!length(scopes)) {
+        return(NULL)
     }
-    d
-  }
-  scopes <- scopes[order(vapply(scopes, depth, integer(1)))]
-  out <- list(); prs <- attr(spec, "pairs") %||% list(); pair_cols <- list()
-  cts <- attr(spec, "contours") %||% list(); contour_cols <- list()
-  for (P in scopes) {
-    sp <- score_populations(tmat, thr, parent, spec, hi_thr = hi_thr, quiet = TRUE,
-                            scoped = out, labels = FALSE)
-    m <- sp$masks[[P]]
-    n <- if (is.null(m)) 0L else sum(m)
-    kids <- names(cs)[vapply(cs, function(x) any(x %in% P), logical(1))]
-    mk <- intersect(unique(unlist(lapply(kids, function(k) names(cs[[k]])[cs[[k]] %in% P]))),
-                    colnames(tmat))
-    thrP <- stats::setNames(rep(NA_real_, length(mk)), mk); det <- list()
-    for (k in mk) {
-      if (n < min_events) {
-        fb <- if (is.function(small_parent)) small_parent(k, P, n) else NULL
-        if (!is.null(fb)) { thrP[[k]] <- fb$threshold; det[[k]] <- fb; next }
-        det[[k]] <- list(threshold = NA_real_, needs_review = TRUE,
-                         source = sprintf("none: %s holds %d event(s), fewer than %d",
-                                          P, n, as.integer(min_events)))
-        next
-      }
-      # A pair channel's direction is chosen on this parent's cells; the
-      # projection of every cell is kept for scoring (attribute pair_columns).
-      if (is_pair_key(k) && !is.null(prs[[k]])) {
-        ab <- prs[[k]]$markers
-        if (!all(ab %in% colnames(tmat))) {
-          det[[k]] <- list(threshold = NA_real_, needs_review = TRUE,
-                           source = paste("none: marker(s) not in panel:",
-                                          paste(setdiff(ab, colnames(tmat)), collapse = ", ")))
-          next
+    resolve <- resolve %||% function(m, x) resolve_threshold(m, x)
+    pars <- attr(spec, "parents")
+    depth <- function(p) {
+        d <- 0L
+        while (!is.null(p) && p %in% names(pars) && !is.na(pars[[p]])) {
+            p <- pars[[p]]
+            d <- d + 1L
         }
-        pp <- pair_projection(tmat[, ab[1]], tmat[, ab[2]], m, prs[[k]]$sign)
-        tmat[, k] <- pp$values
-        pair_cols[[k]] <- pp
-      }
-      # A contour channel: the mixture is fitted on this parent's cells and
-      # the cut is the declared contour level, not a density valley.
-      if (is_contour_key(k) && !is.null(cts[[k]])) {
-        ab <- cts[[k]]$markers
-        if (!all(ab %in% colnames(tmat))) {
-          det[[k]] <- list(threshold = NA_real_, needs_review = TRUE,
-                           source = paste("none: marker(s) not in panel:",
-                                          paste(setdiff(ab, colnames(tmat)), collapse = ", ")))
-          next
-        }
-        cf <- contour_fit(tmat[, ab[1]], tmat[, ab[2]], m, cts[[k]], min_events = min_events)
-        cf$values <- contour_levels(cf, tmat[, ab[1]], tmat[, ab[2]])
-        tmat[, k] <- cf$values
-        contour_cols[[k]] <- cf
-        thrP[[k]] <- if (isTRUE(cf$ok)) cf$level else NA_real_
-        det[[k]] <- if (isTRUE(cf$ok))
-          list(threshold = cf$level, needs_review = FALSE, source = "mixture_contour")
-        else list(threshold = NA_real_, needs_review = TRUE, source = paste("none:", cf$reason))
-        next
-      }
-      rr <- if (length(formals(resolve)) >= 3L) resolve(k, tmat[m, k], P)
-            else resolve(k, tmat[m, k])
-      if (is_pair_key(k) && !is.null(pair_cols[[k]])) {
-        ab <- prs[[k]]$markers
-        tv <- function(z) if (z %in% names(thr)) thr[[z]] else NA_real_
-        rr <- pair_fallback(rr, pair_cols[[k]], tv(ab[1]), tv(ab[2]))
-      }
-      thrP[[k]] <- rr$threshold; det[[k]] <- rr
+        d
     }
-    # bright and intermediate bounds, within the parent, for the markers placed there
-    sub <- lapply(kids, function(k) spec[[k]][intersect(names(spec[[k]]),
-                                                       names(cs[[k]])[cs[[k]] %in% P])])
-    hiP <- if (n >= min_events) derive_intermediate_bounds(tmat, thrP, m, sub) else list()
-    out[[P]] <- list(thr = thrP, hi = hiP, details = det, n_parent = n)
-  }
-  attr(out, "pair_columns") <- if (length(pair_cols)) pair_cols else NULL
-  attr(out, "contour_columns") <- if (length(contour_cols)) contour_cols else NULL
-  out
+    scopes <- scopes[order(vapply(scopes, depth, integer(1)))]
+    out <- list()
+    prs <- attr(spec, "pairs") %||% list()
+    pair_cols <- list()
+    cts <- attr(spec, "contours") %||% list()
+    contour_cols <- list()
+    for (P in scopes) {
+        sp <- score_populations(
+            tmat,
+            thr,
+            parent,
+            spec,
+            hi_thr = hi_thr,
+            quiet = TRUE,
+            scoped = out,
+            labels = FALSE
+        )
+        m <- sp$masks[[P]]
+        n <- if (is.null(m)) 0L else sum(m)
+        kids <- names(cs)[vapply(cs, function(x) any(x %in% P), logical(1))]
+        mk <- intersect(
+            unique(unlist(lapply(kids, function(k) {
+                names(cs[[k]])[cs[[k]] %in% P]
+            }))),
+            colnames(tmat)
+        )
+        thrP <- stats::setNames(rep(NA_real_, length(mk)), mk)
+        det <- list()
+        for (k in mk) {
+            if (n < min_events) {
+                fb <- if (is.function(small_parent)) {
+                    small_parent(k, P, n)
+                } else {
+                    NULL
+                }
+                if (!is.null(fb)) {
+                    thrP[[k]] <- fb$threshold
+                    det[[k]] <- fb
+                    next
+                }
+                det[[k]] <- list(
+                    threshold = NA_real_,
+                    needs_review = TRUE,
+                    source = sprintf(
+                        "none: %s holds %d event(s), fewer than %d",
+                        P,
+                        n,
+                        as.integer(min_events)
+                    )
+                )
+                next
+            }
+            # A pair channel's direction is chosen on this parent's cells; the
+            # projection of every cell is kept for scoring (attribute
+            # pair_columns).
+            if (is_pair_key(k) && !is.null(prs[[k]])) {
+                ab <- prs[[k]]$markers
+                if (!all(ab %in% colnames(tmat))) {
+                    det[[k]] <- list(
+                        threshold = NA_real_,
+                        needs_review = TRUE,
+                        source = paste(
+                            "none: marker(s) not in panel:",
+                            paste(setdiff(ab, colnames(tmat)), collapse = ", ")
+                        )
+                    )
+                    next
+                }
+                pp <- pair_projection(
+                    tmat[, ab[1]],
+                    tmat[, ab[2]],
+                    m,
+                    prs[[k]]$sign
+                )
+                tmat[, k] <- pp$values
+                pair_cols[[k]] <- pp
+            }
+            # A contour channel: the mixture is fitted on this parent's cells
+            # and the cut is the declared contour level, not a density valley.
+            if (is_contour_key(k) && !is.null(cts[[k]])) {
+                ab <- cts[[k]]$markers
+                if (!all(ab %in% colnames(tmat))) {
+                    det[[k]] <- list(
+                        threshold = NA_real_,
+                        needs_review = TRUE,
+                        source = paste(
+                            "none: marker(s) not in panel:",
+                            paste(setdiff(ab, colnames(tmat)), collapse = ", ")
+                        )
+                    )
+                    next
+                }
+                cf <- contour_fit(
+                    tmat[, ab[1]],
+                    tmat[, ab[2]],
+                    m,
+                    cts[[k]],
+                    min_events = min_events
+                )
+                cf$values <- contour_levels(cf, tmat[, ab[1]], tmat[, ab[2]])
+                tmat[, k] <- cf$values
+                contour_cols[[k]] <- cf
+                thrP[[k]] <- if (isTRUE(cf$ok)) cf$level else NA_real_
+                det[[k]] <- if (isTRUE(cf$ok)) {
+                    list(
+                        threshold = cf$level,
+                        needs_review = FALSE,
+                        source = "mixture_contour"
+                    )
+                } else {
+                    list(
+                        threshold = NA_real_,
+                        needs_review = TRUE,
+                        source = paste("none:", cf$reason)
+                    )
+                }
+                next
+            }
+            rr <- if (length(formals(resolve)) >= 3L) {
+                resolve(k, tmat[m, k], P)
+            } else {
+                resolve(k, tmat[m, k])
+            }
+            if (is_pair_key(k) && !is.null(pair_cols[[k]])) {
+                ab <- prs[[k]]$markers
+                tv <- function(z) if (z %in% names(thr)) thr[[z]] else NA_real_
+                rr <- pair_fallback(rr, pair_cols[[k]], tv(ab[1]), tv(ab[2]))
+            }
+            thrP[[k]] <- rr$threshold
+            det[[k]] <- rr
+        }
+        # bright and intermediate bounds, within the parent, for the markers
+        # placed there
+        sub <- lapply(kids, function(k) {
+            spec[[k]][intersect(
+                names(spec[[k]]),
+                names(cs[[k]])[cs[[k]] %in% P]
+            )]
+        })
+        hiP <- if (n >= min_events) {
+            derive_intermediate_bounds(tmat, thrP, m, sub)
+        } else {
+            list()
+        }
+        out[[P]] <- list(thr = thrP, hi = hiP, details = det, n_parent = n)
+    }
+    attr(out, "pair_columns") <- if (length(pair_cols)) pair_cols else NULL
+    attr(out, "contour_columns") <- if (length(contour_cols)) {
+        contour_cols
+    } else {
+        NULL
+    }
+    out
 }
 
 # The label of the remainder
@@ -862,15 +1312,18 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
 #' @return character per row of `freq`: `"marker (source); ..."`, or `""`.
 #' @keywords internal
 population_cuts_without_minimum <- function(freq, spec, thr, scoped = NULL) {
-  hit <- function(d) {
-    s <- as.character(d$source)
-    # A within-parent cut taken over from all cells that leaves (almost) the
-    # whole parent on one side has no minimum in its favour either.
-    no_minimum(s) | (s %in% c("cd45_cut_fallback", "cd45_valley_fallback") &
-                       (d$needs_review %||% FALSE) %in% TRUE)
-  }
-  population_cuts_named(freq, spec, thr, scoped, hit,
-                        function(d) paste0(d$marker, " (", d$source, ")"))
+    hit <- function(d) {
+        s <- as.character(d$source)
+        # A within-parent cut taken over from all cells that leaves (almost) the
+        # whole parent on one side has no minimum in its favour either.
+        no_minimum(s) |
+            (s %in%
+                c("cd45_cut_fallback", "cd45_valley_fallback") &
+                (d$needs_review %||% FALSE) %in% TRUE)
+    }
+    population_cuts_named(freq, spec, thr, scoped, hit, function(d) {
+        paste0(d$marker, " (", d$source, ")")
+    })
 }
 
 #' The cuts behind each population that meet a condition
@@ -880,21 +1333,37 @@ population_cuts_without_minimum <- function(freq, spec, thr, scoped = NULL) {
 #' @return character per row of `freq`, `""` where no cut is named.
 #' @keywords internal
 population_cuts_named <- function(freq, spec, thr, scoped, hit, label) {
-  cs <- attr(spec, "cut_scope") %||% list()
-  key <- function(...) paste(..., sep = "\r")
-  named <- function(d, within) {
-    if (is.null(d) || !nrow(d)) return(NULL)
-    stats::setNames(ifelse(hit(d) %in% TRUE, label(d), ""), key(d$sample_id, d$marker, within))
-  }
-  txt <- c(named(thr, NA), if (!is.null(scoped)) named(scoped, scoped$within))
-  vapply(seq_len(nrow(freq)), function(i) {
-    P <- freq$population[i]; d <- spec[[P]]
-    if (is.null(d)) return("")
-    mk <- setdiff(names(d), "any_of")
-    sc <- vapply(mk, function(k) as.character(cs[[P]][[k]] %||% NA_character_), character(1))
-    z <- unname(txt[key(freq$sample_id[i], mk, sc)])
-    paste(z[!is.na(z) & nzchar(z)], collapse = "; ")
-  }, character(1))
+    cs <- attr(spec, "cut_scope") %||% list()
+    key <- function(...) paste(..., sep = "\r")
+    named <- function(d, within) {
+        if (is.null(d) || !nrow(d)) {
+            return(NULL)
+        }
+        stats::setNames(
+            ifelse(hit(d) %in% TRUE, label(d), ""),
+            key(d$sample_id, d$marker, within)
+        )
+    }
+    txt <- c(named(thr, NA), if (!is.null(scoped)) named(scoped, scoped$within))
+    vapply(
+        seq_len(nrow(freq)),
+        function(i) {
+            P <- freq$population[i]
+            d <- spec[[P]]
+            if (is.null(d)) {
+                return("")
+            }
+            mk <- setdiff(names(d), "any_of")
+            sc <- vapply(
+                mk,
+                function(k) as.character(cs[[P]][[k]] %||% NA_character_),
+                character(1)
+            )
+            z <- unname(txt[key(freq$sample_id[i], mk, sc)])
+            paste(z[!is.na(z) & nzchar(z)], collapse = "; ")
+        },
+        character(1)
+    )
 }
 
 #' Populations whose cut lies above a main peak that is probably positive
@@ -908,11 +1377,29 @@ population_cuts_named <- function(freq, spec, thr, scoped, hit, label) {
 #'   takes as the edge of a negative population.
 #' @return character per row of `freq`, `""` where no cut is named.
 #' @keywords internal
-population_cuts_above_positive_peak <- function(freq, spec, thr, scoped = NULL, sd_max = 3.5) {
-  hit <- function(d) if (is.null(d$main_peak_sd)) rep(FALSE, nrow(d)) else
-    is.finite(d$main_peak_sd) & d$main_peak_sd > sd_max & d$threshold > d$main_peak
-  population_cuts_named(freq, spec, thr, scoped, hit, function(d)
-    sprintf("%s (peak %.1f SD above zero)", d$marker, d$main_peak_sd %||% NA_real_))
+population_cuts_above_positive_peak <- function(
+    freq,
+    spec,
+    thr,
+    scoped = NULL,
+    sd_max = 3.5
+) {
+    hit <- function(d) {
+        if (is.null(d$main_peak_sd)) {
+            rep(FALSE, nrow(d))
+        } else {
+            is.finite(d$main_peak_sd) &
+                d$main_peak_sd > sd_max &
+                d$threshold > d$main_peak
+        }
+    }
+    population_cuts_named(freq, spec, thr, scoped, hit, function(d) {
+        sprintf(
+            "%s (peak %.1f SD above zero)",
+            d$marker,
+            d$main_peak_sd %||% NA_real_
+        )
+    })
 }
 
 #' Say how many tested samples rest on a cut without a density minimum
@@ -930,13 +1417,27 @@ population_cuts_above_positive_peak <- function(freq, spec, thr, scoped = NULL, 
 #'   samples of each group whose population rests on such a cut.
 #' @keywords internal
 annotate_cut_support <- function(gstats, freq, group_of) {
-  if (is.null(gstats) || !nrow(gstats) || is.null(freq$cuts_without_minimum)) return(gstats)
-  d <- qc_pass_rows(freq)
-  g <- as.character(unname(group_of[as.character(d$sample_id)]))
-  n <- function(p, grp) sum(d$population == p & g %in% grp & nzchar(d$cuts_without_minimum))
-  gstats$no_minimum_reference <- mapply(n, gstats$population, gstats$reference_group)
-  gstats$no_minimum_comparison <- mapply(n, gstats$population, gstats$comparison_group)
-  gstats
+    if (
+        is.null(gstats) || !nrow(gstats) || is.null(freq$cuts_without_minimum)
+    ) {
+        return(gstats)
+    }
+    d <- qc_pass_rows(freq)
+    g <- as.character(unname(group_of[as.character(d$sample_id)]))
+    n <- function(p, grp) {
+        sum(d$population == p & g %in% grp & nzchar(d$cuts_without_minimum))
+    }
+    gstats$no_minimum_reference <- mapply(
+        n,
+        gstats$population,
+        gstats$reference_group
+    )
+    gstats$no_minimum_comparison <- mapply(
+        n,
+        gstats$population,
+        gstats$comparison_group
+    )
+    gstats
 }
 
 #' Markers whose cut on all cells chooses between two valleys by a reference
@@ -962,20 +1463,29 @@ annotate_cut_support <- function(gstats, freq, group_of) {
 #' @return character vector of marker names.
 #' @keywords internal
 lowest_valley_markers <- function(spec) {
-  cs <- attr(spec, "cut_scope") %||% list()
-  up <- character(0); lv <- character(0)
-  for (P in names(spec)) {
-    d <- spec[[P]]
-    for (k in setdiff(names(d), "any_of")) {
-      if (is_derived_key(k)) next
-      v <- d[[k]]
-      if (!is.character(v) || length(v) != 1L) { lv <- c(lv, k); next }
-      if (v %in% c("bright", "intermediate", "dim")) { lv <- c(lv, k); next }
-      scope <- cs[[P]][[k]] %||% NA_character_
-      if (identical(v, "above") && is.na(scope)) up <- c(up, k)
+    cs <- attr(spec, "cut_scope") %||% list()
+    up <- character(0)
+    lv <- character(0)
+    for (P in names(spec)) {
+        d <- spec[[P]]
+        for (k in setdiff(names(d), "any_of")) {
+            if (is_derived_key(k)) {
+                next
+            }
+            v <- d[[k]]
+            if (!is.character(v) || length(v) != 1L) {
+                lv <- c(lv, k)
+                next
+            }
+            if (v %in% c("bright", "intermediate", "dim")) {
+                lv <- c(lv, k)
+                next
+            }
+            scope <- cs[[P]][[k]] %||% NA_character_
+            if (identical(v, "above") && is.na(scope)) up <- c(up, k)
+        }
     }
-  }
-  setdiff(unique(up), lv)
+    setdiff(unique(up), lv)
 }
 
 #' Defining cuts with no density minimum on a channel that receives spreading
@@ -985,8 +1495,8 @@ lowest_valley_markers <- function(spec) {
 #' increasing intensity in the source channel (Nguyen et al. 2013,
 #' https://doi.org/10.1002/cyto.a.22251), and some negative cells then lie above
 #' the cut. For an `above` condition on such a cut, read the frequency as an
-#' upper bound. In one open data set the plasmacytoid dendritic cells came out at
-#' 2.4% of events, where 0.1 to 0.5% of PBMC is usual, because CD123 received
+#' upper bound. In one open data set the plasmacytoid dendritic cells came out
+#' at 2.4% of events, where 0.1 to 0.5% of PBMC is usual, because CD123 received
 #' spreading from HLA-DR and CD4.
 #' @param freq frequency table with `panel`, `population` and the column
 #'   `cuts_without_minimum` from [population_cuts_without_minimum()].
@@ -997,29 +1507,68 @@ lowest_valley_markers <- function(spec) {
 #'   joined with `"; "`, or `""`.
 #' @keywords internal
 population_cuts_on_spread_receivers <- function(freq, spec, receivers) {
-  if (is.null(receivers) || !nrow(receivers) || is.null(freq$cuts_without_minimum))
-    return(rep("", nrow(freq)))
-  rec <- receivers[is.finite(receivers$n_substantial_sources) &
-                     receivers$n_substantial_sources > 0, , drop = FALSE]
-  rkey <- paste(rec$panel, rec$receiver, sep = "\r")
-  vapply(seq_len(nrow(freq)), function(i) {
-    cw <- freq$cuts_without_minimum[i]
-    if (is.na(cw) || !nzchar(cw)) return("")
-    # strip only the final "(source)": marker names carry brackets of their
-    # own, e.g. "CD123 (IL3RA) (tailgate)"
-    mk <- sub(" \\([^()]*\\)$", "", strsplit(cw, "; ", fixed = TRUE)[[1]])
-    pnl <- if (!is.null(freq$panel)) as.character(freq$panel[i]) else NA_character_
-    j <- match(paste(pnl, mk, sep = "\r"), rkey)
-    if (is.na(pnl)) j <- match(mk, rec$receiver)
-    hit <- !is.na(j)
-    if (!any(hit)) return("")
-    d <- spec[[freq$population[i]]]
-    dir <- vapply(mk[hit], function(k) {
-      v <- d[[k]]
-      if (is.character(v) && length(v) == 1L) v else "level"
-    }, character(1))
-    paste0(mk[hit], " (", dir, "; from ", rec$worst_source[j[hit]], ")", collapse = "; ")
-  }, character(1))
+    if (
+        is.null(receivers) ||
+            !nrow(receivers) ||
+            is.null(freq$cuts_without_minimum)
+    ) {
+        return(rep("", nrow(freq)))
+    }
+    rec <- receivers[
+        is.finite(receivers$n_substantial_sources) &
+            receivers$n_substantial_sources > 0,
+        ,
+        drop = FALSE
+    ]
+    rkey <- paste(rec$panel, rec$receiver, sep = "\r")
+    vapply(
+        seq_len(nrow(freq)),
+        function(i) {
+            cw <- freq$cuts_without_minimum[i]
+            if (is.na(cw) || !nzchar(cw)) {
+                return("")
+            }
+            # strip only the final "(source)": marker names carry brackets of
+            # their own, e.g. "CD123 (IL3RA) (tailgate)"
+            mk <- sub(
+                " \\([^()]*\\)$",
+                "",
+                strsplit(cw, "; ", fixed = TRUE)[[1]]
+            )
+            pnl <- if (!is.null(freq$panel)) {
+                as.character(freq$panel[i])
+            } else {
+                NA_character_
+            }
+            j <- match(paste(pnl, mk, sep = "\r"), rkey)
+            if (is.na(pnl)) {
+                j <- match(mk, rec$receiver)
+            }
+            hit <- !is.na(j)
+            if (!any(hit)) {
+                return("")
+            }
+            d <- spec[[freq$population[i]]]
+            dir <- vapply(
+                mk[hit],
+                function(k) {
+                    v <- d[[k]]
+                    if (is.character(v) && length(v) == 1L) v else "level"
+                },
+                character(1)
+            )
+            paste0(
+                mk[hit],
+                " (",
+                dir,
+                "; from ",
+                rec$worst_source[j[hit]],
+                ")",
+                collapse = "; "
+            )
+        },
+        character(1)
+    )
 }
 
 #' The label assigned to cells inside the parent gate matching no population
@@ -1036,15 +1585,20 @@ catch_all_label <- function() "Other CD45+"
 #' @return Logical vector, `TRUE` where the label is a catch-all.
 #' @keywords internal
 is_catch_all_label <- function(x) {
-  x <- as.character(x)
-  is.na(x) | !nzchar(trimws(x)) |
-    grepl("^[[:space:]]*(other|unclassified|unlabelled|unlabeled|unassigned|none|ungated)([[:space:]]|$|[+-])",
-          x, ignore.case = TRUE)
+    x <- as.character(x)
+    is.na(x) |
+        !nzchar(trimws(x)) |
+        grepl(
+            "^[[:space:]]*(other|unclassified|unlabelled|unlabeled|unassigned|none|ungated)([[:space:]]|$|[+-])",
+            x,
+            ignore.case = TRUE
+        )
 }
 
 # Positivity of a marker within a population
 
-#' The cut that decides whether a cell of one population is positive for a marker
+#' The cut that decides whether a cell of one population is positive for a
+#' marker
 #'
 #' A cut over all CD45+ cells lies between the lineages that dominate the
 #' mixture. For HLA-DR, CD38, CD25 or CD69 that is the gap below the bright
@@ -1072,29 +1626,53 @@ is_catch_all_label <- function(x) {
 #'   source and review flag of a fallback to it.
 #' @return list(threshold, scope, source, needs_review).
 #' @keywords internal
-within_population_cut <- function(x, cd45_cut, defining = FALSE, resolve,
-                                  min_events = 200L, cd45_detail = NULL) {
-  x <- x[is.finite(x)]
-  cd45 <- function(scope)
-    list(threshold = cd45_cut, scope = scope,
-         source = as.character(cd45_detail$source %||% NA_character_),
-         needs_review = isTRUE(cd45_detail$needs_review))
-  if (isTRUE(defining)) return(cd45("CD45+ (defining marker)"))
-  if (length(x) < min_events)
-    return(cd45(paste0("CD45+ (fewer than ", min_events, " events)")))
-  rr <- tryCatch(resolve(x), error = function(e) NULL)
-  if (is.null(rr) || !is.finite(rr$threshold))
-    return(cd45("CD45+ (no cut within population)"))
-  # A cut placed on the upper tail of the main mode reads that mode as negative.
-  # Where half the population lies above the CD45+ cut the mode is positive, and
-  # the tail cut would call almost every cell negative (CD127 on CD4 T cells).
-  md <- stats::median(x)
-  if (is.finite(cd45_cut) && md > cd45_cut && rr$threshold > md &&
-      (startsWith(as.character(rr$source), "tailgate") ||
-         identical(as.character(rr$source), "quantile_fallback")))
-    return(cd45("CD45+ (most of the population is positive)"))
-  list(threshold = rr$threshold, scope = "within population",
-       source = as.character(rr$source), needs_review = isTRUE(rr$needs_review))
+within_population_cut <- function(
+    x,
+    cd45_cut,
+    defining = FALSE,
+    resolve,
+    min_events = 200L,
+    cd45_detail = NULL
+) {
+    x <- x[is.finite(x)]
+    cd45 <- function(scope) {
+        list(
+            threshold = cd45_cut,
+            scope = scope,
+            source = as.character(cd45_detail$source %||% NA_character_),
+            needs_review = isTRUE(cd45_detail$needs_review)
+        )
+    }
+    if (isTRUE(defining)) {
+        return(cd45("CD45+ (defining marker)"))
+    }
+    if (length(x) < min_events) {
+        return(cd45(paste0("CD45+ (fewer than ", min_events, " events)")))
+    }
+    rr <- tryCatch(resolve(x), error = function(e) NULL)
+    if (is.null(rr) || !is.finite(rr$threshold)) {
+        return(cd45("CD45+ (no cut within population)"))
+    }
+    # A cut placed on the upper tail of the main mode reads that mode as
+    # negative. Where half the population lies above the CD45+ cut the mode is
+    # positive, and the tail cut would call almost every cell negative (CD127 on
+    # CD4 T cells).
+    md <- stats::median(x)
+    if (
+        is.finite(cd45_cut) &&
+            md > cd45_cut &&
+            rr$threshold > md &&
+            (startsWith(as.character(rr$source), "tailgate") ||
+                identical(as.character(rr$source), "quantile_fallback"))
+    ) {
+        return(cd45("CD45+ (most of the population is positive)"))
+    }
+    list(
+        threshold = rr$threshold,
+        scope = "within population",
+        source = as.character(rr$source),
+        needs_review = isTRUE(rr$needs_review)
+    )
 }
 
 #' Other lineages' definitions that claim a population's cells
@@ -1112,26 +1690,56 @@ within_population_cut <- function(x, cd45_cut, defining = FALSE, resolve,
 #'   max_share = the largest share, 0 where none).
 #' @keywords internal
 population_overlaps <- function(freq, ovl) {
-  n <- nrow(freq)
-  if (is.null(ovl) || !nrow(ovl)) return(list(text = rep("", n), max_share = rep(0, n)))
-  ovl <- ovl[ovl$kind == "competing", , drop = FALSE]
-  both <- rbind(data.frame(s = ovl$sample_id, p = ovl$definition_a, q = ovl$definition_b,
-                           k = ovl$cells_matching_both),
-                data.frame(s = ovl$sample_id, p = ovl$definition_b, q = ovl$definition_a,
-                           k = ovl$cells_matching_both))
-  key <- paste(both$s, both$p, sep = "\r")
-  out <- lapply(seq_len(n), function(i) {
-    j <- which(key == paste(freq$sample_id[i], freq$population[i], sep = "\r"))
-    cnt <- suppressWarnings(as.numeric(freq$count[i]))
-    if (!length(j) || !is.finite(cnt) || cnt <= 0) return(list("", 0))
-    sh <- both$k[j] / cnt
-    o <- order(-sh); j <- j[o]; sh <- sh[o]
-    # Shares are written in whole percent; below 1% a definition would read 0%.
-    keep <- sh >= 0.01
-    if (!any(keep)) return(list("", 0))
-    list(paste0(both$q[j][keep], " (", round(100 * sh[keep]), "%)", collapse = "; "), max(sh))
-  })
-  list(text = vapply(out, `[[`, "", 1), max_share = vapply(out, `[[`, 0, 2))
+    n <- nrow(freq)
+    if (is.null(ovl) || !nrow(ovl)) {
+        return(list(text = rep("", n), max_share = rep(0, n)))
+    }
+    ovl <- ovl[ovl$kind == "competing", , drop = FALSE]
+    both <- rbind(
+        data.frame(
+            s = ovl$sample_id,
+            p = ovl$definition_a,
+            q = ovl$definition_b,
+            k = ovl$cells_matching_both
+        ),
+        data.frame(
+            s = ovl$sample_id,
+            p = ovl$definition_b,
+            q = ovl$definition_a,
+            k = ovl$cells_matching_both
+        )
+    )
+    key <- paste(both$s, both$p, sep = "\r")
+    out <- lapply(seq_len(n), function(i) {
+        j <- which(
+            key == paste(freq$sample_id[i], freq$population[i], sep = "\r")
+        )
+        cnt <- suppressWarnings(as.numeric(freq$count[i]))
+        if (!length(j) || !is.finite(cnt) || cnt <= 0) {
+            return(list("", 0))
+        }
+        sh <- both$k[j] / cnt
+        o <- order(-sh)
+        j <- j[o]
+        sh <- sh[o]
+        # Shares are written in whole percent; below 1% a definition would read
+        # 0%.
+        keep <- sh >= 0.01
+        if (!any(keep)) {
+            return(list("", 0))
+        }
+        list(
+            paste0(
+                both$q[j][keep],
+                " (",
+                round(100 * sh[keep]),
+                "%)",
+                collapse = "; "
+            ),
+            max(sh)
+        )
+    })
+    list(text = vapply(out, `[[`, "", 1), max_share = vapply(out, `[[`, 0, 2))
 }
 
 #' Defining cuts the resampling barely found
@@ -1145,22 +1753,48 @@ population_overlaps <- function(freq, ovl) {
 #'   "; ", or "".
 #' @keywords internal
 population_unstable_cuts <- function(freq, spec, ut, min_rate = 0.8) {
-  if (is.null(ut) || !nrow(ut) || !"bootstrap_valley_rate" %in% names(ut))
-    return(rep("", nrow(freq)))
-  cs <- attr(spec, "cut_scope") %||% list()
-  r <- ut$bootstrap_valley_rate
-  bad <- ut[is.finite(r) & r < min_rate, , drop = FALSE]
-  if (!nrow(bad)) return(rep("", nrow(freq)))
-  rate <- stats::setNames(bad$bootstrap_valley_rate, paste(bad$sample_id, bad$marker, sep = "\r"))
-  vapply(seq_len(nrow(freq)), function(i) {
-    d <- spec[[freq$population[i]]]
-    if (is.null(d)) return("")
-    mk <- setdiff(names(d), "any_of")
-    mk <- mk[vapply(mk, function(k) is.na(cs[[freq$population[i]]][[k]] %||% NA_character_),
-                    logical(1))]
-    v <- rate[paste(freq$sample_id[i], mk, sep = "\r")]
-    hit <- !is.na(v)
-    if (!any(hit)) "" else
-      paste0(mk[hit], " (found in ", round(100 * v[hit]), "% of resamples)", collapse = "; ")
-  }, character(1))
+    if (is.null(ut) || !nrow(ut) || !"bootstrap_valley_rate" %in% names(ut)) {
+        return(rep("", nrow(freq)))
+    }
+    cs <- attr(spec, "cut_scope") %||% list()
+    r <- ut$bootstrap_valley_rate
+    bad <- ut[is.finite(r) & r < min_rate, , drop = FALSE]
+    if (!nrow(bad)) {
+        return(rep("", nrow(freq)))
+    }
+    rate <- stats::setNames(
+        bad$bootstrap_valley_rate,
+        paste(bad$sample_id, bad$marker, sep = "\r")
+    )
+    vapply(
+        seq_len(nrow(freq)),
+        function(i) {
+            d <- spec[[freq$population[i]]]
+            if (is.null(d)) {
+                return("")
+            }
+            mk <- setdiff(names(d), "any_of")
+            mk <- mk[vapply(
+                mk,
+                function(k) {
+                    is.na(cs[[freq$population[i]]][[k]] %||% NA_character_)
+                },
+                logical(1)
+            )]
+            v <- rate[paste(freq$sample_id[i], mk, sep = "\r")]
+            hit <- !is.na(v)
+            if (!any(hit)) {
+                ""
+            } else {
+                paste0(
+                    mk[hit],
+                    " (found in ",
+                    round(100 * v[hit]),
+                    "% of resamples)",
+                    collapse = "; "
+                )
+            }
+        },
+        character(1)
+    )
 }

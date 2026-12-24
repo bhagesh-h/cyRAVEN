@@ -13,9 +13,9 @@ report_table_note(file)
 A single string, or "" when the table is not known.
 }
 \description{
-The lines are written by hand, because the column names do not say what a table
-is for. Keep them short: one fact per sentence, in words that need no other
-documentation.
+The lines are written by hand, because the column names do not say what a
+table is for. Keep them short: one fact per sentence, in words that need no
+other documentation.
 }
 \details{
 A run with several marker panels writes \verb{group_comparison_stats_<panel>.csv},

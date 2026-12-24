@@ -12,33 +12,45 @@
 #   system.file("scripts", "cyraven.R", package = "cyRAVEN")
 
 suppressPackageStartupMessages({
-  library(cyRAVEN)
-  library(optparse)
+    library(cyRAVEN)
+    library(optparse)
 })
 
 # The text logo above the help, with the version of the installed package.
 .args <- commandArgs(trailingOnly = TRUE)
-if (any(.args %in% c("-h", "--help"))) writeLines(c(cyRAVEN:::cyraven_banner(), ""))
+if (any(.args %in% c("-h", "--help"))) {
+    writeLines(c(cyRAVEN:::cyraven_banner(), ""))
+}
 
 opt <- parse_args(
-  OptionParser(option_list = cyRAVEN:::build_option_list(),
-               description = paste(
-                 "Finds the cell populations defined in the config in flow,",
-                 "spectral and mass cytometry files, with gates placed in each",
-                 "sample. Writes frequencies, marker expression, a UMAP, group",
-                 "comparisons and an HTML report.")),
-  args = .args)
+    OptionParser(
+        option_list = cyRAVEN:::build_option_list(),
+        description = paste(
+            "Finds the cell populations defined in the config in flow,",
+            "spectral and mass cytometry files, with gates placed in each",
+            "sample. Writes frequencies, marker expression, a UMAP, group",
+            "comparisons and an HTML report."
+        )
+    ),
+    args = .args
+)
 
 # A failed run ends with a non-zero exit status, for shell scripts and CI.
 ok <- withCallingHandlers(
-  tryCatch({ run_cyraven(opt); TRUE },
-           error = function(e) {
-             message("\nERROR: ", conditionMessage(e))
-             FALSE
-           }),
-  warning = function(w) {
-    message("WARNING: ", conditionMessage(w))
-    invokeRestart("muffleWarning")
-  })
+    tryCatch(
+        {
+            run_cyraven(opt)
+            TRUE
+        },
+        error = function(e) {
+            message("\nERROR: ", conditionMessage(e))
+            FALSE
+        }
+    ),
+    warning = function(w) {
+        message("WARNING: ", conditionMessage(w))
+        invokeRestart("muffleWarning")
+    }
+)
 
 quit(status = if (isTRUE(ok)) 0L else 1L)

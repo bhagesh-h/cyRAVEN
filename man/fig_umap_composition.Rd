@@ -18,7 +18,8 @@ fig_umap_composition(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table with \code{umap_1}, \code{umap_2} and the label column.}
+\item{cells}{Embedded cell table with \code{umap_1}, \code{umap_2} and the label
+column.}
 
 \item{comp}{Output of \code{\link[=composition_table]{composition_table()}}, with a \code{colour} column.}
 

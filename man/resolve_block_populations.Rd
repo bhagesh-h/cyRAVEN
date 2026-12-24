@@ -10,7 +10,8 @@ resolve_block_populations(block, spec, available)
 \arguments{
 \item{block}{The block.}
 
-\item{spec}{Population specification mapping population name to marker directions. See \code{\link[=default_population_spec]{default_population_spec()}}.}
+\item{spec}{Population specification mapping population name to marker
+directions. See \code{\link[=default_population_spec]{default_population_spec()}}.}
 
 \item{available}{The available.}
 }

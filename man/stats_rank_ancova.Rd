@@ -24,13 +24,16 @@ stats_rank_ancova(
 
 \item{group_of}{Named character vector mapping sample_id to group label.}
 
-\item{covariates}{Column names in the patient table to screen as confounders. Default \code{c("age", "sex")}.}
+\item{covariates}{Column names in the patient table to screen as confounders.
+Default \code{c("age", "sex")}.}
 
 \item{value_col}{Column to test or plot instead of the default measure.}
 
-\item{min_resid_df}{Minimum residual degrees of freedom before a model is fitted. Default \code{5L}.}
+\item{min_resid_df}{Minimum residual degrees of freedom before a model is
+fitted. Default \code{5L}.}
 
-\item{min_n}{Minimum samples per group before a test is attempted. Default \code{3L}.}
+\item{min_n}{Minimum samples per group before a test is attempted. Default
+\code{3L}.}
 }
 \value{
 a data.frame with one row per population: sample size, residual
@@ -39,8 +42,8 @@ for the covariates, and the BH-adjusted p-value. \code{NULL} when no population
 could be tested.
 }
 \description{
-Fits lm(rank(y) ~ covariates + group) per population and reports the partial F
-test for \code{group}, the rank-transform approach of Conover and Iman.
+Fits lm(rank(y) ~ covariates + group) per population and reports the partial
+F test for \code{group}, the rank-transform approach of Conover and Iman.
 }
 \details{
 The output is labelled exploratory. The rank transform is not exact with
@@ -57,7 +60,16 @@ design.
 \examples{
 set.seed(1)
 x <- example_cohort()
-patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years)
-stats_rank_ancova(x$freq, patients, x$samples, x$group_of, covariates = "age",
-                  min_resid_df = 4)
+patients <- data.frame(
+    patient_id = x$samples$patient_id,
+    age = x$samples$age_years
+)
+stats_rank_ancova(
+    x$freq,
+    patients,
+    x$samples,
+    x$group_of,
+    covariates = "age",
+    min_resid_df = 4
+)
 }

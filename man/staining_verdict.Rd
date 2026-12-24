@@ -29,29 +29,30 @@ afford losing any" situation; the verdict text still records the forcing
 so it stays auditable in staining_qc.csv.}
 
 \item{min_live_pct}{the assay's minimum live share of single cells, in
-percent, or NA (default) to report the share without judging it. A
-sample below it fails QC: "in case of low viability ... samples should be
-excluded from analysis" (den Braanker et al. 2021), which leaves the minimum
-to the assay. Judged only where a viability gate was applied.}
+percent, or NA (default) to report the share without judging it. A sample
+below it fails QC: "in case of low viability ... samples should be excluded
+from analysis" (den Braanker et al. 2021), which leaves the minimum to the
+assay. Judged only where a viability gate was applied.}
 }
 \value{
 list(..., qc_status, is_control, is_reference):
 \itemize{
 \item \code{qc_status}: \code{"pass"}, \code{"control"} (an unstained reference tube) or
-\code{"failed"} (a biological sample whose staining or CD45 gate did not work).
-Controls and failed samples are both excluded.
+\code{"failed"} (a biological sample whose staining or CD45 gate did not
+work). Controls and failed samples are both excluded.
 \item \code{is_control}: TRUE only for a control tube. Use \code{!include} for exclusion,
 which covers failed samples too.
-\item \code{is_reference}: the tube can also serve as the unstained reference for the
-thresholds of markers with one mode. Only a sample declared as a control
-qualifies, because the distributions of a failed sample are no negative
-reference. Where the sheet declares no controls (\code{declared = NA}), a
-control may be inferred.
+\item \code{is_reference}: the tube can also serve as the unstained reference for
+the thresholds of markers with one mode. Only a sample declared as a
+control qualifies, because the distributions of a failed sample are no
+negative reference. Where the sheet declares no controls
+(\code{declared = NA}), a control may be inferred.
 }
 }
 \description{
 A file that is unstained, or whose staining failed, has almost no CD45+
-events. It is flagged and left out of the embedding, and it is still reported.
+events. It is flagged and left out of the embedding, and it is still
+reported.
 }
 \examples{
 set.seed(1)

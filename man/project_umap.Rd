@@ -30,7 +30,13 @@ x <- example_cohort(n_donors = 4, n_cells = 500)
 features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
 m <- as.matrix(x$cells[, features])
 old <- x$cells$sample_id != "S04"
-u <- run_umap(m[old, ], n_neighbors = 15, n_epochs = 50, n_threads = 1, ret_model = TRUE)
+u <- run_umap(
+    m[old, ],
+    n_neighbors = 15,
+    n_epochs = 50,
+    n_threads = 1,
+    ret_model = TRUE
+)
 file <- tempfile(fileext = ".uwot")
 save_umap_model(u$model, file, u$scale_params, features)
 # place the cells of S04 on the map of the other samples

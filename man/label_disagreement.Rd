@@ -38,8 +38,8 @@ cells of that donor that are scored (drawn at random)}
 
 \item{min_donors}{refuse below this many donors}
 
-\item{min_cells}{smallest number of a donor's cells for that donor to count in
-the medians and worst values}
+\item{min_cells}{smallest number of a donor's cells for that donor to count
+in the medians and worst values}
 
 \item{cores}{donors run at once, by forking}
 
@@ -70,7 +70,9 @@ set.seed(1)
 x <- example_cohort()
 features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
 # give 50 B cells of donor D01 a wrong label
-i <- which(x$cells$patient_id == "D01" & x$cells$population_label == "B cells")[1:50]
+i <- which(
+    x$cells$patient_id == "D01" & x$cells$population_label == "B cells"
+)[1:50]
 x$cells$external_label <- x$cells$population_label
 x$cells$external_label[i] <- "Monocytes"
 d <- label_disagreement(x$cells, features, donor = x$cells$patient_id)

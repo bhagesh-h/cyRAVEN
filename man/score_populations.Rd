@@ -24,10 +24,12 @@ score_populations(
 
 \item{parent}{logical mask (the CD45+ parent)}
 
-\item{spec}{Population specification mapping population name to marker directions. See \code{\link[=default_population_spec]{default_population_spec()}}. Default \code{default_population_spec()}.}
+\item{spec}{Population specification mapping population name to marker
+directions. See \code{\link[=default_population_spec]{default_population_spec()}}. Default
+\code{default_population_spec()}.}
 
-\item{hi_thr}{named numeric: upper bound for "intermediate" requirements, from
-derive_intermediate_bounds(). A population that needs a marker
+\item{hi_thr}{named numeric: upper bound for "intermediate" requirements,
+from derive_intermediate_bounds(). A population that needs a marker
 "intermediate" is unavailable when that marker has no upper bound.}
 
 \item{quiet}{Suppress the per-population NOTEs about \code{any_of} groups losing a
@@ -67,7 +69,12 @@ Find the cells of each defined population in one file
 set.seed(1)
 x <- example_cohort()
 p <- x$pops$S01
-s <- score_populations(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, x$spec)
+s <- score_populations(
+    p$tmat,
+    p$thresholds,
+    x$gates$S01$masks$cd45_pos,
+    x$spec
+)
 vapply(s$masks, sum, integer(1))
 table(s$labels)
 }

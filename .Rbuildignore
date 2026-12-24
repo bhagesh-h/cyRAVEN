@@ -35,6 +35,8 @@
 ^todo\.md$
 ^todo-archive-.*\.md$
 ^diff\.md$
+# Settings of the code formatter
+^air\.toml$
 # The pipeline diagram, read on GitHub
 ^PIPELINE\.md$
 # Folder of the editor

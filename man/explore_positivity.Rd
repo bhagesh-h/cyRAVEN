@@ -17,8 +17,8 @@ explore_positivity(X, cluster, sample_id, thr_by_sample = list())
 thresholds on the transformed scale. May be empty.}
 }
 \value{
-Numeric matrix, clusters x features, values in \verb{[0, 1]}, with attribute
-"source" naming how each feature was called.
+Numeric matrix, clusters x features, values in \verb{[0, 1]}, with
+attribute "source" naming how each feature was called.
 }
 \description{
 Each cell is judged against the threshold of its own sample, so samples with

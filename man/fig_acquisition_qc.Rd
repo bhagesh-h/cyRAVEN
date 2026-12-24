@@ -21,7 +21,8 @@ fig_acquisition_qc(
 
 \item{dpi}{Resolution in dots per inch. Default \code{200}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. Default
+\code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was

@@ -16,13 +16,13 @@
 #'   "unknown"
 #' @keywords internal
 compensation_category <- function(compensation) {
-  st <- as.character(compensation %||% NA_character_)
-  out <- rep("unknown", length(st))
-  out[grepl("^compensated", st)] <- "applied"
-  out[grepl("^no effect", st)] <- "no effect"
-  out[grepl("^unmixed", st)] <- "declared unmixed"
-  out[grepl("^not applied", st)] <- "not applied"
-  out
+    st <- as.character(compensation %||% NA_character_)
+    out <- rep("unknown", length(st))
+    out[grepl("^compensated", st)] <- "applied"
+    out[grepl("^no effect", st)] <- "no effect"
+    out[grepl("^unmixed", st)] <- "declared unmixed"
+    out[grepl("^not applied", st)] <- "not applied"
+    out
 }
 
 #' Off-diagonal summary of a spillover matrix
@@ -35,16 +35,24 @@ compensation_category <- function(compensation) {
 #'   are negative or above 1, and the 2-norm condition number
 #' @keywords internal
 spillover_matrix_summary <- function(m) {
-  o <- m
-  diag(o) <- NA_real_
-  i <- which.max(o)
-  at <- if (length(i)) arrayInd(i, dim(o)) else matrix(NA_integer_, 1L, 2L)
-  list(max_off_diagonal = if (length(i)) o[i] else NA_real_,
-       max_pair = if (length(i))
-         paste(colnames(m)[at[1L]], "->", colnames(m)[at[2L]]) else NA_character_,
-       n_negative = sum(o < 0, na.rm = TRUE),
-       n_above_1 = sum(o > 1, na.rm = TRUE),
-       condition_number = tryCatch(kappa(m, exact = TRUE), error = function(e) NA_real_))
+    o <- m
+    diag(o) <- NA_real_
+    i <- which.max(o)
+    at <- if (length(i)) arrayInd(i, dim(o)) else matrix(NA_integer_, 1L, 2L)
+    list(
+        max_off_diagonal = if (length(i)) o[i] else NA_real_,
+        max_pair = if (length(i)) {
+            paste(colnames(m)[at[1L]], "->", colnames(m)[at[2L]])
+        } else {
+            NA_character_
+        },
+        n_negative = sum(o < 0, na.rm = TRUE),
+        n_above_1 = sum(o > 1, na.rm = TRUE),
+        condition_number = tryCatch(
+            kappa(m, exact = TRUE),
+            error = function(e) NA_real_
+        )
+    )
 }
 
 #' Group files by the spillover matrix they hold
@@ -59,19 +67,25 @@ spillover_matrix_summary <- function(m) {
 #' @return integer id per file, NA where there is no matrix
 #' @keywords internal
 spillover_matrix_ids <- function(mats, tol = 1e-4) {
-  id <- rep(NA_integer_, length(mats))
-  seen <- list()
-  for (i in which(vapply(mats, is.matrix, logical(1)))) {
-    m <- mats[[i]]
-    hit <- which(vapply(seen, function(s)
-      identical(colnames(s), colnames(m)) && max(abs(unname(s) - unname(m))) < tol, logical(1)))
-    if (!length(hit)) {
-      seen[[length(seen) + 1L]] <- m
-      hit <- length(seen)
+    id <- rep(NA_integer_, length(mats))
+    seen <- list()
+    for (i in which(vapply(mats, is.matrix, logical(1)))) {
+        m <- mats[[i]]
+        hit <- which(vapply(
+            seen,
+            function(s) {
+                identical(colnames(s), colnames(m)) &&
+                    max(abs(unname(s) - unname(m))) < tol
+            },
+            logical(1)
+        ))
+        if (!length(hit)) {
+            seen[[length(seen) + 1L]] <- m
+            hit <- length(seen)
+        }
+        id[i] <- hit[1L]
     }
-    id[i] <- hit[1L]
-  }
-  id
+    id
 }
 
 #' Compensation status and spillover matrix of every file
@@ -104,69 +118,124 @@ spillover_matrix_ids <- function(mats, tol = 1e-4) {
 #' # the simulated files hold no spillover matrix; give each one a matrix
 #' detectors <- c("FITC-A", "PE-A")
 #' for (s in names(x$reads)) {
-#'   x$reads[[s]]$spillover <- matrix(c(1, 0.01, 0.15, 1), 2, dimnames = list(NULL, detectors))
+#'     x$reads[[s]]$spillover <- matrix(
+#'         c(1, 0.01, 0.15, 1),
+#'         2,
+#'         dimnames = list(NULL, detectors)
+#'     )
 #' }
 #' x$reads$S04$spillover[1, 2] <- 0.35
 #' status <- compensation_status(x$reads)
-#' status[, c("sample_id", "max_off_diagonal", "max_pair", "matrix_id", "max_diff_from_median")]
+#' status[, c(
+#'     "sample_id",
+#'     "max_off_diagonal",
+#'     "max_pair",
+#'     "matrix_id",
+#'     "max_diff_from_median"
+#' )]
 #' @export
 compensation_status <- function(reads) {
-  if (!length(reads)) return(NULL)
-  ids <- names(reads) %||% vapply(reads, function(r) as.character(r$sample_id), "")
-  mats <- lapply(reads, function(r) r$spillover)
-  has <- vapply(mats, is.matrix, logical(1))
-  dets <- vapply(mats, function(m)
-    if (is.matrix(m)) paste(colnames(m), collapse = "\r") else NA_character_, "")
-  mid <- spillover_matrix_ids(mats)
-  dates <- parse_fcs_date(acquisition_dates(reads))
-  day <- as.character(dates)
-  flagged <- function(...) paste(c(...), collapse = "; ")
-  rows <- lapply(seq_along(reads), function(i) {
-    r <- reads[[i]]
-    m <- mats[[i]]
-    cat_i <- compensation_category(r$compensation)
-    s <- if (has[i]) spillover_matrix_summary(m) else
-      list(max_off_diagonal = NA_real_, max_pair = NA_character_, n_negative = NA_integer_,
-           n_above_1 = NA_integer_, condition_number = NA_real_)
-    diff <- NA_real_
-    diff_pair <- NA_character_
-    if (has[i]) {
-      same <- which(has & dets == dets[i])
-      if (length(same) >= 3L) {
-        a <- array(unlist(lapply(mats[same], unname)), c(dim(m), length(same)))
-        d <- abs(unname(m) - apply(a, 1:2, stats::median))
-        k <- which.max(d)
-        diff <- d[k]
-        if (diff > 0) {
-          at <- arrayInd(k, dim(d))
-          diff_pair <- paste(colnames(m)[at[1L]], "->", colnames(m)[at[2L]])
-        }
-      }
+    if (!length(reads)) {
+        return(NULL)
     }
-    used <- if (has[i]) unique(stats::na.omit(dates[mid %in% mid[i]])) else NULL
-    peers <- has & !is.na(day) & day %in% day[i] & dets %in% dets[i]
-    data.frame(
-      sample_id = ids[i], file = basename(as.character(r$file %||% NA_character_)),
-      method = separation_method(cat_i, r$keywords[["$CYT"]] %||% NA_character_),
-      status = cat_i, detail = as.character(r$compensation %||% NA_character_),
-      n_detectors = if (has[i]) ncol(m) else NA_integer_,
-      max_off_diagonal = signif(s$max_off_diagonal, 4), max_pair = s$max_pair,
-      n_negative = s$n_negative, n_above_1 = s$n_above_1,
-      condition_number = signif(s$condition_number, 4),
-      matrix_id = mid[i],
-      matrix_n_dates = if (length(used)) length(used) else NA_integer_,
-      matrix_span_days = if (length(used)) as.integer(diff(range(as.numeric(used)))) else NA_integer_,
-      max_diff_from_median = signif(diff, 4),
-      max_diff_pair = diff_pair,
-      flags = flagged(
-        if (cat_i == "no effect") "no off-diagonal values",
-        if (has[i] && s$n_negative > 0L) "negative coefficient",
-        if (has[i] && s$n_above_1 > 0L) "coefficient above 1",
-        if (has[i] && length(unique(mid[peers])) > 1L)
-          "several matrices on one acquisition date"),
-      stringsAsFactors = FALSE)
-  })
-  out <- do.call(rbind, rows)
-  rownames(out) <- NULL
-  out
+    ids <- names(reads) %||%
+        vapply(reads, function(r) as.character(r$sample_id), "")
+    mats <- lapply(reads, function(r) r$spillover)
+    has <- vapply(mats, is.matrix, logical(1))
+    dets <- vapply(
+        mats,
+        function(m) {
+            if (is.matrix(m)) {
+                paste(colnames(m), collapse = "\r")
+            } else {
+                NA_character_
+            }
+        },
+        ""
+    )
+    mid <- spillover_matrix_ids(mats)
+    dates <- parse_fcs_date(acquisition_dates(reads))
+    day <- as.character(dates)
+    flagged <- function(...) paste(c(...), collapse = "; ")
+    rows <- lapply(seq_along(reads), function(i) {
+        r <- reads[[i]]
+        m <- mats[[i]]
+        cat_i <- compensation_category(r$compensation)
+        s <- if (has[i]) {
+            spillover_matrix_summary(m)
+        } else {
+            list(
+                max_off_diagonal = NA_real_,
+                max_pair = NA_character_,
+                n_negative = NA_integer_,
+                n_above_1 = NA_integer_,
+                condition_number = NA_real_
+            )
+        }
+        diff <- NA_real_
+        diff_pair <- NA_character_
+        if (has[i]) {
+            same <- which(has & dets == dets[i])
+            if (length(same) >= 3L) {
+                a <- array(
+                    unlist(lapply(mats[same], unname)),
+                    c(dim(m), length(same))
+                )
+                d <- abs(unname(m) - apply(a, 1:2, stats::median))
+                k <- which.max(d)
+                diff <- d[k]
+                if (diff > 0) {
+                    at <- arrayInd(k, dim(d))
+                    diff_pair <- paste(
+                        colnames(m)[at[1L]],
+                        "->",
+                        colnames(m)[at[2L]]
+                    )
+                }
+            }
+        }
+        used <- if (has[i]) {
+            unique(stats::na.omit(dates[mid %in% mid[i]]))
+        } else {
+            NULL
+        }
+        peers <- has & !is.na(day) & day %in% day[i] & dets %in% dets[i]
+        data.frame(
+            sample_id = ids[i],
+            file = basename(as.character(r$file %||% NA_character_)),
+            method = separation_method(
+                cat_i,
+                r$keywords[["$CYT"]] %||% NA_character_
+            ),
+            status = cat_i,
+            detail = as.character(r$compensation %||% NA_character_),
+            n_detectors = if (has[i]) ncol(m) else NA_integer_,
+            max_off_diagonal = signif(s$max_off_diagonal, 4),
+            max_pair = s$max_pair,
+            n_negative = s$n_negative,
+            n_above_1 = s$n_above_1,
+            condition_number = signif(s$condition_number, 4),
+            matrix_id = mid[i],
+            matrix_n_dates = if (length(used)) length(used) else NA_integer_,
+            matrix_span_days = if (length(used)) {
+                as.integer(diff(range(as.numeric(used))))
+            } else {
+                NA_integer_
+            },
+            max_diff_from_median = signif(diff, 4),
+            max_diff_pair = diff_pair,
+            flags = flagged(
+                if (cat_i == "no effect") "no off-diagonal values",
+                if (has[i] && s$n_negative > 0L) "negative coefficient",
+                if (has[i] && s$n_above_1 > 0L) "coefficient above 1",
+                if (has[i] && length(unique(mid[peers])) > 1L) {
+                    "several matrices on one acquisition date"
+                }
+            ),
+            stringsAsFactors = FALSE
+        )
+    })
+    out <- do.call(rbind, rows)
+    rownames(out) <- NULL
+    out
 }

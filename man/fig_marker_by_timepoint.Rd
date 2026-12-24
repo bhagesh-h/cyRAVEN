@@ -13,7 +13,8 @@ fig_marker_by_timepoint(
 )
 }
 \arguments{
-\item{mfi}{population_marker_mfi table (median_asinh per sample x population x marker).}
+\item{mfi}{population_marker_mfi table (median_asinh per sample x population
+x marker).}
 
 \item{smap}{Sample map carrying \code{timepoint}.}
 

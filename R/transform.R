@@ -17,8 +17,8 @@
 #' the logicle follows the same idea (Parks et al. 2006). The criterion is a
 #' heuristic and not a published rule.
 #'
-#' A cofactor per marker is also derived. Detectors differ widely in the width of
-#' their negative population, and a cofactor per channel is recommended (den
+#' A cofactor per marker is also derived. Detectors differ widely in the width
+#' of their negative population, and a cofactor per channel is recommended (den
 #' Braanker et al. 2021; flowVS, Azad et al. 2016). For a marker that most cells
 #' carry, such as CD45, the 5th to 60th percentile holds positive cells. The
 #' negative population of each marker is therefore reconstructed from its values
@@ -27,8 +27,10 @@
 #' below zero, as in uncompensated or linearised log data.
 #'
 #' @param ex Numeric expression matrix, events x channels.
-#' @param marker_cols Named integer vector mapping marker symbol to column index.
-#' @param target_iqr Interquartile range the transformed background is bisected towards. Default `0.5`.
+#' @param marker_cols Named integer vector mapping marker symbol to column
+#'   index.
+#' @param target_iqr Interquartile range the transformed background is bisected
+#'   towards. Default `0.5`.
 #' @param lo Lower bound of the search interval. Default `1`.
 #' @param hi Upper bound of the search interval. Default `5000`.
 #' @param max_markers Ceiling on the number of markers used. Default `40L`.
@@ -44,32 +46,52 @@
 #' rd <- x$reads$S01
 #' derive_cofactor(rd$exprs, rd$marker_cols)
 #' @export
-derive_cofactor <- function(ex, marker_cols, target_iqr = 0.5,
-                            lo = 1, hi = 5000, max_markers = 40L, rows = NULL) {
-  mk <- names(marker_cols)
-  # Evenly spaced, not sample(): a random draw made the cofactor depend on the
-  # RNG state and took draws from the stream the UMAP cell selection reads.
-  if (length(mk) > max_markers)
-    mk <- mk[unique(round(seq(1, length(mk), length.out = max_markers)))]
-  col <- function(m) {
-    x <- ex[, marker_cols[[m]]]
-    if (is.null(rows)) x else x[rows]
-  }
-  cands <- vapply(mk, function(m) bisect_cofactor(col(m), target_iqr, lo, hi),
-                  numeric(1))
-  neg <- vapply(names(marker_cols), function(m) {
-    x <- col(m)
-    n <- x[is.finite(x) & x < 0]
-    if (length(n) < 100L) return(NA_real_)
-    bisect_cofactor(c(n, -n), target_iqr, lo, hi)
-  }, numeric(1))
-  cf <- median(cands, na.rm = TRUE)
-  if (!is.finite(cf) || cf <= 0) { warning("cofactor derivation failed; using 150"); cf <- 150 }
-  # The candidates per marker are kept: their spread is logged, and
-  # --per-marker-cofactor uses the ones from the negative population.
-  attr(cf, "per_marker") <- cands
-  attr(cf, "per_marker_negative") <- neg
-  cf
+derive_cofactor <- function(
+    ex,
+    marker_cols,
+    target_iqr = 0.5,
+    lo = 1,
+    hi = 5000,
+    max_markers = 40L,
+    rows = NULL
+) {
+    mk <- names(marker_cols)
+    # Evenly spaced, not sample(): a random draw made the cofactor depend on the
+    # RNG state and took draws from the stream the UMAP cell selection reads.
+    if (length(mk) > max_markers) {
+        mk <- mk[unique(round(seq(1, length(mk), length.out = max_markers)))]
+    }
+    col <- function(m) {
+        x <- ex[, marker_cols[[m]]]
+        if (is.null(rows)) x else x[rows]
+    }
+    cands <- vapply(
+        mk,
+        function(m) bisect_cofactor(col(m), target_iqr, lo, hi),
+        numeric(1)
+    )
+    neg <- vapply(
+        names(marker_cols),
+        function(m) {
+            x <- col(m)
+            n <- x[is.finite(x) & x < 0]
+            if (length(n) < 100L) {
+                return(NA_real_)
+            }
+            bisect_cofactor(c(n, -n), target_iqr, lo, hi)
+        },
+        numeric(1)
+    )
+    cf <- median(cands, na.rm = TRUE)
+    if (!is.finite(cf) || cf <= 0) {
+        warning("cofactor derivation failed; using 150")
+        cf <- 150
+    }
+    # The candidates per marker are kept: their spread is logged, and
+    # --per-marker-cofactor uses the ones from the negative population.
+    attr(cf, "per_marker") <- cands
+    attr(cf, "per_marker_negative") <- neg
+    cf
 }
 
 #' Bisect one marker's cofactor to the background-IQR target
@@ -85,7 +107,9 @@ bisect_cofactor <- function(x, target_iqr = 0.5, lo = 1, hi = 5000) {
     bg <- x[x > q[1] & x < q[2]]
     bg <- bg[is.finite(bg)]
     n <- length(bg)
-    if (n < 100L) return(NA_real_)
+    if (n < 100L) {
+        return(NA_real_)
+    }
 
     # Fast computation of IQR(asinh(bg / mid)).
     #
@@ -99,21 +123,29 @@ bisect_cofactor <- function(x, target_iqr = 0.5, lo = 1, hi = 5000) {
     #
     # The result is identical to IQR(asinh(bg/mid)); see
     # tests/testthat/test-transform.R. `partial =` sorts only as far as needed.
-    hpos <- function(p) { h <- (n - 1) * p + 1; j <- floor(h); c(j, h - j) }
-    p25 <- hpos(0.25); p75 <- hpos(0.75)
+    hpos <- function(p) {
+        h <- (n - 1) * p + 1
+        j <- floor(h)
+        c(j, h - j)
+    }
+    p25 <- hpos(0.25)
+    p75 <- hpos(0.75)
     idx <- unique(pmin(n, c(p25[1], p25[1] + 1L, p75[1], p75[1] + 1L)))
     o <- sort(bg, partial = idx)[idx]
     names(o) <- as.character(idx)
     at <- function(k) o[[as.character(min(n, k))]]
-    b25 <- c(at(p25[1]), at(p25[1] + 1L)); g25 <- p25[2]
-    b75 <- c(at(p75[1]), at(p75[1] + 1L)); g75 <- p75[2]
+    b25 <- c(at(p25[1]), at(p25[1] + 1L))
+    g25 <- p25[2]
+    b75 <- c(at(p75[1]), at(p75[1] + 1L))
+    g75 <- p75[2]
 
-    a <- lo; b <- hi
+    a <- lo
+    b <- hi
     for (i in seq_len(40L)) {
-      mid <- sqrt(a * b)
-      lo_q <- (1 - g25) * asinh(b25[1] / mid) + g25 * asinh(b25[2] / mid)
-      hi_q <- (1 - g75) * asinh(b75[1] / mid) + g75 * asinh(b75[2] / mid)
-      if (hi_q - lo_q > target_iqr) a <- mid else b <- mid
+        mid <- sqrt(a * b)
+        lo_q <- (1 - g25) * asinh(b25[1] / mid) + g25 * asinh(b25[2] / mid)
+        hi_q <- (1 - g75) * asinh(b75[1] / mid) + g75 * asinh(b75[2] / mid)
+        if (hi_q - lo_q > target_iqr) a <- mid else b <- mid
     }
     sqrt(a * b)
 }
@@ -130,25 +162,28 @@ bisect_cofactor <- function(x, target_iqr = 0.5, lo = 1, hi = 5000) {
 #' @return logical vector over the events, or NULL when the gates cannot run.
 #' @keywords internal
 cofactor_rows <- function(rd) {
-  r <- tryCatch(suppressWarnings(suppressMessages({
-    cell_and_singlet_gates(rd)$singlet$mask
-  })), error = function(e) NULL)
-  if (is.null(r) || sum(r) < 500L) NULL else r
+    r <- tryCatch(
+        suppressWarnings(suppressMessages({
+            cell_and_singlet_gates(rd)$singlet$mask
+        })),
+        error = function(e) NULL
+    )
+    if (is.null(r) || sum(r) < 500L) NULL else r
 }
 
 #' The samples a panel's transform is estimated from
 #'
 #' The biological samples without the declared controls. An unstained tube
-#' lowers the cofactor, and a stained control counts one donor twice. In one data
-#' set of PBMC two control tubes changed the cofactor from 261 to 326, and with it
-#' every cut. A panel that has only controls uses them.
+#' lowers the cofactor, and a stained control counts one donor twice. In one
+#' data set of PBMC two control tubes changed the cofactor from 261 to 326, and
+#' with it every cut. A panel that has only controls uses them.
 #' @param sids sample ids in the panel.
 #' @param smap the sample map, or NULL.
 #' @return the sample ids to estimate from.
 #' @keywords internal
 transform_samples <- function(sids, smap = NULL) {
-  keep <- setdiff(sids, declared_controls(smap))
-  if (length(keep)) keep else sids
+    keep <- setdiff(sids, declared_controls(smap))
+    if (length(keep)) keep else sids
 }
 
 #' Sample ids the sample sheet declares as controls
@@ -160,26 +195,29 @@ transform_samples <- function(sids, smap = NULL) {
 #' @return character vector of sample ids, empty when none are declared.
 #' @keywords internal
 declared_controls <- function(smap = NULL) {
-  if (is.null(smap) || !all(c("sample_id", "is_control") %in% names(smap)))
-    return(character(0))
-  as.character(smap$sample_id[vapply(smap$is_control, isTRUE, logical(1))])
+    if (is.null(smap) || !all(c("sample_id", "is_control") %in% names(smap))) {
+        return(character(0))
+    }
+    as.character(smap$sample_id[vapply(smap$is_control, isTRUE, logical(1))])
 }
 
 #' Derive the arcsinh cofactor of a panel from several samples
 #'
 #' Derives the cofactor on up to `max_samples` samples and takes the median, so
-#' that one unstained or unusual sample does not set the scale of the whole panel.
+#' that one unstained or unusual sample does not set the scale of the whole
+#' panel.
 #'
-#' The spread is reported as well. If the cofactors of the samples differ by more
-#' than `warn_ratio`, the samples do not share one background, often because a
-#' gain or another instrument setting changed.
+#' The spread is reported as well. If the cofactors of the samples differ by
+#' more than `warn_ratio`, the samples do not share one background, often
+#' because a gain or another instrument setting changed.
 #'
 #' `--cofactor-from-first-sample` uses the first sample only.
 #'
 #' @param reads named list of read objects (each carrying exprs + marker_cols)
 #' @param sids sample ids belonging to this panel
 #' @param max_samples Ceiling on the number of samples used. Default `8L`.
-#' @param warn_ratio Ratio of per-sample values above which a warning is emitted. Default `2`.
+#' @param warn_ratio Ratio of per-sample values above which a warning is
+#'   emitted. Default `2`.
 #' @param cells When `TRUE` (default) each sample's cofactor is estimated on its
 #'   scatter-gated single cells (see [cofactor_rows()]); `FALSE` uses every
 #'   event, as earlier versions did.
@@ -192,49 +230,115 @@ declared_controls <- function(smap = NULL) {
 #' x <- example_cohort()
 #' as.numeric(derive_cofactor_pooled(x$reads, names(x$reads)))
 #' @export
-derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
-                                   warn_ratio = 2.0, cells = TRUE, ...) {
-  sids <- sids[!is.na(sids) & sids %in% names(reads)]
-  if (!length(sids)) stop("derive_cofactor_pooled: no readable samples")
-  # Evenly spaced across the sample order rather than the first N, so a batch
-  # acquired in cohort order does not derive its transform from one cohort.
-  if (length(sids) > max_samples)
-    sids <- sids[unique(round(seq(1, length(sids), length.out = max_samples)))]
-  per <- list(); bulk <- list()
-  vals <- vapply(sids, function(s) {
-    rows <- if (isTRUE(cells)) cofactor_rows(reads[[s]]) else NULL
-    v <- try(derive_cofactor(reads[[s]]$exprs, reads[[s]]$marker_cols,
-                             rows = rows, ...), silent = TRUE)
-    if (inherits(v, "try-error")) return(NA_real_)
-    per[[s]] <<- attr(v, "per_marker_negative")
-    bulk[[s]] <<- attr(v, "per_marker")
-    as.numeric(v)
-  }, numeric(1))
-  mk <- unique(unlist(lapply(per, names)))
-  pm <- vapply(mk, function(m) {
-    v <- unlist(lapply(per, function(p) if (m %in% names(p)) p[[m]] else NA_real_))
-    v <- v[is.finite(v) & v > 0]
-    if (length(v)) stats::median(v) else NA_real_
-  }, numeric(1))
-  vals <- vals[is.finite(vals) & vals > 0]
-  if (!length(vals)) {
-    warning("pooled cofactor derivation failed on every sample; using 150")
-    return(structure(150, n_samples = 0L, source = "fallback", per_marker_negative = pm))
-  }
-  cf <- stats::median(vals)
-  rng <- range(vals)
-  if (rng[1] > 0 && rng[2] / rng[1] > warn_ratio)
-    log_msg("  NOTE per-sample cofactors span ", round(rng[1], 1), "-",
-            round(rng[2], 1), " (ratio ", round(rng[2] / rng[1], 1),
-            "x) across ", length(vals), " samples. One shared cofactor is a ",
-            "compromise here, check for a gain change mid-batch, and see the ",
-            "batch diagnostic.")
-  mb <- unique(unlist(lapply(bulk, names)))
-  pb <- vapply(mb, function(m) stats::median(unlist(lapply(bulk, function(p)
-    if (m %in% names(p)) p[[m]] else NA_real_)), na.rm = TRUE), numeric(1))
-  structure(cf, n_samples = length(vals), per_sample = vals,
-            source = "pooled_median", per_marker_negative = pm, per_marker = pb,
-            events = if (isTRUE(cells)) "scatter-gated single cells" else "all events")
+derive_cofactor_pooled <- function(
+    reads,
+    sids,
+    max_samples = 8L,
+    warn_ratio = 2.0,
+    cells = TRUE,
+    ...
+) {
+    sids <- sids[!is.na(sids) & sids %in% names(reads)]
+    if (!length(sids)) {
+        stop("derive_cofactor_pooled: no readable samples")
+    }
+    # Evenly spaced across the sample order rather than the first N, so a batch
+    # acquired in cohort order does not derive its transform from one cohort.
+    if (length(sids) > max_samples) {
+        sids <- sids[unique(round(seq(
+            1,
+            length(sids),
+            length.out = max_samples
+        )))]
+    }
+    per <- list()
+    bulk <- list()
+    vals <- vapply(
+        sids,
+        function(s) {
+            rows <- if (isTRUE(cells)) cofactor_rows(reads[[s]]) else NULL
+            v <- try(
+                derive_cofactor(
+                    reads[[s]]$exprs,
+                    reads[[s]]$marker_cols,
+                    rows = rows,
+                    ...
+                ),
+                silent = TRUE
+            )
+            if (inherits(v, "try-error")) {
+                return(NA_real_)
+            }
+            per[[s]] <<- attr(v, "per_marker_negative")
+            bulk[[s]] <<- attr(v, "per_marker")
+            as.numeric(v)
+        },
+        numeric(1)
+    )
+    mk <- unique(unlist(lapply(per, names)))
+    pm <- vapply(
+        mk,
+        function(m) {
+            v <- unlist(lapply(per, function(p) {
+                if (m %in% names(p)) p[[m]] else NA_real_
+            }))
+            v <- v[is.finite(v) & v > 0]
+            if (length(v)) stats::median(v) else NA_real_
+        },
+        numeric(1)
+    )
+    vals <- vals[is.finite(vals) & vals > 0]
+    if (!length(vals)) {
+        warning("pooled cofactor derivation failed on every sample; using 150")
+        return(structure(
+            150,
+            n_samples = 0L,
+            source = "fallback",
+            per_marker_negative = pm
+        ))
+    }
+    cf <- stats::median(vals)
+    rng <- range(vals)
+    if (rng[1] > 0 && rng[2] / rng[1] > warn_ratio) {
+        log_msg(
+            "  NOTE per-sample cofactors span ",
+            round(rng[1], 1),
+            "-",
+            round(rng[2], 1),
+            " (ratio ",
+            round(rng[2] / rng[1], 1),
+            "x) across ",
+            length(vals),
+            " samples. One shared cofactor is a compromise here, check for a ",
+            "gain change mid-batch, and see the batch diagnostic."
+        )
+    }
+    mb <- unique(unlist(lapply(bulk, names)))
+    pb <- vapply(
+        mb,
+        function(m) {
+            stats::median(
+                unlist(lapply(bulk, function(p) {
+                    if (m %in% names(p)) p[[m]] else NA_real_
+                })),
+                na.rm = TRUE
+            )
+        },
+        numeric(1)
+    )
+    structure(
+        cf,
+        n_samples = length(vals),
+        per_sample = vals,
+        source = "pooled_median",
+        per_marker_negative = pm,
+        per_marker = pb,
+        events = if (isTRUE(cells)) {
+            "scatter-gated single cells"
+        } else {
+            "all events"
+        }
+    )
 }
 
 #' Which keyword declares a file's data unmixed
@@ -243,10 +347,12 @@ derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
 #' @return a short text naming the keyword, or NULL when none does
 #' @keywords internal
 declared_unmixed <- function(keywords) {
-  types <- unlist(keywords[grepl("^\\$P[0-9]+TYPE$", names(keywords))])
-  if (any(grepl("unmixed", types, ignore.case = TRUE))) return("$PnTYPE")
-  method <- trimws(as.character(keywords[["UNMIXINGMETHOD"]] %||% ""))[1]
-  if (nzchar(method)) paste0("UNMIXINGMETHOD (", method, ")")
+    types <- unlist(keywords[grepl("^\\$P[0-9]+TYPE$", names(keywords))])
+    if (any(grepl("unmixed", types, ignore.case = TRUE))) {
+        return("$PnTYPE")
+    }
+    method <- trimws(as.character(keywords[["UNMIXINGMETHOD"]] %||% ""))[1]
+    if (nzchar(method)) paste0("UNMIXINGMETHOD (", method, ")")
 }
 
 #' Apply the spillover matrix if one is present
@@ -257,8 +363,8 @@ declared_unmixed <- function(keywords) {
 #' can state it for each parameter in `$PnTYPE` ("Unmixed_Fluorescence"), and
 #' AutoSpectral writes the keyword `UNMIXINGMETHOD`; both are read.
 #'
-#' `external`, from `--spillover`, replaces the matrix of every file, for example
-#' with one computed from single-stain controls in AutoSpill or in the
+#' `external`, from `--spillover`, replaces the matrix of every file, for
+#' example with one computed from single-stain controls in AutoSpill or in the
 #' acquisition software.
 #'
 #' @param ff_exprs The ff exprs.
@@ -270,111 +376,171 @@ declared_unmixed <- function(keywords) {
 #'   attribute `spillover` holding it for the detectors present.
 #' @examples
 #' true <- cbind("FITC-A" = c(1000, 0, 5000), "PE-A" = c(0, 3000, 200))
-#' spill <- matrix(c(1, 0.02, 0.15, 1), 2, dimnames = list(NULL, colnames(true)))
+#' spill <- matrix(
+#'     c(1, 0.02, 0.15, 1),
+#'     2,
+#'     dimnames = list(NULL, colnames(true))
+#' )
 #' measured <- true %*% spill
 #' colnames(measured) <- colnames(true)
 #' result <- maybe_compensate(measured, keywords = list(), external = spill)
 #' round(result[, 1:2])
 #' attr(result, "compensation")
 #' @export
-maybe_compensate <- function(ff_exprs, keywords, external = NULL,
-                             platform = "fluorescence") {
-  done <- function(x, status, matrix = NULL)
-    structure(x, compensation = status, spillover = matrix)
-  if (identical(platform, "mass")) {
-    if (is.null(external))
-      return(done(ff_exprs, "not applied: mass cytometry, counts used as measured"))
-    m <- compensate_mass(ff_exprs, external)
-    if (is.null(m))
-      return(done(ff_exprs, "not applied: supplied matrix (--spillover) names no data column"))
-    return(done(m$exprs, paste("compensated, supplied matrix (--spillover),",
-                               "non-negative least squares"), m$matrix))
-  }
-  key <- intersect(SPILL_KEYWORDS, names(keywords))
-  if (!is.null(external)) {
-    sp <- external
-    src <- attr(external, "origin") %||% "supplied matrix (--spillover)"
-  } else if (!length(key)) {
-    by <- declared_unmixed(keywords)
-    if (!is.null(by)) {
-      log_msg("  no spillover matrix; ", by, " declares the data unmixed")
-      return(done(ff_exprs, paste0("unmixed, declared by ", by)))
+maybe_compensate <- function(
+    ff_exprs,
+    keywords,
+    external = NULL,
+    platform = "fluorescence"
+) {
+    done <- function(x, status, matrix = NULL) {
+        structure(x, compensation = status, spillover = matrix)
     }
-    log_msg("  no spillover matrix in the keywords: compensation status UNKNOWN. ",
-            "Treated as already compensated or unmixed, which is what spectral ",
-            "instruments write; conventional data never compensated would need ",
-            "--spillover")
-    return(done(ff_exprs, "unknown: no $SPILLOVER, used as stored"))
-  } else {
-    sp <- keywords[[key[1]]]
-    src <- "file $SPILLOVER"
-  }
-  if (!is.matrix(sp) || nrow(sp) == 0) {
-    log_msg("  spillover keyword present but unusable, skipping compensation")
-    return(done(ff_exprs, "not applied: $SPILLOVER unusable"))
-  }
-  # A supplied matrix names the detectors as written ("FITC-A"), the data as
-  # changed by alter.names ("FITC.A"). The spelling that matches more columns of
-  # the data is used, so that a single match by chance does not decide.
-  if (!is.null(external)) {
-    mk <- make.names(colnames(sp))
-    if (sum(mk %in% colnames(ff_exprs)) > sum(colnames(sp) %in% colnames(ff_exprs)))
-      colnames(sp) <- mk
-  }
-  # Index the matrix by the position of its column names and not with sp[cn,
-  # cn]. Many files write column names only, and indexing by row names then
-  # stops. The order of the rows is that of the columns.
-  cn <- intersect(colnames(sp), colnames(ff_exprs))
-  if (length(cn) < 2) {
-    log_msg("  spillover channels do not match data columns, skipping compensation")
-    return(done(ff_exprs, paste0("not applied: ", src, " names no data column")))
-  }
-  j <- match(cn, colnames(sp))
-  # Detectors that the matrix names and the data lack. Compensation is x %*%
-  # solve(S) over every detector. solve(S[j, j]) equals the block of solve(S)
-  # only when the missing detectors exchange no spillover with the present ones.
-  # Otherwise the run stops.
-  if (nrow(sp) == ncol(sp) && length(j) < ncol(sp)) {
-    k <- setdiff(seq_len(ncol(sp)), j)
-    cross <- c(sp[k, j], sp[j, k])
-    if (any(is.finite(cross) & abs(cross) > 1e-9)) {
-      log_msg("  spillover matrix names ", length(k), " detector(s) absent from the data (",
-              paste(utils::head(colnames(sp)[k], 6L), collapse = ", "),
-              ") that spill into present ones; compensation NOT applied")
-      return(done(ff_exprs, paste0("not applied: ", src, " names detectors absent ",
-                                   "from the data that spill into present ones")))
+    if (identical(platform, "mass")) {
+        if (is.null(external)) {
+            return(done(
+                ff_exprs,
+                "not applied: mass cytometry, counts used as measured"
+            ))
+        }
+        m <- compensate_mass(ff_exprs, external)
+        if (is.null(m)) {
+            return(done(
+                ff_exprs,
+                "not applied: supplied matrix (--spillover) names no data column"
+            ))
+        }
+        return(done(
+            m$exprs,
+            paste(
+                "compensated, supplied matrix (--spillover),",
+                "non-negative least squares"
+            ),
+            m$matrix
+        ))
     }
-  }
-  m <- sp[j, j, drop = FALSE]
-  if (nrow(m) != ncol(m)) {
-    log_msg("  spillover matrix is not square, skipping compensation")
-    return(done(ff_exprs, paste0("not applied: ", src, " not square")))
-  }
-  inv <- try(solve(m), silent = TRUE)
-  # A singular or near-singular matrix means the file's own compensation is
-  # unusable; inverting it would amplify noise without bound. Report and proceed
-  # uncompensated rather than emit numbers nobody can interpret.
-  if (inherits(inv, "try-error")) {
-    log_msg("  spillover matrix is singular, skipping compensation")
-    return(done(ff_exprs, paste0("not applied: ", src, " singular")))
-  }
-  dimnames(m) <- list(cn, cn)
-  # A matrix with nothing off its diagonal compensates nothing. Acquisition
-  # software writes one when no compensation was set, so calling the file
-  # compensated would be wrong. SpectroFlo writes a single 1e-06 into an
-  # otherwise empty matrix; below 1e-4, 10,000 units spill less than 1.
-  if (all(abs(m[row(m) != col(m)]) < 1e-4)) {
-    by <- if (is.null(external)) declared_unmixed(keywords)
-    if (!is.null(by)) {
-      log_msg("  spillover matrix empty; ", by, " declares the data unmixed")
-      return(done(ff_exprs, paste0("unmixed, declared by ", by), m))
+    key <- intersect(SPILL_KEYWORDS, names(keywords))
+    if (!is.null(external)) {
+        sp <- external
+        src <- attr(external, "origin") %||% "supplied matrix (--spillover)"
+    } else if (!length(key)) {
+        by <- declared_unmixed(keywords)
+        if (!is.null(by)) {
+            log_msg("  no spillover matrix; ", by, " declares the data unmixed")
+            return(done(ff_exprs, paste0("unmixed, declared by ", by)))
+        }
+        log_msg(
+            "  no spillover matrix in the keywords: compensation status ",
+            "UNKNOWN. Treated as already compensated or unmixed, which is ",
+            "what spectral instruments write; conventional data never ",
+            "compensated would need --spillover"
+        )
+        return(done(ff_exprs, "unknown: no $SPILLOVER, used as stored"))
+    } else {
+        sp <- keywords[[key[1]]]
+        src <- "file $SPILLOVER"
     }
-    log_msg("  ", src, " has no off-diagonal values: no compensation in effect")
-    return(done(ff_exprs, paste0("no effect: ", src, " has no off-diagonal values"), m))
-  }
-  log_msg("  applying ", src, " (", length(cn), " channels)")
-  ff_exprs[, cn] <- as.matrix(ff_exprs[, cn]) %*% inv
-  done(ff_exprs, paste0("compensated, ", src), m)
+    if (!is.matrix(sp) || nrow(sp) == 0) {
+        log_msg(
+            "  spillover keyword present but unusable, skipping compensation"
+        )
+        return(done(ff_exprs, "not applied: $SPILLOVER unusable"))
+    }
+    # A supplied matrix names the detectors as written ("FITC-A"), the data as
+    # changed by alter.names ("FITC.A"). The spelling that matches more columns
+    # of the data is used, so that a single match by chance does not decide.
+    if (!is.null(external)) {
+        mk <- make.names(colnames(sp))
+        if (
+            sum(mk %in% colnames(ff_exprs)) >
+                sum(colnames(sp) %in% colnames(ff_exprs))
+        ) {
+            colnames(sp) <- mk
+        }
+    }
+    # Index the matrix by the position of its column names and not with sp[cn,
+    # cn]. Many files write column names only, and indexing by row names then
+    # stops. The order of the rows is that of the columns.
+    cn <- intersect(colnames(sp), colnames(ff_exprs))
+    if (length(cn) < 2) {
+        log_msg(
+            "  spillover channels do not match data columns, skipping ",
+            "compensation"
+        )
+        return(done(
+            ff_exprs,
+            paste0("not applied: ", src, " names no data column")
+        ))
+    }
+    j <- match(cn, colnames(sp))
+    # Detectors that the matrix names and the data lack. Compensation is x %*%
+    # solve(S) over every detector. solve(S[j, j]) equals the block of solve(S)
+    # only when the missing detectors exchange no spillover with the present
+    # ones. Otherwise the run stops.
+    if (nrow(sp) == ncol(sp) && length(j) < ncol(sp)) {
+        k <- setdiff(seq_len(ncol(sp)), j)
+        cross <- c(sp[k, j], sp[j, k])
+        if (any(is.finite(cross) & abs(cross) > 1e-9)) {
+            log_msg(
+                "  spillover matrix names ",
+                length(k),
+                " detector(s) absent from the data (",
+                paste(utils::head(colnames(sp)[k], 6L), collapse = ", "),
+                ") that spill into present ones; compensation NOT applied"
+            )
+            return(done(
+                ff_exprs,
+                paste0(
+                    "not applied: ",
+                    src,
+                    " names detectors absent ",
+                    "from the data that spill into present ones"
+                )
+            ))
+        }
+    }
+    m <- sp[j, j, drop = FALSE]
+    if (nrow(m) != ncol(m)) {
+        log_msg("  spillover matrix is not square, skipping compensation")
+        return(done(ff_exprs, paste0("not applied: ", src, " not square")))
+    }
+    inv <- try(solve(m), silent = TRUE)
+    # A singular or near-singular matrix means the file's own compensation is
+    # unusable; inverting it would amplify noise without bound. Report and
+    # proceed uncompensated rather than emit numbers nobody can interpret.
+    if (inherits(inv, "try-error")) {
+        log_msg("  spillover matrix is singular, skipping compensation")
+        return(done(ff_exprs, paste0("not applied: ", src, " singular")))
+    }
+    dimnames(m) <- list(cn, cn)
+    # A matrix with nothing off its diagonal compensates nothing. Acquisition
+    # software writes one when no compensation was set, so calling the file
+    # compensated would be wrong. SpectroFlo writes a single 1e-06 into an
+    # otherwise empty matrix; below 1e-4, 10,000 units spill less than 1.
+    if (all(abs(m[row(m) != col(m)]) < 1e-4)) {
+        by <- if (is.null(external)) declared_unmixed(keywords)
+        if (!is.null(by)) {
+            log_msg(
+                "  spillover matrix empty; ",
+                by,
+                " declares the data unmixed"
+            )
+            return(done(ff_exprs, paste0("unmixed, declared by ", by), m))
+        }
+        log_msg(
+            "  ",
+            src,
+            " has no off-diagonal values: no compensation in effect"
+        )
+        return(done(
+            ff_exprs,
+            paste0("no effect: ", src, " has no off-diagonal values"),
+            m
+        ))
+    }
+    log_msg("  applying ", src, " (", length(cn), " channels)")
+    ff_exprs[, cn] <- as.matrix(ff_exprs[, cn]) %*% inv
+    done(ff_exprs, paste0("compensated, ", src), m)
 }
 
 #' Read a spillover matrix from a CSV file
@@ -395,36 +561,73 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL,
 #'   NULL or empty.
 #' @examples
 #' file <- tempfile(fileext = ".csv")
-#' write.csv(data.frame("FITC-A" = c(1, 0.02), "PE-A" = c(0.15, 1), check.names = FALSE),
-#'           file, row.names = FALSE)
+#' write.csv(
+#'     data.frame(
+#'         "FITC-A" = c(1, 0.02),
+#'         "PE-A" = c(0.15, 1),
+#'         check.names = FALSE
+#'     ),
+#'     file,
+#'     row.names = FALSE
+#' )
 #' read_spillover_file(file)
 #' @export
 read_spillover_file <- function(path, platform = "fluorescence") {
-  if (is.null(path) || !nzchar(path)) return(NULL)
-  d <- utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE)
-  if (identical(platform, "mass") && !is.numeric(d[[1]])) {
-    rn <- d[[1]]; d <- d[, -1, drop = FALSE]
-    i <- match(rn, names(d))
-    if (anyNA(i) || anyDuplicated(rn))
-      stop("--spillover: ", path, " has rows that are not among its columns, or twice: ",
-           paste(utils::head(rn[is.na(i) | duplicated(rn)], 5), collapse = ", "), call. = FALSE)
-    m <- diag(ncol(d))
-    m[i, ] <- as.matrix(d)
-    d <- stats::setNames(as.data.frame(m), names(d))
-  }
-  if (ncol(d) == nrow(d) + 1L && !is.numeric(d[[1]])) d <- d[, -1, drop = FALSE]
-  m <- suppressWarnings(as.matrix(vapply(d, as.numeric, numeric(nrow(d)))))
-  if (is.null(dim(m)) || nrow(m) != ncol(m) || any(!is.finite(m)))
-    stop("--spillover: ", path, " is not a square numeric matrix with one ",
-         "column per detector", call. = FALSE)
-  if (any(abs(diag(m) - 1) > 1e-6))
-    stop("--spillover: the diagonal of ", path, " is not all ones, so it is not ",
-         "a spillover matrix. A compensation matrix (its inverse) is not accepted",
-         call. = FALSE)
-  if (identical(platform, "mass") && any(m < 0 | m > 1))
-    stop("--spillover: ", path, " holds shares below 0 or above 1", call. = FALSE)
-  colnames(m) <- names(d)
-  m
+    if (is.null(path) || !nzchar(path)) {
+        return(NULL)
+    }
+    d <- utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE)
+    if (identical(platform, "mass") && !is.numeric(d[[1]])) {
+        rn <- d[[1]]
+        d <- d[, -1, drop = FALSE]
+        i <- match(rn, names(d))
+        if (anyNA(i) || anyDuplicated(rn)) {
+            stop(
+                "--spillover: ",
+                path,
+                " has rows that are not among its columns, or twice: ",
+                paste(
+                    utils::head(rn[is.na(i) | duplicated(rn)], 5),
+                    collapse = ", "
+                ),
+                call. = FALSE
+            )
+        }
+        m <- diag(ncol(d))
+        m[i, ] <- as.matrix(d)
+        d <- stats::setNames(as.data.frame(m), names(d))
+    }
+    if (ncol(d) == nrow(d) + 1L && !is.numeric(d[[1]])) {
+        d <- d[, -1, drop = FALSE]
+    }
+    m <- suppressWarnings(as.matrix(vapply(d, as.numeric, numeric(nrow(d)))))
+    if (is.null(dim(m)) || nrow(m) != ncol(m) || any(!is.finite(m))) {
+        stop(
+            "--spillover: ",
+            path,
+            " is not a square numeric matrix with one column per detector",
+            call. = FALSE
+        )
+    }
+    if (any(abs(diag(m) - 1) > 1e-6)) {
+        stop(
+            "--spillover: the diagonal of ",
+            path,
+            " is not all ones, so it is not a spillover matrix. A ",
+            "compensation matrix (its inverse) is not accepted",
+            call. = FALSE
+        )
+    }
+    if (identical(platform, "mass") && any(m < 0 | m > 1)) {
+        stop(
+            "--spillover: ",
+            path,
+            " holds shares below 0 or above 1",
+            call. = FALSE
+        )
+    }
+    colnames(m) <- names(d)
+    m
 }
 
 # =============================================================================
@@ -446,18 +649,30 @@ read_spillover_file <- function(path, platform = "fluorescence") {
 #' bound, as there.
 #' @param cf the panel cofactor, with attribute `per_marker` where known.
 #' @param lo,hi the search bounds. Defaults 1 and 5000, as [derive_cofactor()].
-#' @param tol relative distance from a bound that counts as at it. Default 0.001.
+#' @param tol relative distance from a bound that counts as at it.
+#'   Default 0.001.
 #' @return NULL, or a sentence for the log.
 #' @keywords internal
 cofactor_at_bound <- function(cf, lo = 1, hi = 5000, tol = 0.001) {
-  at <- function(v) is.finite(v) & (v >= hi * (1 - tol) | v <= lo * (1 + tol))
-  pm <- attr(cf, "per_marker"); pm <- pm[is.finite(pm)]
-  n_at <- sum(at(pm))
-  if (!at(as.numeric(cf)) && !(length(pm) && n_at > length(pm) / 2)) return(NULL)
-  paste0("the cofactor ", round(as.numeric(cf), 1),
-         if (at(as.numeric(cf))) paste0(" is at the edge of the range searched (", lo, "-", hi, ")")
-         else "", if (length(pm)) paste0("; ", n_at, " of ", length(pm),
-                                          " marker(s) reached a bound"),
-         ". The search stopped there, so the value is not measured. Use ",
-         "--per-marker-cofactor, or set --cofactor")
+    at <- function(v) is.finite(v) & (v >= hi * (1 - tol) | v <= lo * (1 + tol))
+    pm <- attr(cf, "per_marker")
+    pm <- pm[is.finite(pm)]
+    n_at <- sum(at(pm))
+    if (!at(as.numeric(cf)) && !(length(pm) && n_at > length(pm) / 2)) {
+        return(NULL)
+    }
+    paste0(
+        "the cofactor ",
+        round(as.numeric(cf), 1),
+        if (at(as.numeric(cf))) {
+            paste0(" is at the edge of the range searched (", lo, "-", hi, ")")
+        } else {
+            ""
+        },
+        if (length(pm)) {
+            paste0("; ", n_at, " of ", length(pm), " marker(s) reached a bound")
+        },
+        ". The search stopped there, so the value is not measured. Use ",
+        "--per-marker-cofactor, or set --cofactor"
+    )
 }

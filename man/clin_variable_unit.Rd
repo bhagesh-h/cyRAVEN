@@ -19,9 +19,9 @@ A cohort sampled at several timepoints has two kinds of clinical variables:
 }
 \details{
 \itemize{
-\item Constant within a patient, such as age, sex or 28-day survival. The question
-is whether patients differ, so the samples of a patient are reduced to one
-value before testing. Treating them as independent would be
+\item Constant within a patient, such as age, sex or 28-day survival. The
+question is whether patients differ, so the samples of a patient are
+reduced to one value before testing. Treating them as independent would be
 pseudoreplication: six patients with three samples each would count as 18.
 \item Varying within a patient, such as a severity score recorded at each visit.
 The question is whether the population changes with the score in the same

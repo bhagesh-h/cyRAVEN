@@ -25,8 +25,8 @@ run_umap(
 
 \item{n_neighbors, min_dist, metric, n_epochs}{uwot parameters.}
 
-\item{seed}{RNG seed for reproducible coordinates. It is handed to uwot, which
-calls \code{set.seed()} with it, so the session's random stream is reset.}
+\item{seed}{RNG seed for reproducible coordinates. It is handed to uwot,
+which calls \code{set.seed()} with it, so the session's random stream is reset.}
 
 \item{n_threads}{threads for uwot, 2 by default.}
 

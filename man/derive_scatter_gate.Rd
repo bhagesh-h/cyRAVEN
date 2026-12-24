@@ -54,10 +54,11 @@ In many files most events are debris below the FSC valley without CD45. A
 fixed box at low FSC and SSC would then select debris. The valley places the
 gate above the debris for each instrument and sample.
 
-The percentiles remove about 1\% of the events. Without the SSC percentiles the
-extreme scatter tail can form a mode of its own: on 21 whole-blood files with
-manual gates, the granulocytes of one sample fell from 68\% to 0.4\% of CD45+
-cells, because the SSC-A cut moved between that mode and the granulocytes.
-Saturated events are removed when the file is read (\code{\link[=margin_events]{margin_events()}}).
+The percentiles remove about 1\% of the events. Without the SSC percentiles
+the extreme scatter tail can form a mode of its own: on 21 whole-blood files
+with manual gates, the granulocytes of one sample fell from 68\% to 0.4\% of
+CD45+ cells, because the SSC-A cut moved between that mode and the
+granulocytes. Saturated events are removed when the file is read
+(\code{\link[=margin_events]{margin_events()}}).
 }
 \keyword{internal}

@@ -26,10 +26,10 @@ manual population, named by path.}
 \item{read_event}{the event numbers the run read, NULL for the whole file.
 Others are left out of the comparison.}
 
-\item{map}{data.frame \code{manual_population}, \code{cyraven_population}, or NULL to use
-only equal names. A manual population is named by its path or, where only
-one has it, by its last part. cyRAVEN's gates before the populations are
-\code{leukocytes}, \code{singlets}, \code{live} and \verb{CD45+}.}
+\item{map}{data.frame \code{manual_population}, \code{cyraven_population}, or NULL to
+use only equal names. A manual population is named by its path or, where
+only one has it, by its last part. cyRAVEN's gates before the populations
+are \code{leukocytes}, \code{singlets}, \code{live} and \verb{CD45+}.}
 
 \item{refused}{paths not to compare.}
 

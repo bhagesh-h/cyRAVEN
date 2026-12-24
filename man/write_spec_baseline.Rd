@@ -35,10 +35,10 @@ run's scale (see \code{\link[=specification_conformance]{specification_conforman
 \code{path}, invisibly
 }
 \description{
-Summaries, not cells: the file holds per-marker threshold location and spread,
-the fallback rate, per-population frequency location and spread, and the
-specification text. It carries no event-level data and no patient data, so it
-can be version-controlled next to the config it describes.
+Summaries, not cells: the file holds per-marker threshold location and
+spread, the fallback rate, per-population frequency location and spread, and
+the specification text. It carries no event-level data and no patient data,
+so it can be version-controlled next to the config it describes.
 }
 \examples{
 set.seed(1)

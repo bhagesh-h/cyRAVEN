@@ -24,15 +24,19 @@ write_config(
 
 \item{cofactors}{The cofactors.}
 
-\item{spec}{Population specification mapping population name to marker directions. See \code{\link[=default_population_spec]{default_population_spec()}}. Default \code{default_population_spec()}.}
+\item{spec}{Population specification mapping population name to marker
+directions. See \code{\link[=default_population_spec]{default_population_spec()}}. Default
+\code{default_population_spec()}.}
 
-\item{blocks}{Functional-marker blocks. See \code{\link[=default_functional_blocks]{default_functional_blocks()}}. Default \code{default_functional_blocks()}.}
+\item{blocks}{Functional-marker blocks. See \code{\link[=default_functional_blocks]{default_functional_blocks()}}.
+Default \code{default_functional_blocks()}.}
 
 \item{colmap}{The colmap. Default \code{default_column_map()}.}
 
 \item{valmap}{The valmap. Default \code{default_value_map()}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{default_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{default_colors()}.}
 
 \item{transform_method}{The transform the cuts are on (\code{"arcsinh"},
 \code{"logicle"}).}

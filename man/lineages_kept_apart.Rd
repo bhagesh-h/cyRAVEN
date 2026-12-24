@@ -25,8 +25,8 @@ both cut on all cells (T cells CD3+ CD19-, B cells CD19+ CD3-);
 \item no definition needs one of the two above and leaves the other free.
 }
 
-Subsets of one lineage are not kept apart: CD4+ CD8+ thymocytes are cells. The
-same holds for markers that split subsets, such as CD19 and CD27, because
+Subsets of one lineage are not kept apart: CD4+ CD8+ thymocytes are cells.
+The same holds for markers that split subsets, such as CD19 and CD27, because
 memory B cells are CD19+ CD27+. CD14 and HLA-DR are not kept apart either:
 most classical monocytes are HLA-DR+ (91 to 99.5\% of them in the open PBMC
 sets), and monocytic MDSC are the CD14+ cells with low HLA-DR (Bronte et al.

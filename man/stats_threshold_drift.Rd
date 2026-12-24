@@ -14,7 +14,8 @@ stats_threshold_drift(thr, group_of, spec = NULL, min_n = 3L)
 \item{spec}{population spec, used to name which populations each flagged
 marker feeds into}
 
-\item{min_n}{Minimum samples per group before a test is attempted. Default \code{3L}.}
+\item{min_n}{Minimum samples per group before a test is attempted. Default
+\code{3L}.}
 }
 \value{
 a data.frame with one row per marker: the group medians of the cut,

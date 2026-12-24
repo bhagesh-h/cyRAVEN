@@ -9,8 +9,8 @@ parse_dates_column(v, reference_date = Sys.Date(), label = "date")
 \arguments{
 \item{v}{character vector of raw date strings.}
 
-\item{reference_date}{Date used to place two-digit years and to flag values in
-the future.}
+\item{reference_date}{Date used to place two-digit years and to flag values
+in the future.}
 
 \item{label}{column name, used in messages.}
 }
@@ -23,7 +23,7 @@ is therefore decided once for the whole column, from a value whose first
 number is larger than 12.
 }
 \details{
-Two-digit years are recognised as such. R's \verb{\%Y} accepts them without an error
-and returns the year 58 instead of 1958.
+Two-digit years are recognised as such. R's \verb{\%Y} accepts them without an
+error and returns the year 58 instead of 1958.
 }
 \keyword{internal}

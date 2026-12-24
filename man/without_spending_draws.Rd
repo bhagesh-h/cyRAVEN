@@ -13,10 +13,10 @@ without_spending_draws(expr)
 the value of \code{expr}.
 }
 \description{
-\code{run_cyraven()} sets the seed once, and later steps draw from the same stream.
-A step that draws random numbers, such as a figure with \code{geom_jitter()}, would
-change every later draw, for example which cells the embedding uses. With the
-stream restored, a run with \code{--total-counts} gives the same results as a run
-without it, apart from the files the option adds.
+\code{run_cyraven()} sets the seed once, and later steps draw from the same
+stream. A step that draws random numbers, such as a figure with
+\code{geom_jitter()}, would change every later draw, for example which cells the
+embedding uses. With the stream restored, a run with \code{--total-counts} gives
+the same results as a run without it, apart from the files the option adds.
 }
 \keyword{internal}

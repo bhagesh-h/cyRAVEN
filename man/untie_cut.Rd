@@ -18,10 +18,10 @@ the cut, unchanged unless some value of \code{x} equals it.
 }
 \description{
 Populations are scored with \code{>} and \code{<}, so an event equal to the cut belongs
-to neither side. This matters where many events share one value, as in integer
-channel data or with the capped values of \code{--keep-margin-events}. If the top
-15\% of the events have the same value, a high quantile equals that value and
-\verb{> cut} selects nothing.
+to neither side. This matters where many events share one value, as in
+integer channel data or with the capped values of \code{--keep-margin-events}. If
+the top 15\% of the events have the same value, a high quantile equals that
+value and \verb{> cut} selects nothing.
 }
 \details{
 The cut is moved to the midpoint between the shared value and its nearest

@@ -12,7 +12,8 @@ normality_report(
 )
 }
 \arguments{
-\item{freq}{Long data frame with \code{sample_id}, \code{population} and a value column.}
+\item{freq}{Long data frame with \code{sample_id}, \code{population} and a value
+column.}
 
 \item{group_of}{Named character vector, sample id -> group.}
 

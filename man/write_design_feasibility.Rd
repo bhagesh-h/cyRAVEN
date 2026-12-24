@@ -35,7 +35,7 @@ invisible data.frame, or NULL when there is no grouping to report.
 }
 \description{
 Writes \code{design_feasibility.csv}: one row per group, carrying the sample and
-donor counts behind it, whether the pipeline will test it, whether an unpaired
-test of it is defensible, and the reason when those two disagree.
+donor counts behind it, whether the pipeline will test it, whether an
+unpaired test of it is defensible, and the reason when those two disagree.
 }
 \keyword{internal}

@@ -27,5 +27,5 @@ Draw a subsample that preserves sparse regions of marker space
 set.seed(1)
 X <- rbind(matrix(rnorm(2000), ncol = 2), matrix(rnorm(40, 8), ncol = 2))
 d <- draw_subsample_rare(seq_len(nrow(X)), X, n_take = 200)
-sum(d$idx > 1000)  # rare cells among the 200 drawn, of 20
+sum(d$idx > 1000) # rare cells among the 200 drawn, of 20
 }

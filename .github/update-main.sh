@@ -21,6 +21,7 @@ left_out=(
   CITATION.cff
   PIPELINE.md
   _pkgdown.yml
+  air.toml
   logo
   pkgdown
   vignettes/figures

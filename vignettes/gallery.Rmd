@@ -8,8 +8,12 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", echo = FALSE,
-                      out.width = "100%")
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>",
+    echo = FALSE,
+    out.width = "100%"
+)
 ```
 
 The main figures of an analysis of public data, with what to check in each.
@@ -151,11 +155,18 @@ Put both files into the folder that holds `fcs_train` and `fcs_test`, make it th
 working directory of R, and run:
 
 ```{r command, eval = FALSE, echo = TRUE}
-run_cyraven(".", recursive = TRUE,
-            samples = "samples.csv", config = "panel.yaml",
-            group_column = "cohort", reference_group = "Control",
-            adaptive_gates = TRUE, auto_fix_gates = TRUE, cluster = TRUE,
-            outdir = "results")
+run_cyraven(
+    ".",
+    recursive = TRUE,
+    samples = "samples.csv",
+    config = "panel.yaml",
+    group_column = "cohort",
+    reference_group = "Control",
+    adaptive_gates = TRUE,
+    auto_fix_gates = TRUE,
+    cluster = TRUE,
+    outdir = "results"
+)
 ```
 
 `auto_fix_gates` matters here: the debris is already gone, so the scatter gate

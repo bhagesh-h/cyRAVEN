@@ -27,7 +27,8 @@ stats_confounding(
 
 \item{value_col}{outcome column in \code{freq}; defaults to the abundance measure}
 
-\item{min_n}{Minimum samples per group before a test is attempted. Default \code{3L}.}
+\item{min_n}{Minimum samples per group before a test is attempted. Default
+\code{3L}.}
 }
 \value{
 data.frame; rows with population = NA carry the covariate-vs-cohort
@@ -39,24 +40,27 @@ which remains valid for the small counts of such tables, and a numeric one
 with Kruskal-Wallis.
 }
 \details{
-The association with the outcome is taken within cohorts, because a confounder
-is associated with the outcome conditional on the exposure (Rothman, Greenland
-& Lash 2008, Modern Epidemiology, 3rd ed.). Across the pooled cohorts every
-unbalanced covariate would follow a true group difference: in simulations with
-a group effect and no effect of age, the pooled Spearman test called age a
-confounder in 199 of 200 cohorts.
+The association with the outcome is taken within cohorts, because a
+confounder is associated with the outcome conditional on the exposure
+(Rothman, Greenland & Lash 2008, Modern Epidemiology, 3rd ed.). Across the
+pooled cohorts every unbalanced covariate would follow a true group
+difference: in simulations with a group effect and no effect of age, the
+pooled Spearman test called age a confounder in 199 of 200 cohorts.
 
 For a numeric covariate it is a partial Spearman correlation: the ranks less
-the mean rank of each cohort, tested on n - 2 - (k - 1) degrees of freedom, as
-in ppcor. For a categorical covariate it is a rank F test of the covariate
-after the cohort term. Where a covariate and the cohort hardly overlap the test
-has little power, because the design cannot separate them.
+the mean rank of each cohort, tested on n - 2 - (k - 1) degrees of freedom,
+as in ppcor. For a categorical covariate it is a rank F test of the covariate
+after the cohort term. Where a covariate and the cohort hardly overlap the
+test has little power, because the design cannot separate them.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
-patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years,
-                       sex = x$samples$sex)
+patients <- data.frame(
+    patient_id = x$samples$patient_id,
+    age = x$samples$age_years,
+    sex = x$samples$sex
+)
 s <- stats_confounding(x$freq, patients, x$samples, x$group_of)
 head(s)
 }

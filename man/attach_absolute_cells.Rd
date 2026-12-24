@@ -17,14 +17,14 @@ attach_absolute_cells(ab, tc, share_col = "pct_of_gated")
 \code{ab} with total_cells, cells_absolute and count_basis added.
 }
 \description{
-Multiplies the share of each population by the total yield of the acquisition.
-Samples without a total keep their rows with NA, so the relative and the
-absolute table have the same rows in the same order.
+Multiplies the share of each population by the total yield of the
+acquisition. Samples without a total keep their rows with NA, so the relative
+and the absolute table have the same rows in the same order.
 }
 \details{
-\code{cells_absolute} is a separate column. The share is measured by this pipeline,
-and the product also carries the error of the yield, which comes from another
-instrument. A further column names the source of the yield.
+\code{cells_absolute} is a separate column. The share is measured by this
+pipeline, and the product also carries the error of the yield, which comes
+from another instrument. A further column names the source of the yield.
 }
 \examples{
 set.seed(1)

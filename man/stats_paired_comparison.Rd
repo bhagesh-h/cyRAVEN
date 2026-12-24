@@ -24,7 +24,8 @@ stats_paired_comparison(
 
 \item{value_col}{Column to test or plot instead of the default measure.}
 
-\item{min_pairs}{Minimum complete pairs before a paired test is attempted. Default \code{3L}.}
+\item{min_pairs}{Minimum complete pairs before a paired test is attempted.
+Default \code{3L}.}
 }
 \value{
 a data.frame with one row per population and condition compared with
@@ -47,7 +48,7 @@ with the Friedman test.
 \examples{
 set.seed(1)
 x <- example_cohort()
-# read the eight samples as four patients, each sampled before and after treatment
+# the eight samples as four patients, each sampled before and after treatment
 ids <- x$samples$sample_id
 pair_of <- setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), ids)
 cond_of <- setNames(rep(c("before", "after"), 4), ids)

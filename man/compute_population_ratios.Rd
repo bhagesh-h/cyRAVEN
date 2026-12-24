@@ -19,13 +19,19 @@ data.frame(sample_id, ratio, population (=label), numerator,
 denominator, numerator_pct, denominator_pct, value, is_control), or NULL
 }
 \description{
-Each ratio names its numerator and denominator population. The names are those
-of the \verb{populations:} block, so ratios can be defined for any configuration.
+Each ratio names its numerator and denominator population. The names are
+those of the \verb{populations:} block, so ratios can be defined for any
+configuration.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
-ratios <- list(cd4_cd8 = list(label = "CD4:CD8 ratio", numerator = "CD4 T cells",
-                              denominator = "CD8 T cells"))
+ratios <- list(
+    cd4_cd8 = list(
+        label = "CD4:CD8 ratio",
+        numerator = "CD4 T cells",
+        denominator = "CD8 T cells"
+    )
+)
 compute_population_ratios(x$freq, ratios)
 }

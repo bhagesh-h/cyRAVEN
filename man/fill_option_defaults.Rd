@@ -13,8 +13,8 @@ fill_option_defaults(opt)
 \code{opt} with every unset option filled from its command-line default.
 }
 \description{
-\code{run_cyraven()} accepts a list with only some of the options. The missing ones
-are filled from \code{build_option_list()}, so a call from R and a call from the
-command line use the same defaults.
+\code{run_cyraven()} accepts a list with only some of the options. The missing
+ones are filled from \code{build_option_list()}, so a call from R and a call from
+the command line use the same defaults.
 }
 \keyword{internal}

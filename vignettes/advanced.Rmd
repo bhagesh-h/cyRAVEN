@@ -30,10 +30,16 @@ output byte for byte).
 Beside the declared analysis:
 
 ```{r explore, eval = FALSE}
-run_cyraven("data/fcs", samples = "data/samples.csv", config = "data/analysis.yaml",
-            group_column = "cohort", reference_group = "Healthy controls",
-            cluster = TRUE, explore = TRUE,
-            outdir = "results")
+run_cyraven(
+    "data/fcs",
+    samples = "data/samples.csv",
+    config = "data/analysis.yaml",
+    group_column = "cohort",
+    reference_group = "Healthy controls",
+    cluster = TRUE,
+    explore = TRUE,
+    outdir = "results"
+)
 ```
 
 This page gives options in the spelling of the command line. In R, `--maybe-learn` is
@@ -690,7 +696,10 @@ With a matrix from single-stained beads the counts are corrected:
 # CATALYST, on the single-stained beads
 sce <- CATALYST::assignPrelim(CATALYST::prepData(beads), bc_key)
 sce <- CATALYST::applyCutoffs(CATALYST::estCutoffs(sce))
-write.csv(S4Vectors::metadata(CATALYST::computeSpillmat(sce))$spillover_matrix, "spill.csv")
+write.csv(
+    S4Vectors::metadata(CATALYST::computeSpillmat(sce))$spillover_matrix,
+    "spill.csv"
+)
 ```
 
 ```bash
@@ -721,15 +730,22 @@ the raw files, the single-stained controls and an unstained sample prepared like
 the stained ones:
 
 ```r
-library(AutoSpectral)                       # 1.9.0, with FlowSOM or AutoSpectralRcpp
-asp     <- get.autospectral.param(cytometer = "aurora")
+library(AutoSpectral) # 1.9.0, with FlowSOM or AutoSpectralRcpp
+asp <- get.autospectral.param(cytometer = "aurora")
 # control.csv: made by create.control.file(), completed by hand,
 # checked by check.control.file()
 spectra <- get.spectra.automated("controls/", "control.csv", asp)
-flow    <- reload.flow.control("controls/", "control.csv", asp)
-af      <- get.af.spectra("unstained.fcs", asp, spectra)
-unmix.folder("raw/", spectra, asp, flow, method = "AutoSpectral",
-             af.spectra = af, output.dir = "unmixed/")
+flow <- reload.flow.control("controls/", "control.csv", asp)
+af <- get.af.spectra("unstained.fcs", asp, spectra)
+unmix.folder(
+    "raw/",
+    spectra,
+    asp,
+    flow,
+    method = "AutoSpectral",
+    af.spectra = af,
+    output.dir = "unmixed/"
+)
 ```
 
 Then run cyRAVEN with `--dir unmixed/`.
@@ -775,12 +791,12 @@ plotAbundances(sce, k = "population", by = "cluster_id", group_by = "condition")
 To start from the files and cluster again:
 
 ```r
-d     <- "results/09_exports/catalyst/panel_1"
+d <- "results/09_exports/catalyst/panel_1"
 panel <- read.csv(file.path(d, "panel.csv"))
-md    <- read.csv(file.path(d, "md.csv"))
-cf    <- setNames(panel$cofactor, panel$fcs_colname)
-sce   <- prepData(file.path(d, "fcs"), panel, md, cofactor = cf, FACS = TRUE)
-sce   <- cluster(sce, features = "type")
+md <- read.csv(file.path(d, "md.csv"))
+cf <- setNames(panel$cofactor, panel$fcs_colname)
+sce <- prepData(file.path(d, "fcs"), panel, md, cofactor = cf, FACS = TRUE)
+sce <- cluster(sce, features = "type")
 ```
 
 - `prepData()` does not compensate, so the files hold compensated values.
@@ -819,9 +835,9 @@ sc.pl.embedding(cells, "UMAP", color="population")
 
 ```r
 library(Spectre)
-d     <- "results/09_exports/spectre/panel_1"
+d <- "results/09_exports/spectre/panel_1"
 cells <- do.merge.files(read.files(file.path(d, "data"), file.type = ".csv"))
-info  <- read.csv(file.path(d, "sample_table.csv"))
+info <- read.csv(file.path(d, "sample_table.csv"))
 ```
 
 `read.files()` adds `FileName`, which `sample_table.csv` also holds. The values
@@ -857,10 +873,19 @@ cyRAVEN's cells, values and labels:
 library(cyCONDOR)
 condor <- readRDS("results/09_exports/cycondor/panel_1/cyraven_fcd.rds")
 check_IDs(condor)
-plot_marker_HM(condor, expr_slot = "orig",
-               cluster_slot = "cyRAVEN", cluster_var = "metaclusters")
-plot_frequency_boxplot(condor, cluster_slot = "cyRAVEN", cluster_var = "metaclusters",
-                       sample_var = "sample_id", group_var = "condition")
+plot_marker_HM(
+    condor,
+    expr_slot = "orig",
+    cluster_slot = "cyRAVEN",
+    cluster_var = "metaclusters"
+)
+plot_frequency_boxplot(
+    condor,
+    cluster_slot = "cyRAVEN",
+    cluster_var = "metaclusters",
+    sample_var = "sample_id",
+    group_var = "condition"
+)
 
 # cyCONDOR's own steps, on the same cells
 condor <- runPCA(condor, data_slot = "orig")
@@ -877,13 +902,19 @@ condor <- runPhenograph(condor, input_type = "pca", data_slot = "orig", k = 60)
   coordinates are in `cell_anno` instead. To plot them, keep the embedded cells:
 
 ```r
-an     <- condor$anno$cell_anno
-shown  <- filter_fcd(condor, rownames(an)[is.finite(an$umap_1)])
-xy     <- as.matrix(shown$anno$cell_anno[, c("umap_1", "umap_2")])
+an <- condor$anno$cell_anno
+shown <- filter_fcd(condor, rownames(an)[is.finite(an$umap_1)])
+xy <- as.matrix(shown$anno$cell_anno[, c("umap_1", "umap_2")])
 colnames(xy) <- c("UMAP1", "UMAP2")
 shown$umap <- list(cyRAVEN = xy)
-plot_dim_red(shown, expr_slot = "orig", reduction_method = "umap",
-             reduction_slot = "cyRAVEN", cluster_slot = "cyRAVEN", param = "metaclusters")
+plot_dim_red(
+    shown,
+    expr_slot = "orig",
+    reduction_method = "umap",
+    reduction_slot = "cyRAVEN",
+    cluster_slot = "cyRAVEN",
+    param = "metaclusters"
+)
 ```
 
 - cyCONDOR works on all cells in memory. `subset_fcd(condor, size = 100000)`
@@ -906,14 +937,18 @@ before `prep_fcd()` with `max_cell` at least the number kept:
 an <- condor$anno$cell_anno
 an$event_index <- NA_integer_
 for (f in unique(as.character(an$expfcs_filename))) {
-  i <- which(an$expfcs_filename == f)
-  an$event_index[i] <- take[[f]]
+    i <- which(an$expfcs_filename == f)
+    an$event_index[i] <- take[[f]]
 }
-write.csv(data.frame(
-  sample_id   = an$sample_ID,
-  event_index = an$event_index,
-  label       = condor$clustering$FlowSOM_expr_orig_k_20$metaclusters),
-  "labels.csv", row.names = FALSE)
+write.csv(
+    data.frame(
+        sample_id = an$sample_ID,
+        event_index = an$event_index,
+        label = condor$clustering$FlowSOM_expr_orig_k_20$metaclusters
+    ),
+    "labels.csv",
+    row.names = FALSE
+)
 ```
 
 Check the order: within each file a raw channel must rank exactly like the

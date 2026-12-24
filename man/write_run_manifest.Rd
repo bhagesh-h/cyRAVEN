@@ -35,6 +35,10 @@ Write the run manifest
 }
 \examples{
 file <- tempfile(fileext = ".txt")
-write_run_manifest(file, opt = list(transform = "arcsinh"), status = "completed")
+write_run_manifest(
+    file,
+    opt = list(transform = "arcsinh"),
+    status = "completed"
+)
 head(readLines(file), 8)
 }

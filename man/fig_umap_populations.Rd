@@ -31,8 +31,8 @@ fig_umap_populations(
 The ggplot object, invisibly.
 }
 \description{
-A single panel. Every population has its own colour and its name at its median
-position. The key beside the panel gives the share of the embedded cells in
-each population.
+A single panel. Every population has its own colour and its name at its
+median position. The key beside the panel gives the share of the embedded
+cells in each population.
 }
 \keyword{internal}

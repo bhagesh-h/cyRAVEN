@@ -11,10 +11,9 @@
 Automated gating of flow, spectral and mass cytometry data (FCS files). Gates are set in each sample from its own marker distributions, and their uncertainty is carried over to the population frequencies. Populations are defined in a 'YAML' file. Frequencies and marker expression are compared between groups with one value per sample, following Weber and others (2019) \doi{10.1038/s42003-019-0415-5}. Also provides 'UMAP' embedding, clustering, batch correction, and quality control of staining, acquisition, compensation and unmixing.
 }
 \section{Overview}{
-
-\code{\link[=run_cyraven]{run_cyraven()}} analyses a folder of FCS files or a \code{flowSet} in the stages below
-and returns the population table as a \code{SummarizedExperiment}. Each stage can also
-be called on its own:
+ \code{\link[=run_cyraven]{run_cyraven()}} analyses a folder of FCS files or a
+\code{flowSet} in the stages below and returns the population table as a
+\code{SummarizedExperiment}. Each stage can also be called on its own:
 
 \enumerate{
 \item \strong{Read}: \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} resolves \verb{$PnN}/\verb{$PnS} to marker

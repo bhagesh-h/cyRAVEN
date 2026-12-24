@@ -26,16 +26,17 @@ the requested canvas would produce a raster larger than the graphics device
 can allocate (about 32,767 px per side).
 }
 \details{
-Several figures scale their width or height with the number of samples,
-populations or markers, so a large cohort or a wide panel can ask for a canvas
-bigger than the device supports; the run would then die on a figure rather
-than on the analysis. \code{ggsave()}'s own \code{limitsize} guards the opposite mistake,
-an accidentally huge size in inches, and does not help here.
+Several figures scale their width or height with the number of
+samples, populations or markers, so a large cohort or a wide panel can ask
+for a canvas bigger than the device supports; the run would then die on a
+figure rather than on the analysis. \code{ggsave()}'s own \code{limitsize} guards the
+opposite mistake, an accidentally huge size in inches, and does not help
+here.
 
-Reducing DPI keeps the requested \emph{physical} size, and therefore every relative
-font, point and line size in the theme, exactly as specified. At extreme scale
-the figure becomes less sharp; it does not become smaller or more crowded, and
-the run finishes.
+Reducing DPI keeps the requested \emph{physical} size, and therefore every
+relative font, point and line size in the theme, exactly as specified. At
+extreme scale the figure becomes less sharp; it does not become smaller or
+more crowded, and the run finishes.
 
 The ceiling is \code{getOption("cyRAVEN.max_raster_px")}, default 30000.
 }

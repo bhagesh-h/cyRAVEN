@@ -37,9 +37,9 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-One point per population, with the effect on the x-axis and the p-value on the
-y-axis. Use it to find the populations to look at in \code{group_comparison.png},
-which shows every sample.
+One point per population, with the effect on the x-axis and the p-value on
+the y-axis. Use it to find the populations to look at in
+\code{group_comparison.png}, which shows every sample.
 }
 \details{
 The default effect is Cliff's delta, the effect size that belongs to the rank
