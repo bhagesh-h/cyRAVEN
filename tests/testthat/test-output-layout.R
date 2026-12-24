@@ -194,7 +194,9 @@ test_that("files older than the run are not moved as if it wrote them", {
 })
 
 test_that("during a run, out_file() writes each file into its step folder", {
-    od <- tempfile("res")
+    # out_file() writes single slashes; tempdir() on macOS holds a double one
+    tmp <- gsub("/+", "/", tempdir())
+    od <- tempfile("res", tmpdir = tmp)
     dir.create(od)
     f <- function() {
         local_output_root(od)
@@ -208,7 +210,7 @@ test_that("during a run, out_file() writes each file into its step folder", {
                 "umap_markers.png"
             ),
             top = out_file(od, "report.html"),
-            elsewhere = out_file(tempdir(), "x.csv"),
+            elsewhere = out_file(tmp, "x.csv"),
             bundle = out_dir(od, "catalyst", "panel_1"),
             pages = out_dir(od, "declared_gates", format = "xml")
         )
@@ -221,7 +223,7 @@ test_that("during a run, out_file() writes each file into its step folder", {
     expect_equal(p$ev, file.path(od, "event_filter.csv.gz"))
     expect_equal(p$tp, file.path(od, "12_by_timepoint/png/d0/umap_markers.png"))
     expect_equal(p$top, file.path(od, "report.html"))
-    expect_equal(p$elsewhere, file.path(tempdir(), "x.csv"))
+    expect_equal(p$elsewhere, file.path(tmp, "x.csv"))
     expect_equal(p$bundle, file.path(od, "09_exports/catalyst/panel_1"))
     expect_equal(p$pages, file.path(od, "09_exports/xml/declared_gates"))
     # the setting ends with the function that set it, and outside a run a path

@@ -397,14 +397,24 @@ test_that("the multigraph overlay keeps its UMAP row", {
     expect_gt(hdr$height, hdr$width * 0.5)
 })
 
+test_that("a transparent background is recognised", {
+    f <- tempfile(fileext = ".png")
+    for (bg in c("white", "transparent")) {
+        # few colours can give a palette, many colours give RGB or RGBA
+        for (cols in list("black", grDevices::rainbow(1000))) {
+            grDevices::png(f, width = 200, height = 200, bg = bg)
+            plot(seq_len(1000), col = cols)
+            grDevices::dev.off()
+            expect_equal(png_opaque(f), bg == "white")
+        }
+    }
+})
+
 test_that("every figure written by these tests is opaque", {
     # checks the background of every figure this file has written
     pngs <- list.files(out, pattern = "[.]png$", full.names = TRUE)
     expect_gt(length(pngs), 15L)
-    bad <- Filter(
-        function(p) !(png_header(p)$colour_type %in% OPAQUE_TYPES),
-        pngs
-    )
+    bad <- Filter(function(p) !png_opaque(p), pngs)
     expect_equal(basename(bad), character(0))
 })
 
