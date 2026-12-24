@@ -1,11 +1,8 @@
-# =============================================================================
-# Splitting the figure set by timepoint
+# Figures by timepoint
 #
-# The claims: a level is only split out when there is enough of it to draw; the
-# levels come back in collection order rather than alphabetical; subsetting is
-# by the samples drawn at that visit; and a cross-sectional sheet is left alone
-# rather than being split into one-sample figures.
-# =============================================================================
+# A timepoint is drawn when it has enough samples, the timepoints are in the
+# order of collection, the samples of a figure are those of its visit, and a
+# sheet with one visit is not split.
 
 sheet <- function(tp, ids = paste0("S", seq_along(tp)))
   data.frame(sample_id = ids, timepoint = tp, stringsAsFactors = FALSE)
@@ -89,8 +86,8 @@ test_that("the split writes one directory per timepoint, with figures in each", 
 })
 
 test_that("the split draws each visit from its own samples only", {
-  # The figure for d7 must not be the pooled figure under a d7 heading. Two
-  # visits with deliberately different values give different file contents.
+  # The figure of d7 differs from that of all samples: the two visits have
+  # different values.
   smap <- sheet(c("d0", "d0", "d7", "d7"), ids = paste0("S", 1:4))
   freq <- data.frame(
     sample_id = rep(paste0("S", 1:4), each = 2),

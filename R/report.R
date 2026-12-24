@@ -1,60 +1,30 @@
-# SECTION 13 -- RUN REPORT
-# =============================================================================
+# Run report
 #
-# WHY THIS FILE EXISTS. A run writes several dozen tables and figures into a
-# directory. The reading ORDER is the product: the diagnostics article sets out
-# which checks can invalidate which results, and the statistics article sets out
-# that a difference is read as adjusted p, then effect size, then against the
-# gate's own uncertainty, then against the counting uncertainty. A directory
-# listing enforces none of that. It presents a failed staining QC and a headline
-# p-value as two files of equal standing, sorted alphabetically.
+# A run writes several dozen tables and figures. The report shows them in the
+# order in which they should be read: checks before the results that depend on
+# them.
 #
-# The field says something similar about adoption: accessibility barriers for
-# users and potential model failures are named as what holds back automated
-# analysis (Popp et al. 2025, Cytometry A 107:111-125,
-# https://doi.org/10.1002/cyto.a.24913).
+# The HTML is written directly and not with rmarkdown, which needs pandoc. The
+# container image does not include it.
 #
-# WHY IT IS WRITTEN BY HAND RATHER THAN THROUGH rmarkdown. Rendering Markdown to
-# HTML needs pandoc, which is a system binary rather than an R package, and the
-# runtime image deliberately does not carry one. A report that only works outside
-# the container would be a report the documented execution path cannot produce.
-# The HTML here is assembled directly, so it needs nothing that is not already
-# present.
+# Figures and tables are embedded as data URIs and as JSON, so the report is one
+# file that can be moved or sent. Each figure is stored once at full resolution
+# and scaled by CSS; the download link reads the same data. An image is decoded
+# only when its tab is shown. The size of the file is logged. --report-images
+# link writes links to the figures instead.
 #
-# WHY EVERYTHING IS EMBEDDED. The report is one file that carries every figure
-# and every table inside it, as data URIs and as JSON. It references nothing.
-# That is what makes it the thing you can attach to an email, put in a
-# supplement, or archive on its own and still have the whole result: a report
-# whose images live beside it becomes a page of broken icons the moment it is
-# moved, and a result that cannot survive being moved is not a record.
+# The numbers of the sections are assigned at the end, after empty sections are
+# removed (report_number()). The search index is built in the browser from the
+# finished page.
 #
-# The cost is size, and it is a real one. Figures are embedded once, at full
-# resolution, and displayed scaled down by CSS; the same bytes serve the
-# on-screen figure and the full-resolution download, so nothing is stored twice
-# (the download link reads the image when clicked -- until it did, every figure
-# was stored twice and a 110 MB report was 220 MB). Each image is decoded only
-# when its tab is shown, so the page stays responsive however many it carries.
-# The final size is logged, because a 40 MB HTML file should not be a surprise.
-# --report-images link trades the self-containment for size, for a reader who
-# reads the results in place.
-#
-# WHY THE NUMBERS AND THE SEARCH ARE BUILT AT THE END. A section's number is
-# its position in the reading order after empty sections are dropped, which is
-# known only once every section exists (report_number()). The search index is
-# built in the browser from the finished page, so it indexes exactly what the
-# reader sees and adds nothing to the file.
-#
-# WHY THE TABLES ARE JSON RATHER THAN MARKUP. Every table is searchable, can be
-# paged at 10/50/100/all rows, and can be exported to CSV. Doing that over
-# pre-rendered <tr> elements means the export re-parses the DOM and the search
-# hides rather than filters. Carrying the data and rendering from it makes all
-# three operations read the same array, so what you export is what you filtered.
+# The tables are stored as JSON and rendered in the browser, so search, paging
+# and the CSV export use the same data.
 
 #' Size above which a table is named rather than embedded
 #'
-#' Set with `options(cyRAVEN.report_table_max_mb = )`. The default of 8 MB sits
-#' above every summary table a run writes and below the per-cell exports, whose
-#' row count is the number of cells rather than the number of samples.
+#' Set with `options(cyRAVEN.report_table_max_mb = )`. The default of 8 MB is
+#' larger than every summary table of a run and smaller than the exports with one
+#' row per cell.
 #' @return the limit in bytes, one number.
 #' @keywords internal
 report_table_max_bytes <- function() {
@@ -111,18 +81,13 @@ json_table <- function(d) {
 
 #' One line saying what a table contains
 #'
-#' WHY IT IS A LOOKUP AND NOT DERIVED. A column list is not a description: a
-#' reader who meets `compositional_concordance.csv` needs to be told that it
-#' classifies each result against both parameterisations, and no amount of
-#' inspecting its headers says that. The lines below say what the file holds and,
-#' where it is not obvious, how to read it, in words a reader without the
-#' documentation understands. Keep them short: one fact per sentence.
+#' The lines are written by hand, because the column names do not say what a table
+#' is for. Keep them short: one fact per sentence, in words that need no other
+#' documentation.
 #'
 #' A run with several marker panels writes `group_comparison_stats_<panel>.csv`,
-#' so a name that is not found is tried once more with its last underscore segment
-#' removed. An unknown table gets no line rather than a vague one -- a description
-#' that could be about any table is worse than none, and its absence is a visible
-#' prompt to add it here.
+#' so a name that is not found is looked up again without its last part. An
+#' unknown table gets no line.
 #' @param file table file name, with or without a directory.
 #' @return A single string, or "" when the table is not known.
 #' @keywords internal
@@ -421,11 +386,9 @@ html_table <- function(d, max_rows = 20L) {
 
 #' The package logo as a data URI, or NA when it cannot be found
 #'
-#' An installed package keeps `man/figures/` at `help/figures/`, while a source
-#' tree loaded with pkgload keeps the original path, so both are tried rather
-#' than assumed. Returns NA rather than failing: a report is worth writing
-#' without its logo, and this runs at the end of an analysis that may have taken
-#' an hour.
+#' An installed package keeps `man/figures/` at `help/figures/`, and a source
+#' tree loaded with pkgload keeps the original path; both are tried. Without the
+#' logo the report is still written.
 #' @return the data URI as one string, or `NA`.
 #' @keywords internal
 report_logo_uri <- function() {
@@ -438,13 +401,9 @@ report_logo_uri <- function() {
 
 #' The per-marker embeddings, pooled first and then split by category
 #'
-#' WHY A HELPER. A run writes one figure per marker and then one per marker per
-#' category, so the count is a property of the cohort rather than something a
-#' section can name in advance. Returned as paths relative to `outdir`, which is
-#' what [report_section()] and the catch-all both work in.
-#'
-#' Ordering is deliberate: the pooled view of a marker comes before its splits,
-#' so the reader sees the whole embedding before any comparison drawn on it.
+#' The number of these figures depends on the cohort, so they are listed from the
+#' output folder. Paths are relative to `outdir`. The pooled figure of a marker
+#' comes before the ones split by category.
 #' @param outdir The run directory.
 #' @return a character vector of paths relative to `outdir`.
 #' @keywords internal
@@ -457,16 +416,9 @@ marker_umap_files <- function(outdir) {
 
 #' A figure and its split-out variants, pooled one first
 #'
-#' WHY THIS EXISTS RATHER THAN ONE list.files() PATTERN. Sorting cannot be left
-#' to the locale here. R collates through the platform's collation order, which
-#' on the usual locales ignores punctuation when comparing -- so
-#' "umap_markers_d0.png" and "umap_markers.png" compare as "umapmarkersd0png"
-#' against "umapmarkerspng", and the day figure sorts FIRST. The section
-#' descriptions tell the reader to take the pooled view before the split ones,
-#' and a tab strip that opens on d0 contradicts that on the first click.
-#'
-#' The split figures are then ordered by the number inside the suffix rather
-#' than as text, so a d10 visit follows d7 instead of landing between d0 and d3.
+#' The order does not depend on the locale: many locales ignore punctuation when
+#' sorting and would put "umap_markers_d0.png" before "umap_markers.png". The
+#' split figures are ordered by the number in their suffix, so d10 follows d7.
 #'
 #' @param outdir the results directory.
 #' @param stem filename stem, e.g. "umap_markers".
@@ -475,10 +427,8 @@ marker_umap_files <- function(outdir) {
 #' @return filenames present in `outdir`: pooled first, then the split ones.
 #' @keywords internal
 pooled_then_split <- function(outdir, stem, suffix = "_[A-Za-z0-9]+") {
-  # The stem is pasted into a regex, so it has to BE a regex-safe identifier
-  # rather than be escaped into one: escaping differs between R's regex engines
-  # and a half-escaped stem fails silently, matching nothing and dropping the
-  # figure from the report. Every caller passes a filename stem.
+  # The stem becomes part of a regular expression and must contain no special
+  # characters. Every caller passes the stem of a file name.
   stopifnot(grepl("^[A-Za-z0-9_]+$", stem))
   panel <- "(_panel_[0-9]+)?"
   pooled <- output_list(outdir, paste0("^", stem, panel, "[.]png$"))
@@ -516,11 +466,8 @@ report_section <- function(outdir, id, title, description, figures = character(0
   fig_present <- figures[file.exists(file.path(outdir, figures))]
   tab_present <- tables[file.exists(file.path(outdir, tables))]
 
-  # A per-cell export carries one row per CELL, so on a real cohort it is
-  # hundreds of thousands of rows. It is read by software rather than by a
-  # person scrolling a report, and embedding it would multiply the file size for
-  # something nobody reads there. Such a table is NAMED with its size instead of
-  # being dropped, so its absence is a stated fact rather than a silent gap.
+  # A table with one row per cell has hundreds of thousands of rows. It is named
+  # with its size and not embedded.
   oversize <- character(0)
   if (length(tab_present)) {
     big <- vapply(tab_present, function(t)
@@ -537,11 +484,10 @@ report_section <- function(outdir, id, title, description, figures = character(0
     return(list(id = id, html = "", nav = "", n_fig = 0L, n_tab = 0L, bytes = 0,
                 used = character(0)))
 
-  # @@N@@ IS THE SECTION NUMBER, FILLED IN LATER. Sections are built here in
-  # source order and only put into reading order -- and filtered for being
-  # empty -- by the caller, so the number a section will carry is not known
-  # yet. report_number() replaces the token once the order is final; every
-  # figure and table number below is "@@N@@.k" for the same reason.
+  # @@N@@ is replaced by the section number. The sections are built in the order
+  # of the code, and the caller sorts them and removes empty ones, so the number
+  # is not known here. report_number() fills it in. Figures and tables are
+  # numbered "@@N@@.k".
   h <- c(sprintf("<section class='sec' id='%s'>", id),
          sprintf("<details%s><summary><span class='chev' aria-hidden='true'></span>",
                  if (open) " open" else ""),
@@ -558,20 +504,9 @@ report_section <- function(outdir, id, title, description, figures = character(0
 
   nav <- character(0)
   bytes <- 0
-  # EVERY FIGURE AND TABLE BECOMES A NAMED TAB.
-  #
-  # A section used to stack its contents vertically, so reaching the fourth
-  # figure of a section holding six figures and a dozen tables meant scrolling
-  # past everything above it, and a reader who wanted to compare two of them had
-  # to hold one in memory. Collected here instead and emitted below as a tab
-  # strip: one named tab per item, left to right in the order the section
-  # declares them, so the order of the report is unchanged and only the
-  # navigation differs.
-  # FIGURES AND TABLES ARE TWO STRIPS, NOT ONE. A single strip mixing them ran
-  # to thirty-odd tabs on the larger sections, and because the figures come
-  # first, every table sat off the right-hand end of a strip the reader had to
-  # scan past the figures to reach. Two labelled groups means each is a short
-  # strip, and a reader looking for a table looks at the table strip.
+  # Every figure and table is a named tab, in the order in which the section
+  # declares them. Figures and tables have separate strips, because a single one
+  # would have more than thirty tabs in the larger sections.
   panes <- list()
   add_pane <- function(label, id, html, grp)
     panes[[length(panes) + 1L]] <<- list(label = label, id = id, html = html,
@@ -582,10 +517,9 @@ report_section <- function(outdir, id, title, description, figures = character(0
   linked <- identical(report_image_mode(), "link")
   for (f in fig_present) {
     p <- file.path(outdir, f)
-    # LINKED MODE names the file instead of carrying it: a report of a few MB
-    # that opens instantly, at the price of working only beside its figures.
-    # The relative path is URL-encoded so a space or a '#' in a marker name
-    # cannot end the address early.
+    # With links the report names the file and works only beside its figures.
+    # The relative path is URL-encoded, because names of markers can contain a
+    # space or "#".
     uri <- if (linked) utils::URLencode(f) else file_data_uri(p, "image/png")
     if (is.na(uri)) next
     if (!linked) bytes <- bytes + file.size(p)
@@ -599,17 +533,11 @@ report_section <- function(outdir, id, title, description, figures = character(0
     fid <- paste0("fig-", gsub("[^A-Za-z0-9]+", "-", sub("[.]png$", "", f)))
     fb  <- basename(f)
     note <- report_figure_note(f)
-    # THE IMAGE TRAVELS ONCE. The download link used to carry a second copy of
-    # the same data URI, which doubled every report: 110 MB of figures became
-    # 220 MB of HTML on the PBMC cohort. The link now reads the address from
-    # the image when it is clicked (cyDl), so the bytes are stored once and
-    # still serve both the view and the full-resolution download.
+    # The image is stored once. The download link reads the address from the
+    # image when it is clicked (cyDl).
     #
-    # data-src, NOT src. A browser decodes every <img src> it parses, hidden or
-    # not, so a report with 160 figures held 160 decoded bitmaps in memory
-    # before the reader had opened a section. cyImgs() moves data-src to src
-    # for the images actually on screen -- the open section's selected tab --
-    # and nothing else is decoded until it is shown.
+    # data-src and not src: a browser decodes every <img src>, also when it is
+    # hidden. cyImgs() copies data-src to src for the images of the open tab.
     add_pane(sub("[.]png$", "", fb), fid, sprintf(paste0(
       "<figure class='fig' id='%s'>",
       "<div class='figbox'><img data-src='%s' alt='%s' decoding='async' ",
@@ -640,17 +568,9 @@ report_section <- function(outdir, id, title, description, figures = character(0
     tid <- paste0("tab-", gsub("[^A-Za-z0-9]+", "-", sub("[.]csv$", "", t)))
     note <- report_table_note(t)
     .tab_html <- character(0)
-    # EACH TABLE IS ITS OWN TOGGLE, CLOSED. A section can carry a dozen tables of
-    # several hundred rows each, and opening the section to look at one figure
-    # used to unroll all of them: the figures ended up separated by yards of
-    # scrollable grid. The name and the row count stay visible when it is closed,
-    # so the section still says what it holds, and the description is inside --
-    # a reader deciding whether to open it needs the name, and a reader who has
-    # opened it needs the sentence.
-    #
-    # It is also why the body renders lazily: cyInit() fills only the tables whose
-    # toggle is open, and the rest are built the first time they are opened. On a
-    # run with forty tables that is most of the report's load time.
+    # Each table is a closed toggle that shows its name and number of rows. The
+    # description is inside. cyInit() fills only the open tables, and the others
+    # are built when they are opened, which shortens the loading time.
     .tab_html <- c(.tab_html, sprintf(paste0(
       "<div class='tab' id='%s'>",
       # open: the tab strip already shows one item at a time, so a second
@@ -726,7 +646,7 @@ report_section <- function(outdir, id, title, description, figures = character(0
        # The per-figure and per-table links live in their own container so the
        # sidebar can show section titles alone until a section is opened. A
        # twelve-section run lists over a hundred entries otherwise, and the
-       # structure of the document -- which is what a contents list is for --
+       # structure of the document, which is what a contents list is for,
        # disappears into them.
        nav = paste0(sprintf(paste0("<div class='nav-sec' data-sec='%s'>",
                                    "<a class='nav-h' href='#%s'>",
@@ -735,13 +655,8 @@ report_section <- function(outdir, id, title, description, figures = character(0
                     "<div class='nav-kids'>", paste(nav, collapse = ""),
                     "</div></div>"),
        n_fig = length(fig_present), n_tab = length(tab_present), bytes = bytes,
-       # `oversize` belongs in `used`. It was handled by this section -- named
-       # with its size rather than embedded -- which is exactly what "covered"
-       # means for a table too large to read here. Leaving it out sent every
-       # per-cell export to the catch-all as well, so cells_umap.csv was named
-       # twice in every report and section 11 was never empty, which destroyed
-       # the one invariant that section exists to provide: if it has anything in
-       # it, a named section is missing an entry.
+       # `oversize` is part of `used`: these tables were named in this section
+       # with their size, so the last section must not list them again.
        used = c(fig_present, tab_present, oversize))
 }
 
@@ -820,12 +735,10 @@ report_page <- function(secs, title, masthead, banner = "") {
     # The grip is a sibling of the nav, not a child: as a child of a scrolling
     # sticky column it would scroll away from the edge it resizes.
     "</nav><div class='side-grip'></div><main>",
-    # THE SEARCH BAR, pinned to the top of the reading column. It searches what
-    # a reader remembers rather than what a file is called: section titles and
-    # descriptions, figure and table names and their one-line descriptions,
-    # table column names, and the rows of every table. The index is built in
-    # the browser from the page itself (cyIndex), so it can never disagree with
-    # what is on screen and costs nothing in file size.
+    # The search bar at the top of the reading column. It searches section
+    # titles and descriptions, names and descriptions of figures and tables,
+    # column names, and the rows of every table. The index is built in the
+    # browser from the page (cyIndex).
     paste0("<div class='topbar' role='search'>",
            "<button class='navtoggle' type='button' onclick='cySide()' ",
            "aria-controls='cyside' aria-label='Show contents'>&#9776;</button>",
@@ -857,9 +770,8 @@ report_css <- function() {
   "--accent:#806600;--accent-fill:#ffcc00;--warn:#8a6100;--stop:#a4231c;",
   "--ui:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;",
   "--mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace}",
-  # One font stack for every element, set once on the root and inherited. Tables,
-  # buttons, inputs and selects do NOT inherit font by default in any browser,
-  # so they are named explicitly rather than left to the user-agent stylesheet.
+  # One font for every element, set on the root. Tables, buttons, inputs and
+  # selects do not inherit it by default and are named explicitly.
   "*{box-sizing:border-box}",
   "html{font-family:var(--ui);font-size:15px;color:var(--fg);background:var(--bg)}",
   "body{margin:0;line-height:1.55;font-family:var(--ui)}",
@@ -872,19 +784,14 @@ report_css <- function() {
   # reader who never touches the handle sees what they always saw.
   "nav.side{position:sticky;top:0;flex:0 0 var(--side-w,268px);height:100vh;",
   "overflow-y:auto;background:var(--panel);padding:1rem .75rem}",
-  # The divider between sidebar and content IS the drag handle, rather than a
-  # separate hairline beside one: two vertical lines a few pixels apart read as
-  # a rendering fault. It is a flex sibling of the nav rather than absolutely
-  # positioned inside it, so it cannot drift from the edge it belongs to and
-  # cannot cover the nav's own scrollbar.
+  # The line between the sidebar and the content is the drag handle. It is a
+  # flex sibling of the nav and not positioned inside it, so it cannot cover the
+  # scrollbar of the nav.
   ".side-grip{position:sticky;top:0;flex:0 0 9px;height:100vh;cursor:col-resize;",
   "background:var(--panel);border-right:1px solid var(--line);",
   "transition:background .12s ease}",
-  # A DRAG HANDLE HAS TO LOOK LIKE ONE. Styled as the divider alone it was
-  # indistinguishable from the border it replaced, so the sidebar was resizeable
-  # and nobody could tell. The grip bar is drawn at all times rather than on
-  # hover, because hover is not discoverable: you have to already suspect the
-  # thing is draggable to find out that it is.
+  # The grip is always drawn and not only on hover, so that it can be seen that
+  # the sidebar can be resized.
   ".side-grip:after{content:\"\";position:absolute;top:50%;left:50%;",
   "transform:translate(-50%,-50%);width:3px;height:34px;border-radius:2px;",
   "background:var(--line);filter:brightness(.82);",
@@ -951,10 +858,8 @@ report_css <- function() {
   ".chev{width:0;height:0;border-left:6px solid var(--mut);",
   "border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;",
   "transition:transform .15s;flex:0 0 auto}",
-  # DIRECT CHILD, NOT ANY DESCENDANT. Tables are now toggles of their own, so a
-  # bare `details[open] .chev` rotated every table's chevron as soon as the
-  # SECTION containing them opened -- a dozen closed tables all showing an open
-  # arrow.
+  # Direct child only. The tables are toggles too, and `details[open] .chev`
+  # would also turn their arrows when the section is opened.
   "details[open] > summary .chev{transform:rotate(90deg)}",
   ".sec-title{font-weight:600;flex:1 1 auto}",
   ".sec-count{color:var(--mut);font-size:.76rem;font-family:var(--mono)}",
@@ -1004,15 +909,8 @@ report_css <- function() {
   "#lb{position:fixed;inset:0;background:rgba(12,14,18,.93);display:none;",
   "z-index:99;overflow:auto;cursor:zoom-out;--lbbar-h:2.6rem}",
   "#lb.on{display:block}",
-  # THE IMAGE STARTS BELOW THE TOOLBAR, NOT UNDER IT. The toolbar is fixed so it
-  # stays reachable while a zoomed image is scrolled, which also means it is
-  # painted over the image rather than above it. Every figure carries its title
-  # and subtitle as the first thing inside the PNG, so with the image at y=0 the
-  # bar covered exactly the line saying what the figure is and what to read from
-  # it -- the reader had to scroll a zoomed image up to identify it. A top
-  # margin of the bar's own height clears it at the default view, and the bar
-  # still overlays the middle of a scrolled image, which is what a fixed toolbar
-  # is for.
+  # The image starts below the toolbar. The toolbar is fixed and would otherwise
+  # cover the title of the figure.
   "#lb img{display:block;margin:var(--lbbar-h) auto 0;max-width:none}",
   "#lbbar{position:fixed;top:0;left:0;right:0;height:var(--lbbar-h);",
   "box-sizing:border-box;padding:.5rem .9rem;display:flex;",
@@ -1175,10 +1073,8 @@ report_css <- function() {
   "@media(prefers-reduced-motion:reduce){.flash{animation:none}}",
   "@media print{nav.side,.side-grip,#cytop,.topbar{display:none}",
   ".sec-body{content-visibility:visible}}",
-  # THE REPORT IS READ ON PHONES TOO, so below 900px the contents list becomes
-  # a drawer behind the button in the search bar instead of a block the reader
-  # has to scroll past before reaching any result. The drag handle has no edge
-  # to drag at this width and is removed rather than left inert.
+  # Below a width of 900px the contents list becomes a drawer behind the button
+  # in the search bar, and the drag handle is removed.
   "@media(max-width:900px){.wrap{display:block}",
   "nav.side{position:fixed;top:0;left:0;bottom:0;height:100vh;",
   "width:min(86vw,340px);z-index:96;transform:translateX(-105%);",
@@ -1206,9 +1102,8 @@ report_js <- function() {
   # so search, paging and export all read the same array.
   "function cyInit(){document.querySelectorAll(\"script[type='application/json']\")",
   ".forEach(function(s){CY[s.id.replace(/-data$/,'')]=JSON.parse(s.textContent);});",
-  # RENDER ONLY WHAT IS OPEN. Every table is a closed toggle, so building all of
-  # their grids at load would spend the time and then hide the result. cyShow()
-  # builds one the first time it is opened and marks it, so reopening is free.
+  # Only open tables are rendered. cyShow() builds a table the first time it is
+  # opened.
   "Object.keys(CY).forEach(function(id){CY[id].sort=-1;",
   "var b=document.getElementById(id);var t=b&&b.querySelector('details');",
   "if(!t||t.open)cyShow(id);});",
@@ -1289,8 +1184,8 @@ report_js <- function() {
   "if(d.sort===i){d.dir=(d.dir===1)?-1:1;}else{d.sort=i;d.dir=1;}cyFilter(id);}\n",
   "function cyEsc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')",
   ".replace(/>/g,'&gt;');}\n",
-  # Export writes exactly what is on screen after search and sorting, which is
-  # why it reads cyRows() rather than the untouched array.
+  # The export writes what is shown after search and sorting, so it reads
+  # cyRows().
   "function cyCsv(id){var d=CY[id];var box=document.getElementById(id);",
   "var n=parseInt(box.querySelector('select.pagesel').value,10);",
   "var rows=cyRows(id);if(n>0)rows=rows.slice(0,n);",
@@ -1322,15 +1217,14 @@ report_js <- function() {
   "if(document.getElementById('lb').classList.contains('on')){",
   "if(e.key==='+'||e.key==='=')cyZset(LBZ*1.25);",
   "if(e.key==='-')cyZset(LBZ/1.25);}});\n",
-  # Expand all reaches the table toggles too -- they are part of the document now,
+  # Expand all reaches the table toggles too, they are part of the document now,
   # and a button that left half the content folded would not be expanding all.
   "function cyAll(open){document.querySelectorAll('details').forEach(function(d){",
   "d.open=open;});",
   "if(open)Object.keys(CY).forEach(cyShow);",
   "cySync();cyCur();cyImgs();}\n",
-  # THE SIDEBAR MIRRORS THE DOCUMENT. A section's figure and table links are
-  # shown exactly when that section is open, so Expand all and Collapse all move
-  # both at once and the contents list never claims a state the page is not in.
+  # The sidebar shows the links to the figures and tables of a section when that
+  # section is open.
   "function cySync(){document.querySelectorAll('section.sec').forEach(function(s){",
   "var d=s.querySelector('details');if(!d)return;",
   "var n=document.querySelector(\".nav-sec[data-sec='\"+s.id+\"']\");",
@@ -1347,12 +1241,9 @@ report_js <- function() {
   "e.preventDefault();d.open=!d.open;",
   "if(d.open){s.scrollIntoView({block:'start'});cySide(false);}",
   "cySync();cyCur();cyImgs();});\n",
-  # WHICH SECTION AM I IN. The section whose top has most recently passed a line
-  # near the top of the viewport, which is the one filling the screen. Chosen by
-  # scan rather than IntersectionObserver because a collapsed section is only a
-  # heading tall, so several intersect the viewport at once and "most visible"
-  # picks the wrong one; "last one I have scrolled past" does not have that
-  # failure mode and behaves the same whether sections are open or closed.
+  # The current section is the last one whose top has passed a line near the top
+  # of the window. IntersectionObserver is not used, because several collapsed
+  # sections are visible at the same time.
   "function cyCur(){var s=document.querySelectorAll('section.sec'),best=null;",
   "for(var i=0;i<s.length;i++){if(s[i].getBoundingClientRect().top<=140)best=s[i];}",
   "if(!best&&s.length)best=s[0];",
@@ -1377,21 +1268,14 @@ report_js <- function() {
   "if(e.target.open){var b=e.target.parentNode;",
   "if(b&&b.classList&&b.classList.contains('tab'))cyShow(b.id);}",
   "cySync();cyCur();cyImgs();},true);\n",
-  # BACK TO TOP. Shown once the masthead has scrolled away, which is the point
-  # at which there is something to go back to. The threshold was a screen and a
-  # half; but a report whose sections are all collapsed is only a couple of
-  # screens tall in total, so on the page a reader actually opens the button
-  # appeared a third of the way down and not before.
+  # Back to top. Shown once the masthead has scrolled away.
   "function cyTopSync(){var b=document.getElementById('cytop');if(!b)return;",
   "b.classList.toggle('on',(window.pageYOffset||document.documentElement.scrollTop)>300);}\n",
   "function cyTop(){var m=window.matchMedia('(prefers-reduced-motion:reduce)').matches;",
   "window.scrollTo({top:0,behavior:m?'auto':'smooth'});}\n",
   "window.addEventListener('scroll',cyTopSync,{passive:true});\n",
-  # RESIZEABLE SIDEBAR. The nav lists every figure and table, so its entries are
-  # the longest strings in the document and the default 268px ellipsises many of
-  # them. Dragging sets --side-w on :root; the width is clamped so the sidebar
-  # can neither vanish nor crowd out the content it indexes, and it is remembered
-  # per report so the adjustment survives a reload.
+  # Resizable sidebar. Dragging sets --side-w on :root within limits. The width
+  # is stored per report.
   "var SIDE_MIN=180,SIDE_MAX=620;\n",
   "function cySideSet(w,save){w=Math.max(SIDE_MIN,Math.min(SIDE_MAX,Math.round(w)));",
   "document.documentElement.style.setProperty('--side-w',w+'px');",
@@ -1517,20 +1401,17 @@ window.addEventListener('beforeprint',function(){cyImgs(true);});
 
 #' Write the HTML report of a run
 #'
-#' Presents the outputs in the order the documentation says they must be read,
-#' because each stage can invalidate the ones after it. Sections whose files are
-#' absent are omitted rather than shown empty.
+#' Shows the outputs in the order in which they should be read, since a problem
+#' in one step affects the later ones. Sections without files are left out.
 #'
-#' The file references nothing: every figure is embedded at full resolution as a
-#' data URI and every table as JSON, so the report can be moved, emailed or
-#' archived on its own. Figures can be zoomed and downloaded at full resolution;
-#' tables can be searched, sorted, paged at 10/50/100/all rows and exported to
-#' CSV.
+#' The file is self-contained: figures are embedded at full resolution as data
+#' URIs and tables as JSON, so the report can be moved or sent on its own.
+#' Figures can be zoomed and downloaded. Tables can be searched, sorted, paged
+#' and exported to CSV.
 #'
-#' When `failure` is supplied the same report is written for a run that stopped
-#' early, with a diagnosis section first and every output produced up to the
-#' failure embedded below it. The partial output is usually where the evidence
-#' is, so it is kept rather than discarded.
+#' When `failure` is supplied, the report describes a run that stopped early. A
+#' section with the diagnosis comes first, followed by every output written before
+#' the failure.
 #'
 #' @param outdir the results directory, which is also where the report is written
 #' @param opt parsed options, used for the header
@@ -1738,13 +1619,9 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
               "mostly unlabelled cells is a cell type that the definitions",
               "do not cover. A population that is spread over many clusters",
               "probably contains several cell types.")),
-      # THE STEM RATHER THAN THE BARE NAME, so the per-timepoint marker grids
-      # land here beside the pooled one instead of in the catch-all at the
-      # bottom of the report -- written to disk, but invisible where a reader
-      # would look for them. Pooled first, then the days: the order this
-      # section's description asks the reader to follow.
-      # umap_composition first among the embeddings: it is the one figure that
-      # says what every colour on the map is and how much of it there is.
+      # The stem and not the bare name, so that the marker grids per timepoint
+      # are listed beside the pooled one, pooled first. umap_composition comes
+      # first among the embeddings, because it explains the colours.
       figures = c("population_frequencies.png",
                   pooled_then_split(outdir, "umap_composition"),
                   "umap_populations.png",
@@ -1800,16 +1677,10 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
         paste("design_feasibility.csv lists the comparisons that were not",
               "possible with this design. They are missing from the",
               "results, which does not mean that there was no difference.")),
-      # group_differences.png comes FIRST: it is the whole comparison on one pair
-      # of axes and it is how a reader picks which of the panels below to read
-      # carefully. population_trajectories.png is last because it only exists for
-      # a repeated-measures design and answers a different question -- direction
-      # of travel rather than difference at a timepoint.
-      # THE BY-TIMEPOINT TWIN SITS NEXT TO ITS POOLED VERSION. Both were being
-      # written, but only the pooled one was named here, so the day-separated
-      # figure fell through to the catch-all at the foot of the report -- present
-      # on disk, invisible where anyone would look for it. Named here they become
-      # adjacent tabs: the same panels by study group, then by day.
+      # group_differences.png comes first, because it shows the whole comparison
+      # on one pair of axes. population_trajectories.png comes last and exists
+      # only for repeated measures. The figure by timepoint follows its pooled
+      # version.
       figures = c("group_differences.png", "group_comparison.png",
                   "marker_state.png",
                   pooled_then_split(outdir, "functional_markers",
@@ -1822,7 +1693,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
                   # figure and belongs beside the other two.
                   "absolute_vs_share.png", "absolute_vs_share_by_timepoint.png",
                   "population_trajectories.png"),
-      # design_feasibility comes FIRST because it decides which of the tests
+      # design_feasibility comes first because it decides which of the tests
       # below exist at all: a comparison it rules out is absent from the results
       # rather than negative, and a reader who meets that table after the
       # p-values has already drawn the wrong conclusion from their absence.
@@ -1863,16 +1734,10 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
         paste("An outcome with two levels is compared as two groups. This",
               "is not a survival analysis, because the time to the event is",
               "not used.")),
-      # Ordered explicitly rather than left to the glob: the glob would sort
-      # clinical_association.png ahead of the correlogram the section tells the
-      # reader to read first, and the per-variable files after both, which is the
-      # order the description promises. The glob still runs last so a variable
-      # named in the sheet cannot produce a figure no section names.
-      # [A-Za-z0-9_], not [a-z0-9_]. The file name keeps the sheet column's case --
-      # gsub("[^A-Za-z0-9]+", "_", cv) -- so a column written SOFA produces
-      # clinical_SOFA.png, which a lower-case-only pattern missed. The figure then
-      # reached the catch-all section instead of this one, which is the section
-      # that explains how to read it.
+      # In explicit order: the correlogram first, as the description of the
+      # section says. The pattern at the end adds the figures of the single
+      # variables. It accepts capital letters, because the file name keeps the
+      # case of the column (clinical_SOFA.png).
       figures = unique(c("clinical_variables_correlation.png",
                   "clinical_association.png", "clinical_association_markers.png",
                   "clinical_landscape.png",
@@ -1882,8 +1747,8 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
                  "clinical_association_markers.csv")),
 
     # s8c, not s8b: the clinical section above already claims s8b, and two
-    # sections sharing an HTML id means every "#s8b" link -- the sidebar entry
-    # for this section included -- lands on the first of them, so this section
+    # sections sharing an HTML id means every "#s8b" link, the sidebar entry
+    # for this section included, lands on the first of them, so this section
     # was unreachable from the contents.
     report_section(outdir, "s8c", "Change between timepoints",
       c(paste("The same patients were sampled at each timepoint, so the",
@@ -1917,9 +1782,8 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
               "too high, --correct-batch is refused, because removing the",
               "batch effect would also remove the difference between the",
               "groups.")),
-      # populations_by_batch asks a different question from batch_diagnostic:
-      # whether the REPORTED NUMBERS step with batch, rather than whether the
-      # embedding separates by it.
+      # populations_by_batch shows whether the reported frequencies differ
+      # between batches, batch_diagnostic whether the embedding does.
       figures = c("threshold_drift.png", "drift_over_time.png", "batch_diagnostic.png",
                   "populations_by_batch.png", "sample_ordination.png"),
       tables = c("threshold_drift_stats.csv", "confounding_diagnostics.csv",
@@ -1938,21 +1802,11 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
               "shows it.")),
       tables = c("specification_conformance.csv", "specification_changes.csv")))
 
-  # ---- unsupervised discovery -----------------------------------------------
-  # The headline explore figures, pulled into the main report. They were
-  # reaching the reader only through the catch-all at the foot of the document,
-  # because explore/ is a subdirectory no section named -- so the one view
-  # computed WITHOUT the specification was the last thing in a report otherwise
-  # built entirely around it.
-  #
-  # ON THE ORDER. Placed immediately after Provenance, ahead of the declared
-  # analysis, because the unsupervised map is the view that owes nothing to the
-  # specification and is what the specification should be read against. Worth
-  # being exact about the dependency, though: within a SINGLE run explore is
-  # computed last, after every declared figure, and it does not feed them. What
-  # it feeds is the NEXT run -- spec_gaps.csv and
-  # suggested_config_next_run.yaml are inputs to a later --config, which is the
-  # sense in which a declared specification comes to be derived from explore.
+  # Unsupervised discovery. The main figures of explore, placed after Provenance
+  # and before the declared analysis, because they do not depend on the
+  # specification. Within a run explore is computed last and does not affect the
+  # declared figures. spec_gaps.csv and suggested_config_next_run.yaml can be
+  # used as --config of a later run.
   if (length(output_list(outdir, dir = "explore", recursive = TRUE))) {
     .exfig <- c("explore_cluster_identity.png", "explore_umap_composition.png",
                 "explore_umap_clusters.png",
@@ -1984,13 +1838,8 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
         tables = file.path("explore", .extab))))
   }
 
-  # ---- the figure set split by timepoint ------------------------------------
-  # ONE SECTION PER VISIT, not one section holding every visit. Each visit
-  # writes the same filenames, and the tab strip labels a tab by its file name,
-  # so a single combined section would show three tabs all called
-  # "population_frequencies" with nothing to tell them apart. Split by visit,
-  # the labels are unique inside each section and the section heading carries
-  # the day.
+  # The figures split by timepoint. One section per visit, because each visit
+  # writes the same file names, which label the tabs.
   .bytp <- output_list_dirs(outdir, "by_timepoint")
   if (length(.bytp)) {
     for (.lv in .bytp) {
@@ -2009,20 +1858,11 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
     }
   }
 
-  # ---- reading order = the order the pipeline computed things ---------------
-  # The sections are CONSTRUCTED in the order that reads best as source, which
-  # is not the order the run produced them. Ordering them by execution instead
-  # means a reader meets each result after the checks it depends on: staining QC
-  # after the gates it is computed from, abundance after the scoring, the
-  # between-group tests after the embedding they are read against.
-  #
-  # Two deliberate departures from strict execution order, both above:
-  # Provenance is pinned first because it identifies the run, and unsupervised
-  # discovery is pulled forward from last because it is the view the declared
-  # analysis should be read against.
-  #
-  # Ids not named here keep their relative position at the end -- a section
-  # added later appears rather than vanishing, which is the safer failure.
+  # Reading order. The sections follow the order in which the run computes them,
+  # so that a result comes after the checks it depends on. There are two
+  # exceptions, both above: Provenance comes first, and unsupervised discovery
+  # comes before the declared analysis. Sections that are not named here follow
+  # at the end.
   .reading_order <- c(
     "s0",          # provenance: what produced this folder
     "s0b",         # unsupervised discovery, pulled forward
@@ -2046,30 +1886,18 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
   # among themselves by visit, which list.dirs already returned in order.
   secs <- secs[order(is.na(.rank), .rank, seq_along(secs))]
 
-  # ---- completeness sweep ---------------------------------------------------
-  # Every section above names its files, which is what puts them in reading
-  # order. A file this run wrote but no section names would be invisible here
-  # while appearing to be covered, so whatever is left over is collected rather
-  # than dropped. If this section is ever non-empty for a standard run, a named
-  # section is missing an entry.
-  # RECURSIVE, deliberately. This section is the safety net for exactly the
-  # failure described above, and a non-recursive listing defeated it for
-  # anything written into a subdirectory. Two whole directories were therefore
-  # absent from every report while appearing to be covered:
-  # marker_umaps_by_group/, which is dozens of figures on every run, and
-  # explore/. The first now has its own section; the second lands here.
-  # Provenance, section 12, names patient_metadata_english.csv -- but it is
-  # built AFTER this sweep, so its table was never in `used` and the catch-all
-  # embedded the same file a second time, at full size, in every report. Name it
-  # here rather than reordering the sections: the order below is the reading
-  # order, and it should not bend around a bookkeeping detail.
+  # Files that no section names are collected in a last section. If it is not
+  # empty for a standard run, an entry is missing above. The listing is
+  # recursive, so that files in subfolders are found.
+  #
+  # patient_metadata_english.csv is named here, because the Provenance section
+  # that shows it is built after this step.
   provenance_tables <- output_find(outdir, "patient_metadata_english.csv")
   used <- c(unlist(lapply(secs, `[[`, "used")), provenance_tables)
   rest_fig <- setdiff(list.files(outdir, "[.]png$", recursive = TRUE), used)
   rest_tab <- setdiff(list.files(outdir, "[.]csv$", recursive = TRUE), used)
   # An HTML output cannot be embedded as a figure or a table, so it would be
-  # invisible here however the listing is done. Naming it is the most this
-  # report can honestly do without ceasing to be self-contained.
+  # invisible here however the listing is done. It is named instead.
   other_html <- setdiff(list.files(outdir, "[.]html$", recursive = TRUE),
                         "report.html")
   secs <- c(secs, list(report_section(outdir, "s11", "Further outputs",
@@ -2084,16 +1912,8 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
       ". Open it from the results directory.</p>")
       else NULL)))
 
-  # Provenance describes the other sections, so it is only worth writing when
-  # there are some. A directory holding nothing produces no report rather than
-  # a page whose sole content is a note about how to read the content.
-  #
-  # PREPENDED, NOT APPENDED. It answers "what am I looking at" -- which run,
-  # which input, which options, which package versions -- and that is a question
-  # a reader has before the first figure, not after the last one. It is also
-  # short, so putting it first costs nothing in scrolling. Gate placement stays
-  # immediately behind it, because the run log's instruction to inspect the
-  # gating before using any number is still the first thing to DO.
+  # Provenance (which run, input, options and package versions) is written only
+  # when there are other sections, and comes first.
   if (length(Filter(function(s) nzchar(s$html), secs)) || failed)
   secs <- c(list(report_section(outdir, "s0", "Provenance",
     "How this folder was made, and how to use this report.",
@@ -2118,9 +1938,7 @@ write_run_report <- function(outdir, opt = NULL, verdicts = NULL,
       " in the results directory.</p>"), open = TRUE)), secs)
 
   secs <- report_number(secs)
-  # A failed run that produced nothing still gets a report: the diagnosis is
-  # the point of it, and an empty directory is exactly the case where the user
-  # has least else to go on.
+  # A failed run without any output still gets a report with the diagnosis.
   if (!length(secs) && !failed) return(invisible(NULL))
 
   nfig <- sum(vapply(secs, `[[`, integer(1), "n_fig"))

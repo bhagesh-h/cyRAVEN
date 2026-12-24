@@ -19,19 +19,12 @@ worse than a slightly long one.}
 \code{x} with newlines inserted, unchanged when it already fits.
 }
 \description{
-WHY THIS IS NEEDED. The panel key becomes the y-axis title, and a y-axis
-title is rotated, so the room it has is the panel's HEIGHT rather than its
-width. A population name fits comfortably. The key
-\code{\link[=fig_functional_markers]{fig_functional_markers()}} supplies does not: it is
-"block: population, marker", which reaches 47 characters and more, and an
-unwrapped title of that length runs out of the panel and lands on the axis
-numbers and tag letter of the panel beside it.
+The panel key is the title of the y-axis and is rotated, so its length is
+limited by the height of the panel. The keys of \code{\link[=fig_functional_markers]{fig_functional_markers()}}
+("block: population, marker") can be longer than that.
 }
 \details{
-WHY IT REBALANCES RATHER THAN WRAPPING AT A FIXED WIDTH. \code{strwrap()} at a
-fixed width leaves the last line short, so a 47-character title at width 30
-gives one full line and one stub. Choosing the line count first and then
-dividing gives lines of roughly equal length, which reads better rotated and
-keeps the block from looking ragged.
+The number of lines is chosen first and the text is then divided into lines of
+similar length.
 }
 \keyword{internal}

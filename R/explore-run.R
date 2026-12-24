@@ -18,10 +18,9 @@
 #' @param outdir Run output directory.
 #' @param transforms Per-panel transforms. Derived here if absent.
 #' @param gates Per-sample gate objects, for thresholds and the viability marker.
-#' @param verdicts Per-sample staining QC verdicts. Recorded, NOT used to
-#'   exclude: explore does not depend on the CD45 gate, so a sample the declared
-#'   path had to drop still contributes here. That is a capability rather than an
-#'   oversight, which is why it becomes a column instead of a filter.
+#' @param verdicts Per-sample staining QC verdicts. They are recorded in a column
+#'   and do not exclude a sample: explore mode does not depend on the CD45 gate,
+#'   so a sample that failed in the declared analysis can still be used.
 #' @param pops Per-sample scored populations, for the bridge tables.
 #' @param group_of Named character vector, sample id -> group.
 #' @param donor_of Named character vector, sample id -> donor, or NULL. Repeated
@@ -31,7 +30,7 @@
 #'   when the declared pipeline has already freed the event matrices, because
 #'   `reads[[s]]` records a basename and cannot be re-opened on its own.
 #' @return Invisibly, `list(dir, files, gaps)`. `gaps` is what explore has to say
-#'   about the declared specification -- populations spanning several clusters,
+#'   about the declared specification, populations spanning several clusters,
 #'   and clusters no population covers. The caller writes it to `spec_gaps.csv`
 #'   only under `--maybe-learn`; this function never writes outside `explore/`.
 #' @keywords internal
@@ -135,12 +134,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       attr(re$exprs, "compensation") <- attr(re$exprs, "spillover") <- NULL
       re
     }
-    # SINGLE CELLS ONLY. The scatter and singlet gates need neither the
-    # fluorescence transform nor CD45, so drawing from inside them keeps
-    # explore independent of the CD45 gate, which is the point of running it,
-    # while debris and doublets are removed before clustering rather than
-    # becoming clusters of their own (den Braanker et al. 2021). Dead and
-    # CD45-negative cells are still judged by the QC gate below.
+    # Single cells only. The scatter and singlet gates need neither the
+    # transform nor CD45, so explore stays independent of the CD45 gate, while
+    # debris and doublets are removed before clustering (den Braanker et al.
+    # 2021). Dead and CD45-negative cells are judged by the QC gate below.
     .cells_of <- function(s, rd = NULL) {
       m <- gates[[s]]$masks$single_cells
       if (!is.null(m) && (is.null(rd) || length(m) == nrow(rd$exprs))) return(m)
@@ -177,10 +174,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
         next
       }
       if (is.null(reads[[s]]$exprs)) n_reread <- n_reread + 1L
-      # CD45-NEGATIVE, AS THE DECLARED GATE DEFINES IT: the 99.5th percentile
-      # of CD45 on the events well below the scatter gate's FSC boundary, the
-      # debris core, measured in this file (cd45_negative_reference()). Read
-      # from the file's own events, so blind explore stays blind.
+      # CD45-negative as in the declared gate: the 99.5th percentile of CD45 on
+      # the events well below the FSC boundary of the scatter gate, measured in
+      # this file (cd45_negative_reference()). It uses no result of the declared
+      # run.
       if ("CD45" %in% names(rd$marker_cols) && !is.null(tr)) {
         .sg <- tryCatch(suppressWarnings(cell_and_singlet_gates(rd)$scatter),
                         error = function(e) NULL)
@@ -199,9 +196,8 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       # the container survives.
       X <- explore_matrix(rd, feats, tr, rows = take)
       if (is.null(X) || !ncol(X)) next
-      # check.names = FALSE throughout: "HLA-DR" and "FSC-A" are legal marker
-      # names and R would silently rewrite them to "HLA.DR" and "FSC.A", after
-      # which every lookup against `feats` misses and the features vanish.
+      # check.names = FALSE throughout: R would change "HLA-DR" and "FSC-A" to
+      # "HLA.DR" and "FSC.A", and the lookups against `feats` would fail.
       d <- as.data.frame(X, check.names = FALSE)
       d$sample_id <- s
       d$event_index <- take
@@ -252,17 +248,13 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
       }
     }
     have_thr <- length(thr_by_sample) > 0L
-    # NAMING CUTS FOR BLIND EXPLORE. With no declared cuts to read, a marker
-    # was called against its pooled median, which calls half of all cells
-    # positive by construction: a marker on 5% of cells read about 50%
-    # positive in clusters that do not carry it, and the phenotypes and subset
-    # names followed. Each sample's cut is now placed on that sample's own
-    # explore cells by the declared run's rule (a valley, else a tail gate
-    # above the dominant mode, else the flagged quantile; CD45 its lowest
-    # valley), from the transform explore already has. Nothing from the
-    # declared run is read. The cluster QC does not use these cuts (see the
-    # debris reference below). Scatter channels have no positivity cut and
-    # keep the median.
+    # Cuts for naming clusters when no declared cuts are read. Against the
+    # pooled median half of all cells would be positive for every marker. Each
+    # sample's cut is therefore placed on its own explore cells with the rule of
+    # the declared run (a valley, else a tail gate above the dominant mode, else
+    # the flagged quantile; CD45 its lowest valley). Nothing of the declared run
+    # is read. The cluster QC does not use these cuts. Scatter channels have no
+    # positivity cut and keep the median.
     name_thr <- thr_by_sample
     if (!have_thr && !is.null(tr)) {
       .sc <- unique(unlist(lapply(sids, function(s) names(reads[[s]]$scatter_cols))))
@@ -313,16 +305,13 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
         note("qc_gate", "skipped", "coarse clustering returned nothing")
       } else {
         cl0 <- cc$cluster
-        # THE GATE JUDGES THE SOM NODES, NOT THE MERGED CLUSTERS. Each of the
-        # --explore-qc-k clusters is a union of SOM nodes, and the merge can join
-        # debris to CD45-dim cells that border it: on 30 PBMC files,
-        # CD45-dim low-density granulocytes and CD45-negative debris fell into
-        # one cluster holding 72% of all events, whose median put it on the
-        # debris side, and 43% of the CD45+ events went with it. Whether that
-        # merge happened depended on the seed (56% to 86% of CD45+ events kept
-        # over three seeds). Judged node by node with the same rule, 86% were
-        # kept and under 3% of CD45- events, at every seed. The table still
-        # names each node's merged cluster.
+        # The gate judges the SOM nodes and not the merged clusters. A merge can
+        # join debris with CD45-dim cells: on 30 PBMC files low-density
+        # granulocytes and debris fell into one cluster with 72% of all events,
+        # and 43% of the CD45+ events were lost with it, depending on the seed.
+        # Judged by node, 86% of the CD45+ events were kept and less than 3% of
+        # the CD45- events, for every seed. The table names the merged cluster
+        # of each node.
         unit <- if (!all(is.na(cc$node))) cc$node else cl0
         ulab <- if (!all(is.na(cc$node))) "n" else "k"
         Xm <- as.matrix(cells[, fcols, drop = FALSE])
@@ -482,7 +471,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
     # Written here, from the profile alone, so it exists whether or not a
     # declared specification was scored: an explore-only run has no populations
     # to cross-tabulate against, and "which subset is this cluster" is the
-    # question it most needs answered. The declared analysis is not touched --
+    # question it most needs answered. The declared analysis is not touched,
     # this labels the CLUSTER, never the cell. See R/subsets.R.
     subs <- tryCatch(annotate_clusters_with_subsets(prof),
                      error = function(e) {
@@ -524,7 +513,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
     # a share and shares sum to 100, so a frequency table cannot separate "this
     # cluster expanded" from "everything else contracted". Multiplying by the
     # acquisition's own yield lifts that constraint. Added as extra columns
-    # only -- pct_of_gated above is untouched, because the product carries the
+    # only, pct_of_gated above is untouched, because the product carries the
     # external instrument's error as well as this pipeline's.
     if (!is.null(total_counts) && nrow(total_counts)) {
       ab <- attach_absolute_cells(ab, total_counts, share_col = "pct_of_gated")
@@ -543,7 +532,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
     # --no-group-tests is honoured here as well as in the declared path. It is
     # documented as skipping every between-group test, and a user who set it
     # because the design cannot carry one does not mean "except on the
-    # clusters" -- explore's tests are the same test on a different partition
+    # clusters", explore's tests are the same test on a different partition
     # of the same cells, and are just as unsupportable when the donors run out.
     if (isTRUE(opt$no_group_tests)) {
       note("group_statistics", "not run", "--no-group-tests was set")
@@ -575,15 +564,10 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
         }
       }
 
-      # THE SAME COMPARISON ON CELL NUMBERS RATHER THAN SHARES.
-      # Written as its own file and never merged into the one above. A cluster
-      # that moves on cells_absolute but not on pct_of_gated is the whole
-      # reason the external total was supplied: it is the signature of every
-      # population changing together, which a share cannot represent. The
-      # converse -- significant on the share, not on the number -- says the
-      # composition shifted while the compartment did not, so the result is
-      # about redistribution. Merging the two tables would erase that
-      # distinction, which is the only thing this route adds.
+      # The same comparison for cell numbers, in a file of its own. A cluster
+      # that changes on cells_absolute and not on pct_of_gated changes together
+      # with the whole compartment. One that changes on the share only shows a
+      # shift within the compartment.
       if ("cells_absolute" %in% names(ab) && any(is.finite(ab$cells_absolute))) {
         sa <- try(stats_group_comparison(donor_level(ab, group_of, donor_of), group_of,
                                          reference = opt$reference_group,
@@ -607,11 +591,8 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
           # it is computed rather than left to the reader to join by hand.
           if (exists("st", inherits = FALSE) && !inherits(st, "try-error") &&
               !is.null(st) && nrow(st)) {
-            # EVERY cluster, not only the significant ones. On a cohort this
-            # size nothing survives BH, and a table that is written only when
-            # something does would be absent exactly when the comparison is
-            # most worth seeing. Both adjusted p-values sit side by side so the
-            # divergence is readable whether or not either crosses a threshold.
+            # Every cluster is written and not only the significant ones, with
+            # both adjusted p-values beside each other.
             best_q <- function(d) {
               q <- suppressWarnings(as.numeric(d$p_adj_BH))
               tapply(q, as.character(d$population),
@@ -689,7 +670,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
           # The subset label answers a different question from the declared
           # correspondence beside it: correspondence is measured by which cells
           # overlap, the subset by what the cluster EXPRESSES. They can
-          # disagree, and a disagreement is informative -- a cluster that
+          # disagree, and a disagreement is informative, a cluster that
           # corresponds to no declared population can still have a clean subset
           # phenotype, which is precisely the gap explore mode exists to find.
           if (!is.null(subs) && nrow(subs)) {
@@ -716,16 +697,8 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
                   "specification does not name")
         }
 
-        # THE CATCH-ALL COUNTS AS UNLABELLED. This list used to be spelled out
-        # here and did not contain "Other CD45+" -- the name this package
-        # actually assigns to cells inside the parent gate that match no
-        # declared population. Every cluster therefore scored 0% unlabelled and
-        # every verdict read "covered by the declared specification", including
-        # clusters that were 100% remainder, on runs whose specification
-        # described under a tenth of the cells. This table exists to report what
-        # the specification is MISSING, so that failure inverted its only
-        # output. is_catch_all_label() is now the single definition, shared with
-        # the scoring step that assigns the label.
+        # The remainder counts as unlabelled. is_catch_all_label() is the only
+        # definition of its name and is shared with the scoring step.
         undecl <- vapply(ks, function(k) {
           sub <- ct[ct$cluster == k, , drop = FALSE]
           if (!nrow(sub)) return(100)
@@ -740,21 +713,16 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
           stringsAsFactors = FALSE)
         wcsv(fnd[order(-fnd$pct_unlabelled), ], sprintf("explore_findings%s.csv", tag))
 
-        # Blank labels only. The catch-all is deliberately KEPT here: the note
-        # below explains that its spread across clusters is worth seeing in
-        # explore_population_split.csv, and it is filtered out one step later
-        # where it would masquerade as a finding. Dropping it at this point
-        # would remove the row that table is partly written for.
+        # Only blank labels are removed here. The remainder stays, because its
+        # spread over the clusters is shown in explore_population_split.csv. It
+        # is left out of the findings one step later.
         real <- ct[!is.na(ct$population) & nzchar(trimws(ct$population)), ,
                    drop = FALSE]
         if (nrow(real)) {
-          # Counting DISTINCT clusters is nearly useless as a flag: a coarse
-          # label like "Lymphocytes" legitimately touches most clusters, so a
-          # ">= 2 clusters" rule marks almost everything and the table becomes
-          # noise. What matters is CONCENTRATION -- how much of the label sits
-          # in its single largest cluster. A label with 90% in one cluster is
-          # coherent however many stragglers it has; one with 30% in its largest
-          # is genuinely several phenotypes wearing one name.
+          # The share of a label in its largest cluster decides, not the number
+          # of clusters: a broad label such as "Lymphocytes" has cells in most
+          # clusters. With 90% in one cluster the label is coherent; with 30%
+          # it holds several phenotypes.
           agg <- stats::aggregate(cells ~ population + cluster, data = real, FUN = sum)
           tot <- tapply(agg$cells, agg$population, sum)
           dom <- tapply(agg$cells, agg$population, max)
@@ -777,20 +745,13 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
           wcsv(sp[order(sp$pct_in_dominant_cluster), ],
                sprintf("explore_population_split%s.csv", tag))
 
-          # What explore has to say about the declared specification, in the
-          # shape the declared side can use. Written back into the run
-          # directory as spec_gaps.csv, but ONLY under --maybe-learn; the
-          # caller decides, this only assembles it.
-          # "Other CD45+" is excluded from the SPLIT verdict. It is not a
-          # population, it is the complement of the specification -- the cells
-          # no definition matched -- so "it spans several clusters" is true by
-          # construction and says nothing a reader can act on. Left in, it
-          # appears beside the real findings as though it were one of them, and
-          # on a specification with poor coverage it is the single largest
-          # label, so it is the row most likely to be read first.
+          # What explore found about the declared specification. It is written
+          # to the run folder as spec_gaps.csv only with --maybe-learn; the
+          # caller decides.
           #
-          # It stays in explore_population_split.csv, where the per-population
-          # numbers are the point and the catch-all's spread is worth seeing.
+          # "Other CD45+" is left out of the split verdict. It holds the cells
+          # that match no definition, so it always spans several clusters. It
+          # stays in explore_population_split.csv.
           g1 <- sp[sp$pct_in_dominant_cluster < 50 &
                      !is_catch_all_label(sp$population), , drop = FALSE]
           if (nrow(g1)) gaps[[length(gaps) + 1L]] <- data.frame(
@@ -844,7 +805,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
     # including when no group exists to compare across: checking that the
     # external numbers are sane is not conditional on wanting a test.
     if (!is.null(total_counts) && nrow(total_counts)) {
-      # Subset to THIS panel. The figure is written per panel, so drawing every
+      # Subset to this panel. The figure is written per panel, so drawing every
       # acquisition in the study on it puts samples that are not in this
       # embedding beside the ones that are, and the reader cannot tell which
       # bar belongs to the table underneath.
@@ -945,13 +906,8 @@ explore_write_spec <- function(pos, prof, ks, ex_dir, tag = "") {
                sprintf("  # %s, %.2f%% of gated cells", k,
                        prof$pct_of_gated[match(k, prof$cluster)]),
                sprintf("  %s:", k),
-               # "above"/"below", the vocabulary score_populations() actually
-               # reads. This emitted "pos"/"neg" until now, which no parser in
-               # the package accepts -- so the file the header invites you to
-               # curate and pass to --config could never have been run, and
-               # would have reported every population UNAVAILABLE without an
-               # error. The whole point of the file is that it is a starting
-               # specification, so it has to parse.
+               # "above" and "below" are the words score_populations() reads,
+               # so the file can be passed to --config.
                sprintf("    \"%s\": above", up),
                if (length(dn)) sprintf("    \"%s\": below", dn))
   }

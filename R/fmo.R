@@ -1,41 +1,23 @@
-# SECTION 2c -- FLUORESCENCE-MINUS-ONE REFERENCE CONTROLS
-# =============================================================================
+# Fluorescence-minus-one reference controls
 #
-# WHY THIS FILE EXISTS. Control handling before this was a single unstained tube
-# per panel: one distribution, used as the reference for every marker that failed
-# to resolve a density minimum. That is the right control for asking "where does
-# autofluorescence end", and the wrong one for asking "where does this marker's
-# background end in this panel".
+# An unstained tube shows where autofluorescence ends. In a stained sample the
+# negative population of a channel is higher and wider, because the other
+# fluorochromes spill into it, so a cut from an unstained tube is too low. A
+# fluorescence-minus-one (FMO) control is the full panel without one reagent.
+# Its distribution in that channel is the negative population with the spreading
+# of the real samples.
 #
-# The difference is spillover. In a stained sample, a channel's negative
-# population sits higher and wider than in an unstained tube, because every other
-# fluorochrome in the panel contributes to it. An unstained control cannot show
-# that, so a cut anchored to it sits too low and calls spillover positive. A
-# fluorescence-minus-one control is the same full panel with one reagent left
-# out: its distribution in that channel IS the negative population under the
-# spreading the real samples experience.
+# The cut is a fixed high quantile of the control. The distance between it and
+# the cut from the sample's own density is reported in units of the uncertainty
+# of the threshold. A valley within one unit of the FMO is supported by it. A
+# valley three units above it calls positive cells background.
 #
-# WHAT THIS PACKAGE ADDS TO THE PRACTICE. Placing a gate on an FMO is routine and
-# is also where practitioners disagree most, because the FMO shows a continuum
-# and the analyst still picks a point on it. cyRAVEN picks by the same rule it
-# uses everywhere (a fixed high quantile of the control), and then reports the
-# quantity nobody usually has: how far the FMO-anchored cut sits from the cut the
-# sample's own density implies, in units of that threshold's own uncertainty.
-#
-# That number is the useful one. A valley within its own uncertainty of the FMO
-# is corroborated by an independent experiment. A valley three uncertainties
-# above the FMO is calling real signal background. Neither fact is obtainable
-# from either control alone, and the disagreement is what a reviewer should see.
-#
-# HOW A CONTROL IS DECLARED. Two new sample-map columns, both optional:
-#
-#   fmo_for        comma-separated markers this file is the FMO for. A file may
-#                  serve several channels.
-#   control_group  which samples this control applies to. Absent, a control
-#                  applies to every sample in its panel; present, only to samples
-#                  carrying the same value. Reagent lots and instrument settings
-#                  change between batches, and an FMO acquired in one batch is
-#                  not the negative population of another.
+# Two optional columns of the sample map declare a control:
+# * fmo_for: comma-separated markers for which this file is the FMO.
+# * control_group: the samples to which the control applies. Without it the
+#   control applies to every sample of its panel, with it only to samples with
+#   the same value. Reagent lots and settings change between batches, so an FMO
+#   of one batch may not fit another.
 
 #' Parse the `fmo_for` column into a marker-to-file map
 #'
@@ -70,19 +52,11 @@ parse_fmo_map <- function(smap) {
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
 
-  # FLUORESCENCE MINUS ONE, OR MINUS MANY? The distinction is not bookkeeping.
-  # An FMO is the full panel with ONE reagent left out, so its distribution in
-  # that channel is the negative population under exactly the spreading the real
-  # samples experience (Roederer 2001, Cytometry 45:194). A tube with twelve
-  # reagents left out is a different control: the eleven others are not spilling
-  # into the channel either, so its negative is NARROWER than the true FMO, and a
-  # cut anchored to it sits TOO LOW and calls spillover positive.
-  #
-  # The direction of that bias is knowable even when its size is not, so the kind
-  # is recorded per file and travels into the threshold `source` string. It is
-  # still a far better reference than an unstained tube or a quantile of the
-  # parent; it is just not the control the FMO literature describes, and a reader
-  # comparing two runs should be able to see which they have.
+  # Minus one or minus many. In an FMO one reagent is left out, so the channel
+  # has the spreading of the real samples (Roederer 2001, Cytometry 45:194). In
+  # a tube with twelve reagents left out, the other eleven do not spill into the
+  # channel either. Its negative population is narrower and the cut is too low.
+  # The kind is recorded per file and is part of the `source` of the threshold.
   per_file <- table(out$sample_id)
   out$control_kind <- ifelse(per_file[out$sample_id] > 1L,
                              "minus_multiple", "minus_one")
@@ -92,34 +66,23 @@ parse_fmo_map <- function(smap) {
 
 #' Check a control and derive a cut from it
 #'
-#' Two things go wrong with a control-anchored cut, and both were observed on
-#' real minus-multiple data before this existed.
+#' Two problems of a cut taken from a control are handled.
 #'
-#' A FAR QUANTILE RIDES AN ARTEFACT TAIL. The negative population's upper edge
-#' is what the control is for, and `q = 0.995` finds it only when the control
-#' contains nothing but that population. A control tube carrying about one
-#' percent of bright events -- aggregates, dead cells, a residual stained
-#' population -- puts the 99.5th percentile inside that tail rather than at the
-#' edge of the negative. On the cohort this was written for, one channel's
-#' control sat at 1.04 at the 95th percentile and 5.60 at the 99.5th: the cut
-#' moved by four and a half units of a transformed scale, and landed above the
-#' full stain's own 99th percentile, so nothing in any sample would have been
-#' called positive. [tail_threshold()] is immune to this, because it locates the
-#' negative mode and measures the spread of the half that cannot contain
-#' positives. The robust estimate replaces the quantile only where the tail is
-#' a separate population (a density minimum above the control's mode); a broad
-#' tail of spreading is the negative population the control is there to
-#' measure, and keeps the quantile.
+#' Bright events in the control. If about one percent of the events are
+#' aggregates, dead cells or a remaining stained population, the 99.5th
+#' percentile lies among them and not at the edge of the negative population. In
+#' one channel of a fluorescence-minus-multiple control the 95th percentile was
+#' 1.04 and the 99.5th 5.60, above the 99th percentile of the full stain. Where
+#' the tail is a separate population (a density minimum above the control's
+#' mode), the robust estimate of [tail_threshold()] is used. A broad tail of
+#' spreading belongs to the negative population, and the quantile is kept.
 #'
-#' THE CONTROL IS NOT ACTUALLY MISSING THE REAGENT. A minus control must be
-#' dimmer in the channel it leaves out. When it is brighter, something is wrong
-#' with the tube, the panel sheet, or the unmixing, and anchoring to it raises
-#' the cut and deletes a real population. This is not a hypothetical: of twelve
-#' channels declared on one minus-multiple tube, five were no dimmer than the
-#' full stain and one was brighter at every quantile. Comparing the two negative
-#' modes, in units of the sample's own spread, catches that before it reaches a
-#' frequency table. A refused control is reported, not silently dropped, and the
-#' threshold falls back to the sample's own data.
+#' A control that is not dimmer than the sample. A minus control must be dimmer
+#' in the channel it leaves out. If it is brighter, the tube, the sheet or the
+#' unmixing is wrong, and its cut would remove a real population. The two
+#' negative modes are compared in units of the sample's own spread. A control
+#' that fails is reported and not used, and the cut is taken from the sample's
+#' own data.
 #'
 #' @param control_x transformed control values in this channel.
 #' @param sample_x transformed sample values in the same channel, used only to
@@ -147,9 +110,9 @@ control_cut <- function(control_x, sample_x = NULL, q = 0.995, k = 3.5,
   qc <- as.numeric(stats::quantile(cx, q, na.rm = TRUE))
   rc <- tail_threshold(cx, k = k)
 
-  # IS THE CONTROL REALLY THE DIMMER TUBE? Both modes come from the same kernel,
-  # and the margin is the sample's own spread, so the test does not care what
-  # scale or transform is in force.
+  # Is the control the dimmer tube? Both modes come from the same kernel and the
+  # margin is the spread of the sample, so the test does not depend on the
+  # scale.
   if (!is.null(sample_x)) {
     sx <- sample_x[is.finite(sample_x)]
     if (length(sx) >= 200L) {
@@ -166,18 +129,18 @@ control_cut <- function(control_x, sample_x = NULL, q = 0.995, k = 3.5,
     }
   }
 
-  # THE ROBUST CUT ONLY WHERE THE TAIL IS A SEPARATE POPULATION. The right tail
-  # of an FMO is mostly spreading from the other dyes, which is what an FMO
-  # exists to measure (Roederer 2001, https://doi.org/10.1002/1097-0320(20011101)45:3<194::aid-cyto1163>3.0.co;2-c).
-  # Taking the robust cut whenever it was the lower one cut into that spread:
-  # on an open spectral data set a CD34 FMO gave 0.91 where its 99.5th
-  # percentile was 2.43, 23% of the FMO's own events lay above 0.91, and the
-  # samples would have had 13-15% CD34+ cells instead of 5-7%. The tail is
-  # separate when the control's density has a minimum between its mode and its
-  # 99.5th percentile, the bright mode allowed down to 0.5% of the main one's
-  # height (the artefact case above). A spread measured on the upper half
-  # cannot tell the two apart: a narrow core with a broad shoulder of
-  # spreading puts more than 1% beyond 3 robust SD as an artefact does.
+  # The robust cut is used only where the tail is a separate population. The
+  # right tail of an FMO is mostly spreading from the other dyes, which the FMO
+  # is there to measure (Roederer 2001,
+  # https://doi.org/10.1002/1097-0320(20011101)45:3<194::aid-cyto1163>3.0.co;2-c).
+  # Always using the lower, robust cut would cut into it: in one open spectral
+  # data set the robust cut of a CD34 FMO was 0.91 and its 99.5th percentile
+  # 2.43, 23% of the FMO's events lay above 0.91, and the samples would have had
+  # 13-15% CD34+ cells instead of 5-7%.
+  #
+  # The tail is separate when the density of the control has a minimum between
+  # its mode and its 99.5th percentile, with a bright mode of at least 0.5% of
+  # the height of the main one.
   sep <- NA_character_
   if (is.finite(rc) && rc < qc) {
     d <- stats::density(cx, n = 1024, adjust = 2)
@@ -226,16 +189,14 @@ fmo_for_sample <- function(fmo_map, sample_id, marker, group_of = NULL) {
 
 #' Distance between a derived cut and its FMO-anchored equivalent
 #'
-#' The diagnostic the feature exists for. Positive means the sample's own density
-#' put the cut above the control; negative means below.
+#' Positive means that the cut from the sample's own density lies above the cut
+#' from the control, negative that it lies below.
 #'
-#' HOW TO READ `distance_in_u`. It is the gap expressed in units of that
-#' threshold's own standard uncertainty, from `threshold_uncertainty.csv`. Within
-#' about one, the two methods agree to the precision either can claim, and the
-#' derived cut is corroborated by an independent experiment. Beyond about three,
-#' they disagree by more than either can explain and one of them is wrong: a
-#' derived cut far above the FMO is discarding real signal, and one far below is
-#' calling spillover positive.
+#' `distance_in_u` is the distance in units of the standard uncertainty of the
+#' threshold (`threshold_uncertainty.csv`). Up to about one, the two agree within
+#' their precision. Above about three they differ by more than the uncertainty
+#' explains: a derived cut far above the FMO loses positive cells, and one far
+#' below counts spillover as positive.
 #'
 #' @param thr_all the thresholds table, carrying `sample_id`, `marker`,
 #'   `threshold` and `source`
@@ -271,12 +232,9 @@ fmo_agreement <- function(thr_all, fmo_thresholds, unc = NULL,
              fmo_thresholds, by = c("sample_id", "marker"))
   if (!nrow(m)) return(NULL)
 
-  # COMPARE THE RIGHT PAIR. Where the control replaced the data-derived cut,
-  # `threshold` IS the control's cut, and subtracting one from the other gives
-  # zero for every such row -- the control measured against itself. The cut the
-  # sample's own density implied is carried alongside for exactly this reason;
-  # it is used where present, and `threshold` only where the control was not the
-  # one that won.
+  # Where the control replaced the derived cut, `threshold` is the cut of the
+  # control and the difference would be zero. The cut from the sample's own
+  # density is carried along and is used where present.
   d_thr <- if ("derived_threshold" %in% names(m))
     ifelse(is.finite(m$derived_threshold), m$derived_threshold, m$threshold)
     else m$threshold

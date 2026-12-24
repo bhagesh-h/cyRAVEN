@@ -31,20 +31,15 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHAT IS ON IT. One row per population (or marker), ordered by effect: the
-point is Spearman's rho or Cliff's delta, the bar is its 95\% percentile
-bootstrap interval, and the dashed line is no effect. Rows whose interval
-clears the line are the ones a follow-up cohort should be powered on.
+One row per population or marker, ordered by effect. The point is Spearman's
+rho or Cliff's delta, the bar its 95\% percentile bootstrap interval and the
+dashed line no effect. A variable with three or more levels is drawn as
+epsilon-squared, which has no sign, so its axis starts at zero and it has no
+interval.
 }
 \details{
-A three-level variable is drawn on epsilon-squared instead, which is unsigned,
-so its axis starts at zero and no interval is drawn: there is no direction to
-put an interval around.
-
-WHY IT IS ORDERED BY EFFECT AND NOT BY p. At these sample sizes the p-value
-ordering is close to the effect ordering but not identical, and where they
-disagree the effect is the one worth reading: p carries how many samples there
-were as much as how large the difference is.
+The rows are ordered by effect and not by p-value, because a p-value also
+depends on the number of samples.
 }
 \examples{
 set.seed(1)

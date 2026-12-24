@@ -10,10 +10,8 @@ report_logo_uri()
 the data URI as one string, or \code{NA}.
 }
 \description{
-An installed package keeps \verb{man/figures/} at \verb{help/figures/}, while a source
-tree loaded with pkgload keeps the original path, so both are tried rather
-than assumed. Returns NA rather than failing: a report is worth writing
-without its logo, and this runs at the end of an analysis that may have taken
-an hour.
+An installed package keeps \verb{man/figures/} at \verb{help/figures/}, and a source
+tree loaded with pkgload keeps the original path; both are tried. Without the
+logo the report is still written.
 }
 \keyword{internal}

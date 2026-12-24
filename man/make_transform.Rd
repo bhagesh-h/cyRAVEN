@@ -27,10 +27,8 @@ and scatter, with \code{cofactor}. See \code{\link[=derive_cofactor]{derive_cofa
 list(method, fn, params, label)
 }
 \description{
-WHAT IT RETURNS: an object with \code{fn(x, marker)}, so every call site applies
-the transform the same way and none of them needs to know which method is in
-force. Adding a method here reaches the gating, scoring, embedding and
-figure code without touching any of them.
+Returns an object with \code{fn(x, marker)}. All steps apply the transform through
+this function, so they do not depend on the method.
 }
 \examples{
 tr <- make_transform("arcsinh", cofactor = 150)

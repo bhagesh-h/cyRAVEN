@@ -26,23 +26,16 @@ maybe_compensate(
 attribute \code{spillover} holding it for the detectors present.
 }
 \description{
-WHY: spectral instruments (e.g. Sony ID7000) write already-unmixed data and
-carry no $SPILLOVER keyword. Compensating twice, or erroring because the
-matrix is absent, are both wrong -- detect and report.
+\verb{$SPILLOVER} is the only standard keyword for a compensation matrix (FCS 3.1,
+Spidlen et al. 2010). A file without it is unmixed, already compensated, or
+was never compensated, and the status is reported as unknown. FCS 3.2 files
+can state it for each parameter in \verb{$PnTYPE} ("Unmixed_Fluorescence"), and
+AutoSpectral writes the keyword \code{UNMIXINGMETHOD}; both are read.
 }
 \details{
-WHAT AN ABSENT KEYWORD MEANS. Nothing, on its own. \verb{$SPILLOVER} is the only
-standard carrier of a compensation matrix (FCS 3.1, Spidlen et al. 2010), so
-a file without it is either unmixed or compensated already, or conventional
-data nobody compensated. The keyword cannot tell those apart, and the result
-says the status is unknown rather than guessing the reassuring answer. FCS 3.2
-files can say it per parameter in \verb{$PnTYPE} ("Unmixed_Fluorescence"), and
-AutoSpectral writes the keyword \code{UNMIXINGMETHOD}. Both are read.
-
-A MATRIX FROM ELSEWHERE. \code{external}, from \code{--spillover}, replaces the file's
-own matrix: a matrix recomputed from single-stain controls, in AutoSpill or in
-the acquisition software, is applied to every file instead of whatever the
-files carry.
+\code{external}, from \code{--spillover}, replaces the matrix of every file, for example
+with one computed from single-stain controls in AutoSpill or in the
+acquisition software.
 }
 \examples{
 true <- cbind("FITC-A" = c(1000, 0, 5000), "PE-A" = c(0, 3000, 200))

@@ -1,17 +1,11 @@
-# SECTION 13a -- BASE64
-# =============================================================================
+# Base64 encoding
 #
-# WHY THIS IS WRITTEN OUT RATHER THAN TAKEN FROM A PACKAGE. The run report is a
-# single self-contained HTML file, which means every figure and every table has
-# to travel inside it as a data URI. That needs a base64 encoder, and the ones
-# on CRAN (base64enc, xfun) would each add a dependency to a package whose
-# import list is deliberately short and whose container image is pinned. The
-# algorithm is fifteen lines and has no edge cases beyond padding.
+# The run report is one HTML file that contains every figure and table as a data
+# URI. The encoder is written here to avoid a further dependency.
 #
-# WHY IT IS VECTORISED OVER THE WHOLE VECTOR. A per-byte loop over a 6 MB PNG is
-# minutes in R. Reshaping to a 3-row matrix and indexing an alphabet once turns
-# the same work into a handful of vector operations, and rawToChar() assembles
-# the result without paste(collapse = "") over millions of elements.
+# It works on the whole vector at once: the bytes are reshaped into a matrix
+# with three rows and an alphabet is indexed once. A loop over the bytes of a 6
+# MB PNG would take minutes in R.
 
 #' Encode a raw vector as base64
 #'

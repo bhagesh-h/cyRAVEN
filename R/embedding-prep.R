@@ -1,16 +1,10 @@
-# 1. FEATURE SELECTION
-# =============================================================================
+# 1. Feature selection
 
 #' Choose the markers that define the embedding space
 #'
-#' WHAT: returns the subset of available markers to use as UMAP input features.
-#' WHY:  the embedding must be driven by lineage/phenotype identity, not by
-#'       (a) scatter channels, which encode size/granularity and are already
-#'       used for gating, (b) the viability dye, whose variation is technical,
-#'       (c) height/width channels, which are redundant duplicates of area and
-#'       would double-weight every marker, or (d) time. The original template
-#'       selected features by channel-name regex and so retained 26 redundant
-#'       height channels -- the single largest cause of its uninformative UMAP.
+#' Returns the markers used as UMAP input. Left out are scatter channels (cell
+#' size and granularity), the viability dye (technical variation), height and
+#' width channels (duplicates of area) and time.
 #'
 #' @param marker_cols named integer vector: marker symbol -> column index
 #'   (AREA channels only, as produced by the reading module).
@@ -49,26 +43,18 @@ select_umap_features <- function(marker_cols, prefer = NULL, exclude = NULL,
   sort(unique(feats))
 }
 
-# =============================================================================
-# 2. BALANCED SUBSAMPLING
-# =============================================================================
+# 2. Balanced subsampling
 
 #' Draw a size-balanced subsample of gated cells across samples
 #'
-#' WHAT: returns row indices, per sample, capped so no sample dominates.
-#' WHY:  event counts differ by orders of magnitude between files. Embedding all
-#'       cells lets the largest file dictate the manifold and makes "sample"
-#'       structure indistinguishable from acquisition depth. Drawing about the
-#'       same number from each sample makes the shared embedding comparable
-#'       between samples.
+#' Returns row indices per sample. Event counts differ by orders of magnitude
+#' between files, and without a limit the largest file would dominate the
+#' embedding.
 #'
-#' WHY THE LOWER QUARTILE AND NOT THE SMALLEST SAMPLE. The level used to be the
-#' smallest sample's count, so one sample with few cells shrank every other
-#' sample to its size. On one cohort a sample with 393 CD45+ cells cut a map that
-#' could have held 59,000 cells down to 5,895, and the populations on it broke
-#' into sparse specks. The level is now the lower quartile of the counts: no
-#' sample contributes more than it, so none dominates, and the quarter of samples
-#' below it contribute every cell they have.
+#' The limit is the lower quartile of the counts. Samples below it contribute
+#' every cell. The count of the smallest sample is not used, because one small
+#' sample would then shrink all others: on one cohort a sample with 393 CD45+
+#' cells reduced a map of 59,000 cells to 5,895.
 #'
 #' @param n_per_sample named integer vector: sample_id -> number of gated cells.
 #' @param cap maximum cells to take from any one sample.
@@ -94,18 +80,13 @@ plan_subsample <- function(n_per_sample, cap = 20000L, equalise = TRUE,
   }
   names(take) <- names(n_per_sample)
   if (!is.null(total_cap) && sum(take) > total_cap) {
-    # The scaled counts FIRST: pmax() takes its attributes from its first
-    # argument, and with the bare 1L first every sample name was dropped. Each
-    # caller then looks its sample up by name, so whenever the total cap applied
-    # -- 35 demo samples at explore's default 6,000 cells each against its
-    # 150,000 cap -- every lookup failed and explore mode stopped with
-    # "subscript out of bounds".
-    # WATER-FILLING, not proportional scaling. Scaling every sample by the same
-    # factor also cut the samples below the equalising level, so a sample with
-    # fewer cells than the others got proportionally fewer than the new level
-    # (14,058 CD45+ cells -> 4,957 embedded while the rest got 7,052). The level L
-    # is the largest with sum(min(take, L)) <= total_cap; every sample takes
-    # min(its share, L), so equal numbers stay equal and smaller ones are kept.
+    # The scaled counts come first, because pmax() takes the names from its
+    # first argument and the callers look up each sample by name.
+    #
+    # When the total is limited, one common level is found and not one common
+    # factor. A factor would also reduce samples that are already below the
+    # level. The level L is the largest with sum(min(take, L)) <= total_cap, and
+    # every sample takes min(its share, L).
     lv <- sort(unique(c(0, take)))
     tot <- vapply(lv, function(L) sum(pmin(take, L)), numeric(1))
     k <- max(which(tot <= total_cap))
@@ -132,49 +113,34 @@ draw_subsample <- function(gated_idx, n_take, seed = 1L) {
   sort(sample(gated_idx, n_take))
 }
 
-# =============================================================================
-# 2b. DENSITY-AWARE SUBSAMPLING
-# =============================================================================
+# 2b. Density-aware subsampling
 #
-# WHY AN ALTERNATIVE TO UNIFORM DRAWING EXISTS. The uniform draw above is correct
-# for the question "what does this sample look like": it reproduces the
-# composition, so the embedding shows the cohort in the proportions it actually
-# has. It is the wrong draw for the question `--cluster` asks.
+# The uniform draw above keeps the composition of a sample. A population of 0.3%
+# then gives about 60 of 20,000 cells, which is too few to form a cluster, so
+# `--cluster` cannot find it.
 #
-# A population at 0.3% contributes about 60 cells out of 20,000. That is enough
-# to be a smudge and not enough to be a cluster, so the unsupervised cross-check
-# cannot recover it, and `cluster_gate_agreement()` cannot report a population
-# the specification missed. README section 4.6 names finding exactly that as the
-# purpose of the check, which makes the sampling the binding constraint on the
-# package's own falsification claim for rare populations.
+# Here each cell is weighted by the inverse of the local density in marker
+# space, so that cells in sparse regions are drawn more often. This is the
+# principle of density-dependent downsampling in SPADE and of geometric
+# sketching (Hie et al. 2019, Cell Syst 8:483). The density is estimated from
+# the distance to the k-th neighbour.
 #
-# WHAT THIS DOES INSTEAD. Each cell is weighted by the inverse of the local
-# density of the cells around it in marker space, so cells in sparse regions are
-# more likely to be drawn. This is the principle behind geometric sketching (Hie
-# et al. 2019, Cell Syst 8:483) and density-dependent downsampling as SPADE uses
-# it, implemented here by a distance-to-k-th-neighbour estimate rather than by
-# adding a dependency.
-#
-# WHAT IT COSTS, AND WHY IT IS OPT-IN. The embedded set is no longer a random
-# sample of the sample, so any quantity computed from `cells_umap.csv` without
-# reweighting is biased toward rare populations. The frequencies, the MFI tables
-# and every test are unaffected, because none of them read the embedded subset:
-# they are computed per sample from all gated events. What changes is which cells
-# appear in the UMAP, and therefore every embedding figure. `sampling_weight` is
-# written alongside so anything derived from the embedded cells can be weighted
-# back to the true composition.
+# It is optional, because the embedded cells are then no random sample, and
+# anything computed from `cells_umap.csv` without weights is biased toward rare
+# populations. Frequencies, MFI tables and tests do not use the embedded cells.
+# `sampling_weight` is written so that results can be weighted back.
 
 #' Inverse-density sampling weights in marker space
 #'
-#' The k-nearest-neighbour density estimate in d dimensions is
-#' f = k / (n V_d r_k^d), with r_k the distance to the k-th neighbour, so the
-#' inverse density is proportional to r_k^d. That, not r_k, is the weight:
-#' r_k alone is the d-th root of the inverse density, which with 13 markers
-#' would draw a population 100 times sparser only 1.4 times more often. The
-#' estimate's relative error is about 1/sqrt(k) whatever d is, because r_k^d is
-#' a volume. Weights are returned scaled so their largest is 1.
-#' Distances are computed on a bounded random reference subset rather than
-#' between all pairs, which makes the cost linear in cells rather than quadratic.
+#' The k-nearest-neighbour density estimate in d dimensions is f = k / (n V_d
+#' r_k^d), with r_k the distance to the k-th neighbour, so the inverse density is
+#' proportional to r_k^d, which is the weight. With r_k alone and 13 markers, a
+#' population 100 times sparser would be drawn only 1.4 times more often. The
+#' relative error of the estimate is about 1/sqrt(k) for every d. The weights are
+#' scaled so that the largest is 1.
+#'
+#' Distances are computed to a random reference subset of limited size, so the
+#' time grows linearly with the number of cells.
 #'
 #' @param X numeric matrix of features, one row per cell
 #' @param k neighbour rank used for the density estimate
@@ -278,15 +244,13 @@ draw_subsample_rare <- function(gated_idx, X, n_take, seed = 1L, k = 20L) {
   # A floor on the weight, so no cell is unreachable and the draw remains a
   # sample of the whole gate rather than of its outskirts only.
   p <- w + stats::quantile(w[w > 0], 0.05, names = FALSE)
-  # FIXED-SIZE SAMPLING WITH KNOWN INCLUSION PROBABILITIES. sample(prob =)
-  # without replacement draws successively, and its inclusion probability is not
-  # n p_i / sum(p) once that approaches 1, which the sparse cells' do; the
-  # Horvitz-Thompson weights computed from it were then wrong exactly where the
-  # draw is meant to work. Instead: pi_i = min(1, c p_i) summing to n_take, and
-  # randomised systematic sampling (Madow 1949; Hartley and Rao 1962), which
-  # takes exactly n_take cells with inclusion probabilities exactly pi_i. This is
-  # density-dependent downsampling as SPADE does it (Qiu et al. 2011), with the
-  # sample size fixed.
+  # Sampling of a fixed number of cells with known inclusion probabilities.
+  # sample(prob =) without replacement draws one cell after another, and its
+  # inclusion probabilities are not n p_i / sum(p) when these approach 1. Here
+  # pi_i = min(1, c p_i) with sum n_take, and randomised systematic sampling
+  # (Madow 1949; Hartley and Rao 1962) takes exactly n_take cells with these
+  # probabilities. This is density-dependent downsampling as in SPADE (Qiu et
+  # al. 2011) with a fixed sample size.
   pi <- pps_inclusion(p, n_take)
   ord <- sample.int(length(pi))
   cum <- cumsum(pi[ord])

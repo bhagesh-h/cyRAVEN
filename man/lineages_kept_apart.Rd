@@ -14,26 +14,22 @@ a two-column character matrix (a, b), one row per pair; zero rows
 when there is none.
 }
 \description{
-Two markers are kept apart when one population needs A above and B below
-and another needs B above and A below, both cut on all cells (T cells
-CD3+ CD19-, B cells CD19+ CD3-), and the two populations descend from
-different top-level populations, and no population needs both above.
-Subsets of one lineage (CD4+ CD8- and CD8+ CD4- T cells) are not lineages
-kept apart: double-positive thymocytes are cells. Nor are markers that
-split subsets: naive B cells CD19+ CD27- and CD27+ T cells CD27+ CD19-
-exclude each other, but memory B cells, CD19+ CD27+, are cells, and a
-configuration that defines them says so. A definition that needs one of
-the two above and leaves the other free says so too: on a PBMC validation
-cohort, CD14 and HLA-DR were taken as kept apart (HLA-DR-low monocytes
-against non-classical monocytes), and 2-6\% of CD45+ events, classical
-monocytes, were reported in 23 samples as held by no population.
-Monocytic MDSC are the CD14+ cells that have lost HLA-DR (CD14+
-HLA-DR low/-, gated as HLA-DR downregulation within the monocytes;
-Bronte et al. 2016, doi:10.1038/ncomms12150), so CD14+ HLA-DR+ cells are
-ordinary monocytes and a definition that leaves HLA-DR free is right to
-hold them. On the open PBMC sets 91-99.5\% of classical monocytes are above
-the HLA-DR cut on all cells (median 98-99\% per set; 99.2\% of the CD14+
-monocytes of a 45-colour spectral donor), so CD14+ HLA-DR+ is the usual
-monocyte, not an event outside every population.
+Two markers A and B are kept apart when all of these hold:
+}
+\details{
+\itemize{
+\item one population needs A above and B below, and another B above and A below,
+both cut on all cells (T cells CD3+ CD19-, B cells CD19+ CD3-);
+\item the two populations descend from different top-level populations;
+\item no population needs both markers above;
+\item no definition needs one of the two above and leaves the other free.
+}
+
+Subsets of one lineage are not kept apart: CD4+ CD8+ thymocytes are cells. The
+same holds for markers that split subsets, such as CD19 and CD27, because
+memory B cells are CD19+ CD27+. CD14 and HLA-DR are not kept apart either:
+most classical monocytes are HLA-DR+ (91 to 99.5\% of them in the open PBMC
+sets), and monocytic MDSC are the CD14+ cells with low HLA-DR (Bronte et al.
+2016, doi:10.1038/ncomms12150).
 }
 \keyword{internal}

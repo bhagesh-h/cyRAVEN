@@ -1,40 +1,22 @@
-# The properties every figure must have, whatever it happens to draw.
+# What every figure must have, whatever it shows
 #
-# WHY THIS FILE EXISTS. Five figure defects shipped in succession and every one
-# of them passed the full suite:
+# The checks read the PNG file and not the ggplot object, because these
+# earlier faults arose while the file was drawn:
 #
-#   * 11 of 20 figures written on a transparent background, so black labels
-#     vanished against a dark viewer
-#   * a key drawn on the right after the panel had asked for top-left, because
-#     patchwork's guide collection lifts the guide out of the panel
-#   * a twelve-entry key that consumed the whole height reserved for the UMAP
-#     row in umap_multigraph_overlay.png and collapsed those panels to a sliver
-#   * a caption clipped mid-name at the canvas edge
-#   * two study groups issued the same colour by palette recycling
+# * a transparent background, on which black labels cannot be read in a dark
+#   viewer
+# * a legend on the right that was meant to be at the top left
+# * a legend with twelve entries that left no height for the UMAP panels
+# * a caption cut off at the edge
+# * two study groups with the same colour
 #
-# The figure assertions that existed checked that the file was created and was
-# larger than 1000 bytes. None of the defects above changes either.
-#
-# So these assertions are about the RENDERED FILE, not the ggplot object. Every
-# defect above was introduced between the object and the device -- by guide
-# collection, by the theme, or by the device's own background handling -- and an
-# assertion on the object would have missed all of them.
-#
-# The contract itself -- png_header(), expect_figure_contract() and the bounds
-# they check -- now lives in helper-figure-contract.R, so a second test file
-# writing figures asserts against the same definition instead of a weaker copy of
-# it.
-#
-# COVERAGE. Of the 29 exported fig_* functions, this file renders 23. The clinical
-# family and the between-group volcano are rendered against the same contract in
-# test-clinical.R, next to the tests for the statistics they draw.
-# fig_gate_strategy() needs a fitted convex-gate strategy object, and
-# test-convex-gates.R renders it as part of testing the fit.
+# png_header() and expect_figure_contract() are in helper-figure-contract.R.
+# The figures of the clinical variables and the volcano plot are tested in
+# test-clinical.R, and fig_gate_strategy() in test-convex-gates.R.
 
 # ---- fixtures ---------------------------------------------------------------
-# Built on helper-synthetic.R wherever possible so this file adds no new data,
-# and derived by calling the real producing function wherever that is cheap, so
-# the shapes cannot drift from what the pipeline actually passes.
+# From helper-synthetic.R, passed through the functions of the pipeline where
+# that is fast.
 
 out <- withr::local_tempdir()
 gof <- synth_groups()
@@ -179,11 +161,9 @@ test_that("threshold drift renders, with and without a reference", {
   suppressMessages(fig_threshold_drift(thr, f, group_of = gof, reference = "HC"))
   expect_figure_contract(f, "fig_threshold_drift")
 
-  # REGRESSION. semantic_colours() returns NULL when no reference anchors the
-  # study palette, and scale_fill_manual(values = NULL) then aborts inside
-  # ggplot with "Insufficient values in manual scale". The argument defaults to
-  # NULL, so every direct caller hit it; run_cyraven() was safe only because it
-  # always passes one.
+  # semantic_colours() returns NULL without a reference group, and
+  # scale_fill_manual(values = NULL) then stops with "Insufficient values in
+  # manual scale".
   f2 <- file.path(out, "threshold_drift_noref.png")
   expect_no_error(
     suppressMessages(fig_threshold_drift(thr, f2, group_of = gof)))
@@ -200,7 +180,7 @@ test_that("the gate reconstruction figures render", {
   suppressMessages(fig_recon_diagnostics(recon_fixture(), f))
   expect_figure_contract(f, "fig_recon_diagnostics")
 
-  # A panel without CD45 has no middle row to draw, rather than an empty one.
+  # a panel without CD45 has no middle row
   no45 <- lapply(recon_fixture(), function(r) { r$cd45 <- NULL; r })
   f1 <- file.path(out, "recon_no_cd45.png")
   p <- suppressMessages(fig_recon_diagnostics(no45, f1))
@@ -249,11 +229,9 @@ test_that("the UMAP figures render opaque", {
 })
 
 test_that("the sample key is dropped only past the cap, and the panel survives", {
-  # REGRESSION. With one legend entry per sample, a 107-sample cohort spent most
-  # of the canvas on the key and the UMAP panels collapsed to overlapping
-  # slivers. Two things have to hold: the key goes away when there are too many
-  # samples, and nothing changes for the cohort sizes this package is normally
-  # run on.
+  # With one legend entry per sample, 107 samples left no space for the UMAP
+  # panels. The legend is left out when there are too many samples, and stays
+  # for few.
   cells <- synth_cells()
   n_small <- length(unique(cells$sample_id))
   expect_lte(n_small, 40L)   # the fixture must sit UNDER the cap for this test
@@ -271,7 +249,7 @@ test_that("the sample key is dropped only past the cap, and the panel survives",
   suppressMessages(fig_umap_overview(many, f_many))
   h_many <- expect_figure_contract(f_many, "fig_umap_overview (many samples)")
 
-  # The canvas is the same size either way -- the fix is the key, not the paper.
+  # the size of the figure is the same in both cases
   expect_equal(h_many$width, h_small$width)
   expect_equal(h_many$height, h_small$height)
 })
@@ -295,12 +273,8 @@ test_that("clustering and batch figures render", {
 })
 
 test_that("the multigraph overlay keeps its UMAP row", {
-  # REGRESSION for the collapsed row. The key is built from the population
-  # labels, so the cohort's cluster count drives its height; with ncol = 1 it
-  # grew downwards until it had eaten the row. The composition is
-  # title + UMAP row + peaks pane, so a healthy figure is much taller than it is
-  # wide, and the UMAP row is a fixed share of it. Asserting the aspect ratio
-  # catches the collapse without pinning the exact layout.
+  # The legend grows with the number of clusters and once left no height for the
+  # UMAP row. The figure must be much taller than wide.
   cells <- synth_cells()
   f <- file.path(out, "umap_multigraph_overlay.png")
   suppressMessages(fig_multigraph_overlay(
@@ -310,8 +284,7 @@ test_that("the multigraph overlay keeps its UMAP row", {
 })
 
 test_that("every figure written by these tests is opaque", {
-  # A sweep rather than a per-figure assertion, so a figure added to this file
-  # later cannot quietly skip the background check.
+  # checks the background of every figure this file has written
   pngs <- list.files(out, pattern = "[.]png$", full.names = TRUE)
   expect_gt(length(pngs), 15L)
   bad <- Filter(function(p) !(png_header(p)$colour_type %in% OPAQUE_TYPES), pngs)

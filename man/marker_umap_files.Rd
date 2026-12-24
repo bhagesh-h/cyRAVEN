@@ -13,13 +13,8 @@ marker_umap_files(outdir)
 a character vector of paths relative to \code{outdir}.
 }
 \description{
-WHY A HELPER. A run writes one figure per marker and then one per marker per
-category, so the count is a property of the cohort rather than something a
-section can name in advance. Returned as paths relative to \code{outdir}, which is
-what \code{\link[=report_section]{report_section()}} and the catch-all both work in.
-}
-\details{
-Ordering is deliberate: the pooled view of a marker comes before its splits,
-so the reader sees the whole embedding before any comparison drawn on it.
+The number of these figures depends on the cohort, so they are listed from the
+output folder. Paths are relative to \code{outdir}. The pooled figure of a marker
+comes before the ones split by category.
 }
 \keyword{internal}

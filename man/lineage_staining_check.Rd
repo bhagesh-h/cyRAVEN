@@ -47,38 +47,29 @@ cut_low_outlier, reference_cut, pct_above_reference, cohort_median_pct,
 suspect_failed_stain), or NULL.
 }
 \description{
-WHY. The staining verdict judges CD45 and viability only. A sample whose CD3
-stain failed has no CD3-positive cells; its CD3 cut then has no density
-minimum to sit in, is borrowed from the other samples or placed by rule,
-and its T-cell populations come out at almost 0\%. Seen on a validation cohort:
-five samples with T cells at 0.007-0.26\% of CD45+ cells where the others had
-7-59\%. Whether such a sample lost the stain or has almost no T cells cannot
-be told from the data, so the flag does not remove anything: the populations
-are reported and tested as measured (as cyCONDOR reports every cluster in
-every sample), and the user decides from the gating pages whether to exclude
-the sample.
+The staining verdict looks at CD45 and viability only. If the CD3 stain of a
+sample fails, its T-cell populations are reported at almost 0\%. The data
+cannot show whether the stain failed or the sample has almost no T cells, so
+the flag removes nothing. The populations are reported and tested as measured,
+and the user decides from the gating pages whether to exclude the sample.
 }
 \details{
-WHAT. For every marker a population requires \code{above}, the share of each
-sample's CD45+ cells above a REFERENCE cut common to the panel: the median of
-the cuts that sat at a density minimum in the panel's samples (controls left
-out). A sample is flagged for that marker when its own cut had no density
-minimum (borrowed from peers, tail rule or fixed quantile) AND its share above
-the reference is under \code{1 / ratio} of the cohort's median share (the cohort
-median at least \code{min_cohort_pct}). A density minimum, however few cells lie
-above it, is evidence the stain worked, so it is not flagged, unless it lies
-more than \code{z_low} robust SDs below the panel's other density-minimum cuts
-(the \code{scale_outlier} rule of \code{thresholds_used.csv}, MAD floored at 0.25): a
-split found inside the cohort's negative range is not the same boundary. On
-a validation cohort an Otsu split at 0.20 against a reference of 4.06 called
-51.5\% of one sample's cells CD16-positive; the file's 99th percentile of raw
-CD16 was 3,933 against about 100,000 in the others.
+For every marker that a population requires \code{above}, the function takes the
+share of the sample's CD45+ cells above a reference cut. The reference is the
+median of the cuts that lie at a density minimum in the samples of the panel,
+without the controls. A sample is flagged when both conditions hold:
+\itemize{
+\item its own cut has no density minimum (taken from other samples, a tail gate or
+a fixed quantile), or its minimum lies more than \code{z_low} robust SDs below
+the other minima of the panel (the \code{scale_outlier} rule of
+\code{thresholds_used.csv}, MAD at least 0.25);
+\item its share above the reference is less than \code{1 / ratio} of the cohort median,
+and that median is at least \code{min_cohort_pct}.
+}
 
-The share is not read above the sample's own cut: a tail rule can place that
-cut above the positive cells of a stain that worked. On whole blood the CD16
-tail cut went above the neutrophils in five samples, leaving 0-0.2\% of
-cells above it while the manual gating found 47-71\% granulocytes and 2.5-6\%
-NK cells in the same samples. That share is still reported
-(\code{pct_above_cut}), but it does not decide.
+The share above the sample's own cut is reported as \code{pct_above_cut} and does
+not decide, because a tail gate can lie above the positive cells of a stain
+that worked. In whole blood this happened with CD16 on neutrophils in five
+samples.
 }
 \keyword{internal}

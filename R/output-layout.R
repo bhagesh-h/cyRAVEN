@@ -1,24 +1,19 @@
-# =============================================================================
-# OUTPUT FOLDER LAYOUT
-# =============================================================================
+# Layout of the output folder
 #
-# A run writes some 180 files. Written side by side they made a results folder
-# that had to be searched rather than read. Each file now goes to
-#
+# A run writes about 180 files. Each file goes to
 #   <outdir>/<NN_step>/<format>/<file>
-#
 # where NN_step is the part of the analysis that produced it (01_input,
-# 02_gating, ...) and format is the file's extension (csv, png, xml, ...). The
-# two reports and the large per-cell and binary files (.rds, .gz, .uwot,
-# .RData) stay at the top, where a reader or a script looks first.
+# 02_gating, ...) and format is the extension of the file (csv, png, xml, ...).
+# The two reports and the large files (.rds, .gz, .uwot, .RData) stay at the
+# top.
 #
-# A step builds the path of each file it writes with out_file(), a file.path()
-# that, during a run, puts a path inside the results folder in its place in
-# the layout and creates the folder; so each file lands in its step folder as
-# it is written. Every reader of a results folder goes through the same table
-# (output_relpath()), and results folders written before this layout are
-# still read. organise_outputs() at the end of the run moves any file still
-# written by its flat name, and the log names it.
+# A step builds the path of each file with out_file(), a file.path() that puts a
+# path inside the results folder in its place in the layout and creates the
+# folder. Files are therefore in their step folder as soon as they are written.
+# Everything that reads a results folder uses the same table (output_relpath());
+# folders without this layout can still be read. organise_outputs() at the end
+# of a run moves files that were written with a flat name, and the log lists
+# them.
 
 #' The step folders of a results folder
 #'

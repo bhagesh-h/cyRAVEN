@@ -21,9 +21,8 @@ Numeric matrix, clusters x features, values in \verb{[0, 1]}, with attribute
 "source" naming how each feature was called.
 }
 \description{
-The heart of what this module adds over a standalone clusterer. Positivity is
-judged against each cell's OWN SAMPLE'S threshold, so a brightly stained
-sample and a dim one are not compared against a common cut. Falls back to the
-pooled per-cluster median when a sample has no threshold for that marker.
+Each cell is judged against the threshold of its own sample, so samples with
+bright and dim staining are not compared with one common cut. Where a sample
+has no threshold for a marker, the pooled median per cluster is used.
 }
 \keyword{internal}

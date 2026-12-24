@@ -38,25 +38,17 @@ list(per_donor = data.frame, summary = data.frame), or NULL
 }
 \description{
 Refits the whole strategy with one donor withheld and scores it on that donor,
-once per donor. Returns the per-donor scores and their spread.
+once per donor. Returns the scores per donor and their spread. Read the
+minimum: a gate transfers when its worst donor is acceptable, and the mean can
+hide a donor on which it fails.
 }
 \details{
-READ THE MINIMUM, NOT THE MEAN. A gate that transfers is one whose worst donor
-is acceptable. The mean hides exactly the failure this function exists to
-expose.
-
-COST, AND THE TWO CAPS THAT BOUND IT. Every fold refits the whole strategy, so
-the work is one fit per donor per label and grows with both. On a cohort of
-twenty-odd donors and half a dozen labels an uncapped version runs for hours,
-which is not a validation statistic anyone will wait for.
-
-\code{max_donors} bounds the number of folds. The subset is drawn at random from the
-fixed seed rather than taken as the largest donors, because a worst-donor
-statistic computed only on the best-represented donors is optimistic in exactly
-the direction that matters. \code{max_cells} subsamples each fold's TRAINING rows,
-stratified by label; the held-out donor is always scored in full. Both caps are
-logged when they bind, so a summary over eight donors is never mistaken for one
-over twenty.
+Every fold refits the whole strategy, so the time grows with the number of
+donors and labels. \code{max_donors} limits the number of folds; the donors are
+drawn at random with the seed and not by size, which would favour the result.
+\code{max_cells} limits the training rows of each fold, stratified by label. The
+withheld donor is always scored in full. Both limits are logged when they
+apply.
 }
 \examples{
 set.seed(1)

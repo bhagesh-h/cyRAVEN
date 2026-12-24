@@ -32,21 +32,18 @@ directory. Defaults to \code{opt$report_images}, then to
 the path, invisibly, or NULL when there is nothing to report
 }
 \description{
-Presents the outputs in the order the documentation says they must be read,
-because each stage can invalidate the ones after it. Sections whose files are
-absent are omitted rather than shown empty.
+Shows the outputs in the order in which they should be read, since a problem
+in one step affects the later ones. Sections without files are left out.
 }
 \details{
-The file references nothing: every figure is embedded at full resolution as a
-data URI and every table as JSON, so the report can be moved, emailed or
-archived on its own. Figures can be zoomed and downloaded at full resolution;
-tables can be searched, sorted, paged at 10/50/100/all rows and exported to
-CSV.
+The file is self-contained: figures are embedded at full resolution as data
+URIs and tables as JSON, so the report can be moved or sent on its own.
+Figures can be zoomed and downloaded. Tables can be searched, sorted, paged
+and exported to CSV.
 
-When \code{failure} is supplied the same report is written for a run that stopped
-early, with a diagnosis section first and every output produced up to the
-failure embedded below it. The partial output is usually where the evidence
-is, so it is kept rather than discarded.
+When \code{failure} is supplied, the report describes a run that stopped early. A
+section with the diagnosis comes first, followed by every output written before
+the failure.
 }
 \examples{
 set.seed(1)

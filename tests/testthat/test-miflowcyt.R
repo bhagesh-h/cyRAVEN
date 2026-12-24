@@ -1,11 +1,7 @@
-# =============================================================================
 # MIFlowCyt report
 #
-# The rule this file enforces throughout: the report may state what the files
-# and the run establish, and must mark everything else as outstanding. A blank
-# that reads as "not applicable" is worse than no report, because a reviewer
-# cannot tell it from a completed section.
-# =============================================================================
+# The report states what the files and the run show and marks everything else
+# as to be completed.
 
 #' A keyword block resembling what an instrument writes.
 fake_keywords <- function(par = 3L, spillover = FALSE, drop = character(0)) {
@@ -41,7 +37,7 @@ test_that("a keyword is found under any of its spellings, and absence is NA", {
   expect_true(is.na(kw_get(kw, "$NOPE")))
 })
 
-test_that("a missing keyword is named rather than silently dropped", {
+test_that("a missing keyword is named", {
   # The absence of a keyword is a fact about the acquisition and is often the
   # answer to why something could not be computed.
   expect_identical(or_absent(NA), "not recorded in the FCS file")
@@ -54,9 +50,8 @@ test_that("the detector table reports detector and marker separately", {
   p <- miflowcyt_parameters(fake_keywords())
   expect_identical(nrow(p), 3L)
   expect_identical(p$detector, c("FSC-A", "FITC-A", "APC-A"))
-  # $PnS is optional. Where it is empty the row must say so rather than repeat
-  # the detector name, because "which channel has no marker assigned" is exactly
-  # what a reader of this table is checking.
+  # $PnS is optional. Where it is empty, the row says so and does not repeat the
+  # detector name.
   expect_identical(p$marker[1], "none ($PnS absent)")
   expect_identical(p$marker[2:3], c("CD3", "CD4"))
   expect_identical(p$voltage, c("310", "425", "500"))
@@ -93,11 +88,11 @@ test_that("the report completes what it can and marks the rest outstanding", {
 
   # Intent and biology cannot come from the files and must be flagged.
   expect_match(txt, "TO BE COMPLETED")
-  # Instrument facts that CAN come from the files must actually be there.
+  # the instrument data that the files contain are in the report
   expect_match(txt, "FACSCanto II", fixed = TRUE)
   expect_match(txt, "V96500123", fixed = TRUE)
   expect_match(txt, "operator1", fixed = TRUE)
-  # And the gating definition, which is the section this package owns outright.
+  # and the definition of the gates
   expect_match(txt, "CD4 T cells", fixed = TRUE)
   expect_match(txt, "CD8: below", fixed = TRUE)
 })

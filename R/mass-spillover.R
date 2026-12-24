@@ -1,29 +1,24 @@
-# =============================================================================
 # Spillover between mass cytometry channels
 #
-# WHERE IT COMES FROM. A little of each metal's signal lands one mass up and one
-# mass down (the neighbouring peak's tail), 16 up (the metal's oxide) and in the
-# other isotopes of the same element (impurity of the stock). No other channel
-# receives any. That is a property of the instrument and the reagents, so the
-# list of possible pairs is known before a cell is looked at.
+# A small part of the signal of a metal appears one mass above and below it, 16
+# above (the oxide), and in the other isotopes of the element (impurity). No
+# other channel receives any, so the possible pairs are known in advance.
 #
-# HOW LARGE. On single-stained beads of 35 metals in two experiments (Chevrier
-# et al. 2018, Cell Syst 6:612) the largest share was 4.4% one mass up, 2.9% one
-# mass down, 2.0% at the oxide and 1.9% between isotopes of an element; the
-# median pair one mass up received 0.4%.
+# On single-stained beads of 35 metals in two experiments (Chevrier et al. 2018,
+# Cell Syst 6:612) the largest share was 4.4% one mass up, 2.9% one mass down,
+# 2.0% at the oxide and 1.9% between isotopes. The median pair one mass up
+# received 0.4%.
 #
-# WHY A BOUND AND NOT AN ESTIMATE. Stained cells cannot tell spillover from
-# co-expression: in the same study's PBMC, pairs that no spillover can connect
-# show slopes as high as those that have it. What cells do give is an upper
-# limit, because a receiver that stays dark beside a bright source received
-# little. The smaller of that limit and the route's maximum bounds the
-# spillover, and the positive cells that would fall below the cut without it
-# are counted. No cell is changed.
+# Stained cells cannot separate spillover from co-expression: in the PBMC of the
+# same study, pairs without possible spillover had slopes as high as those with
+# it. Cells do give an upper limit, because a receiver that is dark beside a
+# bright source received little. The smaller of that limit and the maximum of
+# the route bounds the spillover, and the positive cells that would fall below
+# the cut without it are counted. No cell is changed.
 #
-# CORRECTION needs a matrix measured on single-stained beads (--spillover), as
-# CATALYST::computeSpillmat() gives. It is applied by non-negative least
-# squares, as published, because ion counts cannot be negative.
-# =============================================================================
+# A correction needs a matrix from single-stained beads (--spillover), as from
+# CATALYST::computeSpillmat(). It is applied by non-negative least squares, as
+# published, because ion counts cannot be negative.
 
 # Highest share seen on the beads above, rounded up.
 MASS_SPILL_MAX <- c("M+1" = 0.05, "M-1" = 0.03, "M+16 (oxide)" = 0.02,

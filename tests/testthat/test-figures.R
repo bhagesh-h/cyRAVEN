@@ -3,7 +3,7 @@
 # =============================================================================
 
 test_that("subcluster shifts spend no draws from the RNG stream", {
-  # A9. The Cliff's delta is computed exactly from all cells.
+  # Cliff's delta is calculated from all cells.
   set.seed(9)
   n <- 6000L
   cells <- data.frame(cohort = rep(c("ref", "case"), each = n),

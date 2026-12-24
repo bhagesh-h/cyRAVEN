@@ -1,9 +1,7 @@
-# The spelling a specification must use, and what --check says about it.
+# How marker names must be spelled in a specification
 #
-# This exists because the check previously asserted the opposite of what the run
-# does, and told users to rewrite TCR-Vd1 as TCR.Vd1 -- the one spelling that
-# matches nothing. The property under test is not "the message reads well", it
-# is that the CHECK and the RUN agree about which spelling scores.
+# --check and the run must agree. An earlier --check advised TCR.Vd1 for
+# TCR-Vd1, which matches nothing.
 
 test_that("score_populations matches the marker symbol verbatim, hyphens included", {
   # colnames(tmat) are the resolved $PnS symbols; pipeline.R sets them with
@@ -44,7 +42,7 @@ test_that("any_of drops the member this panel lacks and keeps the population", {
   expect_true(is.null(r1$unavailable[["Vd1 T cells"]]))
   expect_equal(sum(r1$masks[["Vd1 T cells"]]), 1L)
 
-  # A file spelling it Vd1 -- same population, same answer
+  # a file that spells it Vd1 gives the same result
   t2 <- cbind(CD45 = c(5, 5, 1), CD3 = c(5, 5, 1), `Vd1` = c(5, 1, 1))
   r2 <- score_populations(t2, c(CD45 = 3, CD3 = 3, `Vd1` = 3),
                           rep(TRUE, 3), spec)

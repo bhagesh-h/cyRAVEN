@@ -1,51 +1,27 @@
-# =============================================================================
-# cyRAVEN -- run diagnostics: what could make this result set wrong?
-#   * batch / acquisition-date effect: diagnosed, not silently corrected
-#   * threshold drift: does the GATE move with cohort?
-#   * run manifest: what produced this results folder
+# Run diagnostics
+# * batch or acquisition-date effect
+# * threshold drift between groups
+# * run manifest
 #
-# Every function here is read-only with respect to the analysis: it reports on a
-# result set without altering it, so a diagnostic can never quietly change the
-# numbers it is diagnosing.
-# =============================================================================
+# The functions here only report. They do not change the analysis.
 
 
-# =============================================================================
-# BATCH EFFECT: diagnosed, deliberately not corrected
-# =============================================================================
+# Batch effect: measured here, not corrected
 #
-# THE GAP THIS CLOSES. The comparable toolboxes in this field ship batch
-# CORRECTORS -- Harmony on the intensities or the PCA, and CytoNorm's
-# FlowSOM-based quantile splines against reference samples. This package has
-# neither, and -- more to the point -- until this function it had no way to tell
-# whether it needed one. An island on the UMAP that is an acquisition batch is
-# drawn identically to an island that is a phenotype.
+# Correction can remove biology. If one cohort was acquired on one set of days,
+# removing the batch and removing the group difference are the same operation.
+# This function therefore measures the batch effect and the confounding between
+# batch and cohort, and reports both. If they can be separated and the mixing is
+# poor, a correction is worth considering (correct_batch()). If they are
+# confounded, none is safe.
 #
-# WHY THIS IMPLEMENTS THE DIAGNOSTIC AND NOT THE CORRECTION. Correction is not
-# free and is not neutral. Harmony moves cells so that batch labels mix; when the
-# batch is confounded with the biological group -- samples of one cohort acquired
-# on one set of days, which is the normal way a clinical cohort is collected --
-# "removing the batch" and "removing the effect you are looking for" are the same
-# operation, and the algorithm cannot distinguish them. Running a corrector under
-# that confounding produces a clean-looking UMAP with the finding deleted.
+# The measure is the Local Inverse Simpson's Index (LISI; Korsunsky et al.
+# 2019). For the k nearest neighbours of each cell it is 1 / sum(p_b^2) over the
+# batch proportions p_b. It runs from 1 (all neighbours from one batch) to the
+# effective number of batches (full mixing).
 #
-# So the honest order is: measure the batch effect, measure the CONFOUNDING
-# between batch and cohort, and report both. If batch and cohort are separable
-# and mixing is poor, correction is worth considering and the numbers here say so
-# explicitly. If they are confounded, no correction is safe at any setting, and
-# that is the single most important thing this diagnostic can tell you.
-#
-# THE METRIC. Local Inverse Simpson's Index (Korsunsky et al. 2019, the metric
-# Harmony is evaluated with). For each cell, look at its k nearest neighbours and
-# compute 1 / sum(p_b^2) over the batch proportions p_b among them. It runs from
-# 1 (every neighbour shares the cell's batch -- no mixing) to the effective number
-# of batches (neighbourhoods look like the dataset as a whole -- full mixing).
-#
-# WHY A PERMUTATION NULL AND NOT A THRESHOLD ON THE RAW SCORE: the achievable
-# iLISI depends on how many batches there are and how unevenly sized they are, so
-# "1.7" means nothing on its own. Shuffling the batch labels across cells and
-# recomputing gives the score this dataset would produce with NO batch structure
-# at all, which is the only reference that makes the observed value readable.
+# The value that can be reached depends on the number and size of the batches,
+# so it is compared with a null distribution from permuted batch labels.
 
 #' Local Inverse Simpson's Index of a label over a neighbourhood graph
 #'
@@ -129,9 +105,8 @@ lisi_from_neighbours <- function(nbm, labels) {
 #' @param cells embedding cell table with umap_1/umap_2
 #' @param batch_col column naming the batch (acquisition date, run, operator)
 #' @param group_col one or more columns to test batch against; one row of the
-#'   confounding table per column. Pass the study group AND the timepoint on a
-#'   repeated-measures design: the visit is the primary comparison there, and
-#'   checking only the study group leaves it unexamined.
+#'   confounding table per column. On a repeated-measures design pass the study
+#'   group and the timepoint.
 #' @param k neighbourhood size
 #' @param max_cells subsample ceiling; LISI is a local statistic and converges
 #'   quickly, so a few thousand cells is ample and keeps this from dominating
@@ -187,15 +162,9 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
   p_emp <- (sum(perm <= med) + 1) / (length(perm) + 1)
   n_batch <- length(unique(bl))
 
-  # ---- confounding between batch and each design variable -------------------
-  #
-  # ONE ROW PER VARIABLE, NOT JUST THE STUDY GROUP. Checking only the
-  # --group-column leaves the other axis of a longitudinal design unchecked, and
-  # on a repeated-measures cohort the timepoint IS the primary comparison. A
-  # cohort whose small batches each fall at one visit is confounded exactly
-  # where it matters, and reporting only batch-vs-group says nothing about it --
-  # so a timepoint difference that is partly an acquisition difference passes
-  # through as biology.
+  # Confounding between batch and each design variable. One row per variable,
+  # not only the study group: in a longitudinal design the timepoint is the main
+  # comparison, and small batches that each fall on one visit confound it.
   conf <- NULL
   .conf_one <- function(gc) {
     if (!gc %in% names(cells)) return(NULL)
@@ -203,14 +172,12 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
     keep <- !is.na(g) & nzchar(trimws(g))
     if (sum(keep) <= 10L || length(unique(g[keep])) < 2L) return(NULL)
     tb <- table(bl[keep], g[keep])
-    # Cramer's V: association between two categoricals, scaled to \code{[0,1]} so it
-    # does not depend on table size the way chi-squared does. 1 means each batch
-    # contains exactly one group -- total confounding, no correction is safe.
-    # The same cramers_v() the correction's refusal uses (no continuity
-    # correction, which is how V is defined), and the verdicts on Cohen's
-    # scale for this table's size, medium w = 0.3 and large w = 0.5 over
-    # sqrt(min(levels) - 1): the "substantial" row is exactly where
-    # --correct-batch refuses, so the two outputs cannot disagree.
+    # Cramer's V: association between two categorical variables, scaled to
+    # \code{[0,1]} and independent of the table size. 1 means that each batch
+    # holds one group. This is the same cramers_v() that correct_batch() uses,
+    # without continuity correction. The verdicts follow Cohen's scale for the
+    # size of the table, medium w = 0.3 and large w = 0.5 over sqrt(min(levels)
+    # - 1). "substantial" is the limit at which --correct-batch refuses.
     v <- cramers_v(bl[keep], g[keep])
     k1 <- sqrt(max(1L, min(dim(tb)) - 1L))
     data.frame(
@@ -251,17 +218,14 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
 #' Batch diagnostic figure: the embedding coloured by batch, plus the LISI
 #' distribution against its permutation null
 #'
-#' WHY BOTH PANELS: the scatter is what a reader will look at anyway and it shows
-#' WHERE any batch structure sits; the LISI distribution is what says whether the
-#' pattern the eye finds is more than chance. Neither alone is enough -- a
-#' scattered-looking plot can still be significantly structured at these n, and a
-#' significant score with no visible pattern is usually one small batch.
+#' The scatter shows where batches separate. The LISI distribution shows whether
+#' the separation is larger than expected by chance.
 #' @param cells Embedded cell table: one row per cell, carrying `umap_1`/`umap_2`, `sample_id`, `population_label` and one column per marker.
 #' @param report The report.
 #' @param outfile Path to write the figure to.
 #' @param batch_col Column naming the acquisition batch.
 #' @param facet_col Column of `cells` splitting the embedding panel into one
-#'   UMAP per level -- the timepoint, typically. NULL, or a column with fewer
+#'   UMAP per level, the timepoint, typically. NULL, or a column with fewer
 #'   than two levels, draws the single pooled embedding. Default `NULL`.
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `200`.
@@ -284,14 +248,11 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
   d$.batch <- as.character(cells[[batch_col]])[report$cell_index]
   d$.lisi  <- report$per_cell
 
-  # ONE EMBEDDING PER TIMEPOINT RATHER THAN ALL VISITS SUPERIMPOSED. Pooled, the
-  # panel cannot distinguish the two things a reader needs to tell apart: a
-  # batch that sits apart in the embedding, and a batch that was simply acquired
-  # at one visit. Split by visit, a batch effect shows as the same separation
-  # inside every facet, whereas a visit effect shows as a facet that differs
-  # from its neighbours while each facet is internally mixed. The iLISI panel
-  # beside it is unchanged and still computed on the pooled embedding -- that is
-  # the test, and splitting it per facet would leave too few cells per level.
+  # One panel per timepoint. In a pooled panel, a batch that lies apart cannot
+  # be told from a batch that was acquired at one visit. Split by visit, a batch
+  # effect shows as the same separation in every facet. The iLISI beside it is
+  # computed on the pooled embedding, because single facets hold too few cells
+  # per level.
   .fv <- NULL
   if (!is.null(facet_col) && facet_col %in% names(cells)) {
     .fv <- as.character(cells[[facet_col]])[report$cell_index]
@@ -343,10 +304,7 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
     "Are the batches mixed less than expected by chance? p = ", s$p_empirical,
     " (", s$n_permutations, " permutations). Result: ", s$verdict, ".")
   if (!is.null(report$confounding))
-    # EVERY ROW, not just the first. The table carries one row per design
-    # variable now, and printing only one of them would hide precisely the case
-    # this was widened for -- a batch structure that tracks the timepoint rather
-    # than the study group.
+    # Print every row: the table has one row per design variable.
     cap <- paste0(cap, "\n", paste(sprintf(
       "Batch vs %s: Cramer's V = %s, %s.",
       report$confounding$group_column, report$confounding$cramers_v,
@@ -374,30 +332,17 @@ fig_batch_diagnostic <- function(cells, report, outfile, batch_col,
 }
 
 
-# =============================================================================
-# THRESHOLD DRIFT: does the GATE move with cohort?
-# =============================================================================
+# Threshold drift between groups
 #
-# THE GAP THIS CLOSES, AND WHY IT IS SPECIFIC TO THIS PACKAGE. A clustering-first
-# workflow has no equivalent of this check because it never gates: one model is
-# fitted to the pooled data, so every cell is judged by the same rule. This
-# package derives a threshold PER SAMPLE from that sample's own density valley --
-# which is what a human gater does, adapts correctly to staining variation, and
-# is the right default.
+# A threshold is derived in each sample from its own density valley. This
+# follows variation of the staining, but "CD4-positive" is then not the same
+# value in every sample. If the CD4 threshold is systematically higher in one
+# cohort, that cohort shows fewer CD4 T cells for this reason alone, and the
+# abundance test reports a difference.
 #
-# It also means "CD4-positive" is not literally the same predicate in every
-# sample. If the derived CD4 threshold happens to sit systematically higher in
-# one cohort, that cohort will show fewer CD4 T cells FOR THAT REASON ALONE, and
-# the abundance test will report it as a biological difference with a small
-# p-value. Nothing downstream can detect this, because by then the thresholds
-# have been applied and discarded.
-#
-# The check is cheap and the pipeline already writes the data it needs
-# (thresholds_used.csv, one row per sample x marker). If a marker's threshold
-# does not differ across cohorts, per-sample gating cost nothing and the
-# populations built on it are safe. If it does, that marker is flagged and every
-# population whose definition uses it is named, so a reader knows exactly which
-# results to treat as provisional.
+# The check compares the thresholds of each marker (thresholds_used.csv) between
+# the cohorts. If a marker differs, it is flagged and every population that uses
+# it is named.
 
 #' Test whether thresholds differ between groups
 #'
@@ -451,7 +396,7 @@ stats_threshold_drift <- function(thr, group_of, spec = NULL, min_n = 3L) {
     kw <- try(kruskal_p(dm$threshold, dm$group), silent = TRUE)
     if (inherits(kw, "try-error")) next
     med <- vapply(split(dm$threshold, dm$group), stats::median, numeric(1))
-    # Spread expressed against the WITHIN-cohort variability, because a threshold
+    # Spread expressed against the within-cohort variability, because a threshold
     # gap only matters relative to how much the cut wanders anyway. A gap of 0.3
     # asinh units is nothing if samples within a cohort already vary by 0.5, and
     # is decisive if they vary by 0.02.
@@ -518,16 +463,10 @@ fig_threshold_drift <- function(thr, outfile, group_of, stats = NULL,
   if (!is.null(reference) && reference %in% glev)
     glev <- c(reference, setdiff(glev, reference))
   d$group <- factor(d$group, levels = glev)
-  # semantic_colours() returns NULL when there is no reference to anchor the
-  # study palette (R/figures.R:235), and scale_fill_manual(values = NULL) then
-  # dies inside ggplot with "Insufficient values in manual scale. N needed but
-  # only 0 provided" -- an internal error naming nothing the caller can act on.
-  # run_cyraven() always passes opt$reference_group so a normal run never saw
-  # it, but the argument defaults to NULL and any direct call hits it.
-  # population_colours() applies the same pinned palettes and falls through to
-  # pop_palette() instead of returning NULL, so the reference-anchored result is
-  # byte-identical whenever a reference IS supplied; this only changes the case
-  # that used to abort.
+  # semantic_colours() returns NULL without a reference group, and
+  # scale_fill_manual(values = NULL) then stops with an unclear error.
+  # population_colours() uses the same fixed colours and falls back to
+  # pop_palette().
   fills <- semantic_colours(glev, reference = reference, colors = colors)
   if (is.null(fills))
     fills <- population_colours(glev, reference = reference, colors = colors)
@@ -564,7 +503,7 @@ fig_threshold_drift <- function(thr, outfile, group_of, stats = NULL,
     # Top-left, not right: this is a facet grid whose height grows with the
     # marker count, and a right-hand key is centred vertically in its own strip,
     # so it drifts to the middle of a tall image and away from where reading
-    # starts. The UMAP figures keep theirs on the right -- there the key sits
+    # starts. The UMAP figures keep theirs on the right, there the key sits
     # beside the single panel it describes.
     theme(axis.text.x = element_blank(), axis.ticks.x = element_blank(),
           legend.position = "right", legend.justification = "top",
@@ -585,21 +524,13 @@ fig_threshold_drift <- function(thr, outfile, group_of, stats = NULL,
 }
 
 
-# =============================================================================
-# RUN MANIFEST: what produced this results folder
-# =============================================================================
+# Run manifest
 #
-# THE GAP THIS CLOSES. The baseline captures sessionInfo() only inside
-# save_session(), so a default run leaves no record of the R version, the package
-# versions, the command line, or which input files were read. A methods section
-# needs all four, and a results folder that cannot say what produced it cannot be
-# reproduced or defended a year later.
+# Records the R version, the package versions, the command line and the input
+# files of the run.
 #
-# WHY IT IS WRITTEN FIRST AND UPDATED AT THE END, rather than written once when
-# the run finishes: a run that CRASHES is exactly when you most want to know what
-# it was doing. The first write happens before the expensive steps and records
-# the invocation; the final write adds the outcome. A manifest whose status still
-# reads "running" is itself information.
+# It is written before the expensive steps and completed at the end, so that a
+# run that stops early also leaves a record. Its status is then "running".
 
 #' Write the run manifest
 #'
@@ -633,12 +564,8 @@ write_run_manifest <- function(path, opt = NULL, files = NULL, extra = NULL,
     paste0("hostname: ", tryCatch(Sys.info()[["nodename"]], error = function(e) "unknown")),
     "")
 
-  # Package versions for everything actually loaded. Recorded by querying the
-  # namespace rather than the declared manifest, so what is written is what RAN.
-  # Dependencies read from the package's OWN DESCRIPTION rather than from a
-  # hand-maintained list. As a script there was no other source of truth and the
-  # list had to be declared; as a package, DESCRIPTION already is that source,
-  # and a second copy could only ever drift from it.
+  # Versions of the packages that are loaded, asked from their namespaces. The
+  # list of dependencies is read from the DESCRIPTION of the package.
   deps <- tryCatch({
     d <- utils::packageDescription("cyRAVEN")
     fields <- unlist(d[c("Depends", "Imports", "Suggests")], use.names = FALSE)
@@ -717,14 +644,13 @@ write_run_manifest <- function(path, opt = NULL, files = NULL, extra = NULL,
 #' Where whole samples lie relative to one another
 #'
 #' A principal component analysis of the samples (classical MDS on Euclidean
-#' distances, which is the same thing): once on each sample's centred
-#' log-ratio composition of the exclusive labels, once on its per-population
-#' marker medians, as the standard first look of the reference cytometry
-#' workflow (Nowicka et al. 2017). An outlier sample, or a batch that separates
-#' the cohort, shows before any test is read. Descriptive only: no test.
+#' distances is the same): once on each sample's centred log-ratio composition of
+#' the exclusive labels, once on its marker medians per population, as in the
+#' CyTOF workflow of Nowicka et al. (2017). It shows outlier samples and batches
+#' that separate the cohort. It is descriptive and contains no test.
 #'
-#' Features missing in any sample (a population too small to have a median
-#' there) are left out rather than imputed.
+#' Features missing in any sample, such as the median of a population that is too
+#' small there, are left out.
 #'
 #' @param clr_tab table from [clr_frequencies()], or NULL.
 #' @param mfi population_marker_mfi table, or NULL.

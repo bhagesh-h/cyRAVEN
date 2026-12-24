@@ -30,15 +30,13 @@ Default 0.125, in the gap between debris below a valley (0.0004-0.019,
 31 files) and cells below a cut (0.14-0.50, 102 files) on the open data
 and a PBMC cohort.}
 
-\item{min_ratio}{lineage markers, and CD45 on the analysis scale: the events below are debris when
-their stained share is below this fraction of the share above. Default
-0.8. A tail-gate cut on a channel with spreading calls some debris
-"stained", so debris does not read as unstained: on open bone-marrow
-organoid files 43-51\% of the events below the FSC-A minimum were stained
-for one of five markers against 76-90\% above (ratio 0.54-0.65), while
-real cells below a minimum gave 0.91-1.00 on eleven other open-data runs.
-It assumes the markers cover the cells: where more than about a fifth of
-the cells below carry none of them, those cells read as debris.}
+\item{min_ratio}{lineage markers, and CD45 on the analysis scale: the events
+below are debris when their stained share is below this fraction of the share
+above. Default 0.8. Spreading makes some debris look stained, so its share
+is not zero: in open bone-marrow organoid files the ratio was 0.54 to 0.65
+for debris, and in eleven other open data sets 0.91 to 1.00 for cells. The
+markers must cover the cells: if more than about a fifth of the cells below
+the cut carry none of them, they are read as debris.}
 
 \item{max_events}{events used to place each marker's cut. Default 20000.}
 
@@ -55,27 +53,23 @@ markers it is the stained share below over the stained share above, and
 compared.
 }
 \description{
-Debris carries no CD45 and no lineage marker. The test compares the events
-below the cut with those above. Where the panel has CD45 it compares CD45:
-were the two groups the same cells, half of the events below would exceed
-the median of those above, and fewer than \code{min_share} means debris. Smaller
-cells carry less CD45, though: in two open spleen files the FSC-A minimum
-kept the largest 8\% of the events, the events below were 87\% CD45+ against
-95\% above, yet few of them reached the median of the larger cells above. So
-where CD45 is on the analysis scale the stained shares are compared as for
-the lineage markers (CD45 cut at its lowest density minimum, or a tail
-gate), and the events below are debris only when both tests say so.
+Debris carries neither CD45 nor a lineage marker, so the events below the cut
+are compared with those above.
 }
 \details{
-Without CD45 it asks how many events carry ANY lineage marker. Each marker
-is cut on its own values at its lowest density minimum (or, without one, a
-tail gate above its negative mode), and an event counts as stained when it
-is above the cut of at least one marker. The events below are debris when
-fewer of them are stained than 0.8 times the share above (\code{min_ratio}). An
-average over the markers does not work here: after the authors' own gating
-the minimum in FSC-A lies between lymphocytes and monocytes, and monocytes
-are bright in many channels (CD14, HLA-DR, CD11c, CD33, autofluorescence),
-so the lymphocytes below scored like debris on the mean percentile rank of
-13 markers, although 72\% of them were CD3+.
+With CD45 in the panel: if both groups were the same cells, half of the events
+below would exceed the median of those above, and fewer than \code{min_share} means
+debris. Smaller cells also carry less CD45, so where CD45 is on the analysis
+scale the stained shares are compared too, and the events below are debris
+only when both tests say so. In two open spleen files 87\% of the events below
+the cut were CD45+, against 95\% above, although few reached the median of the
+larger cells.
+
+Without CD45, each lineage marker is cut at its lowest density minimum, or
+with a tail gate where there is none. An event counts as stained when it is
+above the cut of at least one marker. The events below are debris when their
+stained share is less than \code{min_ratio} times the share above. The average over
+the markers is not used, because monocytes are bright in many channels and
+lymphocytes would then look like debris.
 }
 \keyword{internal}

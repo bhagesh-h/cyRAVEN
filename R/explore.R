@@ -1,61 +1,31 @@
-# Explore mode: unsupervised discovery alongside the declared analysis.
+# Explore mode: unsupervised analysis beside the declared one
 #
-# WHAT IT IS
+# The declared analysis scores the populations of a specification within the
+# parent gate. It cannot find a population that is not declared. Explore mode
+# takes the single cells of each file (the scatter and singlet gates, which need
+# no specification) and every eligible channel, embeds and clusters them without
+# a specification, and reports the result, as cyCONDOR and FlowSOM do.
 #
-# The rest of cyRAVEN starts from a specification: you declare populations, it
-# scores them, and six diagnostics try to break the declaration. That design
-# cannot find a population nobody declared, and it cannot look outside the parent
-# gate, because both are consequences of the declaration.
+# Where the declared analysis has run, explore can use the cofactor derived from
+# the panel, the threshold of every marker in every sample, the staining QC and
+# the check of batch against group. A cluster is then described by the share of
+# its cells above the threshold of their own sample, for example "CD19+ HLA-DR+
+# CD3- CD14-". Abundances are tested per donor with Benjamini-Hochberg
+# correction and an effect size.
 #
-# Explore mode is the complement. It takes the single cells of the file (the
-# scatter and singlet gates, which need no specification), every eligible
-# channel, embeds and clusters without reference to any specification,
-# and reports what it found. It is what cyCONDOR, FlowSOM and the rest of the
-# unsupervised family do.
+# Without a config, explore uses a pooled cofactor and 2-means on the medians of
+# the clusters for the QC gate. Every such fallback is recorded in
+# `explore_provenance.csv`.
 #
-# WHAT IS DIFFERENT ABOUT DOING IT HERE
+# Everything is written to <outdir>/explore/. No other output changes.
+# tests/testthat/test-explore.R runs the pipeline with and without the flag and
+# compares the files.
 #
-# An unsupervised tool hands you cluster 17 and a heatmap, and you squint at the
-# colour scale to decide what it is. That inference is eyeballed, it is done on
-# pooled data, and it has no per-sample calibration behind it.
-#
-# When the declared pipeline has already run, this module has things no
-# standalone clusterer has:
-#
-#   - the transform, with a cofactor ESTIMATED from this panel rather than
-#     assumed;
-#   - a threshold for every marker IN EVERY SAMPLE, derived at that sample's own
-#     density minimum;
-#   - staining QC verdicts;
-#   - the batch/group confounding verdict.
-#
-# So a cluster is named, not guessed at: for each marker, the fraction of the
-# cluster's cells above THEIR OWN SAMPLE'S threshold. "CD19+ HLA-DR+ CD3- CD14-"
-# with a number behind every call. And its abundance is tested per donor, with
-# Benjamini-Hochberg and an effect size, carrying the confounding verdict -- so
-# explore mode cannot quietly reintroduce the failure modes the declared pipeline
-# exists to prevent.
-#
-# Standalone (`--explore` with no config) it degrades to the unsupervised default:
-# a pooled cofactor, and 2-means on per-cluster medians for the QC gate, which is
-# what an unsupervised tool would do anyway. Every such fallback is recorded in
-# `explore_provenance.csv` so a reader can tell which mode produced a number.
-#
-# ISOLATION
-#
-# Everything lands in <outdir>/explore/. Not one existing output path is written
-# to, and with --explore absent no function in this file is called. The claim is
-# tested rather than asserted: tests/testthat/test-explore.R runs the pipeline
-# with and without the flag and compares the file lists.
-#
-# FEATURES
-#
-# Every eligible channel, including scatter and viability. That is deliberate and
-# it is the unsupervised default: it is what lets the QC gate find debris (CD45
-# low), dead cells (viability high) and granulocytes (side scatter high), none of
-# which any lineage antibody identifies. The cost is that some clusters split on
-# scatter rather than on lineage. `--explore-markers` overrides the list and
-# `--explore-exclude` drops channels from it.
+# Every eligible channel is used, with scatter and viability, so that the QC
+# gate can find debris (CD45 low), dead cells (viability high) and granulocytes
+# (side scatter high). Some clusters are therefore divided by scatter and not by
+# lineage. `--explore-markers` replaces the list and `--explore-exclude` removes
+# channels from it.
 
 #' Eligible explore features for a panel
 #'
@@ -97,23 +67,11 @@ explore_features <- function(panel_markers, scatter_names = character(0),
 explore_matrix <- function(rd, feats, tr, rows = NULL) {
   fl <- intersect(feats, names(rd$marker_cols))
   sc <- intersect(feats, names(rd$scatter_cols))
-  # ROWS ARE SELECTED BEFORE THE TRANSFORM, NOT AFTER.
-  #
-  # This used to transform every event in the file and let the caller subset the
-  # result, which made --explore-cells-per-sample bound the SIZE of the output
-  # and not the peak memory reached producing it. With --max-events-per-file 0
-  # a single 4-million-event acquisition materialises a 4e6 x 24 double matrix,
-  # about 770 MB, before one cell is discarded -- on top of the declared run's
-  # own event matrices, still resident. The observable symptom was a container
-  # killed with SIGKILL partway through explore, on a run whose declared half
-  # had completed comfortably.
-  #
-  # Subsetting first is exact rather than an approximation: every transform
-  # make_transform() returns is elementwise with parameters fixed at
-  # construction (arcsinh is asinh(x / cofactor), none is identity), so
-  # transform(x)[i] and transform(x[i]) are the same numbers. The draw itself is
-  # unchanged -- the caller still takes it with the same seed over the same
-  # event count -- so this alters memory and nothing else.
+  # The rows are selected before the transform, so --explore-cells-per-sample
+  # also limits the memory. Transforming all events first would need about 770
+  # MB for 4 million events and 24 channels. The result is the same, because
+  # every transform of make_transform() works on single values with fixed
+  # parameters. The cells are drawn with the same seed.
   idx <- rows %||% seq_len(nrow(rd$exprs))
   n <- length(idx)
   out <- NULL
@@ -161,10 +119,9 @@ two_mode_split <- function(v, seed = 42L) {
 
 #' Fraction of each cluster's cells positive for each marker
 #'
-#' The heart of what this module adds over a standalone clusterer. Positivity is
-#' judged against each cell's OWN SAMPLE'S threshold, so a brightly stained
-#' sample and a dim one are not compared against a common cut. Falls back to the
-#' pooled per-cluster median when a sample has no threshold for that marker.
+#' Each cell is judged against the threshold of its own sample, so samples with
+#' bright and dim staining are not compared with one common cut. Where a sample
+#' has no threshold for a marker, the pooled median per cluster is used.
 #'
 #' @param X Transformed matrix, cells x features.
 #' @param cluster Integer cluster per cell.
@@ -190,10 +147,8 @@ explore_positivity <- function(X, cluster, sample_id, thr_by_sample = list()) {
     thr_vec <- rep(NA_real_, length(cluster))
     if (length(thr_by_sample)) {
       tv <- vapply(thr_by_sample, function(t) {
-        # `[[` on a NAMED NUMERIC VECTOR raises "subscript out of bounds" for a
-        # name that is absent, where the same call on a list returns NULL. Not
-        # every feature has a threshold -- scatter channels never do -- so the
-        # membership test has to come first.
+        # `[[` on a named numeric vector stops for a name that is absent, and
+        # scatter channels have no threshold, so the name is checked first.
         if (!f %in% names(t)) return(NA_real_)
         v <- t[[f]]
         if (is.null(v) || !is.finite(v)) NA_real_ else as.numeric(v)
@@ -223,9 +178,9 @@ explore_positivity <- function(X, cluster, sample_id, thr_by_sample = list()) {
 
 #' Phenotype string for each cluster
 #'
-#' `CD19+ HLA-DR+ CD3- CD14-`, from the positivity fractions. A marker is called
-#' `+` above `hi`, `-` below `lo`, and omitted in between -- an omitted marker is
-#' an honest "this cluster is mixed for it", not a silent negative.
+#' `CD19+ HLA-DR+ CD3- CD14-`, from the positivity fractions. A marker is `+`
+#' above `hi` and `-` below `lo`. In between it is left out, because the cluster
+#' is mixed for it.
 #'
 #' @param pos Matrix from [explore_positivity()].
 #' @param hi,lo Fractions bounding a positive and a negative call.
@@ -250,18 +205,16 @@ explore_phenotype <- function(pos, hi = 0.65, lo = 0.20, max_markers = 6L) {
 
 #' Cluster-level QC gate
 #'
-#' cyCONDOR's idea: cluster coarsely first, then judge WHOLE CLUSTERS on their
-#' marker profile, so no per-event cutoff is invented. Three calls, all derived
-#' rather than hard-coded:
+#' Clusters coarsely and then judges whole clusters by their marker profile, as
+#' cyCONDOR does, so that no cutoff per event is needed:
 #'
-#'   debris     leukocyte marker low
-#'   dead       viability marker high
-#'   saturated  top-percentile in most channels at once -- no real cell type is,
-#'              so these are aggregates and doublets
+#' * `debris`: the leukocyte marker is low;
+#' * `dead`: the viability marker is high;
+#' * `saturated`: in the top percentile of most channels at once, which means
+#'   aggregates or doublets.
 #'
-#' The improvement over doing it blind: when per-sample thresholds exist, the
-#' leukocyte and viability calls use them, so "CD45 low" means "below this
-#' sample's own CD45 cut" rather than "in the lower of two pooled modes".
+#' Where thresholds per sample exist, the calls for the leukocyte and the
+#' viability marker use them.
 #'
 #' @param pos Positivity matrix from [explore_positivity()].
 #' @param med Per-cluster medians, clusters x features.

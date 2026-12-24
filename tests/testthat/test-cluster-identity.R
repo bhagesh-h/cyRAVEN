@@ -1,20 +1,16 @@
-# =============================================================================
-# Cluster identity: what each unsupervised cluster corresponds to
+# Which cell type a cluster corresponds to
 #
-# The claims: the catch-all remainder is recognised as a remainder wherever a
-# coverage question is asked; the assignment scores the match in both directions
-# rather than taking the largest overlap; and a cluster the specification cannot
-# describe is reported as undescribed instead of being named after whichever
-# lineage happens to have the biggest slice of it.
-# =============================================================================
+# Unassigned cells are recognised as such, the match is scored in both
+# directions, and a cluster that no declared population describes is reported
+# as undescribed.
 
 test_that("the catch-all label is recognised, and a real population is not", {
   expect_true(all(is_catch_all_label(
     c("Other CD45+", "other", "Other", "unclassified", "unlabelled",
       "unlabeled", "unassigned", "none", "ungated", "", NA))))
-  # The bug this guards: the list of names treated as "not a real population"
-  # was written out by hand and did not contain the name this package actually
-  # assigns, so every coverage question answered "fully covered".
+  # The name that this package gives to unassigned cells must be on the list of
+  # names that are not populations. It once was not, and every cluster was
+  # reported as covered.
   expect_true(is_catch_all_label(catch_all_label()))
   expect_false(any(is_catch_all_label(
     c("CD4 T cells", "B cells", "NKT cells", "HLA-DR low monocytes"))))
@@ -40,12 +36,10 @@ test_that("a cluster made mostly of the catch-all is called undescribed", {
 })
 
 test_that("the assignment scores both directions, not the largest overlap alone", {
-  # THE CASE THAT SEPARATES THE TWO RULES. In k1 the plurality among the real
-  # labels is CD4 T cells (300 of 500 cells), so a largest-overlap rule names
-  # k1 "CD4 T cells". But those 300 are a twentieth of the 6,000 CD4 T cells in
-  # the run, while k1 holds 200 of the 210 B cells that exist -- so the label
-  # that k1 actually accounts for is B cells. F1 picks B cells; plurality would
-  # not.
+  # The two rules differ here. CD4 T cells are the largest part of k1 (300 of
+  # 500 cells), but only a twentieth of the 6,000 CD4 T cells of the run. k1
+  # also holds 200 of the 210 B cells. F1 gives B cells; the largest overlap
+  # would give CD4 T cells.
   ct <- data.frame(
     cluster    = c("k1", "k1", "k2", "k2"),
     population = c("CD4 T cells", "B cells", "CD4 T cells", "B cells"),
@@ -56,11 +50,11 @@ test_that("the assignment scores both directions, not the largest overlap alone"
   expect_identical(k1$identity, "B cells")
   expect_equal(k1$precision, 40)     # 200 of k1's 500 cells
   expect_equal(k1$recall, 95.2)      # 200 of the 210 B cells in the run
-  # CD4 T cells is retained as the runner-up rather than discarded: it is what
-  # the plurality rule would have said, and a reader comparing the two needs it.
+  # CD4 T cells is given as the second match, because the largest overlap would
+  # have named it.
   expect_identical(k1$runner_up, "CD4 T cells")
   expect_lt(k1$runner_up_f1, k1$f1)
-  # k2 is the cluster CD4 T cells actually lives in.
+  # most CD4 T cells are in k2
   k2 <- id[id$cluster == "k2", ]
   expect_identical(k2$identity, "CD4 T cells")
   expect_gt(k2$f1, 0.9)
@@ -128,14 +122,9 @@ test_that("the identity figure is written and is not empty", {
 })
 
 test_that("the findings verdict counts the catch-all as unlabelled", {
-  # THE REGRESSION THIS PINS DOWN. explore_findings.csv exists to report the
-  # clusters no declared population covers. The list of labels it treated as
-  # unlabelled was spelled out by hand and did not contain the name this
-  # package actually assigns to unmatched cells, so pct_unlabelled was 0 for
-  # every cluster and every verdict read "covered by the declared
-  # specification" -- including clusters that were 100% remainder, on runs
-  # whose specification described under a tenth of the cells. The table's only
-  # output was inverted, silently.
+  # explore_findings.csv lists the clusters that no declared population covers.
+  # An earlier version did not know the label that this package gives to
+  # unassigned cells, so pct_unlabelled was 0 for every cluster.
   ct <- data.frame(
     cluster    = c("k1", "k2", "k2"),
     population = c(catch_all_label(), "B cells", catch_all_label()),
@@ -151,10 +140,8 @@ test_that("the findings verdict counts the catch-all as unlabelled", {
 })
 
 test_that("marker_state is bounded, and drops populations on size not on result", {
-  # The figure draws one panel per population x marker pair, so its cost is the
-  # PRODUCT of two independently growing numbers. With the subset layer added it
-  # reached 1,275 panels and the renderer was killed building it: one run wrote
-  # a 30 MB PNG nobody could open, the next left a zero-byte file.
+  # The figure has one panel per population and marker. With the subsets it once
+  # had 1,275 panels and could not be drawn.
   set.seed(9)
   pops <- paste("pop", sprintf("%02d", 1:40))
   mks  <- paste0("M", 1:25)
@@ -169,9 +156,8 @@ test_that("marker_state is bounded, and drops populations on size not on result"
   expect_true(file.exists(f))
   expect_gt(file.size(f), 5000)
 
-  # 250 panels over 25 markers leaves room for 10 populations, and they are the
-  # ten most abundant -- chosen before any test is consulted, so the figure's
-  # contents cannot be shaped by the result.
+  # 250 panels over 25 markers leave room for 10 populations. The ten most
+  # abundant are drawn, chosen without looking at the tests.
   d <- mfi[mfi$n_cells >= 20, ]
   sz <- tapply(d$n_cells, d$population, stats::median)
   expect_identical(names(sort(sz, decreasing = TRUE))[1:10],

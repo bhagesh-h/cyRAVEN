@@ -19,15 +19,16 @@ density_weights(X, k = 20L, n_ref = 2000L, seed = 1L)
 numeric vector of non-negative weights, one per row of \code{X}
 }
 \description{
-The k-nearest-neighbour density estimate in d dimensions is
-f = k / (n V_d r_k^d), with r_k the distance to the k-th neighbour, so the
-inverse density is proportional to r_k^d. That, not r_k, is the weight:
-r_k alone is the d-th root of the inverse density, which with 13 markers
-would draw a population 100 times sparser only 1.4 times more often. The
-estimate's relative error is about 1/sqrt(k) whatever d is, because r_k^d is
-a volume. Weights are returned scaled so their largest is 1.
-Distances are computed on a bounded random reference subset rather than
-between all pairs, which makes the cost linear in cells rather than quadratic.
+The k-nearest-neighbour density estimate in d dimensions is f = k / (n V_d
+r_k^d), with r_k the distance to the k-th neighbour, so the inverse density is
+proportional to r_k^d, which is the weight. With r_k alone and 13 markers, a
+population 100 times sparser would be drawn only 1.4 times more often. The
+relative error of the estimate is about 1/sqrt(k) for every d. The weights are
+scaled so that the largest is 1.
+}
+\details{
+Distances are computed to a random reference subset of limited size, so the
+time grows linearly with the number of cells.
 }
 \examples{
 set.seed(1)

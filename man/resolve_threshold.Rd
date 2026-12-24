@@ -37,7 +37,7 @@ resolve_threshold(
 
 \item{fallback_q}{The fallback q. Default \code{0.9}.}
 
-\item{override}{Optional list for THIS sample and marker carrying
+\item{override}{Optional list for this sample and marker carrying
 \code{threshold}, and optionally \code{reason} and \code{set_by}. See
 \code{\link[=sample_override]{sample_override()}}.}
 
@@ -109,48 +109,35 @@ gave, when a control placed it), the settings used (\code{floor}, \code{prefer},
 \code{tail}, \code{min_rel_depth}) and \code{main_peak}.
 }
 \description{
-Priority (per the agreed contract):
-0. per-sample manual override     -- wins over everything, and is recorded
-\enumerate{
-\item explicit config value          -- applies to every sample
-\item density valley within parent   -- bimodal markers
-\item control quantile               -- unimodal markers with a control present
-\item tail gate                      -- unimodal markers without a control;
-flagged needs_review
-\item quantile fallback              -- only where the tail gate cannot be
-placed; flagged needs_review
-A valley falling BELOW the control-derived value is rejected: it lies inside
-the background distribution and would call noise positive.
-}
+The first rule that applies is used:
 }
 \details{
-WHY THE TAIL GATE COMES BEFORE THE QUANTILE. A marker with one mode and no
-control used to be cut at its 90th percentile, which reports exactly 10\%
-positive whatever the sample holds: a constant, not a measurement, and no
-source supports it. The tail gate places the cut a fixed number of robust
-standard deviations above the dominant mode, so a sample with no positive
-cells reports almost none and a sample with a bright tail reports the tail.
-It answers the case openCyto's \code{gate_tail} exists for, a single mode with a
-positive tail (Finak et al. 2014), by a different rule: see
-\code{\link[=tail_threshold]{tail_threshold()}}. It assumes the dominant mode is the negative one, which a
-single mode cannot confirm (see \code{\link[=tail_gate_cut]{tail_gate_cut()}} for why the side is not
-guessed), so the cut stays flagged for review. The quantile is kept only for
-the case the tail rule cannot handle, a distribution with no spread to
-measure.
+\enumerate{
+\item manual override for this sample;
+\item value from the config, for every sample;
+\item density valley within the parent, for markers with two modes;
+\item quantile of a control, for markers with one mode;
+\item tail gate, for markers with one mode and no control (\code{needs_review});
+\item quantile of the sample, where no tail gate can be placed (\code{needs_review}).
+}
 
-WHY LEVEL 0 EXISTS AND WHY IT IS DISTINCT FROM LEVEL 1. When this package
-flags a threshold for review, the only previous responses were to accept it or
-to pin that marker across the whole run through \verb{thresholds:}. Pinning is the
-worse of the two: it applies one number to every sample and so reintroduces
-exactly the fixed-coordinate bias described in README section 1, in order to
-correct one tube. A per-sample override corrects the tube.
+A valley below the value from the control is rejected, because it lies inside
+the background.
 
-It is a separate \code{source} value rather than reusing \code{config} because the two
-are different claims. \code{config} says the assay declares this cut; \code{manual} says
-a named person moved this one sample's cut for a stated reason on a stated
-run. An override that is recorded and attributed is more defensible than an
-automated cut nobody was permitted to correct, and less defensible than one
-nobody needed to.
+The tail gate comes before the quantile because a cut at the 90th percentile
+reports 10\% positive cells in every sample. The tail gate lies a fixed number
+of robust standard deviations above the dominant mode, so a sample without
+positive cells reports almost none. It serves the same case as openCyto's
+\code{gate_tail}, one mode with a positive tail (Finak et al. 2014), with a
+different rule; see \code{\link[=tail_threshold]{tail_threshold()}}. It assumes that the dominant mode is
+negative, which one mode cannot confirm (see \code{\link[=tail_gate_cut]{tail_gate_cut()}}), so the cut is
+flagged for review. The quantile remains for distributions without a
+measurable spread.
+
+An override (0) changes the cut of one sample, while a value under
+\verb{thresholds:} (1) changes it for every sample. The two have different \code{source}
+values: \code{manual} is a cut that a person moved in one sample, with a recorded
+reason, and \code{config} a cut declared for the assay.
 }
 \examples{
 set.seed(1)

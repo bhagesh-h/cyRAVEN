@@ -2,7 +2,7 @@
 % Please edit documentation in R/batch-correct.R
 \name{align_quantiles_by_cluster}
 \alias{align_quantiles_by_cluster}
-\title{Align quantiles within each cell type rather than over the whole file}
+\title{Align quantiles within each cell type instead of over the whole file}
 \usage{
 align_quantiles_by_cluster(
   tmat,
@@ -29,33 +29,18 @@ align_quantiles_by_cluster(
 list(tmat, clusters, method)
 }
 \description{
-WHY THIS EXISTS. Whole-file alignment moves every cell of a sample by the
-same map. That is only right when the batch effect is also the same for every
-cell, and it usually is not: a shift in a detector moves a bright population
-and a dim one by different amounts, so one map fitted to the pooled
-distribution over-corrects one and under-corrects the other. Worse, a file's
-pooled density peaks move with the biology as well as with the batch, so a
-per-file map can remove the difference it was meant to preserve.
+A map fitted to the whole file moves every cell in the same way. A batch
+effect usually differs between bright and dim populations, and the pooled
+distribution also depends on which cell types the sample holds. One map per
+cell type avoids both problems. This is the idea of CytoNorm (Van Gassen et
+al. 2020; Quintelier et al. 2025).
 }
 \details{
-Fitting one map per cell type is the published answer to that, and is what
-CytoNorm does (Van Gassen et al. 2020; CytoNorm 2.0, Quintelier et al.,
-Cytometry A, 2025). It is implemented here rather than by calling that
-package for two reasons, both recorded so nobody has to rediscover them:
-CytoNorm installs only from GitHub, which breaks the dated-snapshot
-guarantee the Docker image rests on, and its API is file-based
-(\code{QuantileNorm.train()} takes FCS paths and \code{QuantileNorm.normalize()} writes
-new FCS to disk), while correction here happens on an in-memory matrix that
-has already been read, transformed and gated.
+CytoNorm itself is not called: it is installed from GitHub only, and it reads
+and writes FCS files, while the correction here works on the matrix in memory.
+The cell types come from \code{\link[=run_unsupervised_clusters]{run_unsupervised_clusters()}}.
 
-The clustering comes from \code{\link[=run_unsupervised_clusters]{run_unsupervised_clusters()}}, which is already
-seeded, already stream-safe, and already falls back to a built-in SOM when
-FlowSOM is absent. So this path adds no dependency the package did not
-already have.
-
-CELLS WITHOUT A CLUSTER. Incomplete cases get no label. They are aligned
-whole-file rather than left alone, because a matrix where some rows are
-corrected and others are not is worse than either choice applied
-consistently. The count is logged.
+Cells without a cluster (incomplete cases) are aligned with the map of the
+whole file, and their number is logged.
 }
 \keyword{internal}

@@ -20,18 +20,14 @@ read_external_labels(
 data.frame(sample_id, event_index, label)
 }
 \description{
-Accepts a CSV carrying one row per cell with a sample identifier, the event's
-number within that sample's FCS file (1 = the first event the file stores,
-whatever this run subsampled or removed), and a label. Column names are matched
-loosely, so a table exported from a clustering package usually needs no
-editing.
+Reads a CSV with one row per cell: a sample identifier, the number of the
+event in the sample's FCS file (1 = the first event stored in the file) and a
+label. Column names are matched loosely, so most exported tables can be used
+without editing.
 }
 \details{
-WHY THE KEY MUST BE EXPLICIT AND NOT POSITIONAL. Tools subsample. cyCONDOR
-takes \code{max_cell} events per file and cyRAVEN takes its own cap for the
-embedding, so row \emph{i} of one table is not row \emph{i} of the other and a
-positional join silently mislabels every cell. Requiring the event index makes
-the mismatch an error instead of a result.
+The event number is required. Most tools subsample, so row \emph{i} of one table is
+not row \emph{i} of another, and joining by position would mislabel the cells.
 }
 \examples{
 file <- tempfile(fileext = ".csv")

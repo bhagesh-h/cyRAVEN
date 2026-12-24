@@ -1,55 +1,24 @@
-# =============================================================================
-# CLUSTER IDENTITY: what does each unsupervised cluster correspond to?
-# =============================================================================
+# Which population does each cluster correspond to?
 #
-# THE GAP THIS CLOSES. Explore mode already writes the cross-tabulation of
-# clusters against declared population labels (explore_vs_populations.csv) and a
-# marker heatmap that says what each cluster EXPRESSES. Neither answers the
-# question a reader actually arrives with -- "cluster 12 is what?" -- because
-# the cross-tab is a few hundred rows of long-format counts and the heatmap
-# names markers, not cell types. This is the figure that maps one to the other.
+# explore_vs_populations.csv holds the cross-tabulation of clusters and declared
+# populations, and the marker heatmap shows what a cluster expresses. This
+# figure assigns the clusters to populations.
 #
-# WHAT THE LITERATURE DOES. Three representations recur, and they answer
-# different questions:
+# Weber & Robinson (Cytometry A 2016, 89:1084-1096) match clusters to manually
+# gated populations and score the match with the F1 statistic, the harmonic mean
+# of precision and recall. The same matrix is drawn here. As in CyCadas
+# (Bioinformatics 2024, 40:btae595), the cells without an assignment stay
+# visible.
 #
-#   1. Marker heatmap per cluster (median or scaled intensity, clusters as rows).
-#      The standard annotation figure, and the one cytometry pipelines ship by
-#      default -- cyCONDOR's own annotation vignette works this way, and
-#      cyRAVEN already writes it as explore_cluster_median_heatmap.png. It says
-#      what a cluster expresses. It does not say what it corresponds to, and a
-#      reader still has to do the naming themselves.
+# F1 is used and not the largest overlap. A cluster of 2,000 cells with 600 CD4
+# T cells can have CD4 T cells as its most frequent label even when these are 1%
+# of all CD4 T cells. F1 is high only when most of the cluster is that
+# population and most of that population is in the cluster. Precision and recall
+# are both in the table.
 #
-#   2. Correspondence (confusion) matrix of clusters against reference
-#      populations. Weber & Robinson (Cytometry A 2016, 89:1084-1096), comparing
-#      clustering methods, match clusters to manually gated reference
-#      populations and score the match with the F1 statistic -- the harmonic
-#      mean of precision and recall -- assigning one cluster to one population
-#      with the Hungarian algorithm. This is the representation that answers the
-#      correspondence question directly, and it is what this figure draws.
-#
-#   3. Interactive annotation trees. CyCadas (Bioinformatics 2024, 40:btae595)
-#      builds cell types as a tree over clusters, with everything unassigned
-#      sitting at the root until a definition claims it, plus a UMAP highlight
-#      per node. The idea worth borrowing from it is not the tree -- that needs
-#      an interactive session -- but the INSISTENCE ON THE UNASSIGNED REMAINDER
-#      being visible rather than quietly absent, which this figure follows.
-#
-# WHY F1 AND NOT SIMPLY THE LARGEST OVERLAP. The plurality label is the obvious
-# assignment rule and it is wrong in a way that matters here. A cluster of 2,000
-# cells of which 600 are CD4 T cells has CD4 T cells as its plurality even when
-# those 600 are 1% of all the CD4 T cells in the run -- the label describes the
-# cluster, but the cluster does not describe the label. F1 is the harmonic mean
-# of both directions, so it can only be high when the cluster is mostly that
-# population AND that population is mostly in this cluster, which is what
-# "corresponds to" means. Both components are written to the table beside it so
-# a disagreement between them is legible rather than hidden inside one number.
-#
-# WHY THE CATCH-ALL IS RANKED SEPARATELY. "Other CD45+" is not a cell type, it
-# is the complement of the specification. Letting it win the assignment would
-# label most clusters "Other" on a specification with modest coverage -- true,
-# and useless. It is excluded from the ranking and reported as its own column,
-# so a cluster the specification cannot describe is visibly undescribed instead
-# of being given a name that means "we did not look".
+# "Other CD45+" is the remainder and not a cell type. It is left out of the
+# ranking and has its own column, so that a cluster the specification does not
+# describe is shown as such.
 
 #' Assign each unsupervised cluster the declared population it corresponds to
 #'
@@ -100,22 +69,16 @@ cluster_identity_table <- function(ct) {
   })
   out <- do.call(rbind, rows)
 
-  # THE CALL IS QUALIFIED, NOT ASSERTED. A best match is always available -- the
-  # ranking cannot fail to return something -- so the figure has to say how much
-  # weight the match carries or it will be read as an annotation when it is
-  # sometimes a shrug. The thresholds are deliberately blunt and stated on the
-  # figure, because any cut here is a convention rather than a result.
+  # The ranking always returns a best match, so the figure states how good the
+  # match is. The limits are a convention and are given on the figure.
   out$call <- ifelse(
     out$pct_catch_all >= 70, "undescribed by the specification",
     ifelse(is.na(out$f1) | out$f1 < 0.2, "no clear match",
     ifelse(out$f1 >= 0.5, "confident", "partial")))
-  # THE REMAINDER CAPS THE CONFIDENCE. F1 is computed over the declared labels
-  # only, so a cluster that is 60% catch-all and 40% NK cells scores a high F1
-  # against NK -- the NK cells really are nearly all there -- and would be
-  # called "confident NK cells" while most of the cluster is cells the
-  # specification cannot name. The label is still the best available answer, but
-  # "confident" is not, so a cluster half or more remainder is capped at
-  # partial.
+  # The share of the remainder limits the rating. F1 is computed over the
+  # declared labels only, so a cluster with 60% remainder and 40% NK cells can
+  # have a high F1 for NK cells. A cluster with half or more remainder is rated
+  # "partial" at most.
   out$call[out$pct_catch_all >= 50 & out$call == "confident"] <- "partial"
   out$identity[out$call == "undescribed by the specification"] <- "undescribed"
   if ("phenotype" %in% names(ct))
@@ -160,11 +123,8 @@ fig_cluster_identity <- function(ct, ident, outfile, panel_label = "",
   # decoding the fill.
   ident <- ident[order(ident$identity == "undescribed", ident$identity,
                        -ident$cells), , drop = FALSE]
-  # THE SUBSET PHENOTYPE IS IN THE ROW LABEL. Without it the figure answers only
-  # "which declared population does this overlap", and the declared populations
-  # are lineages -- so every answer reads "B cells" or "T cells" and the subset
-  # structure the clustering actually found is invisible. The label is what the
-  # cluster EXPRESSES; the facet it sits in is what it OVERLAPS.
+  # The row label holds the phenotype of the cluster, that is, what it
+  # expresses. The facet shows the declared population that it overlaps.
   rlab <- sprintf("%s  (n=%s)%s", ident$cluster,
                   format(ident$cells, big.mark = ",", trim = TRUE),
                   if (!is.null(ident$subset_label))
@@ -177,23 +137,14 @@ fig_cluster_identity <- function(ct, ident, outfile, panel_label = "",
                   levels = unique(ident$identity))
 
   nk <- nrow(ident); np <- nlevels(d$population)
-  # THE WIDTH IS DECIDED HERE, BEFORE THE TEXT IS WRITTEN, because ggplot2 does
-  # not wrap a title, subtitle or caption: a long one is drawn as a single line
-  # and clipped at the device edge with no warning. Both were losing their ends
-  # on the first draft of this figure. cap_wrap() hard-wraps each to the canvas
-  # it will actually be drawn on.
+  # The width is set before the text is written, because ggplot2 does not wrap
+  # titles, subtitles or captions. cap_wrap() wraps them to this width.
   .w <- max(9, 0.46 * np + 6.2)
   .h <- max(5.5, 0.26 * nk + 3.4)
   p <- ggplot2::ggplot(d, ggplot2::aes(population, row, fill = pct)) +
     ggplot2::geom_tile(colour = colors$tile_border, linewidth = 0.25) +
-    # The number is printed, not only encoded. This figure is read one row at a
-    # time to answer a question about one cluster, and reading a percentage off
-    # a colour bar is exactly the operation a reader should not have to do for
-    # a value they are going to quote.
-    # The ink flips on the dark end of the scale. A fixed dark label is
-    # unreadable on the tiles that matter most here -- a cluster that is 98%
-    # catch-all is exactly the row a reader needs the number from, and it is
-    # also the darkest fill on the figure.
+    # The number is printed in the tile, so it need not be read from a colour
+    # bar. The text is light on the dark end of the scale.
     ggplot2::geom_text(data = d[d$pct >= 5, , drop = FALSE],
                        ggplot2::aes(label = round(pct),
                                     colour = pct > 55),

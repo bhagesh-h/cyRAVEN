@@ -2,7 +2,7 @@
 % Please edit documentation in R/clinical.R
 \name{cap_wrap}
 \alias{cap_wrap}
-\title{Wrap a caption to the canvas it will be drawn on}
+\title{Wrap a caption to the width of its figure}
 \usage{
 cap_wrap(txt, width_in)
 }
@@ -15,12 +15,7 @@ cap_wrap(txt, width_in)
 the text as one string with line breaks.
 }
 \description{
-WHY IT TAKES THE WIDTH. A caption is drawn at one text size with no wrapping of
-its own, so a line longer than the canvas is silently CLIPPED -- the figure
-still writes and the end of the sentence is gone. A fixed wrap width therefore
-only works for a fixed canvas, and several of these figures size themselves from
-the data. Roughly seventeen characters fit per inch at the caption's size, with
-the constant kept slightly conservative because the exact figure depends on the
-device's font metrics.
+ggplot2 does not wrap captions and cuts off a line that is too long. About
+seventeen characters fit in one inch at the size of the caption.
 }
 \keyword{internal}

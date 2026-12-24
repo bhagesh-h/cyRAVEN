@@ -2,7 +2,7 @@
 % Please edit documentation in R/cli-options.R
 \name{resolve_input_files}
 \alias{resolve_input_files}
-\title{Resolve the input file list, and REPORT what was skipped}
+\title{Resolve the input file list and report what was skipped}
 \usage{
 resolve_input_files(opt)
 }
@@ -13,12 +13,9 @@ resolve_input_files(opt)
 a character vector of file paths; an error when there are none.
 }
 \description{
-WHY the near-miss warning: real archives contain files whose names end in
-something other than a clean ".fcs" -- "sample.fcs copy" from a filesystem
-duplication, "sample.FCS", "sample.fcs.bak". A strict pattern silently drops
-them, and silently analysing 19 of 25 files is far worse than failing: the
-output looks complete and nothing in it reveals the missing cohort. So any
-file whose name CONTAINS ".fcs" but did not match the pattern is listed as a
-warning with the exact flag needed to include it.
+A file whose name contains ".fcs" but does not match the pattern, such as
+"sample.fcs copy" or "sample.fcs.bak", is named in a warning together with the
+option that includes it. Otherwise part of a cohort could be missing without a
+message.
 }
 \keyword{internal}

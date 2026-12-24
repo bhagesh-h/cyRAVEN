@@ -21,35 +21,25 @@ logicle_params_one(x, m = 4.5, a = 0, neg_q = 0.05, t_range = NA_real_)
 list(w, t, m, a)
 }
 \description{
-WHAT: the standard automatic-logicle rule (Parks, Roederer & Moore 2006;
-Moore & Parks 2012). \code{t} is the top of scale, \code{m} the number of decades, and
-\code{w} the width of the linear region, chosen so that the linear region just
-covers the spread of the NEGATIVE population:
+The automatic logicle rule (Parks, Roederer & Moore 2006; Moore & Parks 2012).
+\code{t} is the top of the scale, \code{m} the number of decades and \code{w} the width of
+the linear region, chosen so that it covers the spread of the negative
+population:
 }
 \details{
 \if{html}{\out{<div class="sourceCode">}}\preformatted{w = (m - log10(t / |r|)) / 2
 }\if{html}{\out{</div>}}
 
-where \code{r} is a low quantile of the values below zero.
+where \code{r} is a low quantile of the values below zero, by default their 5th
+percentile. The minimum is not used because it is a single event.
 
-WHY A QUANTILE OF THE NEGATIVES AND NOT THE MINIMUM: the minimum is one event.
-On a few hundred thousand events it is whatever the noisiest cell in the tube
-did, and \code{w} derived from it stretches the linear region until the positive
-decades are squashed. The 5th percentile of the negative values describes the
-bulk of that population instead of its worst member.
+Returns \code{w = 0} when a channel has no negative values; the logicle is then
+close to a logarithm.
 
-Returns \code{w = 0} when a channel has no negative values at all -- with nothing
-below zero there is nothing for a linear region to rescue, and logicle
-degenerates to a log transform, which is the right answer rather than a
-failure.
-
-WHY T IS THE CHANNEL'S RANGE AND NOT ITS MAXIMUM. T is "the top of scale"
-(Moore & Parks 2012): a property of the instrument, the same for every file
-acquired on it. The largest event in a sample is a property of that sample,
-so a scale topped by it moves whenever one bright cell is or is not sampled,
-and with it the width \code{w} and every cut on the channel. \code{t_range} is the
-channel's \verb{$PnR}, linearised where the channel was log-amplified (see
-\code{\link[=linearise_channels]{linearise_channels()}}); the data maximum is used only where no trustworthy
-range was declared.
+\code{t} is the declared range of the channel (\code{t_range}, from \verb{$PnR}, linearised
+where the channel was log-amplified, see \code{\link[=linearise_channels]{linearise_channels()}}). It is a
+property of the instrument and the same for every file. The maximum of the
+data depends on single bright cells and is used only where no usable range was
+declared.
 }
 \keyword{internal}

@@ -1,46 +1,22 @@
-# =============================================================================
-# SPLIT EVERY FIGURE BY TIMEPOINT
-# =============================================================================
+# Every figure split by timepoint
 #
-# WHAT THIS IS FOR. On a repeated-measures design the pooled figure is the wrong
-# default for almost everything: a boxplot over all visits, a UMAP with every
-# visit's cells superimposed, a heatmap whose columns mix d0 and d7, all answer a
-# question about the cohort-as-a-whole that nobody asked, and hide the one the
-# study exists to ask. Individual by-timepoint twins were being added one figure
-# at a time, which is both laborious and unreliable -- a run writes around a
-# hundred figures, and any figure added later starts out pooled again.
+# With repeated measures, pooled figures mix the visits. Once the tables and the
+# embedding are computed, the figures are written again for each timepoint to
+# <outdir>/by_timepoint/<level>/, from the same results, with the rows
+# restricted to the samples of that visit.
 #
-# This is the general mechanism instead: once the tables and the embedding are
-# computed, re-emit the figure set once per timepoint into
-# <outdir>/by_timepoint/<level>/, from the same artefacts, with the rows
-# restricted to the samples drawn at that visit.
+# The pipeline is not run once per visit, because separate embeddings cannot be
+# compared, and thresholds derived per visit would give "CD4-positive" a
+# different meaning at d0 and d7. The embedding, the thresholds and the
+# statistics are shared.
 #
-# WHY A SECOND PASS OVER THE SAME ARTEFACTS, AND NOT A PIPELINE RUN PER VISIT.
-# Running the whole pipeline per timepoint would recompute the embedding from
-# each visit's cells alone, and three embeddings computed separately are NOT
-# comparable -- a position in one has no relationship to the same position in
-# another, so "the d7 island moved" would be an artefact of running UMAP three
-# times. This package computes one embedding across all samples precisely so
-# positions can be compared, and the split has to preserve that. Gating and the
-# thresholds are likewise left alone: re-deriving them per visit would make
-# "CD4-positive" a different predicate at d0 and d7, which is the confound the
-# threshold-drift check exists to detect.
-#
-# So: SHARED embedding, SHARED thresholds, SHARED statistics. Only the rows
-# drawn are restricted. Every figure below is the same figure the pooled run
-# writes, over one visit's samples.
-#
-# WHAT IS DELIBERATELY NOT SPLIT.
-#   - The timepoint_* figures. They are already resolved by visit -- splitting a
-#     per-patient trajectory by visit leaves one point per patient and destroys
-#     the only thing it shows.
-#   - clinical_timepoint / clinical_effects_timepoint. The timepoint IS the
-#     variable under test there; holding it constant empties the figure.
-#   - Between-group statistics. They are not recomputed per visit, and the
-#     figures carry no brackets here: with 9/6/5 samples split further by study
-#     group, every comparison is below --min-group-n, and drawing a test that
-#     was computed on the pooled cohort next to one visit's data would attribute
-#     a cohort-level result to a subset of it.
+# Not split are:
+# * the timepoint_* figures, which show the visits already;
+# * clinical_timepoint and clinical_effects_timepoint, where the timepoint is
+#   the variable that is tested;
+# * tests between groups. They are not computed per visit, because the groups
+#   become too small, and the figures carry no brackets, because a result of the
+#   pooled cohort does not apply to one visit.
 
 #' The timepoint levels present in a sample sheet, in collection order
 #'
@@ -93,8 +69,8 @@ subset_by_sample <- function(x, ids) {
 #' Write the figure set for one timepoint
 #'
 #' Every call is guarded individually: a figure that cannot be drawn from one
-#' visit's samples -- a population with no cells at that visit, a marker absent
-#' from those acquisitions -- must not take the rest of the set down with it.
+#' visit's samples, a population with no cells at that visit, a marker absent
+#' from those acquisitions, must not take the rest of the set down with it.
 #'
 #' @param ctx Named list of the shared artefacts: `freq`, `mfi`, `fx`, `rt`,
 #'   `cells`, `tc`, `ufreq`, `markers`, `covariates`, `feature_cols`,
@@ -169,10 +145,8 @@ emit_timepoint_figures <- function(ctx, dir, label) {
            out_file(dir, "detection_limits.png"), colors = cols))
   }
 
-  # ---- the shared embedding, one visit's cells ------------------------------
-  # THE COORDINATES ARE NOT RECOMPUTED. These are the same positions as the
-  # pooled figures, with the other visits' points not drawn, so an island in
-  # one visit's panel is the same island in another's.
+  # The shared embedding with the cells of one visit. The coordinates are not
+  # computed again, so positions can be compared between visits.
   if (!is.null(ctx$cells) && nrow(ctx$cells)) {
     emit("umap_overview.png",
          fig_umap_overview(ctx$cells, out_file(dir, "umap_overview.png"),
@@ -193,17 +167,10 @@ emit_timepoint_figures <- function(ctx, dir, label) {
              group_col = "sample_id", panel_label = plab, colors = cols))
   }
 
-  # ---- clinical variables, recomputed on this visit alone -------------------
-  # A severity score is not the same question on the day of admission and on day
-  # 7: pooling the visits averages two associations that can point opposite
-  # ways. These ARE recomputed per visit rather than subset from the pooled fit,
-  # because an association is a property of the samples it was fitted on.
-  #
-  # The n here is small -- a visit carries between five and nine donors on this
-  # cohort -- so every one of these is underpowered by the standard the pooled
-  # figure is held to, and `underpowered` in the table says so per row. They are
-  # written because the comparison between visits is the point, and a reader who
-  # wants it should not have to refit it by hand.
+  # Clinical variables for this visit alone. A severity score at admission and
+  # on day 7 are different questions, and pooled visits can average opposite
+  # associations. These are computed again for each visit. The number of donors
+  # is small, and `underpowered` in the table marks each such row.
   if (!is.null(ctx$clin) && length(ctx$clin) && !is.null(ctx$freq)) {
     # Populations only: the per-visit marker associations were never written,
     # and at one test per population and marker they are not free to compute.

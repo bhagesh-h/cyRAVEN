@@ -287,7 +287,7 @@ test_that("a reference raise that would cut through the positive population is r
   expect_lt(nr$ref_share_raised, nr$ref_share_current)  # the old test alone would accept it
   expect_lt(nr$negative_frac_band, 0.5)
   expect_false(nr$accepted)
-  # the same data with a genuine negative tail and no conjugates: accepted
+  # the same data with negative values and no conjugates: accepted
   cd3b <- ifelse(t_cell, stats::rnorm(n, 4.5, 0.4), abs(stats::rt(n, 3)) * 0.6)
   xb <- cbind(CD3 = cd3b, CD66 = x[, "CD66"])
   nb <- negative_reference_cut("CD3", xb, list(CD66 = 1.44), spec, current = 1.44)

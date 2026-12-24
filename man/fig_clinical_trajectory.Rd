@@ -47,17 +47,10 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY LINES AND NOT A BOX PER TIMEPOINT. In a repeated-measures cohort the signal
-is usually the DIRECTION each patient moves, and a box per timepoint averages
-exactly that away: two patients rising and two falling look like a flat cohort.
-In the critical-care literature this is the figure that separates survivors from
-non-survivors, because they differ in trajectory rather than at any one
-timepoint.
-}
-\details{
-WHAT IT IS NOT. Descriptive. The test for a repeated-measures design is the
-paired comparison in \code{paired_comparison_stats.csv}; a trajectory figure shows
-the shape of the data that test was run on.
+One line per patient. Box plots per timepoint would hide the direction in
+which each patient changes: two patients that rise and two that fall look like
+no change. The figure is descriptive; the test for repeated measures is in
+\code{paired_comparison_stats.csv}.
 }
 \examples{
 set.seed(1)

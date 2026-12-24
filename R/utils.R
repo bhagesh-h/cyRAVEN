@@ -18,7 +18,7 @@ norm_id <- function(x) toupper(trimws(as.character(x)))
 #' Save a ggplot at a DPI that cannot exceed the device's raster ceiling
 #'
 #' @description
-#' A drop-in for [ggplot2::ggsave()] that lowers `dpi` -- never raises it -- when
+#' A drop-in for [ggplot2::ggsave()] that lowers `dpi`, never raises it, when
 #' the requested canvas would produce a raster larger than the graphics device
 #' can allocate (about 32,767 px per side).
 #'
@@ -26,8 +26,8 @@ norm_id <- function(x) toupper(trimws(as.character(x)))
 #' Several figures scale their width or height with the number of samples,
 #' populations or markers, so a large cohort or a wide panel can ask for a canvas
 #' bigger than the device supports; the run would then die on a figure rather
-#' than on the analysis. `ggsave()`'s own `limitsize` guards the opposite mistake
-#' -- an accidentally huge size in inches -- and does not help here.
+#' than on the analysis. `ggsave()`'s own `limitsize` guards the opposite mistake,
+#' an accidentally huge size in inches, and does not help here.
 #'
 #' Reducing DPI keeps the requested *physical* size, and therefore every relative
 #' font, point and line size in the theme, exactly as specified. At extreme scale
@@ -53,16 +53,10 @@ safe_ggsave <- function(filename, plot, width, height, dpi = 300, ...) {
             max_px, "px raster limit; writing at ", dpi_use,
             " dpi instead (physical size, and everything's relative size,",
             " is unchanged)")
-  # WHITE, NOT TRANSPARENT. ggsave() takes its background from the theme, and a
-  # theme that leaves plot.background unset writes an RGBA PNG with a
-  # transparent ground. That looks fine in a white report and is unreadable
-  # anywhere else: click a figure to expand it in a dark viewer, or drop it on a
-  # dark slide, and black axis text sits on whatever is behind it. Measured on
-  # one run: 11 of 20 figures were written RGBA.
-  #
-  # Set here rather than only in theme_cyto() because this is the single point
-  # every figure passes through, including the few that build their own theme.
-  # An explicit bg from the caller still wins.
+  # White background. ggsave() takes the background from the theme, and a theme
+  # without plot.background gives a transparent PNG, which cannot be read on a
+  # dark page. Set here, because every figure passes through this function. A bg
+  # given by the caller is used.
   dots <- list(...)
   if (!"bg" %in% names(dots)) dots$bg <- "white"
   do.call(ggplot2::ggsave,
@@ -78,17 +72,11 @@ safe_ggsave <- function(filename, plot, width, height, dpi = 300, ...) {
 #' reaches a figure or a test.
 #'
 #' @details
-#' Both checks are needed, and `is_control` alone is not enough. Population
-#' scoring runs for every gated sample regardless of its staining verdict --
-#' the frequency, MFI and functional tables deliberately keep failed and control
-#' rows so the CSV exports stay auditable. A sample that FAILED staining (no
-#' separable CD45+ mode, or below the minimum CD45 percentage) has
-#' `is_control = FALSE` and `qc_status = "failed"`; its percentages carry no more
-#' evidence than a control's, and without the second check they would enter every
-#' abundance figure and test by default rather than only under
-#' `--include-qc-failed`. That flag works by relabelling a forced sample's
-#' `qc_status` to `"pass"`, so filtering on `qc_status` here is what gives the
-#' flag any meaning for figures and tests rather than for the embedding alone.
+#' Both columns are needed. Population scoring runs for every gated sample, and
+#' the tables keep controls and failed samples. A sample whose staining failed has
+#' `is_control = FALSE` and `qc_status = "failed"`; without the second check it
+#' would enter every figure and test. `--include-qc-failed` sets the `qc_status`
+#' of such a sample to `"pass"`.
 #'
 #' @param d A table carrying `is_control` and/or `qc_status`, whichever are
 #'   present. Tables that carry neither (for example derived population ratios,

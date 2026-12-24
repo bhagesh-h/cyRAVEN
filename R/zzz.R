@@ -1,22 +1,10 @@
-# =============================================================================
-# Package state, options, and messaging
-# =============================================================================
+# Package state, options and messages
 #
-# WHY THIS FILE EXISTS AT ALL. As a script, this codebase kept two mutable
-# globals -- `COLORS` (rewritten by a --config colors: block) and
-# `REFERENCE_GROUP` (the cohort every comparison is drawn against) -- and every
-# figure function picked them up through a default argument evaluated at call
-# time. That is a perfectly reasonable pattern in a script and an illegal one in
-# a package: a namespace is locked after loading, so `COLORS <- ...` raises
-# "cannot change value of locked binding", and assigning into the global
-# environment instead is exactly what a package must never do.
-#
-# The remedy is the standard one: a private environment owned by the package,
-# reached through accessors. Call sites keep the same shape -- a default of
-# `colors = fcs_colors()` reads no worse than `colors = COLORS`, and is still
-# evaluated at call time, so a re-theme still reaches every figure with no
-# argument threading. What changes is that the state is now owned, inspectable,
-# settable and restorable rather than ambient.
+# The colours and the reference group are kept in a private environment and read
+# through functions such as fcs_colors(), because variables of a loaded
+# namespace cannot be changed. The defaults of the figure functions are
+# evaluated at the time of the call, so a change of the colours reaches every
+# figure.
 
 .cyRAVEN <- new.env(parent = emptyenv())
 
@@ -97,17 +85,9 @@ set_reference_group <- function(group) {
   invisible(old)
 }
 
-# --- messaging ---------------------------------------------------------------
-#
-# WHY message() AND NOT cat(). A package must not write to stdout: cat() cannot
-# be suppressed by suppressMessages(), cannot be captured by the calling code,
-# and pollutes the output of anything that runs the pipeline programmatically.
-# message() goes to stderr, is suppressible, and is what R CMD check expects.
-#
-# WHY A LEVEL AND NOT A verbose = TRUE ARGUMENT. Threading a flag through forty
-# functions makes every signature longer and still cannot be set once for a whole
-# run. An option can, and rOpenSci's guidance is explicit that verbosity belongs
-# at package level rather than in each call.
+# Messages. message() is used and not cat(), so that output can be suppressed or
+# captured. The level of detail is a package option and not an argument of every
+# function.
 
 fcs_verbosity <- function() {
   v <- getOption("cyRAVEN.verbose", "inform")

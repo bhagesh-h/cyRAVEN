@@ -1,26 +1,23 @@
-# =============================================================================
-# Batch correction learned from anchor samples, and what they say about a run
+# Batch correction learned from anchor samples
 #
-# WHAT AN ANCHOR IS. One donor's cells, frozen in many aliquots, one stained and
-# measured in every batch. Whatever differs between its batches is technical.
+# An anchor is a sample of one donor, frozen in many aliquots, of which one is
+# stained and measured in every batch. Differences between its batches are
+# technical.
 #
-# WHY IT CHANGES WHAT IS ALLOWED. correct_batch() learns from the study samples
-# and so has to assume the batches hold the same biology; where they do not, it
-# refuses. Maps learned on anchors never see a study sample. A design in which
-# batch and group coincide can then be corrected, which is what anchors are for
-# (Schuyler et al. 2019; Van Gassen et al. 2020, CytoNorm).
+# correct_batch() learns from the study samples, assumes that the batches hold
+# the same biology, and refuses where they do not. Maps learned on anchors do
+# not use a study sample, so a design in which batch and group coincide can also
+# be corrected (Schuyler et al. 2019; Van Gassen et al. 2020, CytoNorm).
 #
-# THE MAP. Per batch and marker, the anchors' quantiles are carried onto the mean
-# of their quantiles over the batches, and every sample of the batch follows the
-# same map. Beyond the anchors' outer quantiles the map is a plain shift: an
-# interpolation that stopped there would give every cell brighter than the
-# anchors one and the same value.
+# Per batch and marker, the quantiles of the anchors are mapped onto the mean of
+# their quantiles over the batches, and every sample of the batch follows the
+# same map. Beyond the outer quantiles of the anchors the map is a shift; ending
+# the interpolation there would give all brighter cells the same value.
 #
-# WHAT IT CANNOT DO. An anchor says nothing about intensities it does not hold. A
-# marker that no anchor cell expresses is mapped by its background alone. A second
-# set of anchors, kept out of the fit, shows whether the maps carry over
-# (anchor_qc.csv).
-# =============================================================================
+# An anchor gives no information about intensities it does not contain. A marker
+# that no anchor cell expresses is mapped by its background only. A second set
+# of anchors that is not used for the fit shows whether the maps apply to other
+# samples (anchor_qc.csv).
 
 #' Which samples are anchors, and which of them the maps are learned from
 #'

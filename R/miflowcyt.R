@@ -1,28 +1,16 @@
-# SECTION 12 -- MIFlowCyt REPORT
-# =============================================================================
+# MIFlowCyt report
 #
-# WHY THIS FILE EXISTS. MIFlowCyt is the ISAC reporting standard for a cytometry
-# experiment, and Cytometry A, Nature and PLOS check submissions against it. It
-# has four parts: what the experiment was for, what the specimens were, what the
-# instrument was, and how the data were analysed.
+# MIFlowCyt is the ISAC reporting standard for cytometry experiments. It has
+# four parts: the purpose of the experiment, the specimens, the instrument, and
+# the data analysis.
 #
-# The last part is the one that is normally hardest to write and is the one this
-# package already knows completely: the gating specification, the transform and
-# its derived parameters, every threshold and how it was obtained. The third part
-# is sitting unused in memory -- read_fcs_resolved() keeps the whole keyword list
-# and the pipeline reads about four keys out of it.
+# The analysis part (gating specification, transform and its parameters,
+# thresholds and their sources) and the instrument part (FCS keywords) are
+# written from the run. The purpose, the cells, and the antibody clones and lots
+# have to be added by a person and are marked TO BE COMPLETED.
 #
-# So most of a MIFlowCyt document can be emitted from what a run already has, and
-# the parts that genuinely require a human -- why the experiment was done, what
-# the cells were, which antibody clone and lot went into which channel -- cannot
-# be. Those are written as explicit TO BE COMPLETED markers.
-#
-# WHY BLANKS ARE MARKED RATHER THAN OMITTED. A section that is absent reads as a
-# section that did not apply. A section that says TO BE COMPLETED reads as work
-# outstanding, which is what it is. The same rule governs missing keywords: a
-# keyword the file does not carry is written as "not recorded in the FCS file"
-# rather than dropped, because its absence is a fact about the acquisition and
-# is frequently the answer to why an analysis could not be done.
+# A keyword that a file does not carry is written as "not recorded in the FCS
+# file".
 
 #' Pull one keyword out of an FCS keyword list, trying several spellings
 #' @param kw keyword list from [read_fcs_resolved()]
@@ -80,13 +68,11 @@ miflowcyt_parameters <- function(kw) {
 
 #' Write a MIFlowCyt-structured report of the run
 #'
-#' Emits the parts of the ISAC MIFlowCyt checklist a run can establish on its
-#' own, and marks the parts that require a human as outstanding rather than
-#' leaving them out.
+#' Writes the parts of the ISAC MIFlowCyt checklist that a run can fill in, and
+#' marks the parts that a person has to complete.
 #'
-#' The instrument and data-file sections are read from the FCS keyword block. The
-#' data-analysis section is read from the run itself, so it cannot disagree with
-#' what was actually computed.
+#' The instrument and data-file sections come from the FCS keywords, the
+#' data-analysis section from the run itself.
 #'
 #' @param path output file
 #' @param reads the per-sample list returned by the reading stage
@@ -177,9 +163,8 @@ write_miflowcyt <- function(path, reads, opt = NULL, spec = NULL,
                        "flagged as unstable, removed before gating ",
                        "(--drop-unstable-events); per file in `acquisition_qc.csv`."), "")
 
-  # 3.2 detector configuration. Reported once per distinct panel rather than once
-  # per file: repeating an identical 20-row table for every sample would bury the
-  # case where two files genuinely differ.
+  # 3.2 Detector configuration. Reported once per panel and not once per file,
+  # so that differences between files can be seen.
   ln <- c(ln, "### 3.2 Detector configuration", "")
   first_of_panel <- if (!is.null(fpr) && !is.null(fpr$panels))
     vapply(fpr$panels, function(p) p$samples[1], character(1)) else names(reads)[1]

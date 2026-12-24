@@ -3,8 +3,8 @@
 # =============================================================================
 
 test_that("logicle parameters follow the automatic rule", {
-  # w = (m - log10(t/|r|))/2 with r a low quantile of the negatives. Constructed
-  # so the answer is checkable by hand rather than by re-running the function.
+  # w = (m - log10(t/|r|))/2, where r is a low quantile of the negative values.
+  # The numbers are chosen so that the result can be checked by hand.
   withr::local_seed(3)
   x <- c(stats::rnorm(5000, -200, 60), stats::rnorm(5000, 20000, 4000))
   p <- logicle_params_one(x, m = 4.5)
@@ -41,9 +41,7 @@ test_that("a transform refuses the inputs it cannot honour", {
   expect_error(make_transform("arcsinh", cofactor = 0), "positive cofactor")
   expect_error(make_transform("arcsinh", cofactor = NULL), "positive cofactor")
   expect_error(make_transform("logicle"), "derive_logicle_pooled")
-  # An unparameterised marker must stop rather than fall back to a default
-  # scale: one channel silently on a different ruler is the failure the pooled
-  # derivation exists to prevent.
+  # A marker without parameters stops the run and does not get a default scale.
   lg <- make_transform("logicle", logicle = list(CD3 = logicle_params_one(1:100)))
   expect_error(lg$fn(1:10, "CD4"), "no logicle parameters")
 })
@@ -62,8 +60,7 @@ test_that("logicle keeps compensated negatives on scale", {
 test_that("Cramer's V is 1 when one variable determines the other", {
   b <- rep(c("run1", "run2"), each = 20)
   expect_equal(cramers_v(b, b), 1, tolerance = 1e-8)
-  # Independent labels sit near zero; the exact value is sampling noise, so the
-  # assertion is on the scale rather than a point value.
+  # Independent labels give a value near zero, with sampling noise.
   withr::local_seed(2)
   expect_lt(cramers_v(b, sample(c("A", "B"), 40, TRUE)), 0.5)
   expect_true(is.na(cramers_v(rep("only", 10), rep(c("x", "y"), 5))))
@@ -86,8 +83,8 @@ test_that("quantile alignment removes a batch shift and preserves order", {
 })
 
 test_that("batch correction refuses when batch is confounded with group", {
-  # Perfect confounding: each batch is exactly one group. Correcting here would
-  # remove the biology along with the batch, so it must decline and say so.
+  # Each batch is one group. The correction would also remove the difference
+  # between the groups, so it is refused.
   withr::local_seed(4)
   tm <- matrix(stats::rnorm(600), ncol = 3,
                dimnames = list(NULL, c("CD3", "CD4", "CD8")))
@@ -99,10 +96,9 @@ test_that("batch correction refuses when batch is confounded with group", {
   expect_match(r$reason, "^refused")
   expect_equal(r$cramers_v, 1, tolerance = 1e-8)
 
-  # Overridable, and the override is recorded rather than silent. Under the
-  # default group goal there is still nothing to align: each group's only batch
-  # would be mapped onto itself, so it says so instead of reporting a
-  # correction it did not make. The pooled goal does align, and is forced.
+  # The refusal can be overridden, and this is recorded. With the default goal,
+  # `group`, each group has only one batch and there is nothing to align, which
+  # is reported. The goal `pooled` aligns.
   f <- suppressMessages(correct_batch(tm, batch, group, force = TRUE))
   expect_false(f$corrected)
   expect_match(f$reason, "no batch holds cells of every group")

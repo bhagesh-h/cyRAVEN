@@ -44,37 +44,27 @@ correct_batch(
 list(tmat, cramers_v, corrected, markers, reason, method)
 }
 \description{
-WHAT IT DOES: aligns each marker's distribution across batches, after
-checking that batch and biological group are separable enough for that to be
-meaningful.
+Aligns each marker's distribution across batches, after checking that batch
+and biological group can be separated.
 }
 \details{
-TWO METHODS. \code{"quantile"} fits one map per marker over the whole file.
-\code{"cluster"} fits one map per marker per cell type, the idea CytoNorm is built
-on and what a whole-file map cannot do; see \code{\link[=align_quantiles_by_cluster]{align_quantiles_by_cluster()}}.
-\code{"cytonorm"} is still accepted for \code{"cluster"}, with a note: it is not the
-CytoNorm package, which learns its maps from anchor samples, and the name
-claimed otherwise.
+\code{method = "quantile"} fits one map per marker over the whole file.
+\code{"cluster"} fits one map per marker and cell type; see
+\code{\link[=align_quantiles_by_cluster]{align_quantiles_by_cluster()}}. \code{"cytonorm"} is accepted as an older name for
+\code{"cluster"}, with a note, since it is not the CytoNorm package.
 
-THE GOAL. With \code{group} supplied and \code{goal = "group"}, the default, each study
-group is aligned towards the mean of its quantiles over the batches every
-group was measured in, and nothing is corrected where no batch holds every
-group; see \code{\link[=align_within_groups]{align_within_groups()}}. \code{goal = "pooled"} aligns every batch towards all
-samples together, which assumes the batches hold the same biology.
+With \code{group} supplied and \code{goal = "group"}, the default, each study group is
+aligned towards the batches that every group was measured in; see
+\code{\link[=align_within_groups]{align_within_groups()}}. \code{goal = "pooled"} aligns every batch towards all
+samples together, which assumes that the batches hold the same biology.
 
-THE METHOD IS CHOSEN AFTER THE REFUSAL, NEVER BEFORE IT. A better alignment
-algorithm does not make a confounded design correctable. Where Cramer's V
-says batch and group are close to the same variable, both methods are refused
-identically, and \code{force = TRUE} remains the only way past.
+The correction is refused, with either method, when Cramer's V between batch
+and group exceeds \code{max_cramers_v}, because it would then remove the effect of
+interest. \code{force = TRUE} applies it anyway and records this for the run
+manifest.
 
-WHAT IT REFUSES TO DO: correct when Cramer's V between batch and group
-exceeds \code{max_cramers_v}. At that point the two are close to the same
-variable, and any correction removes the effect being looked for. Passing
-\code{force = TRUE} proceeds and records the decision in the returned object so it
-reaches the run manifest.
-
-This is descriptive of intensity only. It does not touch the gate hierarchy,
-which is derived per sample and is already batch-local by construction.
+Only intensities are corrected. The gates are set in each sample and are not
+changed.
 }
 \examples{
 set.seed(1)

@@ -36,25 +36,20 @@ subcluster_by_reference(
 integer vector, one subcluster id per row of \code{cells}
 }
 \description{
-WHY THE REFERENCE DEFINES THE SUBCLUSTERS, AND NOT ALL CELLS POOLED: the
-question is "what inside this cluster differs from healthy". Clustering the
-pooled cells would let the patient cells help draw the very boundaries they
-are then tested against -- a disease-specific subset would carve out its own
-subcluster and come back looking like a normal compartment that simply
-contains patient cells. Fitting k-means on the HEALTHY cells alone makes each
-subcluster a piece of normal biology, and assigning every study's cells to the
-nearest healthy centroid asks the honest question: given the compartments a
-healthy immune system has, where do patient cells fall, and do they look the
-same once they get there?
+k-means is fitted to the cells of the reference group only, and the cells of
+all groups are assigned to the nearest centroid. If all cells were clustered
+together, the other groups would influence the boundaries they are then
+compared on.
 }
 \details{
-That yields the two ways a study can deviate, and the figure and table
-downstream report both:
-OCCUPANCY  a subcluster holds a different share of the cluster's cells
-INTENSITY  the cells that are there express a marker differently
+A group can then differ from the reference in two ways, and the figure and the
+table report both:
+\itemize{
+\item occupancy: a subcluster holds a different share of the cells of the cluster;
+\item intensity: the cells in a subcluster express a marker differently.
+}
 
-A cluster whose reference has too few cells to subcluster safely is left whole
-(subcluster 1), which is the honest answer rather than splitting noise.
+A cluster with too few reference cells is not divided (subcluster 1).
 }
 \examples{
 set.seed(1)

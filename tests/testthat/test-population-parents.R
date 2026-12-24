@@ -1,11 +1,7 @@
-# =============================================================================
 # Cuts derived within a parent population
 #
-# A cut across every CD45+ cell sits wherever the lineages that dominate the
-# mixture put a valley. A population declaring `parent:` has its own markers cut
-# on the parent's events instead, as a gating template derives each gate on its
-# parent (openCyto).
-# =============================================================================
+# A population that declares `parent:` has its markers cut on the events of
+# that parent and not on all CD45+ cells, as in a gating template of openCyto.
 
 test_that("parent conditions are merged in and each marker's scope recorded", {
   spec <- resolve_population_parents(list(

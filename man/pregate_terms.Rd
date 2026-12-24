@@ -25,21 +25,21 @@ list(terms, rows): the terms for
 \code{threshold_uncertainty.csv}.
 }
 \description{
-Each pre-gate's cut is re-derived on bootstrap replicates of the events it
-was derived from, by the rule that placed it:
+The cut of each pre-gate is derived again on bootstrap replicates of the events
+it was derived from, with the same rule:
 }
 \details{
 \itemize{
-\item scatter: the lowest qualifying valley of log10 FSC-A, with the settings
-\code{\link[=derive_scatter_gate]{derive_scatter_gate()}} uses (cube-root rescaling above \code{max_events});
+\item scatter: the lowest qualifying valley of log10 FSC-A, with the settings of
+\code{\link[=derive_scatter_gate]{derive_scatter_gate()}} (cube-root rescaling above \code{max_events});
 \item singlets: the median minus 3 MADs of FSC-H/FSC-A on the scatter-gated
 events (square-root rescaling);
-\item viability: \code{\link[=threshold_uncertainty]{threshold_uncertainty()}} on the dye values of the singlets,
-under the floor the live cut was placed with.
+\item viability: \code{\link[=threshold_uncertainty]{threshold_uncertainty()}} on the dye values of the singlets, with
+the floor of the live cut.
 }
 
-For each, \code{parent_at(delta)} rebuilds the CD45+ parent with that cut moved
-by \code{delta} and every other gate where it was. Gates that were skipped carry
-no term; a gate whose cut could not be resampled carries \code{u = NA}.
+For each, \code{parent_at(delta)} rebuilds the CD45+ parent with that cut moved by
+\code{delta} and the other gates unchanged. Gates that were skipped have no term. A
+gate whose cut could not be resampled has \code{u = NA}.
 }
 \keyword{internal}

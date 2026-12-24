@@ -1,16 +1,13 @@
-# SECTION 13c -- WHAT THE COLUMNS MEAN
-# =============================================================================
+# Meaning of the columns
 #
-# A table in the report is read by people who did not write the pipeline, and a
-# column name such as `median_ssi` says nothing to them. The explanations live
-# in inst/report/column_descriptions.txt, one line per column, and are printed
-# under each table and as a tooltip on each column heading.
+# The explanations are in inst/report/column_descriptions.txt, one line per
+# column. They are printed below each table and shown as a tooltip on the column
+# headings.
 #
-# THE WORD FOR THE CORRECTION. Conventional cytometers measure one detector per
-# dye and are corrected with a spillover matrix (compensation). Spectral ones
-# measure the whole spectrum and are separated with reference spectra
-# (unmixing). The checks for what that step left behind are the same, but the
-# report must use the word that is true of the data.
+# Conventional cytometers measure one detector per dye and are corrected with a
+# spillover matrix (compensation). Spectral ones measure the whole spectrum and
+# are separated with reference spectra (unmixing). The checks are the same, and
+# the report uses the word that fits the data.
 
 #' Whether the instrument is a spectral one
 #'

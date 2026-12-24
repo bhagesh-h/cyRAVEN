@@ -1,19 +1,8 @@
 #' Fill an option list from the command-line defaults
 #'
-#' WHY THIS EXISTS. `run_cyraven()` is documented -- in the README, in the
-#' vignette, in its own examples -- as taking a PARTIAL list: name the two or
-#' three options that matter and let the rest default. That only worked when the
-#' list arrived from `optparse`, which supplies every default itself. Called
-#' directly with a short list, every unnamed option was NULL, and the failures
-#' that produced were silent and remote from their cause: `singlet_mad_k`
-#' missing made the singlet band `median +/- NULL * mad`, which selects no
-#' events, so every marker threshold resolved over an empty vector to NA, and
-#' the run reported that every population's markers were "not in panel" --
-#' naming the panel for a fault in the caller's option list.
-#'
-#' Taking the defaults from `build_option_list()` rather than restating them
-#' means there is one place a default is written down, and the programmatic and
-#' command-line paths cannot drift apart.
+#' `run_cyraven()` accepts a list with only some of the options. The missing ones
+#' are filled from `build_option_list()`, so a call from R and a call from the
+#' command line use the same defaults.
 #'
 #' @param opt Named list, possibly partial.
 #' @return `opt` with every unset option filled from its command-line default.
@@ -54,11 +43,9 @@ fill_option_defaults <- function(opt) {
 #' @export
 run_cyraven <- function(opt) {
   log_reset()
-  # WHY THE REPORT IS WRITTEN HERE AND NOT IN on.exit(): an exit handler cannot
-  # see the condition that ended the call, only that it ended, and "something
-  # failed" is not a diagnosis. Catching it here gives the report the message,
-  # the call and the stage; re-raising immediately afterwards leaves the caller's
-  # view of the failure untouched.
+  # The report is written here and not in on.exit(), because an exit handler
+  # does not know the condition that ended the call. The error is raised again
+  # afterwards.
   tryCatch(run_cyraven_impl(opt), error = function(e) {
     od <- tryCatch(fill_option_defaults(opt)$outdir, error = function(...) NULL)
     if (!is.null(od) && dir.exists(od) &&
@@ -95,7 +82,7 @@ run_cyraven_impl <- function(opt) {
   # needs one. Registering the manifest first meant its exit handler fired on
   # the way out and tried to write into the default `results`, which is a
   # relative path that does not exist in a container whose working directory is
-  # read-only -- so a successful `--write-samples` ended with a WARNING about a
+  # read-only, so a successful `--write-samples` ended with a WARNING about a
   # file the user never asked for. --list-channels runs before the config is
   # parsed, deliberately: it answers "what do I write in the config", so
   # requiring one would be circular.
@@ -123,11 +110,9 @@ run_cyraven_impl <- function(opt) {
   if (!.check_only) local_output_root(opt$outdir)
   log_step("INPUT: ", length(fcs), " FCS file(s) -> ", opt$outdir)
 
-  # ---- run manifest, written NOW and rewritten at the end -------------------
-  # Written before the expensive steps on purpose: a run that dies at STEP 6 is
-  # exactly when you want to know what it was invoked with, which files it had,
-  # and which package versions were loaded. A manifest still reading
-  # status: running is itself the diagnosis.
+  # ---- run manifest, written now and again at the end -----------------------
+  # Written before the long steps, so that a run that is stopped leaves a record
+  # of its options, files and package versions, with `status: running`.
   .run_started <- Sys.time()
   .manifest <- out_file(opt$outdir, "run_manifest.txt")
   if (!.check_only)
@@ -202,8 +187,8 @@ run_cyraven_impl <- function(opt) {
   if (isTRUE(opt$edger) && !requireNamespace("edgeR", quietly = TRUE))
     stop("--edger needs the Bioconductor package edgeR (installed in the ",
          "cyRAVEN image)", call. = FALSE)
-  # Options with a fixed set of values are checked here rather than read with a
-  # fallback: --subsample Rare silently ran the uniform draw.
+  # Options with a fixed set of values are checked here, so that a wrong
+  # spelling stops the run and does not select the default.
   for (.ch in list(list("subsample", c("uniform", "rare")),
                    list("p_adjust_display", c("raw", "BH")),
                    list("transform", c("arcsinh", "logicle", "none")),
@@ -266,11 +251,9 @@ run_cyraven_impl <- function(opt) {
   # another, so this is opt-in per config (see compute_population_ratios()).
   ratios <- cfg$ratios %||% list()
   cfg_thr <- cfg$thresholds       %||% list()
-  # Per-sample, per-marker manual corrections. Distinct from cfg_thr, which
-  # applies one number to every sample. See resolve_threshold() for why the two
-  # are not the same claim. `.ovr_applied` accumulates the keys that actually
-  # matched, so an entry naming a sample this cohort does not contain is
-  # reported rather than silently ignored.
+  # Manual corrections per sample and marker. cfg_thr applies one value to every
+  # sample; see resolve_threshold(). `.ovr_applied` collects the entries that
+  # matched, so that entries for other samples can be reported.
   cfg_ovr <- cfg$sample_overrides %||% list()
   .ovr_applied <- character(0)
   # Fluorescence-minus-one controls, declared through the sample map rather than
@@ -279,7 +262,7 @@ run_cyraven_impl <- function(opt) {
   .fmo_map <- NULL; .fmo_group <- NULL; .fmo_used <- list()
   .ctrl_refused <- list()
   # Every fig_*() call below defaults to `colors = fcs_colors()`, resolved as a
-  # default ARGUMENT at call time -- setting the package's palette here is what
+  # default argument at call time, setting the package's palette here is what
   # makes a --config `colors:` override reach every figure with no other change.
   # See default_colors() for the full key list.
   set_fcs_colors(cfg$colors)
@@ -442,18 +425,13 @@ run_cyraven_impl <- function(opt) {
     rd
   }
 
-  # ---- reading, optionally in parallel --------------------------------------
-  # Files are independent of one another, and reading is the slowest stage on a
-  # large cohort, so this is the one place parallelism pays. Everything after it
-  # stays sequential: cofactors, thresholds and the embedding are derived across
-  # samples, and the seeded RNG that places them has to be consumed in one
-  # order or a run stops reproducing itself.
+  # Reading the files, optionally in parallel. The files are independent, and
+  # reading is the slowest step of a large cohort. Everything after it is
+  # sequential, because cofactors, thresholds and the embedding are derived
+  # across samples and use one random stream.
   #
-  # WHY FORKING AND NOT A SOCKET CLUSTER. Workers need the FCS data and give
-  # back a matrix each. A fork shares memory copy-on-write and returns the
-  # result directly; a socket cluster would serialise every matrix twice. Fork
-  # is Unix-only, which is what the container is, and Windows falls back to
-  # sequential reading with a note rather than silently ignoring the flag.
+  # The workers are forked, so a matrix is not copied twice as with a socket
+  # cluster. On Windows the files are read one after another, with a note.
   n_threads <- suppressWarnings(as.integer(opt$read_threads %||% 1L))
   if (is.na(n_threads) || n_threads < 1L) n_threads <- 1L
   n_threads <- min(n_threads, length(fcs))
@@ -501,11 +479,10 @@ run_cyraven_impl <- function(opt) {
             paste(sort(.af_set), collapse = ", "), " (in ",
             sum(vapply(reads, function(r) length(r$af_cols) > 0L, logical(1))), " of ",
             length(reads), " file(s); see autofluorescence_qc.csv)")
-  # ONE FILE, ONE SAMPLE ID. The reads are keyed by sample_id, and a second file
-  # with the same id replaced the first, which then left the analysis with no
-  # message. Ids from the sheet are the user's: two files given one id stop the
-  # run. Ids derived without a sheet ($WELLID, $SRC, a well-like prefix such as
-  # "B01" shared by a plate's files) fall back to the file name where they clash.
+  # One sample id per file. The reads are keyed by sample_id, and a second file
+  # with the same id would replace the first. Two files with one id in the sheet
+  # stop the run. Ids derived without a sheet ($WELLID, $SRC, a prefix such as
+  # "B01") are replaced by the file name where they clash.
   .ids <- vapply(reads, `[[`, "", "sample_id")
   if (anyDuplicated(.ids)) {
     .from_sheet <- vapply(reads, function(r) !is.null(.sid_for(r$file)), logical(1))
@@ -598,20 +575,10 @@ run_cyraven_impl <- function(opt) {
             " (scored where present, UNAVAILABLE where absent)")
   fpr <- fingerprint_panels(reads, optional = .opt_mk)
 
-  # THE SUBSET LAYER IS NOT ADDED TO THE DECLARED SPECIFICATION.
-  #
-  # It was, briefly, and that was the wrong place for it. Appending 42 generated
-  # subsets to `spec` changed everything downstream of scoring: the frequency
-  # table grew from 11 populations to 52, the UMAP legend with it, and
-  # marker_state went from 275 panels to 1,275 and could not be rendered. It
-  # also asks a partly circular question -- a subset DEFINED by CD69 positivity
-  # is trivially 100% CD69-positive, so its row in a marker-state figure carries
-  # no information about the marker that named it.
-  #
-  # The subsets belong to explore mode, where the question is "what is this
-  # cluster", and a cluster is named from its own marker profile rather than
-  # from a gate. See annotate_clusters_with_subsets() in R/subsets.R. The
-  # declared specification stays exactly as the user wrote it.
+  # The subset layer is not added to the declared specification. It would change
+  # the frequency tables, the legends and the number of panels, and a subset
+  # defined by CD69 is always CD69-positive. Subsets are used in explore mode to
+  # name clusters; see annotate_clusters_with_subsets() in R/subsets.R.
 
   # ---- bead calibration ------------------------------------------------------
   # Applied here, before any cofactor or threshold is derived, because the point
@@ -716,14 +683,9 @@ run_cyraven_impl <- function(opt) {
       if (!is.null(.aqc$bins))
         write.csv(.aqc$bins, out_file(opt$outdir, "acquisition_qc_bins.csv"),
                   row.names = FALSE)
-      # The FIGURE is deliberately not drawn here. Drawing it at this point
-      # changes the rendering of nine of the figures drawn later: the data
-      # behind them is provably unaffected -- every table is byte-identical
-      # either way -- but the pixels are not, through session state in the
-      # ggplot2 and grid stack that could not be reproduced outside a full run.
-      # A new diagnostic that silently re-renders every existing figure is
-      # exactly the kind of change this package treats as unacceptable, so the
-      # plot is drawn with the other figures instead, after them. See STEP 7c.
+      # The figure is drawn later, with the other figures (step 7c). Drawn here
+      # it changed the rendering of later figures through the state of ggplot2
+      # and grid; the tables were identical.
       if (any(.aqc$summary$verdict == "no Time channel"))
         log_msg("  NOTE ", sum(.aqc$summary$verdict == "no Time channel"),
                 " file(s) carry no Time channel, so acquisition stability ",
@@ -845,13 +807,9 @@ run_cyraven_impl <- function(opt) {
           attr(cf, "per_marker_negative") else NULL)
     }
 
-    # THE GROUPING, RESOLVED HERE RATHER THAN BORROWED FROM STEP 6.
-    # This path returns long before the declared run assembles group_of, so
-    # until now --explore-only silently produced no between-group statistics
-    # even when the sheet named a perfectly good group column: the clusters
-    # were found, and then nothing was tested on them. The resolution order is
-    # the same one STEP 6 uses (patient table first, sample map second) so that
-    # the two paths cannot disagree about which column the group lives in.
+    # The grouping is resolved here as well, because this path returns before
+    # step 6. The order is the same: the patient table first, then the sample
+    # map.
     .ex_patients <- if (!is.null(.sheet)) .sheet$patients else NULL
     .ex_gcol <- opt$group_column %||% "cohort"
     .ex_group <- NULL
@@ -874,7 +832,7 @@ run_cyraven_impl <- function(opt) {
 
     # --total-counts. Loaded on this path too, because the compositional limit
     # it lifts applies to explore's clusters exactly as it applies to declared
-    # populations -- arguably more, since a cluster has no external definition
+    # populations, arguably more, since a cluster has no external definition
     # to fall back on.
     .ex_tc <- NULL
     if (!is.null(opt[["total_counts", exact = TRUE]])) {
@@ -920,9 +878,9 @@ run_cyraven_impl <- function(opt) {
     # Cofactor sources, in priority order: an explicit --cofactor, a value
     # recorded in the config, then derivation from the data. Derivation now pools
     # across samples by default (derive_cofactor_pooled) instead of trusting
-    # whichever file sorted first -- see that function for why, and pass
+    # whichever file sorted first, see that function for why, and pass
     # --cofactor-from-first-sample to restore the previous behaviour exactly.
-    # opt[["cofactor", exact = TRUE]], never opt$cofactor -- see the dest comment
+    # opt[["cofactor", exact = TRUE]], never opt$cofactor, see the dest comment
     # on --cofactor-from-first-sample for what partial matching did here.
     .cf_opt <- opt[["cofactor", exact = TRUE]]
     .cells <- !isTRUE(opt$all_events_cofactor)
@@ -1016,9 +974,8 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
-  # The debris test behind each file's FSC-A cut, next to its scatter core, so
-  # the boundary of that test (scatter_debris_test()) can be judged on more
-  # files than the ones that set it.
+  # The debris test behind the FSC-A cut of each file, beside its scatter core;
+  # see scatter_debris_test().
   if (!is.null(.core) && nrow(.core)) {
     .dtc <- function(s, f) {
       v <- gates[[s]]$scatter_gate$debris_test[[f]]
@@ -1053,27 +1010,17 @@ run_cyraven_impl <- function(opt) {
               "otherwise have failed staining QC into gating/UMAP/frequencies, see ",
               "staining_qc.csv for which, and treat their numbers as unreliable")
   }
-  # WHY A DISCOVERED CONTROL IS NOT BELIEVED WHEN NONE WAS DECLARED.
+  # A control is used only when the sheet declares it.
   #
-  # staining_verdict() reads an ABSENT is_control column as "might be a
-  # control", because only `is_control = FALSE` is a positive assertion that a
-  # file is a biological sample. On a sheet with no such column, any sample
-  # whose CD45 gate found no density minimum was therefore promoted to the
-  # unstained reference for its whole panel.
+  # staining_verdict() reads a missing is_control column as "may be a control".
+  # Without this rule, a sample whose CD45 gate found no density minimum could
+  # become the unstained reference of its panel, and every threshold would be
+  # the 99.5th percentile of a stained sample. In one cohort this gave T cells
+  # at 0.034% of CD45+, less than a hundredth of the correct value, without an
+  # error.
   #
-  # The consequence is severe and silent. Every threshold in that panel then
-  # comes from the 99.5th percentile of that one sample. If it is in fact a
-  # stained biological sample rather than an unstained tube, every cut lands at
-  # the top of a real distribution, and every population collapses to a
-  # fraction of a percent. Observed on a real cohort: T cells at 0.034% of
-  # CD45+ where the correct answer was over a hundred times that. No error, no
-  # warning, just a table of near-zero frequencies that looks like a finding.
-  #
-  # So a control is believed only when the sheet says so. Absence of evidence
-  # is not evidence of an unstained tube, and a cohort that contains no
-  # controls is the ordinary case rather than the exception. --discover-controls
-  # restores the old behaviour for anyone who really does ship unstained tubes
-  # without labelling them.
+  # --discover-controls infers controls for cohorts with unlabelled unstained
+  # tubes.
   declared_control <- !is.null(smap) && "is_control" %in% names(smap) &&
     any(vapply(smap$is_control, isTRUE, logical(1)))
   discovered <- names(verdicts)[vapply(verdicts, function(v)
@@ -1100,10 +1047,9 @@ run_cyraven_impl <- function(opt) {
     discovered <- character(0)
   }
 
-  # A DECLARED CONTROL IS THE REFERENCE ONLY IF IT IS UNSTAINED. An FMO or a
-  # full-stain tube is declared a control to keep it out of the statistics, and
-  # is stained; as the panel's reference it would set every unimodal marker's
-  # cut at the top of a stained distribution. See reference_controls().
+  # A declared control is the reference only if it is unstained. An FMO or a
+  # full stain is declared a control to keep it out of the statistics, but it is
+  # stained and would place the cuts too high. See reference_controls().
   if (length(discovered)) {
     .rc <- reference_controls(discovered, gates,
                               fmo_tubes = if (!is.null(.fmo_map))
@@ -1275,17 +1221,14 @@ run_cyraven_impl <- function(opt) {
           rr$needs_review <- TRUE
         } else if (no_minimum(rr$source) && k %in% names(thr) && is.finite(thr[[k]]) &&
                    startsWith(as.character(tdet[[k]]$source %||% ""), "valley")) {
-          # A WITHIN-PARENT CUT WITH NO MINIMUM DOES NOT REPLACE A CD45+ ONE
-          # THAT HAS ONE. A parent of a few hundred cells often shows no
-          # significant dip where the CD45+ cells do, and the tail gate then
-          # goes above the parent's dominant mode, which inside T cells is the
-          # CD4+ one: CD4 T cells came out at 0% in all six files of one
-          # public CyTOF data set, whose CD45+ cells had a CD4 valley in
-          # every file. The CD45+ minimum separates the same two populations.
-          # Flagged where that minimum leaves (almost) the whole parent on one
-          # side: in lung T cells the CD45+ CD4 minimum lay below a small group
-          # of autofluorescent events bright in eleven channels, above every T
-          # cell, and CD4 T cells came out at 0%.
+          # A cut within the parent that has no minimum does not replace a CD45+
+          # cut that has one. A parent of a few hundred cells often shows no
+          # significant minimum, and the tail gate then lies above its dominant
+          # mode, which within T cells is the CD4+ one: CD4 T cells were 0% in
+          # all six files of a public CyTOF data set whose CD45+ cells had a CD4
+          # valley. The cut is flagged where the CD45+ minimum leaves almost the
+          # whole parent on one side. In lung T cells it lay below a small group
+          # of autofluorescent events, above every T cell.
           .fa <- mean(x > thr[[k]], na.rm = TRUE)
           rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
           rr$threshold <- thr[[k]]; rr$source <- "cd45_valley_fallback"
@@ -1293,22 +1236,19 @@ run_cyraven_impl <- function(opt) {
         } else if (no_minimum(rr$source) && k %in% names(thr) && is.finite(thr[[k]]) &&
                    is.finite(rr$threshold) &&
                    !((.fr <- mean(x > rr$threshold, na.rm = TRUE)) >= 0.01 && .fr <= 0.99)) {
-          # A TAIL GATE THAT LEAVES 99% OF THE PARENT ON ONE SIDE IS NOT A GATE.
-          # Inside CD4 T cells CD127 has one mode and no minimum; the tail gate
-          # went to 3.92, above 99.2% of the parent, so `CD127: below` removed
-          # nothing and regulatory T cells came out at 31% of CD4 T cells. In
-          # the same way CD4 within lung T cells was cut above the CD4+ mode and
-          # CD4 T cells were 0%. The marker's CD45+ cut is used instead. The 1%
-          # lies outside both cases (99.2% and 100% on one side). Cytokines in
-          # ICS are often under 1% of their parent and take this path too; on
-          # an open ICS set the cut on all cells then agreed with the manual
-          # IFNg and TNFa gates within CD4 T cells at F1 0.97 and 1.00 in the
-          # responding well (598 and 288 manual events), 0.75-1.00 in the two
-          # wells with 4-28. Real splits rarely fall under 1%: over the final
-          # runs of the open data, 234 of 235 within-parent cuts placed at a
-          # density minimum left at least 1% of the parent on the smaller
-          # side; the one below was IFNg+ CD8 T cells in a responding ICS well
-          # (0.76%), a minimum, which this rule does not touch.
+          # A tail gate that leaves 99% of the parent on one side does not
+          # divide it. Within CD4 T cells CD127 has one mode; the tail gate lay
+          # above 99.2% of the parent, `CD127: below` removed nothing, and
+          # regulatory T cells were 31% of the CD4 T cells. The CD45+ cut of the
+          # marker is used instead.
+          #
+          # Cytokines in ICS are often below 1% of their parent and are treated
+          # in the same way. On an open ICS set the cut on all cells then agreed
+          # with the manual IFNg and TNFa gates within CD4 T cells with F1 0.97
+          # and 1.00 in the responding well, and 0.75-1.00 in two wells with
+          # 4-28 manual events. Of 235 cuts at a density minimum within a parent
+          # in the open data, 234 left at least 1% on the smaller side, and this
+          # rule does not change cuts at a minimum.
           .fa <- mean(x > thr[[k]], na.rm = TRUE)
           rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
           rr$threshold <- thr[[k]]; rr$source <- "cd45_cut_fallback"
@@ -1413,28 +1353,15 @@ run_cyraven_impl <- function(opt) {
     g <- gates[[s]]; rd <- reads[[s]]; cf <- g$cofactor
     pn <- fpr$assignment[[s]]
     ctrl_s <- ctrl_by_panel[[pn]]
-    # Channels a population may reference: fluorescence markers, plus any
-    # SCATTER channel the spec names.
-    #
-    # WHY scatter must be gateable: granulocytes are conventionally defined by
-    # high side scatter (dense cytoplasmic granules), not by a lineage marker --
-    # there is no antibody in the panel that identifies them. A DSL that can only
-    # threshold fluorescence cannot express that population at all. Scatter is
-    # log10-transformed rather than asinh-transformed because it is strictly
-    # positive and spans decades, so the asinh cofactor derived for fluorescence
-    # is meaningless for it; the threshold machinery only needs a scale on which
-    # the modes separate.
+    # Channels a population can use: fluorescence markers, and scatter channels
+    # that the specification names. Granulocytes are defined by high side
+    # scatter and not by an antibody in many panels. Scatter is transformed with
+    # log10, because it is positive and spans decades; the cofactor derived for
+    # fluorescence does not apply.
     needed <- spec_marker_names(spec)
-    # Functional-block markers must be transformed too, even when NO gate
-    # references them.
-    #
-    # WHY: tmat is the only transformed matrix downstream, and both MFI tables read
-    # from it. A marker that is in the panel but appears in no population gate
-    # (CD11c here -- a dendritic/myeloid marker reported per population but never
-    # used to define one) is therefore absent from tmat, and its functional-block
-    # rows vanish. The failure is silent: the table is written, it simply has no
-    # rows for that marker, and the "absent from all panels" note blames the panel
-    # for a marker the panel actually contains.
+    # Markers of the functional blocks are transformed too, also when no gate
+    # uses them. tmat is the only transformed matrix, and both MFI tables read
+    # from it; a marker missing there would have no rows.
     needed <- unique(c(needed, unlist(lapply(blocks, `[[`, "markers"))))
     avail   <- intersect(needed, names(rd$marker_cols))
     sc_need <- intersect(needed, names(rd$scatter_cols))
@@ -1494,20 +1421,17 @@ run_cyraven_impl <- function(opt) {
         next
       }
       # The control is gated to the same level as the sample it is a control
-      # for. Taken one level looser it carries events -- dead cells, CD45
-      # negatives -- that the sample's own distribution no longer contains, and
+      # for. Taken one level looser it carries events, dead cells, CD45
+      # negatives, that the sample's own distribution no longer contains, and
       # the reference is then not the comparison it claims to be.
       cx <- if (!is.null(ctrl_s) && ctrl_s != s && m %in% names(reads[[ctrl_s]]$marker_cols))
         tr$fn(reads[[ctrl_s]]$exprs[gates[[ctrl_s]]$masks$cd45_pos,
                                     reads[[ctrl_s]]$marker_cols[[m]]], m) else NULL
       .ov <- sample_override(cfg_ovr, s, m)
       if (!is.null(.ov)) .ovr_applied <- c(.ovr_applied, paste0(s, "\r", m))
-      # An FMO, where one is declared for this marker and applies to this
-      # sample, is the better reference: it is the same panel with one reagent
-      # left out, so its distribution in this channel IS the negative population
-      # under the spreading the real samples experience. An unstained tube
-      # cannot show that, and a cut anchored to it sits too low. The arithmetic
-      # is the same either way; only the reference and the recorded source
+      # An FMO that is declared for this marker and applies to this sample is
+      # the better reference, because it has the spreading of the real samples.
+      # The calculation is the same; the reference and the recorded source
       # differ. See fmo.R.
       .kind <- "control_q995"
       .fs <- fmo_for_sample(.fmo_map, s, m, .fmo_group)
@@ -1524,12 +1448,10 @@ run_cyraven_impl <- function(opt) {
         .kind <- if (length(.ck) && identical(.ck[1], "minus_multiple"))
           "fmm_q995" else "fmo_q995"
       }
-      # PLACE THE CUT ON THE CONTROL, AND CHECK THAT IT CAN BE ONE. A far
-      # quantile of a control carrying a bright tail lands in the tail rather
-      # than at the negative edge, and a tube that is brighter than the sample
-      # in a channel it is supposed to lack is not a minus control at all. Both
-      # were present in the minus-multiple data this was written against, and
-      # both raise cuts and delete populations. See control_cut().
+      # Place the cut on the control and check whether the control can be used.
+      # A high percentile of a control with a bright tail lies in the tail, and
+      # a tube that is brighter than the sample is no minus control. See
+      # control_cut().
       .cc <- NULL
       if (!is.null(cx)) {
         .cc <- control_cut(cx, tmat[g$masks$cd45_pos, m])
@@ -1669,9 +1591,9 @@ run_cyraven_impl <- function(opt) {
         thr_rows[[.k]]$needs_review <- .alt$needs_review %||% FALSE
       }
     }
-    # ION COUNTS: a cut with no density minimum is raised to the negative
-    # limit that cells the configuration excludes from the positive
-    # population show; see negative_reference_cut().
+    # Ion counts: a cut without a density minimum is raised to the negative
+    # limit shown by cells that the configuration excludes from the positive
+    # population; see negative_reference_cut().
     if (identical(rd$platform, "mass")) {
       .xc <- tmat[g$masks$cd45_pos, , drop = FALSE]
       for (m in intersect(names(thr), colnames(.xc))) {
@@ -1764,31 +1686,16 @@ run_cyraven_impl <- function(opt) {
                       contours = .sc$contour_fit, floors = .floors)
     qc_recon[[s]] <- list(sample_id = s, thresholds = tdet, marker_densities = qdens)
 
-    # ---- release the raw expression matrix -----------------------------------
+    # Release the raw expression matrix. Until here every sample holds two
+    # matrices, the raw `exprs` and the transformed `tmat`, together about 60-70
+    # MB for 300,000 events. Only `tmat` is used after this line. It is released
+    # within the loop, so that the matrices do not add up over the samples.
     #
-    # THE PEAK THIS FLATTENS. Until here, every sample held TWO full matrices at
-    # once: the raw `exprs` read from the file, and the transformed `tmat` just
-    # derived from it. Both are events x channels doubles, so at 300,000 events
-    # the pair costs roughly 60-70 MB per sample, and the loop accumulates them
-    # for all 25 -- which is precisely where an uncapped run gets OOM-killed
-    # (exit 137 at STEP 4, no message, because the kernel does not send one).
-    #
-    # `tmat` is genuinely needed downstream: it is what the embedding, the MFI
-    # tables and the marker-state tests read. `exprs` is not -- after this line
-    # nothing reads it, which save_session()'s existing keep_exprs = FALSE
-    # default already asserted. Dropping it here rather than at the end of the
-    # loop is the whole point: releasing it at the end would be after the peak,
-    # not before it.
-    #
-    # THREE EXCEPTIONS, all required for correctness rather than tidiness:
-    #   - an unstained control is still read by LATER samples in this panel, as
-    #     the reference for unimodal markers (see resolve_threshold above), so
-    #     its matrix must outlive its own iteration;
-    #   - so is every FMO named in `fmo_for`: freeing it here left later samples
-    #     an empty control, and every FMO after the first sample of the loop
-    #     was refused as "too few control events", so the cut depended on the
-    #     order of the files;
-    #   - --keep-exprs asks for these matrices in session_state.RData.
+    # Three exceptions:
+    # * an unstained control is read by later samples of the panel as the
+    #   reference for markers with one mode (see resolve_threshold above);
+    # * so is every FMO named in `fmo_for`;
+    # * --keep-exprs keeps the matrices for session_state.RData.
     reads[[s]]$margin_removed <- NULL
     if (!isTRUE(opt$keep_exprs) && !identical(s, ctrl_s) &&
         !(s %in% (.fmo_map$sample_id %||% character(0)))) {
@@ -2223,25 +2130,15 @@ run_cyraven_impl <- function(opt) {
     return(invisible(NULL))
   }
 
-  # ---- gate placement uncertainty -------------------------------------------
-  # Placed here because it needs the transformed matrices and the parent masks,
-  # which are at their most available immediately after scoring.
+  # Uncertainty of the gate placement. Computed here, because the transformed
+  # matrices and the parent masks are available directly after scoring. It
+  # changes no threshold, frequency or p-value. run_gate_uncertainty() saves
+  # .Random.seed and restores it, because the selection of cells in step 6 uses
+  # the same stream.
   #
-  # IT READS AND WRITES NOTHING BACK. `pops`, `thr_rows` and every threshold
-  # already derived are untouched, so a run with this enabled and a run without
-  # produce identical frequencies, MFIs and p-values. What it adds is a second
-  # number beside each of them.
-  #
-  # ITS RNG IS BORROWED, NOT SPENT. run_gate_uncertainty() saves .Random.seed and
-  # puts it back, for the reason spelled out at run_unsupervised_clusters(): this
-  # function seeds once at the top and STEP 6's cell selection draws from that one
-  # stream, so a step that consumed draws here would change which cells are
-  # embedded and quietly redraw every UMAP in the run.
-  # ---- what excluding the flagged intervals would cost ----------------------
-  # The quantity that turns a QC flag into a decision. Computed only when the
-  # events are still present: with --drop-unstable-events they are already gone
-  # and the difference is zero by construction, and after --peacoqc the flags no
-  # longer line up with the remaining events.
+  # Effect of leaving out the flagged intervals. Computed only while the events
+  # are present: with --drop-unstable-events they are already removed, and after
+  # --peacoqc the flags no longer match the remaining events.
   if (!is.null(.aqc) && !is.null(.aqc$flagged) &&
       !isTRUE(opt$drop_unstable_events) && !isTRUE(opt$peacoqc)) {
     .imp <- list()
@@ -2290,23 +2187,10 @@ run_cyraven_impl <- function(opt) {
                qc_status = verdicts[[s]]$qc_status %||% "pass",
                row.names = NULL, stringsAsFactors = FALSE)
 
-    # "Other CD45+" AS A ROW, under --other.
-    #
-    # It is the CD45+ cells no definition in the specification matched, and it
-    # is the direct measure of how much of the data the spec does not describe.
-    # Left out, the frequency table and every figure built on it -- the
-    # population marker heatmap, the cohort composition heatmap -- show only the
-    # declared populations, and a specification covering a fifth of the parent
-    # looks indistinguishable from one covering all of it.
-    #
-    # The flag previously promised never to touch tables, and that promise is
-    # why the leftover was invisible in exactly the figures a reader uses to
-    # judge coverage. Under --other it is now a row like any other; without the
-    # flag nothing changes.
-    #
-    # The union, not the sum: population masks overlap by design, because a cell
-    # labelled "CD4 T cells" is also inside "T cells". Summing the counts would
-    # double-count it and make the leftover look smaller than it is.
+    # "Other CD45+" as a row, with --other. It holds the CD45+ cells that match
+    # no definition and shows how much of the data the specification does not
+    # describe. The cells outside the union of the populations are counted,
+    # because the populations overlap and a sum would count cells twice.
     if (isTRUE(opt$include_other)) {
       covered <- Reduce(`|`, m)
       oth <- gates[[s]]$masks$cd45_pos & !covered
@@ -2359,14 +2243,12 @@ run_cyraven_impl <- function(opt) {
       log_msg("wrote threshold_uncertainty.csv (", nrow(ut), " threshold(s), ",
               round(as.numeric(difftime(Sys.time(), .u_t0, units = "secs"))),
               "s)")
-      # A threshold whose bootstrap rarely finds the valley at all is not
-      # imprecise, it is unresolved, and that is worth a line in the log rather
-      # than a wide interval nobody reads. The 80% marks off the tail: over the
-      # final runs of the open data, of 2,145 cuts at a density minimum 1,894
-      # were found in every resample and 2,051 (96%) in at least 80%; the other
-      # 94 spread evenly from 0 to 80% (6-14 cuts per tenth below 60%), with no
-      # second group to set a limit at. population_unstable_cuts() and the
-      # population NOTE use the same rate.
+      # A threshold whose bootstrap rarely finds the valley is unresolved and is
+      # named in the log. The limit is 80% of the resamples. In the open data,
+      # 1,894 of 2,145 cuts at a density minimum were found in every resample
+      # and 2,051 (96%) in at least 80%; the other 94 were spread evenly between
+      # 0 and 80%. population_unstable_cuts() and the note per population use
+      # the same limit.
       shaky <- ut[is.finite(ut$bootstrap_valley_rate) &
                     ut$bootstrap_valley_rate < 0.8, , drop = FALSE]
       if (nrow(shaky))
@@ -2387,10 +2269,9 @@ run_cyraven_impl <- function(opt) {
               bb$term[1], ", ", round(bb$u_pct_points[1], 3),
               " percentage points)")
     }
-    # Counting is not a gate term and is deliberately absent from the budget
-    # above, which answers "which threshold". It is reported here and on the
-    # frequency table instead, because a population can sit behind a perfectly
-    # placed cut and still rest on too few events to mean anything.
+    # Counting is not a gate term and is not part of the budget above. It is
+    # reported here and in the frequency table, because a population can have a
+    # well-placed cut and too few events.
     if (!is.null(unc) && !is.null(unc$frequencies) &&
         "detection" %in% names(unc$frequencies)) {
       .df <- qc_pass_rows(unc$frequencies)
@@ -2449,7 +2330,7 @@ run_cyraven_impl <- function(opt) {
     }
     log_msg(p$name, ": embedding ", length(inc), " sample(s)")
     # Built-in default is a panel-agnostic lineage-marker list, not this
-    # study's panel specifically -- select_umap_features() already falls back
+    # study's panel specifically, select_umap_features() already falls back
     # to every eligible marker when fewer than 2 of these are present. On a
     # foreign panel that happens to share 2+ names with this list (common
     # ones like CD3/CD4) but is otherwise unrelated, that fallback never
@@ -2488,7 +2369,7 @@ run_cyraven_impl <- function(opt) {
       tm <- pops[[s]]$tmat
       keep <- intersect(feats, colnames(tm))
       if (.rare) {
-        # Inverse-density draw. Changes WHICH cells are embedded and therefore
+        # Inverse-density draw. Changes which cells are embedded and therefore
         # every embedding figure, which is why it is opt-in. sampling_weight
         # carries the reciprocal inclusion probability so anything computed from
         # the embedded cells can be weighted back to the true composition.
@@ -2526,16 +2407,10 @@ run_cyraven_impl <- function(opt) {
     }
     .fmat <- as.matrix(cells[, fcols, with = FALSE])
 
-    # ---- optional batch correction ------------------------------------------
-    # Applied to the assembled marker matrix, after gating and scoring and
-    # before the embedding. That position is deliberate: the gate hierarchy and
-    # every threshold are derived PER SAMPLE and are already batch-local, so
-    # correcting before them would only fight the per-sample derivation, while
-    # correcting after the embedding would fix the picture and leave the
-    # statistics untouched.
-    #
-    # correct_batch() refuses when batch and group are confounded. That refusal
-    # is the feature, not an obstacle to it -- see batch-correct.R.
+    # Optional batch correction, applied to the marker matrix after gating and
+    # scoring and before the embedding. The gates and thresholds are derived per
+    # sample and are not changed. correct_batch() refuses when batch and group
+    # are confounded; see batch-correct.R.
     batch_info <- NULL
     if (isTRUE(opt$correct_batch)) {
       bcol <- opt$batch_column
@@ -2603,12 +2478,10 @@ run_cyraven_impl <- function(opt) {
       }
     }
 
-    # ---- project into a saved embedding, or train a new one -----------------
-    # Projection keeps coordinates comparable between runs, which is the whole
-    # point of --umap-model: cluster 4 stays where cluster 4 was. It falls back
-    # to training rather than failing, because every reason a projection is
-    # refused (missing model, missing marker, incompatible uwot) is a reason to
-    # produce a correct fresh embedding, not no embedding.
+    # Project into a saved embedding, or train a new one. Projection keeps the
+    # coordinates comparable between runs (--umap-model). If it is not possible
+    # (no model, a missing marker, an incompatible uwot), a new embedding is
+    # computed.
     emb <- NULL
     if (!is.null(opt$umap_model) && TRUE) {
       .saved <- load_umap_model(paste0(opt$umap_model,
@@ -2649,13 +2522,9 @@ run_cyraven_impl <- function(opt) {
     # names must match the figure layer's aesthetics and the documented
     # cells_umap.csv schema; run_umap() returns them as umap_1/umap_2
     cells$umap_1 <- emb$coords[, 1]; cells$umap_2 <- emb$coords[, 2]
-    # attach patient covariates
-    # The join needs patient_id on BOTH sides. Check the patient table too, not
-    # just the sample map: if the table's identifier header matched no entry in the
-    # column map, `patients` arrives with every other column intact and no
-    # patient_id, and the join below then fails deep inside setNames() with
-    # "attempt to set an attribute on NULL" -- an error that says nothing about the
-    # actual cause. Name the cause and list what the table does carry.
+    # Attach the patient covariates. The join needs patient_id in both tables.
+    # If the header of the patient table was not recognised, the message names
+    # the columns that the table has.
     if (!is.null(patients) && !"patient_id" %in% names(patients)) {
       stop("the patient table has no usable patient identifier column.\n",
            "  Columns recognised: ",
@@ -2669,16 +2538,9 @@ run_cyraven_impl <- function(opt) {
       key$sample_id <- key$sample_id %||% key$well
       cells <- merge(cells, key, by = "sample_id", all.x = TRUE, sort = FALSE)
 
-      # Match patient_id case- and whitespace-insensitively, then adopt the
-      # PATIENT TABLE's spelling before merging.
-      #
-      # WHY: the sample map is typed by hand at the bench, the patient table is
-      # exported from a clinical system, and "PT_004" vs "pt_004" is the normal
-      # result. A plain merge() on the raw strings is case-sensitive, so such a
-      # pair silently produces all-NA covariates -- every patient panel in the
-      # overview figure comes out blank with no error anywhere. Normalising the
-      # JOIN KEY while keeping the clinical table's canonical spelling in the
-      # output means the figures label patients the way the clinical record does.
+      # patient_id is matched without regard to case and spaces, because a
+      # sample map is often typed by hand ("PT_004", "pt_004"). The spelling of
+      # the patient table is then used.
       pmap <- setNames(patients$patient_id, norm_id(patients$patient_id))
       canon <- unname(pmap[norm_id(cells$patient_id)])
       # Report before overwriting: a mismatch the user should know about.
@@ -2700,10 +2562,10 @@ run_cyraven_impl <- function(opt) {
 
     # The group column, from the sample map, when the patient table did not
     # supply it. Everything downstream that splits cells by study group reads it
-    # off THIS table: umap_density_by_group.png, umap_overview_by_group.png and
+    # off this table: umap_density_by_group.png, umap_overview_by_group.png and
     # the per-group FlowJo files. Without this a run whose grouping lives in the
-    # sample map -- which is the whole design when there is no clinical metadata
-    # -- produced neither figure and no per-group export, and said only that a
+    # sample map, which is the whole design when there is no clinical metadata,
+    # produced neither figure and no per-group export, and said only that a
     # 'cohort' column was missing, naming a table the user may never have had.
     .gcol <- opt$group_column %||% "cohort"
     if (!.gcol %in% names(cells) && !is.null(smap) &&
@@ -2732,7 +2594,7 @@ run_cyraven_impl <- function(opt) {
       }
     }
     # Captured for --split-by-timepoint, which re-emits the figure set per visit
-    # AFTER this loop has ended. fcols is defined inside the loop and holds only
+    # after this loop has ended. fcols is defined inside the loop and holds only
     # the last panel's markers by then, so the split pass cannot reach back for
     # it; the cell table likewise. Stored per panel so a multi-panel run splits
     # each panel against its own markers rather than the last panel's.
@@ -2744,18 +2606,13 @@ run_cyraven_impl <- function(opt) {
     fig_umap_populations(embeddings[[p$name]]$cells,
                          out_file(opt$outdir, paste0("umap_populations", sfx, ".png")),
                          panel_label = p$name)
-    # COMPOSITION, FROM EVERY EMBEDDED CELL. all_cells rather than the figure
-    # cells: the catch-all is part of the composition, so the shares sum to 100
-    # only with it, and it is drawn in grey beneath the populations rather than
-    # left out. The colours are population_colours() over the same labels, so
-    # each population keeps the colour it has in umap_populations.png.
+    # Composition of all embedded cells. The remainder is included, so the
+    # shares sum to 100, and is drawn in grey below the populations. The colours
+    # are those of umap_populations.png.
     #
-    # BY MARKER TOO. Beside the cell-type legend, the percent of each cell type
-    # above its own sample's threshold for every marker the panel thresholds --
-    # read from the scored populations, so the markers the UMAP was not built
-    # on are covered as well. And ONE FIGURE PER TIMEPOINT, on the pooled
-    # map's axes and in its row order, so a visit is compared with another by
-    # looking across, not by re-reading a reordered legend.
+    # The percentage of each cell type above the threshold of its own sample is
+    # shown for every marker with a threshold. One further figure per timepoint
+    # uses the axes and the row order of the pooled map.
     tryCatch({
       .ac <- all_cells[[p$name]]
       .lv <- sort(unique(stats::na.omit(as.character(.ac$population_label))))
@@ -2829,14 +2686,8 @@ run_cyraven_impl <- function(opt) {
     fig_marker_grid(embeddings[[p$name]]$cells, fcols,
                     out_file(opt$outdir, paste0("umap_markers", sfx, ".png")),
                     panel_label = p$name, scale_label = .scale_lab)
-    # ONE GRID PER TIMEPOINT, beside the pooled one.
-    #
-    # The pooled grid answers "where is this marker at all"; it cannot answer
-    # "did it move over the admission", because every visit is drawn into the
-    # same panel and a shift shared by all patients is invisible. A separate
-    # file per day rather than a facet inside each marker panel: the grid is
-    # already markers x rows, and adding a third dimension inside every cell
-    # makes each one too small to read.
+    # One grid per timepoint beside the pooled one, in a file of its own. A
+    # facet per day within each marker panel would be too small to read.
     .ec <- embeddings[[p$name]]$cells
     if ("timepoint" %in% names(.ec)) {
       .tps <- sort(unique(stats::na.omit(.ec$timepoint)))
@@ -2846,7 +2697,7 @@ run_cyraven_impl <- function(opt) {
         if (!nrow(.sub)) next
         # tryCatch rather than .ext_ok(): that helper is defined with the other
         # extension analyses several hundred lines below and is not in scope
-        # here. Same contract -- a failed figure warns, the run continues.
+        # here. Same contract, a failed figure warns, the run continues.
         tryCatch(fig_marker_grid(
           .sub, fcols,
           out_file(opt$outdir, paste0("umap_markers", sfx, "_",
@@ -2865,25 +2716,15 @@ run_cyraven_impl <- function(opt) {
     .has_group <- gcol %in% names(embeddings[[p$name]]$cells) &&
       length(unique(stats::na.omit(embeddings[[p$name]]$cells[[gcol]]))) > 1L
 
-    # One UMAP per marker, at full size, in its own folder. Written on EVERY
-    # run, not only grouped ones. Where a group column resolves to 2+ groups
-    # each marker is faceted by it; where it does not, the same folder holds one
-    # unfaceted panel per marker.
+    # One UMAP per marker at full size, in a folder of its own, in every run.
+    # With two or more groups each marker is also faceted by group.
+    # umap_markers.png pools the groups, and umap_overview_by_group.png is not
+    # coloured by intensity.
     #
-    # WHY IT IS NOT COVERED BY THE FIGURES ABOVE. umap_markers.png colours by
-    # intensity but pools the groups and shrinks every marker into a grid cell.
-    # umap_overview_by_group.png splits by group but colours by population or
-    # covariate, never by intensity. The question "is this marker brighter, or
-    # somewhere else, in one group" needs both at once, and on an ungrouped run
-    # the same file is still the only full-size view of one marker.
+    # --no-marker-group-umaps turns it off.
     #
-    # On by default, following the rule for anything that only ADDS an output:
-    # an analysis you have to know to ask for is one nobody runs.
-    # --no-marker-group-umaps turns it off, for a panel wide enough that one PNG
-    # per marker is a folder you do not want.
-    #
-    # try(): this runs before .ext_ok() is defined, and a figure failure here
-    # would otherwise take down a run whose tables are already written.
+    # In try(), because .ext_ok() is not defined yet and an error in a figure
+    # must not stop the run.
     if (!isTRUE(opt$no_marker_group_umaps)) {
       .mg <- try(fig_marker_umaps_by_group(
         embeddings[[p$name]]$cells, fcols,
@@ -2895,7 +2736,7 @@ run_cyraven_impl <- function(opt) {
                 conditionMessage(attr(.mg, "condition")))
     }
 
-    # Same comparison, one panel per GROUP instead of per sample -- the combined
+    # Same comparison, one panel per group instead of per sample, the combined
     # embedding (umap_overview.png) already shows every group overlaid; this is
     # the side-by-side view of the same shared axes, so a group-specific shift
     # or dropout is visible without hunting through overlaid colours.
@@ -2907,7 +2748,7 @@ run_cyraven_impl <- function(opt) {
           out_file(opt$outdir, paste0("umap_density_by_group", sfx, ".png")),
           panel_label = p$name, facet_by = gcol)
         # Combined + one column per group, for every colouring umap_overview.png
-        # draws (population, sample, covariates) -- not a replacement for either
+        # draws (population, sample, covariates), not a replacement for either
         # figure above, an additional side-by-side view across them.
         fig_umap_overview_by_group(
           embeddings[[p$name]]$cells,
@@ -2919,15 +2760,15 @@ run_cyraven_impl <- function(opt) {
         #
         # Subclusters are fitted on the REFERENCE group only (see
         # subcluster_by_reference) so each one is a compartment of normal
-        # biology that the patient studies are then projected onto -- the
+        # biology that the patient studies are then projected onto, the
         # comparison the study exists to make. With no --reference-group there
         # is nothing to be normal relative to, so the clusters stay whole and
         # the figure is exactly what it was before.
         ec  <- embeddings[[p$name]]$cells
         # --auto-subcluster-k replaces the fixed k with a per-population choice
         # by mean silhouette on the reference cells. Opt-in, because it CHANGES
-        # the subcluster lettering -- "4b" under auto-k is not "4b" under fixed k
-        # -- and every published overlay and shift table is indexed by that
+        # the subcluster lettering, "4b" under auto-k is not "4b" under fixed k,
+        # and every published overlay and shift table is indexed by that
         # lettering. The full score curve is written so the choice is auditable
         # rather than implicit.
         .k_sub <- 3L
@@ -3018,29 +2859,16 @@ run_cyraven_impl <- function(opt) {
   }
   write.csv(qc, out_file(opt$outdir, "staining_qc.csv"), row.names = FALSE)
 
-  # ---- cross-sample threshold consistency -----------------------------------
-  # WHY THIS CHECK EXISTS: needs_review is a per-sample flag about how ONE
-  # threshold was derived (TRUE for cuts without a density minimum: a tail
-  # gate, the background limit in ion counts, the quantile fallback). It cannot
-  # see the failure mode that actually corrupts a cohort comparison: a threshold
-  # that was found by a legitimate valley, looks entirely plausible on its own
-  # sample, and yet sits nowhere near the same marker's threshold in every other
-  # sample of the same panel.
+  # Consistency of the thresholds across samples
   #
-  # That situation is not a subtle bias. When a marker's threshold collapses
-  # toward (or below) zero in one tube while its peers sit in the normal range,
-  # essentially every event in that tube is called positive, so a population is
-  # reported near 0% in some samples and high in others -- an all-or-nothing
-  # pattern across the cohort that reads as a dramatic biological effect and is
-  # purely an artefact of gate placement. Per-sample gating is correct and
-  # necessary (gain and staining drift between acquisitions), but the resulting
-  # thresholds are only comparable if they are actually comparable, and nothing
-  # was checking that.
+  # needs_review describes how one threshold was derived (TRUE without a density
+  # minimum). It does not show a threshold from a valley that lies far from the
+  # threshold of the same marker in the other samples. If a threshold falls
+  # toward zero in one tube, almost every event there is positive, and a
+  # population is near 0% in some samples and high in others.
   #
-  # Compare each threshold against the MEDIAN OF THE OTHER SAMPLES for the same
-  # marker within the same panel (leave-one-out, so one bad tube cannot drag the
-  # reference it is being judged against), scaled by the MAD of those others so
-  # the tolerance adapts to how variable that marker legitimately is.
+  # Each threshold is compared with the median of the other samples of the panel
+  # for the same marker, scaled by their MAD.
   thr_all <- do.call(rbind, thr_rows)
   # is_control and qc_status, as the frequency and MFI tables carry them, so
   # qc_pass_rows() can keep controls and staining-QC failures out of the
@@ -3052,9 +2880,7 @@ run_cyraven_impl <- function(opt) {
     thr_all$qc_status <- vapply(thr_all$sample_id, function(s)
       verdicts[[s]]$qc_status %||% "pass", character(1))
   }
-  # The override columns exist on every row but only earn their place in the
-  # written table when the run declares at least one. A run with none must write
-  # the file it has always written.
+  # The override columns are written only when the run declares an override.
   if (!is.null(thr_all) && !length(cfg_ovr))
     thr_all <- thr_all[, setdiff(names(thr_all), c("override_reason", "override_by")),
                        drop = FALSE]
@@ -3673,32 +3499,27 @@ run_cyraven_impl <- function(opt) {
   #   is_control = TRUE  -- an unstained control tube. Its CD45+ parent is a
   #     quantile-fallback slice, so every percentage is a fraction of an arbitrary
   #     top-N% cut.
-  #   qc_status = "failed" -- a BIOLOGICAL sample whose staining or CD45 gate did
+  #   qc_status = "failed", a biological sample whose staining or CD45 gate did
   #     not work. Also not comparable, but it is a patient, not a control, and a
   #     caption that reports it as a control misstates the cohort.
   # Rows are retained either way (useful for spotting reagent carry-over and for
   # auditing exclusions) but neither may be compared against stained samples,
   # which is why the figures plot only `qc_status == "pass"`.
   freq <- .core_freq()
-  # ---- absolute concentrations, when an external blood count is supplied ------
-  # `count` in this table is an EVENT count, not a cell number: it counts events
-  # the instrument recorded, which depends on how long the tube was run and on
-  # --max-events-per-file, so it is not comparable between samples and must never
-  # be plotted as if it were a biological quantity.
+  # Concentrations from an external blood count
   #
-  # A frequency is comparable but compositional -- populations are constrained to
-  # sum to 100%, so one lineage expanding forces every other to fall. Deciding
-  # whether a cohort has FEWER NK cells or simply MORE of something else requires
-  # an absolute scale, which a cytometer cannot supply because it does not measure
-  # the volume it sampled. wbc_per_ul from a haemogram supplies it:
+  # `count` is a number of events. It depends on the acquisition time and on
+  # --max-events-per-file and cannot be compared between samples. A percentage
+  # can be compared but is compositional. A blood count gives the absolute
+  # scale:
   #
   #     cells/uL(population) = pct_of_cd45_pos/100 * wbc_per_ul
   #
-  # CD45+ is the denominator and CD45 marks leukocytes, so the total leukocyte
-  # concentration is the correct scale factor for this hierarchy.
-  # Built from `patients` + `smap`, NOT from the per-cell table: `cells` is scoped
-  # to the embedding loop and holds only the LAST panel, so reading it here would
-  # silently drop every sample in every other panel.
+  # CD45+ cells are the denominator and CD45 marks leukocytes, so the leukocyte
+  # concentration is the right factor.
+  #
+  # Built from `patients` and `smap` and not from `cells`, which holds only the
+  # last panel.
   freq$cells_per_ul <- NA_real_
   wbc_lookup <- NULL
   if (!is.null(patients) && "wbc_per_ul" %in% names(patients) &&
@@ -3719,11 +3540,11 @@ run_cyraven_impl <- function(opt) {
         wbc_lookup <- setNames(parse_sheet_number(m$wbc_per_ul), m$sample_id)
     }
   }
-  # A haemogram reports WBC in 10^3/uL (G/L), 4 to 11 in health, and a sheet
-  # exported with thousands separators can put 6.500 for 6,500. Either read as
-  # cells/uL makes every concentration a thousandth of the truth. Blood
-  # leukocytes run from a few hundred to some 100,000 per uL even in disease,
-  # so values outside that are named rather than used silently.
+  # Blood counts are often reported in 10^3/uL (4 to 11 in health), and a
+  # thousands separator can turn 6,500 into 6.500. Read as cells/uL these would
+  # be too small by a factor of 1,000. Blood leukocytes lie between a few
+  # hundred and about 100,000 per uL, and values outside this range are named in
+  # the log.
   if (!is.null(wbc_lookup)) {
     .odd <- wbc_lookup[is.finite(wbc_lookup) & (wbc_lookup < 100 | wbc_lookup > 2e5)]
     if (length(.odd))
@@ -3732,10 +3553,9 @@ run_cyraven_impl <- function(opt) {
               names(.odd), .odd), 4), collapse = ", "), "). A value like 6.5 is ",
               "10^3/uL; enter cells/uL (6500), or every cells_per_ul is 1000x off")
   }
-  # DUAL-PLATFORM COUNTING NEEDS WHOLE BLOOD. The percentage and the blood
-  # count must describe the same specimen (Brando et al. 2000): a PBMC
-  # preparation has lost its granulocytes, so its %CD45+ times the blood's WBC
-  # is not a concentration of anything. A sample whose type says so gets none.
+  # Dual-platform counting needs whole blood. The percentage and the blood count
+  # must describe the same specimen (Brando et al. 2000). A PBMC preparation has
+  # lost its granulocytes, so samples of that type get no concentration.
   if (!is.null(wbc_lookup)) {
     .st <- sample_types(smap, patients)
     if (is.null(.st)) {
@@ -3759,11 +3579,11 @@ run_cyraven_impl <- function(opt) {
   }
   if (!is.null(wbc_lookup)) {
     hit <- freq$sample_id %in% names(wbc_lookup)
-    # THE DENOMINATOR THE BLOOD COUNT DESCRIBES. A haemogram's WBC counts every
-    # leukocyte, dead ones included, and dual-platform protocols take the share
-    # of CD45+ events without a viability gate for that reason (Brando et al.
-    # 2000). pct_of_cd45_pos is a share of LIVE CD45+ cells, so it is scaled by
-    # the live fraction of the CD45+ singlets before it multiplies the WBC.
+    # The denominator of the blood count. A blood count includes dead
+    # leukocytes, and dual-platform protocols take the share of CD45+ events
+    # without a viability gate (Brando et al. 2000). pct_of_cd45_pos is a share
+    # of live CD45+ cells, so it is multiplied by the live fraction of the CD45+
+    # singlets first.
     .live_f <- vapply(unique(freq$sample_id[hit]), function(s)
       live_share_of_cd45(gates[[s]]), numeric(1))
     freq$cells_per_ul[hit] <- round(
@@ -3781,8 +3601,7 @@ run_cyraven_impl <- function(opt) {
               "absolute-count comparisons are restricted to the ", n_s,
               " sample(s) that have it")
   } else {
-    # Stated once, plainly, because the absence changes which conclusions the
-    # output can support -- it is not a missing nicety.
+    # Logged, because percentages alone cannot show changes in cell numbers.
     log_msg("NOTE no wbc_per_ul column in the patient table, so no absolute cell ",
             "counts. `count` is an EVENT count (acquisition-dependent, capped by ",
             "--max-events-per-file) and is NOT a cell number: report ",
@@ -3837,17 +3656,11 @@ run_cyraven_impl <- function(opt) {
       ifelse(.has, "share and WBC (wbc_cv)",
              "share only: the WBC's own error is not included (no wbc_cv)"))
   }
-  # ---- external total cell counts -------------------------------------------
-  # One measured yield per acquisition, joined on patient AND timepoint. Loaded
-  # HERE, before the frequency table is written, because that table is where the
-  # number is wanted: an earlier arrangement loaded it several hundred lines
-  # further down and the flag produced total_counts.csv and nothing else, which
-  # is worse than not accepting the flag at all.
-  #
-  # Kept separate from --absolute-counts below: that is a measured number per
-  # population, never multiplied by anything this run computed, whereas this is
-  # a scale factor that is. See R/total-counts.R for why both exist and what the
-  # dual-platform derivation costs.
+  # External total cell counts. One yield per acquisition, joined on patient and
+  # timepoint. Loaded before the frequency table is written, because the numbers
+  # are added there. --absolute-counts below holds a measured number per
+  # population that is not multiplied by a result of this run; see
+  # R/total-counts.R.
   .total_counts <- NULL
   if (!is.null(opt[["total_counts", exact = TRUE]])) {
     log_step("STEP 6b - external total cell counts")
@@ -3881,19 +3694,10 @@ run_cyraven_impl <- function(opt) {
               .ncov, " of ", nrow(freq), " row(s); the rest are acquisitions ",
               "with no external total)")
 
-      # PER MILLILITRE OF BLOOD, where the sheet says how much was drawn.
-      #
-      # An external yield is the cells recovered from one draw, and the draws
-      # are not the same size: on this cohort d0 and d3 are 18 mL and d7 is
-      # 27 mL. Comparing raw yields across timepoints therefore confounds the
-      # biology with the phlebotomy -- d7 looks 50% richer before a single cell
-      # has changed. Dividing by the volume removes that, and cells/mL is the
-      # quantity a haemogram reports anyway, so it is also the one that can be
-      # compared against clinical numbers.
-      #
-      # Added as its own column rather than replacing cells_absolute: the raw
-      # yield is what was measured, the per-mL figure is derived from it, and a
-      # reader should be able to see both.
+      # Per millilitre of blood, where the sheet gives the volume drawn. A yield
+      # is the number of cells from one draw, and the volume can differ between
+      # timepoints (18 and 27 mL, for example). cells/mL removes this. It has
+      # its own column, and the yield is kept as measured.
       if (!is.null(smap) && "blood_volume_ml" %in% names(smap)) {
         vol <- suppressWarnings(as.numeric(smap$blood_volume_ml))
         names(vol) <- smap$sample_id
@@ -3928,11 +3732,9 @@ run_cyraven_impl <- function(opt) {
     freq$overlaps_with <- .po$text
     freq$cut_unstable <- population_unstable_cuts(
       freq, spec, if (exists("unc", inherits = FALSE) && !is.null(unc)) unc$thresholds else NULL)
-    # Named per population as the other notes are: the per-threshold NOTE names
-    # a marker, and a reader of the frequency table looks for a population.
-    # "Most samples" counts the samples of the study only: in a set with many
-    # FMO or background controls (11 of 17 samples in an open OMIP set) the
-    # controls would otherwise decide which populations are named.
+    # Named per population, because a reader of the frequency table looks for a
+    # population. "Most samples" counts the study samples only; many FMO or
+    # background controls would otherwise decide the result.
     .in_most <- function(flag) {
       k <- !freq$sample_id %in% declared_controls(smap)
       if (!any(k)) k <- rep(TRUE, nrow(freq))
@@ -4014,7 +3816,7 @@ run_cyraven_impl <- function(opt) {
   if (!is.null(unav))
     write.csv(unav, out_file(opt$outdir, "populations_unavailable.csv"), row.names = FALSE)
 
-  # POSITIVITY WITHIN EACH POPULATION, derived once and shared by the MFI and
+  # Positivity within each population, derived once and used by the MFI and the
   # functional-marker tables. See within_population_cut().
   .defm <- lapply(spec, function(dd) expand_pair_markers(unique(c(setdiff(names(dd), c("any_of", "parent")),
                                               any_of_markers(dd[["any_of"]]))), spec))
@@ -4039,9 +3841,8 @@ run_cyraven_impl <- function(opt) {
   mfi <- do.call(rbind, lapply(names(pops), function(s) {
     P <- pops[[s]]; m <- P$scored$masks
     if (!length(m)) return(NULL)
-    # MARKERS ONLY. Scatter channels a specification uses as gates (SSC-A) sit
-    # in tmat on log10 for gating; they are not stained markers, have no
-    # intensity in that sense, and are not a marker state to test.
+    # Markers only. Scatter channels used as gates (SSC-A) are in tmat on a
+    # log10 scale; they are not stained markers.
     tm <- P$tmat[, intersect(colnames(P$tmat), names(reads[[s]]$marker_cols)), drop = FALSE]
     if (!ncol(tm)) return(NULL)
     do.call(rbind, lapply(names(m), function(nm) {
@@ -4049,8 +3850,8 @@ run_cyraven_impl <- function(opt) {
       if (sum(sel) < 10L) return(NULL)
       wc <- lapply(colnames(tm), function(mk) within_cut(s, nm, mk))
       # is_control / qc_status added here so qc_pass_rows() can do its job on this
-      # table too. Without them a control tube's marker medians -- real numbers
-      # describing an UNSTAINED sample -- enter the differential-state tests and
+      # table too. Without them a control tube's marker medians, real numbers
+      # describing an unstained sample, enter the differential-state tests and
       # the phenotype heatmap silently, because qc_pass_rows() passes a table
       # through unchanged when the columns it filters on are absent. The
       # functional_markers table already carried both; this brings the MFI table
@@ -4072,16 +3873,9 @@ run_cyraven_impl <- function(opt) {
                  row.names = NULL, stringsAsFactors = FALSE)
     }))
   }))
-  # THE SAME MEDIAN IN INSTRUMENT UNITS, beside the analysis-scale one. A median
-  # commutes with a monotone transform, so inverting median_asinh through the
-  # panel's own transform IS the median intensity on the linear scale -- the
-  # number a reader compares with a published MFI -- with no second pass over
-  # events the pipeline has already freed. Added after median_asinh; every
-  # consumer selects columns by name.
-  # Scatter channels used as gates sit in tmat on a log10 scale, not through
-  # the fluorescence transform (see STEP 4), so they are inverted as such: a
-  # logicle inverse has no parameters for SSC-A, and an arcsinh one would turn
-  # log10 units into a meaningless intensity.
+  # The same median in instrument units. The transforms are monotone, so the
+  # inverse of median_asinh is the median intensity on the linear scale. Scatter
+  # channels are on a log10 scale in tmat and are inverted as such (see step 4).
   .mfi_scatter <- unique(unlist(lapply(names(pops), function(s)
     setdiff(colnames(pops[[s]]$tmat), names(reads[[s]]$marker_cols)))))
   if (!is.null(mfi) && nrow(mfi)) {
@@ -4098,12 +3892,10 @@ run_cyraven_impl <- function(opt) {
   }
   write.csv(mfi, out_file(opt$outdir, "population_marker_mfi.csv"), row.names = FALSE)
 
-  # ---- functional marker blocks, scoped as the gating strategy specifies -----
-  # population_marker_mfi.csv reports EVERY marker in EVERY population, which is
-  # useful but unscoped. This table applies the document's four scoping rules
-  # (exhaustion outside monocytes, homing and activation in CD3+ subsets,
-  # HLA-DR/BTN in the monocyte subsets) so each functional marker is reported
-  # only where it is interpretable.
+  # Functional marker blocks. population_marker_mfi.csv holds every marker in
+  # every population. This table applies the scope of each block (exhaustion
+  # outside monocytes, homing and activation in CD3+ subsets, HLA-DR/BTN in the
+  # monocyte subsets).
   fx <- do.call(rbind, lapply(names(pops), function(s) {
     P <- pops[[s]]; tm <- P$tmat; m <- P$scored$masks
     if (!length(m)) return(NULL)
@@ -4209,15 +4001,9 @@ run_cyraven_impl <- function(opt) {
     group_of <- resolve_group_of(patients, smap, gcol)
   } else if (!is.null(smap) && gcol %in% names(smap) &&
              "sample_id" %in% names(smap)) {
-    # FALL BACK TO THE SAMPLE MAP. The patient table is optional -- a design
-    # with no clinical metadata still has study groups -- and a sample map that
-    # names the group column is a complete specification of the grouping on its
-    # own. Requiring the patient table meant a run with `cohort` sitting in the
-    # sample map reported it "not found in the patient table" and silently
-    # skipped the grouped comparison, the compositional tests and the paired
-    # test, which is most of the point of the run.
-    #
-    # sample_groups() follows the same order for the batch correction above.
+    # Fall back to the sample map. The patient table is optional, and a group
+    # column in the sample map is sufficient. sample_groups() uses the same
+    # order for the batch correction above.
     g <- as.character(smap[[gcol]])
     keep <- !is.na(g) & nzchar(g) & !is.na(smap$sample_id)
     if (any(keep)) {
@@ -4346,16 +4132,12 @@ run_cyraven_impl <- function(opt) {
   p_src <- if (identical(opt$p_adjust_display, "BH")) "BH" else "raw"
   grouped <- !is.null(group_of) && length(unique(group_of)) > 1L
 
-  # WHY GROUPING AND TESTING ARE SEPARATE DECISIONS. `grouped` says a group
-  # column resolved, and it goes on driving how figures are coloured and split.
-  # `group_tests` says the between-group null hypothesis should actually be
-  # tested. A cohort can legitimately want the first without the second: with one
-  # donor in a group there is no comparison to make, yet the per-group figures
-  # are still the point of the run. --no-group-tests separates the two.
-  #
-  # Diagnostics are deliberately NOT covered by it. Confounding, threshold drift
-  # and batch mixing keep their own --no-* flags, because on a design too small
-  # to test they become more informative, not less.
+  # Grouping and testing are separate. `grouped` says that a group column was
+  # found and controls the colours and facets. `group_tests` says whether the
+  # groups are tested. With one donor in a group there is nothing to test, but
+  # the figures per group are still useful; --no-group-tests turns off the tests
+  # only. Confounding, threshold drift and batch mixing have their own --no-*
+  # options.
   min_group_n <- suppressWarnings(as.integer(opt$min_group_n %||% 3L))
   if (is.na(min_group_n) || min_group_n < 2L) min_group_n <- 3L
   group_tests <- grouped && !isTRUE(opt$no_group_tests)
@@ -4384,13 +4166,13 @@ run_cyraven_impl <- function(opt) {
             "', and no between-group test is run. Diagnostics are unaffected.")
 
   if (!is.null(freq)) {
-    # One pass per marker panel when more than one is present -- the same
+    # One pass per marker panel when more than one is present, the same
     # split fig_umap_overview()/fig_umap_markers() already use for the
     # embedding (sfx). Pooling populations scored under DIFFERENT marker sets
     # and thresholds into one bar chart, with no indication in the figure of
     # which panel a given point came from, is misleading in exactly the way
     # this pipeline's per-sample gating is careful to avoid everywhere else.
-    # With a single panel -- the common case -- this is one iteration and every
+    # With a single panel, the common case, this is one iteration and every
     # filename below is unchanged from before.
     multi_panel <- length(fpr$panels) > 1L
     panel_names <- if (multi_panel) vapply(fpr$panels, `[[`, "", "name") else NA_character_
@@ -4453,12 +4235,10 @@ run_cyraven_impl <- function(opt) {
             log_msg("NOTE no comparison survives multiple-testing correction, treat ",
                     "the raw-p hits as hypotheses to confirm, not findings.")
 
-          # THE SAME COMPARISON ON CELL NUMBERS. Its own file, never merged into
-          # the one above: a population that moves on cells_absolute but not on
-          # pct_of_cd45_pos is a compartment that changed size, which a share
-          # cannot represent because shares are constrained to sum to 100. The
-          # converse is a redistribution at constant size. Merging the two
-          # would erase the only distinction the external total buys.
+          # The same comparison for cell numbers, in a file of its own. A
+          # population that changes on cells_absolute and not on pct_of_cd45_pos
+          # belongs to a compartment that changed in size. The reverse is a
+          # shift within a compartment of the same size.
           if ("cells_absolute" %in% names(freq_p) &&
               any(is.finite(freq_p$cells_absolute))) {
             astats <- tryCatch(
@@ -4537,22 +4317,16 @@ run_cyraven_impl <- function(opt) {
                 paste0("Population abundance, ", plabel) else "Population abundance")
           })
       }
-      # Always rendered, pooled and in per-cent -- the cohort-composition view.
+      # Always rendered, pooled and in per-cent, the cohort-composition view.
       fig_population_frequencies(
         freq_p, out_file(opt$outdir, paste0("population_frequencies", sfx, ".png")),
         panel_label = plabel)
 
-      # EVERY CELL TYPE, PER TIMEPOINT. population_ratios_by_timepoint.png draws
-      # only the ratios the config declares, which on most cohorts is CD4 to
-      # CD8, so a reader looking for the gamma delta or NK compartments by visit
-      # found nothing. This is each population as a ratio of CD45+ leukocytes,
-      # one panel per cell type, the visits on the x axis.
-      #
-      # No stats, and outside `if (group_tests)` for the reason the functional
-      # markers by timepoint are: the visits are the same patients, so a
-      # between-group test would assert an independence the design does not
-      # have, and the descriptive figure should not vanish under
-      # --no-group-tests. The paired view is timepoint_trajectories_*.png.
+      # Every population per timepoint, as a share of the CD45+ leukocytes, with
+      # the visits on the x axis. population_ratios_by_timepoint.png draws only
+      # the ratios that the config declares. No tests, because the visits are of
+      # the same patients, and therefore outside `if (group_tests)`. The paired
+      # view is timepoint_trajectories_*.png.
       if (!is.null(.tp_of))
         .ext_ok("population ratios by cell type by timepoint", {
           .tp_lev <- levels(natural_cluster_factor(unique(.tp_of)))
@@ -4638,8 +4412,8 @@ run_cyraven_impl <- function(opt) {
   # ---- timepoint figures ----------------------------------------------------
   # Written whenever the sheet carries a timepoint and more than one level of
   # it. These are the PAIRED views: the samples at d0, d3 and d7 are the same
-  # patients, so the between-group figures elsewhere in this run -- which treat
-  # their groups as independent -- cannot represent them. See
+  # patients, so the between-group figures elsewhere in this run, which treat
+  # their groups as independent, cannot represent them. See
   # R/figures-timepoint.R for why a per-subject trajectory rather than a
   # boxplot per visit.
   if (!is.null(smap) && "timepoint" %in% names(smap) && !is.null(freq) &&
@@ -4686,7 +4460,7 @@ run_cyraven_impl <- function(opt) {
   # counts already sets below: the QC figure is unconditional, because it is
   # about whether the externally measured input is sane, and that question does
   # not depend on wanting a between-group test. Placed inside the test block
-  # first, these vanished entirely under --no-group-tests -- the flag a user
+  # first, these vanished entirely under --no-group-tests, the flag a user
   # sets precisely when the design cannot carry a test, which is when checking
   # the inputs matters most.
   #
@@ -4757,7 +4531,7 @@ run_cyraven_impl <- function(opt) {
         log_msg("wrote absolute_counts.csv (", length(unique(ac$sample_id)), " sample(s), ",
                 length(unique(ac$population)), " population(s))")
 
-        # QC figure FIRST and unconditionally: this data was measured outside this
+        # QC figure first and unconditionally: this data was measured outside this
         # pipeline, so a mismatch or a unit error needs to be visible before the
         # (much more inviting) group-comparison figure gets read as a finding.
         fig_absolute_counts_qc(ac, out_file(opt$outdir, "absolute_counts_qc.png"),
@@ -4787,14 +4561,9 @@ run_cyraven_impl <- function(opt) {
     }
   }
 
-  # ===========================================================================
-  # STEP 7c -- EXTENDED ANALYSES
-  # ===========================================================================
-  # Placed after every baseline table and figure is on disk, and each item
-  # wrapped in tryCatch, so nothing here can cost a completed run its results.
-  # That is the same contract the FlowJo export above operates under, and for the
-  # same reason: these are additions, and an addition that can delete the thing
-  # it was added to is not an addition.
+  # Step 7c: extended analyses. They run after every basic table and figure is
+  # written, each in tryCatch, so an error here does not lose the results of the
+  # run.
   log_step("STEP 7c - extension analyses")
   # .ext_ok is defined earlier in this function, before its first use in the
   # group-comparison section.
@@ -4937,26 +4706,19 @@ run_cyraven_impl <- function(opt) {
   if (!isTRUE(opt$no_compositional) && group_tests && !is.null(freq) &&
       TRUE) {
     .ext_ok("compositional analysis", {
-      # The CLR closure is per SAMPLE, and a sample belongs to exactly one panel,
-      # so the geometric mean is never taken across panels even in a multi-panel
-      # run. What IS pooled is the resulting stats table -- the same convention
-      # population_frequencies.csv already follows. Said out loud, because the
-      # baseline splits FIGURES by panel for good reason.
+      # The CLR is computed per sample, and a sample belongs to one panel, so
+      # the geometric mean is not taken across panels. The table of the tests
+      # holds all panels, as population_frequencies.csv does.
       if (length(fpr$panels) > 1L)
         log_msg("  NOTE multi-panel run: CLR is computed within each sample (so ",
                 "never across panels), but the stats table below pools panels, ",
                 "as population_frequencies.csv does.")
-      # THE PARTS ARE THE EXCLUSIVE LABELS, NOT THE DECLARED POPULATIONS.
-      # population_frequencies.csv counts each population's own gate, and gates
-      # nest and overlap by design: "CD3 pos" contains "CD3 pos CD4 pos". Those
-      # are not parts of one whole, and a centred log-ratio over them changes
-      # with which nested populations happen to be declared. Every CD45+ cell
-      # carries exactly one most-specific label, the remainder included, so the
-      # label counts are a composition in Aitchison's sense, and the CLR and its
-      # raw-percentage comparison are computed over them.
-      # The cohort's samples only: the zero replacement takes its delta from
-      # the smallest share in the table, and a control tube's shares, which
-      # the tests never read, set it for every sample.
+      # The parts are the exclusive labels and not the declared populations. The
+      # gates of the populations are nested and overlap, so their percentages
+      # are no parts of one whole. Every CD45+ cell has one label, with the
+      # remainder included, so the counts of the labels are a composition. Only
+      # the samples of the cohort are used, because the zero replacement depends
+      # on the smallest share in the table.
       fexcl <- qc_pass_rows(exclusive_label_frequencies(pops, gates, verdicts,
                                                         fpr$assignment))
       fclr <- clr_frequencies(fexcl)
@@ -5108,23 +4870,18 @@ run_cyraven_impl <- function(opt) {
             "), so no rank ANCOVA either")
   }
 
-  # ---- clinical variables against populations and markers -------------------
-  # Read from the SHEET, not from `patients`: the sheet recognises a fixed set of
-  # subject attributes and carries everything else as a study column, which is
-  # exactly where a severity score or an outcome flag ends up. Taking them from
-  # smap is what makes those columns reachable at all.
+  # Clinical variables against populations and markers. Read from the sheet,
+  # because `patients` holds only a fixed set of attributes and other columns,
+  # such as a severity score, stay in the sheet.
   .clin_opt <- opt[["clinical_columns", exact = TRUE]]
   if (!is.null(.clin_opt) && nzchar(.clin_opt) && !is.null(smap)) {
     .ext_ok("clinical association", {
       cl <- trimws(strsplit(.clin_opt, ",")[[1]]); cl <- cl[nzchar(cl)]
       .sid <- as.character(smap$sample_id %||% smap$file)
-      # A CLINICAL COLUMN CAN LIVE IN EITHER TABLE, so both are searched.
-      # read_samplesheet() moves the columns it recognises as subject attributes
-      # -- age_years, sex, infection_focus, cohort and the rest -- out of the
-      # sample map and into `patients`, keyed by patient_id. Everything it does
-      # not recognise stays in the map. Looking in only one of the two made half
-      # the sheet's own columns invisible: age_years and infection_focus were
-      # reported "not in the sheet" for a sheet that plainly contains them.
+      # A clinical column can be in either table, so both are searched.
+      # read_samplesheet() moves the attributes it recognises (age_years, sex,
+      # infection_focus, cohort and others) into `patients`, keyed by
+      # patient_id. The others stay in the map.
       .clin_lookup <- function(cv) {
         if (cv %in% names(smap))
           return(stats::setNames(smap[[cv]], .sid))
@@ -5143,17 +4900,16 @@ run_cyraven_impl <- function(opt) {
                 "patient attributes, skipped: ", paste(miss, collapse = ", "))
       if (length(have)) {
         clin <- found[have]
-        # BEFORE the association, and outside the branch that needs it to have
+        # before the association, and outside the branch that needs it to have
         # produced something. This figure is about the sheet's own columns: it
         # needs no frequency table and no estimable test, and on a cohort too
-        # small for the association it is the one thing still worth drawing --
+        # small for the association it is the one thing still worth drawing,
         # whether the variables the study collected say the same thing twice.
         fig_clinical_correlogram(
           clin, out_file(opt$outdir, "clinical_variables_correlation.png"))
-        # THE PATIENT MAP MATTERS TO THE RESULT, not just to the labels. A column
-        # that is constant within a patient is tested on one value per patient;
-        # without this the survivor arm of a cohort sampled three times over is
-        # one patient counted three times. See clin_variable_unit().
+        # The patient of each sample is needed for the tests. A column that is
+        # constant within a patient is tested on one value per patient; see
+        # clin_variable_unit().
         .pat_of <- if ("patient_id" %in% names(smap))
           stats::setNames(as.character(smap$patient_id), .sid) else NULL
         # Marker intensity within populations: the pairs functional_markers.csv
@@ -5336,15 +5092,10 @@ run_cyraven_impl <- function(opt) {
           log_msg("  NOTE paired test produced nothing, check that every pairing ",
                   "unit has at least two conditions and at least 3 complete pairs exist")
         }
-        # ---- trajectories, one line per patient across the conditions --------
-        # Drawn whether or not the test above produced anything: the test needs
-        # complete pairs and refuses without them, and a cohort with incomplete
-        # follow-up is exactly the one where seeing the lines matters most.
-        #
-        # The colour is the first TWO-LEVEL clinical column, which is what an
-        # outcome flag looks like. A numeric score cannot colour a line usefully
-        # (twelve unique values, twelve colours) and a three-level variable makes
-        # three medians out of a dozen patients, so neither is used here.
+        # Trajectories, one line per patient across the conditions. They are
+        # drawn also when the test above gave no result for lack of complete
+        # pairs. The colour is the first clinical column with two levels, such
+        # as an outcome. A numeric score has too many values for colours.
         .oc <- NULL; .ocn <- "outcome"
         .clin_names <- if (!is.null(.clin_opt) && nzchar(.clin_opt))
           trimws(strsplit(.clin_opt, ",")[[1]]) else character(0)
@@ -5605,7 +5356,7 @@ run_cyraven_impl <- function(opt) {
       bcol <- opt$batch_column
       bcells <- .cells_all
       if (!is.null(bcol) && !bcol %in% names(bcells)) {
-        # Not already merged onto the cells table -- pull it from the metadata.
+        # Not already merged onto the cells table, pull it from the metadata.
         v <- NULL
         if (!is.null(smap) && bcol %in% names(smap) && "sample_id" %in% names(smap))
           v <- setNames(as.character(smap[[bcol]]), smap$sample_id)
@@ -5623,7 +5374,7 @@ run_cyraven_impl <- function(opt) {
       }
       if (is.null(bcol)) {
         # Free batch variable: the $DATE keyword every acquisition writes. Used
-        # only when it actually varies -- one date is one batch, and a diagnostic
+        # only when it actually varies, one date is one batch, and a diagnostic
         # of a single batch is a figure that can only say "yes, they match".
         ad <- vapply(names(reads), function(s) {
           k <- reads[[s]]$keywords
@@ -5638,7 +5389,7 @@ run_cyraven_impl <- function(opt) {
         }
       }
       if (!is.null(bcol)) {
-        # The timepoint is attached BEFORE the report, not just before the
+        # The timepoint is attached before the report, not just before the
         # figure: it is now one of the variables batch is tested against, and on
         # a repeated-measures design it is the primary comparison. Whether the
         # embedded cell table already carries it depends on which covariates
@@ -5651,11 +5402,10 @@ run_cyraven_impl <- function(opt) {
         br <- batch_mixing_report(bcells, bcol,
                                   group_col = c(gcol, "timepoint"),
                                   seed = opt$seed)
-        # A DECLARED COLUMN THAT IS NOT AN ACQUISITION BATCH. When one of its
-        # levels spans several acquisition dates, the dates are examined too
-        # and their rows added beside the declared column's (`batch_column`
-        # tells them apart). The figure and the drift tables stay on the
-        # declared column, which is what the user asked about.
+        # A declared column that is not an acquisition batch. If one of its
+        # levels spans several acquisition dates, the dates are examined too and
+        # their rows are added (`batch_column` names the column). The figure and
+        # the drift tables use the declared column.
         .br_summary <- br$summary; .br_conf <- br$confounding
         if (!is.null(br) && !identical(bcol, "acquisition_date") &&
             !is.null(.acq_design) &&
@@ -5711,13 +5461,13 @@ run_cyraven_impl <- function(opt) {
                                facet_col = "timepoint")
         }
 
-        # WHICH channel moved, not merely whether the batches mix. iLISI above is
+        # which channel moved, not merely whether the batches mix. iLISI above is
         # a property of the embedding and names nothing anyone can act on; a
         # flagged marker names a reagent lot or a detector.
         #
         # Two views, because they fail differently. The threshold test reuses
-        # stats_threshold_drift() with batch as the grouping variable -- it was
-        # always generic in that argument -- and sees drift that moves the CUT.
+        # stats_threshold_drift() with batch as the grouping variable, it was
+        # always generic in that argument, and sees drift that moves the cut.
         # The distributional test sees a marker that changed its spread or lost
         # its separation while the density minimum between the modes stayed put,
         # which the first cannot detect at all.
@@ -5801,12 +5551,9 @@ run_cyraven_impl <- function(opt) {
                                     paste0("unsupervised_clusters", sfx2, ".png")),
                                     agreement = ag, panel_label = pn)
 
-          # ---- learned gating strategies for undescribed clusters ------------
-          # Runs only on request. It answers the question the agreement table
-          # RAISES but cannot settle -- what IS that cluster -- by fitting a
-          # gate to it. Nothing it produces re-enters the analysis: the scored
-          # populations, frequencies and every tested result are untouched
-          # whether this runs or not. It proposes; a human disposes.
+          # Learned gating strategies for undescribed clusters, only on request.
+          # A gate is fitted to each cluster that matches no population. The
+          # results are not used by the analysis.
           if (isTRUE(opt$explain_clusters) && !is.null(ag)) {
             .ext_ok(paste0("learned gate proposals (", pn, ")"), {
               ex <- explain_unmatched_clusters(
@@ -6026,9 +5773,7 @@ run_cyraven_impl <- function(opt) {
   }
 
   # ---- MIFlowCyt report -----------------------------------------------------
-  # Written by default, because a reporting standard nobody remembers to ask for
-  # is one nobody files. Costs nothing: the instrument section is keywords this
-  # run already holds and discards, and the analysis section is the run itself.
+  # Written by default, from keywords and settings the run already has.
   if (!isTRUE(opt$no_miflowcyt)) {
     .ext_ok("MIFlowCyt report", {
       write_miflowcyt(out_file(opt$outdir, "miflowcyt.md"), reads, opt = opt,
@@ -6135,20 +5880,13 @@ run_cyraven_impl <- function(opt) {
                 "This is what unsupervised clustering says about the ",
                 "specification, and it exists only because --maybe-learn is set.")
 
-        # THE NEXT SPECIFICATION, ASSEMBLED RATHER THAN DESCRIBED.
-        #
-        # spec_gaps.csv says which clusters nothing covers; the explore
-        # suggested spec says what those clusters are. Until now the user had
-        # to read one, find the entry in the other, and paste it into a third
-        # file by hand -- and the suggested spec could not be run even then,
-        # because it was written in a vocabulary no parser accepts.
-        #
-        # This writes the declared specification with the uncovered clusters
-        # appended as further populations, in the config's own format, ready
-        # to pass straight back as --config. It is still a DRAFT: a cluster is
-        # not a population, the names are placeholders, and the entries want
-        # merging and naming before anyone reports a frequency from them.
-        # Nothing in this run uses it.
+        # A draft of the next specification. spec_gaps.csv lists the clusters
+        # that nothing covers, and the suggested specification of explore
+        # describes them. This writes the declared specification with these
+        # clusters added as further populations, in the format of the config, so
+        # it can be passed as --config. The names are placeholders, and the
+        # entries need to be checked, merged and named first. This run does not
+        # use the file.
         .nextcfg <- try(write_suggested_config(
           cfg, .ex, out_file(opt$outdir, "suggested_config_next_run.yaml")),
           silent = TRUE)
@@ -6242,7 +5980,7 @@ run_cyraven_impl <- function(opt) {
   # Flips the on.exit manifest writer from "failed" to "completed". Set here, at
   # the last statement, so it can only be TRUE if everything above actually ran.
   .finished_ok <- TRUE
-  # --fail-on-drift raises AFTER the run is marked completed, because it is not a
+  # --fail-on-drift raises after the run is marked completed, because it is not a
   # run failure: every output was produced and every one of them is on disk. It
   # is a verdict about whether this cohort is comparable to the baseline, raised
   # as an error only so a scheduled job can act on it.

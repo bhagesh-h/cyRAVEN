@@ -27,14 +27,9 @@ are used. If none of them are present, falls back to all eligible markers.}
 character vector of marker symbols, in stable sorted order.
 }
 \description{
-WHAT: returns the subset of available markers to use as UMAP input features.
-WHY:  the embedding must be driven by lineage/phenotype identity, not by
-(a) scatter channels, which encode size/granularity and are already
-used for gating, (b) the viability dye, whose variation is technical,
-(c) height/width channels, which are redundant duplicates of area and
-would double-weight every marker, or (d) time. The original template
-selected features by channel-name regex and so retained 26 redundant
-height channels -- the single largest cause of its uninformative UMAP.
+Returns the markers used as UMAP input. Left out are scatter channels (cell
+size and granularity), the viability dye (technical variation), height and
+width channels (duplicates of area) and time.
 }
 \examples{
 select_umap_features(c(CD3 = 1, CD4 = 2, CD8 = 3, Viability = 4),

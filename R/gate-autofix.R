@@ -1,56 +1,32 @@
-# OBSERVATION-DRIVEN CORRECTION OF THE GATE HIERARCHY (--auto-fix-gates)
-# =============================================================================
+# Correction of the gate hierarchy (--auto-fix-gates)
 #
-# THE OBSERVATION. resolve_threshold() places a cut at a density minimum. Where
-# no minimum exists and no control is supplied, it falls back to a fixed
-# quantile of the parent, `fallback_q = 0.90`. That number is not a measurement;
-# it is an assumption that 10% of the parent is positive. Applied to the two
-# gates in the hierarchy it produces a retention fixed by construction, and the
-# direction of the comparison decides which artefact you get:
+# resolve_threshold() places a cut at a density minimum. Without a minimum and
+# without a control the last fallback is a fixed quantile, `fallback_q = 0.90`.
+# In the hierarchy this fixes the share that is kept:
+#   live_cells   live <- parent & x <  threshold     keeps 90%
+#   cd45_pos     cd45 <- live   & x >  threshold     keeps 10%
 #
-#   live_cells   live <- parent & x <  threshold     keeps exactly 90%
-#   cd45_pos     cd45 <- live   & x >  threshold     keeps exactly 10%
+# A density has no minimum when the data show one population. In PBMC almost
+# every cell is a leukocyte, so CD45 has no negative mode, and the viability dye
+# of a healthy preparation has no bright mode. The gate is then skipped and the
+# parent kept, which loses no cells; the populations are still separated by
+# their own markers.
 #
-# One constant, two opposite meanings, neither derived from the data. On the
-# cohort that surfaced this, `live_cells` was 90.00% of its parent in 12 of 12
-# samples -- range 90.00 to 90.00 -- and `cd45_pos` ranged from 10.0% to 98.6%
-# depending on whether that sample happened to find a valley.
+# It is optional, because it changes every count of an affected file, as with
+# --drop-unstable-events and --correct-batch.
 #
-# WHY SKIPPING IS THE FIX, AND NOT A BETTER GUESS. A density minimum is absent
-# when the data show one population, not two. In PBMC every cell is a leukocyte,
-# so CD45 has no negative mode to separate; a viability dye on a healthy
-# preparation has no bright dead mode. Choosing any quantile in that situation
-# fabricates a boundary the data do not contain, and the fabricated boundary
-# then defines the parent for every population downstream.
-#
-# Keeping the parent unchanged is the conservative direction for a hierarchy
-# gate: it retains cells rather than discarding them, and the populations
-# themselves are still discriminated by their own markers, which on this panel
-# are valley-derived (CD3, CD4 and CD8 find a minimum in every sample). A gate
-# that cannot discriminate should not pretend to.
-#
-# WHY IT IS OPT-IN. It changes every count in an affected file. That is the same
-# rule --drop-unstable-events and --correct-batch follow: an analysis that
-# changes a number the previous run reported is asked for, never assumed.
-#
-# POPULATION MARKERS ARE NOT SKIPPED, THEY BORROW. For a population marker a
-# quantile fallback is a poor threshold, but skipping is not the alternative --
-# "no threshold" for CD19 does not mean "every cell is a B cell". What the data
-# do offer is the same marker in the other samples: every sample of a panel is on
-# one pooled transform, so where most of them found a density minimum, the median
-# of those minima is a measured cut on this sample's scale too. Under --peer-cuts
-# (which --auto-fix-gates implies) peer_cut_replacements() below gives it to a
-# sample whose own density showed no minimum; see that function for the rule
-# when most samples show none. On 30 PBMC files, a side-scatter cut at the
-# 90th percentile counted only the top tenth of the granulocytes in two samples.
-# The replaced cut keeps its needs_review flag, its original value stays in
+# Population markers are not skipped but take a cut from the other samples. All
+# samples of a panel share one transform, so where most of them have a density
+# minimum, the median of these minima is a measured cut on the same scale. With
+# --peer-cuts (implied by --auto-fix-gates) peer_cut_replacements() gives it to
+# a sample without a minimum; see that function for the rule when most samples
+# have none. The new cut keeps its needs_review flag, the original value is in
 # derived_threshold, and each replacement is a row of gate_adjustments.csv.
 
 #' Decide whether a hierarchy gate rests on evidence or on the fallback constant
 #'
-#' Separated from `apply_gate_hierarchy()` so the decision is testable on its
-#' own and so the reason travels with it as text, rather than being implied by
-#' a threshold silently becoming NA.
+#' Separate from `apply_gate_hierarchy()` so that it can be tested alone. The
+#' reason is returned as text.
 #'
 #' @param source The `source` string `resolve_threshold()` returned.
 #' @param enabled Whether `--auto-fix-gates` is set.
@@ -61,27 +37,15 @@ gate_needs_autofix <- function(source, enabled = FALSE, kept = NA_real_,
   # OBSERVATION 1: the threshold is the fallback constant, not a measurement.
   fabricated <- identical(source, "quantile_fallback")
 
-  # OBSERVATION 2: the gate retains an implausible fraction of its parent,
-  # WHATEVER its source said.
+  # Second check: the gate keeps an implausible share of its parent, whatever
+  # its source.
   #
-  # A density minimum can be found in the wrong place. On the cohort that
-  # surfaced this, one acquisition of 20 was the only one where a viability
-  # valley was found at all, and that valley kept 140 of 79,000 cells -- 0.18%.
-  # A viability gate discarding 99.8% of a PBMC preparation is not measuring
-  # viability; it is a misplaced cut, and "valley" as a source does not make it
-  # right. Trusting the source alone let it through.
+  # A density minimum can lie in the wrong place. In one acquisition a viability
+  # valley kept 140 of 79,000 cells (0.18%). The embedding takes similar numbers
+  # of cells from every sample, so one such gate affects all samples.
   #
-  # The damage is not confined to that sample either. The embedding equalises
-  # cells per sample so panel density is comparable between groups, and that
-  # equalisation is bounded by the SMALLEST sample -- so one gate collapsing to
-  # 140 cells throttled all 20 samples to 140 and cost ~98% of the embedding.
-  # A single bad gate is therefore a cohort-wide failure, which is the argument
-  # for catching it on its result rather than only on its provenance.
-  #
-  # 5% is deliberately far below any plausible value rather than near it. PBMC
-  # viability runs 80-99%, and a genuinely poor preparation might reach 20-30%;
-  # nothing legitimate reaches 5%. The floor is there to catch a broken gate,
-  # not to enforce an expectation.
+  # The limit of 5% is far below any plausible value. The viability of PBMC is
+  # 80-99%, and 20-30% in a poor preparation.
   collapsed <- is.finite(kept) && is.finite(parent) && parent > 0 &&
     (kept / parent) < min_retention
 
@@ -136,8 +100,8 @@ gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
 #' at a density minimum (`valley_*`, `otsu`):
 #'
 #' * At least `min_peers` and at least `min_peer_frac` of the samples did. The
-#'   marker is then bimodal in this assay, and a sample without a minimum -- a
-#'   `quantile_fallback` or a `tailgate*` cut -- takes the median of the minima.
+#'   marker is then bimodal in this assay, and a sample without a minimum, a
+#'   `quantile_fallback` or a `tailgate*` cut, takes the median of the minima.
 #'   On the whole-blood cohort one sample's CD19 tail cut at 3.24, against minima
 #'   between 2.28 and 2.50 elsewhere, counted 0.9% B cells where manual gating
 #'   counted 5.7%.

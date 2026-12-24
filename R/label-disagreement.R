@@ -1,23 +1,19 @@
-# =============================================================================
-# SECTION 10b -- WHERE A MODEL TRAINED ON THE OTHER DONORS DISAGREES WITH A LABEL
-# =============================================================================
+# Where a model trained on the other donors disagrees with a label
 #
-# gate_transferability() asks whether a two-marker gate holds on a donor it was
-# not fitted to. This asks the same of the LABELS, with all markers at once:
-# which cells look, to every other donor's labels, like a different population?
-# A cut that sits in the wrong place in one sample gives that sample a block of
-# such cells. Training a classifier on manual gates and testing it on other
-# samples is the design of Woods and others (AutoFlow, 2026) and of Abdelaal and
-# others (2019, Cytometry A 95:769). Here the model never labels a cell in the
-# results; it only counts disagreements.
+# gate_transferability() tests whether a two-marker gate holds on a donor it was
+# not fitted to. This function does the same for the labels, with all markers:
+# it counts the cells that look like another population according to the labels
+# of the other donors. A misplaced cut in one sample gives a group of such
+# cells. Training a classifier on manual gates and testing it on other samples
+# is the design of Woods et al. (AutoFlow, 2026) and Abdelaal et al. (2019,
+# Cytometry A 95:769). The model does not label any cell of the results.
 #
-# WHY THE SPLIT IS BY DONOR. Cells of one donor share its staining, its
-# instrument day and its cuts. Split by cell, the model sees the donor's own
-# misplaced cut in training and reproduces it.
+# The data are divided by donor. Cells of one donor share its staining, day and
+# cuts, so a model that saw some of them would repeat a misplaced cut.
 #
-# WHY NO ACCURACY. With a population at 0.03% of the cells, a model that never
-# finds it is 99.97% accurate. Sensitivity and positive predictive value are
-# reported per label instead.
+# Sensitivity and positive predictive value are reported per label. For a
+# population of 0.03% a model that never finds it would have an accuracy of
+# 99.97%.
 
 #' Where a model trained on the other donors disagrees with a cell's label
 #'

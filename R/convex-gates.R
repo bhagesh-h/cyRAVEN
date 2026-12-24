@@ -1,119 +1,63 @@
-# =============================================================================
-# cyRAVEN -- learning a gating strategy back out of a cluster
-# =============================================================================
+# Learning a gating strategy from a cluster
 #
-# THE GAP THIS CLOSES. cluster_gate_agreement() can tell you that a cluster
-# matches no population in the spec. It cannot tell you WHAT that cluster is.
-# The finding arrives as a cluster number and a cell count, which is not
-# something a cytometrist can act on: there is no way to go back to the
-# instrument, or to a FlowJo workspace, and select those cells.
+# cluster_gate_agreement() can show that a cluster matches no population of the
+# specification, but not how to select its cells on an instrument or in FlowJo.
+# Given a set of labelled cells (a cluster, a population, any mask), this file
+# learns a short sequence of two-marker gates that reproduces the label. The
+# output is a gating strategy: marker pairs, polygon vertices, and precision,
+# recall and F1 at every level.
 #
-# This file closes the loop in the other direction. Given a set of cells
-# labelled by anything -- a metacluster, a population, an arbitrary mask -- it
-# LEARNS a short sequence of two-marker gates that reproduces the label, and
-# reports how well each one does. The output is a gating strategy: marker pair,
-# polygon vertices, and precision/recall/F1 at every level of the hierarchy.
+# A convex polygon is used because boundaries are often diagonal (CD4/CD8,
+# CD14/CD16, FSC-A/FSC-H), and a rectangle of thresholds then includes other
+# cells or loses target cells.
 #
-# WHY A CONVEX POLYGON RATHER THAN MORE THRESHOLDS. Every population in the spec
-# is a conjunction of one-dimensional cuts, which makes each gate an
-# axis-aligned rectangle. Real boundaries are frequently diagonal -- CD4/CD8,
-# CD14/CD16, FSC-A/FSC-H -- and a rectangle placed over a diagonal boundary must
-# either admit contaminants or reject real cells. There is no third option. The
-# package already concedes this once: derive_singlet_band() is a hand-written
-# diagonal band, bolted on because a rectangle could not express it. A convex
-# polygon is the general form of that special case, and it is still a gate a
-# human can draw and defend.
+# A learned gate describes a group of cells. It does not show that the group is
+# real or reproducible. It gives no p-value and is not used by the
+# specification, the scoring or the tests.
 #
-# WHAT THIS IS NOT. A learned gate is DESCRIPTIVE. It says what a group of cells
-# looks like in marker space; it does not establish that the group is real,
-# reproducible, or biologically meaningful. Nothing here produces a p-value, and
-# nothing here feeds back into the spec, the scoring, or any tested result. It
-# is a hypothesis generator that sits beside cluster_gate_agreement(), and its
-# output is a proposal for a human to accept or reject.
-#
-# HONEST EVALUATION IS PART OF THE ALGORITHM, NOT AN EXTRA. A gate with eight
-# free half-planes fitted to a few thousand cells can memorise them, and a
-# convex hull drawn around the survivors memorises them completely. Fitting and
-# scoring on the same cells therefore reports a number that is optimistic by
-# construction. Every metric below is computed on cells held out of the fit, and
-# the in-sample value is reported alongside it so the size of the gap is
-# visible rather than hidden.
-# =============================================================================
+# Fitting and scoring on the same cells gives results that are too good, so
+# every metric is computed on cells held out of the fit. The value on the
+# training cells is reported beside it.
 
 
-# -----------------------------------------------------------------------------
-# THE GATE, AND WHY IT IS OPTIMISED THE WAY IT IS
-# -----------------------------------------------------------------------------
+# Fitting the gate
 #
-# A gate is the intersection of k half-planes: cell x is inside when
-# w_j . x + b_j > 0 for every j. That predicate is a step function and cannot be
-# differentiated, so for fitting it is relaxed to
+# A gate is the intersection of k half-planes: a cell x is inside when w_j . x +
+# b_j > 0 for every j. For the fit this step function is replaced by
 #
 #     p(x) = prod_j sigmoid(s * (w_j . x + b_j))
 #
-# which approaches the hard predicate as the steepness s grows. Fitting
-# minimises class-weighted cross-entropy between p and the label, plus a
-# tightness penalty (below).
+# which approaches it as the steepness s grows. The fit minimises the
+# class-weighted cross-entropy between p and the label plus a penalty on the
+# size.
 #
-# WHY L-BFGS-B AND NOT STOCHASTIC GRADIENT DESCENT. The whole problem is k
-# planes times three parameters -- 24 numbers at the default k = 8. That is a
-# small smooth optimisation, and a quasi-Newton method solves it directly. A
-# minibatch first-order method with a fixed step size is the right tool when the
-# parameter count is large and the data does not fit in memory; here neither is
-# true, and it would trade an exact answer for a noisy one while also adding a
-# learning rate and an iteration count to tune. The gradient is derived in
-# closed form in gate_objective() -- it is four lines of matrix algebra -- so
-# there is no automatic differentiation dependency either.
+# L-BFGS-B is used because the problem is small and smooth (24 numbers at k =
+# 8). The gradient has a closed form, see gate_objective(), so no learning rate
+# and no automatic differentiation are needed.
 #
-# WHY FOUR OF THE PLANES HAVE FIXED NORMALS. An intersection of half-planes with
-# freely-chosen normals is not necessarily BOUNDED: an optimiser can happily
-# settle on a wedge that runs off to infinity, which scores well on training
-# cells and is not a gate anyone can draw. Fixing four normals to +/-PC1 and
-# +/-PC2 of the target cloud pins a bounding box around the population in its
-# own principal axes. Their OFFSETS stay free, so the box can still move and
-# resize; only its orientation is fixed. The remaining k-4 planes are free to
-# cut corners off that box, which is what turns a rotated rectangle into a
-# polygon.
+# Four planes have fixed normals, the positive and negative directions of PC1
+# and PC2 of the target cells. They form a box around the population and keep
+# the gate bounded. Their offsets are free. The other k - 4 planes can cut
+# corners off the box.
 #
-# WHY THE FREE NORMALS ARE ANGLES AND NOT VECTORS. A half-plane is unchanged by
-# scaling (w_j, b_j) by any positive constant, but the RELAXATION is not: scaling
-# up multiplies s * h_j, sharpening the sigmoid toward the hard indicator it
-# approximates. On separable data that lowers the loss without bound, so an
-# unconstrained optimiser drives ||w|| to infinity -- the same divergence an
-# unpenalised logistic regression shows on separable classes. It fails silently
-# and in a way that looks fine: the normals stay in the right DIRECTIONS, the
-# reported F1 is high, and the accompanying offsets grow with them until the
-# PC-box constraints are satisfied everywhere and stop bounding anything. The
-# polygon then escapes to coordinates thousands of times the data range and is
-# not a gate at all.
-#
-# Parametrising each free plane by an ANGLE removes the degeneracy at the
-# source: w_j = (cos t_j, sin t_j) is a unit vector by construction, so s * h_j
-# is a genuine signed distance times a fixed steepness and there is nothing to
-# inflate. It also drops a parameter per plane. Every normal in the problem is
-# then unit length -- the PCA rotation columns already are -- which is why the
-# penalty below needs no norms in it.
+# The free normals are given by an angle, w_j = (cos t_j, sin t_j). With free
+# vectors the length could grow without limit on separable data, because it
+# sharpens the sigmoid and lowers the loss; the offsets then grow as well and
+# the box no longer bounds the polygon. With unit vectors s * h_j is a signed
+# distance times a fixed steepness, and the penalty needs no norms.
 
 
 #' Log-likelihood and gradient of a soft convex gate
 #'
-#' WHAT: class-weighted binary cross-entropy between the relaxed gate membership
-#' `prod_j sigmoid(s * (w_j . x + b_j))` and the label, plus a tightness penalty.
+#' Class-weighted binary cross-entropy between the soft gate membership
+#' `prod_j sigmoid(s * (w_j . x + b_j))` and the label, plus a penalty on the
+#' size of the gate. Cross-entropy alone leaves the planes free to move outwards
+#' once the classes are separated. The penalty is the mean distance from each
+#' plane to the centroid of the target cells; learn_convex_gate() chooses its
+#' weight `lambda` on held-out cells.
 #'
-#' WHY THE PENALTY EXISTS AND WHAT IT DOES. Cross-entropy alone has no opinion
-#' about where a plane sits once it has separated the classes, so planes drift
-#' outward and the gate ends up loose -- correct on the cells it was shown, and
-#' admitting anything that happens to lie beyond them. The penalty is the mean
-#' distance from each plane to the centroid of the target cells, which pulls
-#' every boundary inward. It is a shrinkage prior on gate size, and its strength
-#' `lambda` is not guessed: learn_convex_gate() searches it against held-out F1,
-#' so the data chooses how tight the gate should be.
-#'
-#' WHY THE MEMBERSHIP IS CLAMPED. Deep inside the gate p is numerically 1, and
-#' the cross-entropy gradient for a misplaced non-target there is proportional
-#' to p/(1-p), which overflows. Rescaling p onto `[eps, 1-eps]` bounds that
-#' ratio by 1/eps while staying smooth, so a single badly-placed cell cannot
-#' dominate the step.
+#' The membership is rescaled to `[eps, 1-eps]`, because the gradient contains
+#' p/(1-p), which overflows for a non-target cell deep inside the gate.
 #'
 #' @param theta packed parameters: one angle per free plane, then every offset
 #' @param X n x 2 matrix of marker values, scaled to the unit square
@@ -155,7 +99,7 @@ gate_objective <- function(theta, X, y, wt, fixed_W, centroid,
   # dL/dp' -> dL/du -> dL/dh_ij. The middle factor (1-2eps)*p is dp'/du.
   dL_dpc <- -wt * (y / pc - (1 - y) / (1 - pc)) / Wsum
   dL_du  <- dL_dpc * (1 - 2 * eps) * p
-  # d(log p)/dh_ij = s * (1 - sigmoid(s h_ij)); the upper tail IS 1 - sigmoid.
+  # d(log p)/dh_ij = s * (1 - sigmoid(s h_ij)); 1 - sigmoid is the upper tail.
   G <- (dL_du * s) * stats::plogis(sH, lower.tail = FALSE)
 
   # dh_ij/dt_j = x_i . (-sin t_j, cos t_j): the derivative of a unit normal with
@@ -183,13 +127,8 @@ gate_objective <- function(theta, X, y, wt, fixed_W, centroid,
 
 #' Vertices of the polygon defined by an intersection of half-planes
 #'
-#' WHY IT ENUMERATES PAIRS: with k planes there are at most choose(k, 2)
-#' candidate corners, 66 at the default k = 12, and each is one 2x2 solve. A
-#' general half-space enumeration algorithm would be faster asymptotically and
-#' slower here, and would be one more thing that can be subtly wrong.
-#'
-#' Returns NULL when the region is empty or degenerate, which is the honest
-#' answer: an optimiser that produced no feasible region has not produced a gate.
+#' Tests every pair of planes, at most 66 pairs at the default of 12 planes.
+#' Returns NULL when the region is empty or degenerate.
 #'
 #' @param W 2 x k matrix of normals
 #' @param b length-k offsets
@@ -222,10 +161,8 @@ halfplane_polygon <- function(W, b, tol = 1e-9) {
 
 #' Which points fall inside a polygon
 #'
-#' WHY A WINDING-NUMBER TEST AND NOT A RAY CAST: both are short, but the winding
-#' rule gives the same answer for a vertex-on-boundary point regardless of which
-#' direction the ray was cast, so a cell sitting exactly on a gate edge does not
-#' change classification when the polygon is rotated. Vectorised over points.
+#' Uses the winding number, which gives the same answer for a point on an edge
+#' whatever the orientation of the polygon. Vectorised over points.
 #'
 #' @param xy n x 2 matrix of points
 #' @param poly m x 2 matrix of polygon vertices in order
@@ -252,12 +189,8 @@ point_in_polygon <- function(xy, poly) {
 
 #' Precision, recall and F1 for a binary gate
 #'
-#' Recall is measured against `n_target_total` rather than against the targets
-#' present, so that in a hierarchy it stays CUMULATIVE: a level-3 gate is judged
-#' on the fraction of the ORIGINAL population it still holds, not on the
-#' fraction of whatever survived level 2. A hierarchy that discards half the
-#' population at each level and reports 100% recall three times is exactly the
-#' failure this guards against.
+#' Recall is measured against `n_target_total`, the size of the original
+#' population, so in a hierarchy it includes the cells lost at earlier levels.
 #'
 #' @param inside logical, gate membership
 #' @param y 0/1 target indicator
@@ -277,22 +210,18 @@ gate_metrics <- function(inside, y, n_target_total = sum(y == 1)) {
 
 #' Learn a convex two-marker gate for a labelled set of cells
 #'
-#' WHAT: fits an intersection of half-planes that separates `y == 1` cells from
-#' the rest in the plane of two markers, then reports how well it does on cells
-#' held out of the fit.
+#' Fits an intersection of half-planes that separates the `y == 1` cells from the
+#' rest in the plane of two markers, and reports how well it does on held-out
+#' cells.
 #'
-#' HOW THE TIGHTNESS IS CHOSEN: `lambda` is not a tuning parameter the caller has
-#' to guess. The function fits at each value of `lambda_grid`, scores every fit
-#' on held-out cells, and keeps the best; it then refines once around the winner.
-#' Searching against held-out F1 rather than training F1 is what stops the search
-#' from always selecting the loosest gate, which is what fits the training cells
-#' best and generalises worst.
+#' The tightness `lambda` is chosen by the function: it fits at each value of
+#' `lambda_grid`, scores every fit on held-out cells, keeps the best and refines
+#' once around it.
 #'
-#' WHY IT RETURNS TWO POLYGONS. `polygon` is the fitted half-plane intersection.
-#' `hull` is the convex hull of the target cells that fell inside it -- strictly
-#' tighter, usually more precise, and much more prone to memorising the training
-#' cells, since it is drawn around them. Both are returned with their own
-#' held-out metrics so the trade is visible instead of being made silently.
+#' Two polygons are returned. `polygon` is the fitted intersection. `hull` is the
+#' convex hull of the target cells inside it: tighter and usually more precise,
+#' but it follows the training cells more closely. Both have their own held-out
+#' metrics.
 #'
 #' @param X n x 2 numeric matrix of marker values (arcsinh scale)
 #' @param y 0/1 or logical target indicator, length n
@@ -346,7 +275,7 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
     # population the CALLER passed, and from here on every count is taken over
     # the retained cells, so leaving it alone divides in-gate targets by a
     # denominator from a larger set and understates recall by exactly the
-    # subsample ratio -- 0.5 at the default ceiling against 40,000 cells, which
+    # subsample ratio, 0.5 at the default ceiling against 40,000 cells, which
     # reads as "the gate loses half the population" and is entirely an artefact.
     if (n_before > 0L) n_target_total <- as.numeric(n_target_total) * sum(y == 1) / n_before
   }
@@ -368,12 +297,10 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
           sample(idx_neg, max(1L, floor(holdout * length(idx_neg)))))
   tr <- setdiff(seq_along(y), te)
   if (sum(y[tr] == 1) < 10L || sum(y[te] == 1) < 5L) { tr <- seq_along(y); te <- tr }
-  # THE PENALTY IS CHOSEN ON ONE HALF OF THE HELD-OUT CELLS AND REPORTED ON THE
-  # OTHER. Choosing lambda by the F1 of the cells the F1 is then reported on
-  # makes the reported score the maximum over the grid, which overstates it.
-  # The held-out cells are split, stratified by label, into a validation half
-  # that picks lambda and a test half used for nothing but the report; with too
-  # few target cells for both, the two coincide as before.
+  # The penalty is chosen on one half of the held-out cells and the result is
+  # reported on the other. Otherwise the reported F1 would be the maximum over
+  # the grid. The two halves are stratified by label. With too few target cells
+  # for both, the same cells are used.
   va <- te
   te_pos <- te[y[te] == 1]; te_neg <- te[y[te] == 0]
   if (!identical(te, tr) && length(te_pos) >= 10L && length(te_neg) >= 10L) {
@@ -393,45 +320,30 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
   axes <- if (is.null(pc)) diag(2L) else pc$rotation[, 1:2, drop = FALSE]
   fixed_W <- cbind(axes[, 1L], -axes[, 1L], axes[, 2L], -axes[, 2L])
 
-  # Class weight: the exact imbalance ratio, so that targets and non-targets
-  # carry equal total influence and a population that is 0.4% of the cells is
-  # not simply predicted away.
-  #
-  # WHY IT IS NOT CAPPED. An earlier version capped it at 50, on the theory that
-  # an extreme weight stops being a correction and becomes an instruction to
-  # gate everything. The cap was removed because nothing justified it: at a
-  # 268:1 imbalance, lifting it changed the fitted gate not at all. The guard
-  # against a handful of cells dominating is the minimum target count above,
-  # which refuses the fit outright and says so, rather than a weight that
-  # quietly biases every gate by an amount nobody can see.
+  # Class weight: the ratio of the two classes, so that both have the same total
+  # influence and a population of 0.4% is not ignored. The weight has no upper
+  # limit; at a ratio of 268:1 a limit made no difference. Very small
+  # populations are refused by the minimum number of target cells above.
   w_pos <- max(1, sum(y[tr] == 0) / max(1, sum(y[tr] == 1)))
   wt <- ifelse(y[tr] == 1, w_pos, 1)
 
   # Recall denominator for the held-out set. When this is called from
-  # explain_cluster(), n_target_total is the size of the ORIGINAL population --
-  # larger than the targets still present at this level -- so it has to be
+  # explain_cluster(), n_target_total is the size of the ORIGINAL population,
+  # larger than the targets still present at this level, so it has to be
   # apportioned by the share of surviving targets the split put in the test set,
   # not by the share of all cells. Getting that wrong makes deep levels look
   # better than they are, which is the one direction a hierarchy must not err in.
   n_te_tgt <- n_target_total * sum(y[te] == 1) / max(1L, sum(y == 1))
   n_va_tgt <- n_target_total * sum(y[va] == 1) / max(1L, sum(y == 1))
 
-  # The observed data range, as four half-planes, intersected with the fitted
-  # ones before the polygon is formed. WHY: a boundary drawn where no cell was
-  # ever measured is not a decision, it is an extrapolation, and it makes the
-  # gate impossible to plot on the axes the cells live on. Clipping also means a
-  # plane the fit rendered redundant -- pushed out until it constrains nothing --
-  # costs a vacuous vertex rather than an unbounded excursion.
+  # The observed range of the data as four half-planes, intersected with the
+  # fitted ones before the polygon is formed. A boundary beyond the data would
+  # be an extrapolation and could not be plotted on the axes. Planes that
+  # restrict nothing then give no distant vertices.
   #
-  # THE BOX IS THE ACTUAL RANGE OF Z, NOT THE UNIT SQUARE. The scaling above
-  # uses the 0.1/99.9 percentiles so that the steepness s means the same thing
-  # for every marker pair, which puts a small number of real cells outside
-  # [0, 1]. Clipping there instead cost recall precisely where it is least
-  # affordable: a population living in the extreme tail -- which is what an
-  # undescribed cluster in a corner of the marker space IS -- is largely made of
-  # those cells, and the gate would exclude half of it while reporting precision
-  # 1.00, looking excellent and selecting the wrong cells. The observed range is
-  # the honest boundary: no cell is ever outside it.
+  # The box is the full range of Z. The scaling above uses the 0.1 and 99.9
+  # percentiles, so some cells lie outside [0, 1]. A limit at 0 and 1 would lose
+  # recall for populations in the extreme tail.
   zlo <- apply(Z, 2L, min); zhi <- apply(Z, 2L, max)
   pad <- 0.02 * pmax(zhi - zlo, .Machine$double.eps)
   box_W <- cbind(c(1, 0), c(-1, 0), c(0, 1), c(0, -1))
@@ -439,29 +351,22 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
              -(zlo[2L] - pad[2L]), zhi[2L] + pad[2L])
 
   fit_one <- function(lambda) {
-    # Free planes start on evenly-spaced directions rather than at random, so
-    # the fit is reproducible without depending on the RNG state and the
-    # starting polytope is a regular polygon rather than an arbitrary wedge.
+    # The free planes start at evenly spaced directions, so the fit does not
+    # depend on random numbers.
     ang0 <- seq(pi / 4, by = 2 * pi / max(1L, n_free), length.out = n_free)
     W0   <- rbind(cos(ang0), sin(ang0))
     th   <- c(ang0, -as.vector(crossprod(cbind(W0, fixed_W), centroid)) + 0.25)
 
-    # STEEPNESS. s sets how sharply the relaxation approximates the hard gate:
-    # the transition band is about 4/s wide in unit-square distance, so s = 50
-    # blurs the boundary over 8% of the range and s = 800 over 0.5%. Sharper is
-    # better because it is closer to the predicate actually used to classify --
-    # measured F1 rises monotonically from 0.86 at s = 40 to 0.98 at s = 800 on
-    # a planted diagonal population.
+    # Steepness. s sets how closely the relaxation follows the hard gate: the
+    # transition is about 4/s wide in units of the scaled axis, 8% of the range
+    # at s = 50 and 0.5% at s = 800. On a simulated diagonal population F1 rose
+    # from 0.86 at s = 40 to 0.98 at s = 800.
     #
-    # The textbook worry about a sharp sigmoid is saturation: a cell far from
-    # every boundary contributes no gradient, so an optimiser started cold has
-    # nothing to follow. Annealing -- fit soft, warm-start sharper -- is the
-    # standard remedy, and this loop implements it. It is NOT the default,
-    # because measuring it showed no reliable gain: the planes are initialised
-    # around the target centroid, which already puts them where the gradients
-    # are. Left in as an escape hatch rather than removed, since a dataset that
-    # does strand the fit is cheap to rescue and impossible to rescue if the
-    # code is not there.
+    # With a steep sigmoid, cells far from every boundary give no gradient.
+    # Annealing (a soft fit first, then steeper ones) is the usual remedy. It is
+    # available and off by default, because it gave no reliable gain: the planes
+    # start around the centre of the target cells, where the gradients are not
+    # zero.
     fit <- NULL
     for (s_now in s_schedule) {
       obj <- function(t) gate_objective(t, Z[tr, , drop = FALSE], y[tr],
@@ -493,9 +398,8 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
         (is.null(best) || f$score > best$score)) best <- f
   }
   if (is.null(best)) return(NULL)
-  # One refinement pass around the winner. A second pass buys almost nothing:
-  # F1 as a function of lambda is flat near its optimum, which is the point of
-  # searching it rather than fixing it.
+  # One refinement around the best value. F1 is flat near its optimum, so a
+  # second one changes little.
   step <- max(diff(sort(unique(c(0, lambda_grid))))) / 2
   for (lam in c(best$lambda - step, best$lambda + step)) {
     if (lam < 0) next
@@ -509,7 +413,7 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
 
   # Hull tightening, fitted on TRAINING targets only. Drawing it around every
   # target including the held-out ones would make its held-out metrics
-  # meaningless -- it would be scored on cells it was built to contain.
+  # meaningless, it would be scored on cells it was built to contain.
   hull_poly <- NULL; m_hull <- NULL
   inside_tr_tgt <- best$inside & seq_along(y) %in% tr & y == 1
   if (sum(inside_tr_tgt) >= 3L) {
@@ -538,15 +442,9 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
 
 #' Rank markers by how differently they are distributed in targets and the rest
 #'
-#' WHY THE (median, p1, p99) TRIPLE AND NOT A MEAN DIFFERENCE: a marker can
-#' separate a population by having a different SPREAD rather than a different
-#' centre -- a subset that is uniformly dim on a marker everything else is
-#' bimodal on, for instance -- and a difference of means scores that at zero.
-#' Comparing three order statistics catches shifts in location and in both
-#' tails, and costs one pass over the column.
-#'
-#' Values are scaled to the unit interval first, so a marker on a wider axis
-#' cannot outrank a more informative one purely by having larger numbers.
+#' Compares the median, the 1st and the 99th percentile, so a marker that differs
+#' in spread and not in its centre is also found. Values are first scaled to the
+#' unit interval, so that markers with a wider axis do not rank higher.
 #'
 #' @param X n x m matrix of marker values
 #' @param y 0/1 target indicator
@@ -577,18 +475,13 @@ rank_gate_markers <- function(X, y) {
 
 #' Learn a hierarchical gating strategy for one labelled population
 #'
-#' WHAT: repeatedly picks the two most discriminating markers among the cells
-#' that survive so far, fits a convex gate in that plane, keeps the cells inside
-#' it, and goes again -- which is exactly the shape of a manual gating strategy,
-#' and is why the output can be executed by hand.
+#' Picks the two most discriminating markers among the remaining cells, fits a
+#' convex gate in their plane, keeps the cells inside, and repeats. The result
+#' has the form of a manual gating strategy and can be drawn by hand.
 #'
-#' WHY IT STOPS EARLY. Each additional level can only remove cells, so recall
-#' falls monotonically while precision usually rises. The strategy is worth
-#' extending only while F1 improves; `min_gain` sets how much improvement counts
-#' as worth another gate for whoever has to draw it. It also stops when a level
-#' fails to fit, rather than skipping it -- a gap in the middle of a hierarchy
-#' is not a gating strategy, and returning the levels that did work is the
-#' honest truncation.
+#' Each level can only lower recall, so the strategy stops when F1 improves by
+#' less than `min_gain`. It also stops when a level cannot be fitted, and returns
+#' the levels before it.
 #'
 #' @param X n x m matrix of marker values (arcsinh scale)
 #' @param y 0/1 or logical target indicator
@@ -634,7 +527,7 @@ explain_cluster <- function(X, y, max_depth = 4L, min_gain = 0.02,
     # whatever split and subsample it ends up using, by the fraction of the
     # targets PRESENT that it retained. Pre-scaling here by the fraction of CELLS
     # still alive would double-count the same shrinkage and would use the wrong
-    # quantity to do it -- a gate that drops many non-targets and no targets
+    # quantity to do it, a gate that drops many non-targets and no targets
     # would appear to lose recall it never lost.
     g <- learn_convex_gate(X[alive, pair, drop = FALSE], y[alive],
                            n_target_total = n_total, ...)
@@ -680,18 +573,10 @@ explain_cluster <- function(X, y, max_depth = 4L, min_gain = 0.02,
 
 #' Propose gating strategies for clusters the spec does not describe
 #'
-#' WHAT IT IS FOR. [cluster_gate_agreement()] identifies clusters whose cells
-#' carry no population label, or whose dominant label covers only part of them.
-#' Those are the clusters worth explaining: the spec has nothing to say about
-#' them, so there is no gate to inspect and no threshold to blame. This runs
-#' [explain_cluster()] on each and writes out a strategy a cytometrist can draw.
-#'
-#' WHY IT ONLY TAKES THE FIRST FEW. Each strategy costs a handful of small
-#' optimisations, which is cheap, but a report proposing fifteen new gates is
-#' not a finding, it is a second problem. `max_clusters` keeps the output to the
-#' clusters with the strongest claim to being real populations -- the largest
-#' undescribed ones -- and the count of what was left out is logged rather than
-#' passed over in silence.
+#' [cluster_gate_agreement()] finds clusters whose cells have no population
+#' label, or whose main label covers only part of them. This runs
+#' [explain_cluster()] on the largest of them, at most `max_clusters`, and logs
+#' how many were left out.
 #'
 #' @param cells embedding cell table carrying the marker columns
 #' @param cluster integer vector from [run_unsupervised_clusters()]
@@ -780,14 +665,8 @@ explain_unmatched_clusters <- function(cells, cluster, features, agreement,
 
 #' Draw a proposed gating strategy, one panel per gate
 #'
-#' WHY TARGETS ARE DRAWN LAST AND NON-TARGETS IN GREY: the question the reader
-#' has is "does this polygon contain the population and exclude the rest", and
-#' that is answered by seeing the population against the background it was
-#' separated from. Colouring both categories equally makes a dense non-target
-#' cloud hide the very cells the gate is about.
-#'
-#' The subtitle carries the held-out metrics, not the in-sample ones, because
-#' a figure is where an optimistic number does the most damage.
+#' The target cells are drawn last, on top of the other cells in grey. The
+#' subtitle gives the metrics on held-out cells.
 #'
 #' @param X marker matrix used to derive the strategy
 #' @param y 0/1 target indicator
@@ -821,7 +700,7 @@ fig_gate_strategy <- function(X, y, strategy, outfile, label = "cluster",
                       tag = ifelse(y[alive] == 1, "target", "other"),
                       stringsAsFactors = FALSE)
     # The panel is a picture of a decision, so it shows the cells the decision
-    # was actually made on -- those still alive at this level -- not all cells.
+    # was actually made on, those still alive at this level, not all cells.
     if (nrow(sub) > 60000L) sub <- sub[sort(sample(nrow(sub), 60000L)), , drop = FALSE]
     sub <- sub[order(sub$tag == "target"), , drop = FALSE]
     aes_pt <- auto_point_aes(nrow(sub))

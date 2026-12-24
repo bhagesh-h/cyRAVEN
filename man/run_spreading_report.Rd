@@ -44,10 +44,10 @@ failures, which are not samples of the cohort.}
 list(pairs, receivers), each a data.frame, or NULL
 }
 \description{
-Aggregates \code{\link[=spreading_pairs]{spreading_pairs()}} over samples and joins the result to how each
-receiver's threshold was obtained. A marker that receives a great deal of
-spreading AND falls back to a quantile is the actionable finding: its cut is
-unresolved for a reason the panel can fix.
+Aggregates \code{\link[=spreading_pairs]{spreading_pairs()}} over the samples and adds how the threshold of
+each receiving marker was obtained. A marker that receives much spreading and
+whose cut fell back to a quantile may be resolved better by a change of the
+panel.
 }
 \examples{
 set.seed(1)

@@ -1,18 +1,5 @@
 #!/usr/bin/env Rscript
-# =============================================================================
-# cyRAVEN -- command-line front end
-# =============================================================================
-#
-# This file is deliberately thin. Every line of analysis lives in the package,
-# where it is documented, namespaced and tested; this script only turns command
-# line arguments into the list that run_cyraven() expects.
-#
-# WHY THE SPLIT MATTERS. As one 5,000-line script the analysis could only be
-# invoked one way -- as a process, with flags, writing files. Nothing could call a
-# single step, substitute a different threshold rule, or test a figure in
-# isolation, because none of it had a name outside the file. Moving the code into
-# a package and leaving this behind keeps the command line exactly as it was
-# while making the same work available to any R session.
+# Command line of cyRAVEN. It reads the options and calls run_cyraven().
 #
 #   Rscript cyraven.R --dir data/ --outdir results/ ...
 #
@@ -21,7 +8,7 @@
 #   library(cyRAVEN)
 #   run_cyraven(list(dir = "data/", outdir = "results/", ...))
 #
-# Locate it after installing with:
+# Its path after installation:
 #   system.file("scripts", "cyraven.R", package = "cyRAVEN")
 
 suppressPackageStartupMessages({
@@ -32,8 +19,7 @@ suppressPackageStartupMessages({
   library(optparse)
 })
 
-# The text logo above the help. Its version line is read from the installed
-# package each time, so it changes with DESCRIPTION.
+# The text logo above the help, with the version of the installed package.
 .args <- commandArgs(trailingOnly = TRUE)
 if (any(.args %in% c("-h", "--help"))) writeLines(c(cyRAVEN:::cyraven_banner(), ""))
 
@@ -46,9 +32,7 @@ opt <- parse_args(
                  "comparisons and an HTML report.")),
   args = .args)
 
-# A non-zero exit status matters here: this is run from shell scripts, Makefiles,
-# CI and container entrypoints, all of which decide what to do next from it. A
-# failure that exits 0 is worse than a failure.
+# A failed run ends with a non-zero exit status, for shell scripts and CI.
 ok <- withCallingHandlers(
   tryCatch({ run_cyraven(opt); TRUE },
            error = function(e) {

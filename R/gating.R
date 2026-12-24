@@ -1,43 +1,33 @@
-# SECTION 4 -- AUTO-DERIVED GATE HIERARCHY
-# =============================================================================
+# Gate hierarchy
 
 #' Derive the leukocyte scatter gate from the FSC-A density
 #'
-#' WHAT: lower FSC bound = the lowest qualifying valley in log10 FSC-A; upper
-#' bound = a high percentile; SSC bounds = robust percentiles within the FSC
+#' The lower FSC bound is the lowest qualifying valley of log10 FSC-A, the upper
+#' bound a high percentile. The SSC bounds are robust percentiles within the FSC
 #' window.
 #'
-#' WHY THIS IS COUNTER-INTUITIVE AND IMPORTANT: on this data a large majority of
-#' recorded events (roughly two thirds in the test batch) are sub-cellular debris
-#' sitting BELOW the FSC valley, and that debris is CD45-negative. A conventional
-#' "draw a box low on FSC/SSC for lymphocytes" gate therefore selects debris, not
-#' cells. Deriving the boundary from the valley puts the gate above the debris
-#' mode wherever that mode happens to fall for a given instrument and sample.
+#' In many files most events are debris below the FSC valley without CD45. A
+#' fixed box at low FSC and SSC would then select debris. The valley places the
+#' gate above the debris for each instrument and sample.
 #'
-#' WHY THE PERCENTILE TRIMS STAY. They drop about 1% of events by construction,
-#' and an audit against published practice suggested bounding SSC by its
-#' margins instead. Tried, and scored against manual gating on 21 whole-blood
-#' files: in one sample the untrimmed top of the SSC distribution formed a
-#' small mode of its own, the SSC-A population cut then fell between it and
-#' the granulocytes, and the granulocytes went from 68% to 0.4% of CD45+
-#' cells. Saturated events are now removed at reading as well
-#' ([margin_events()]); the trims are what keeps the extreme scatter tail from
-#' becoming a mode.
+#' The percentiles remove about 1% of the events. Without the SSC percentiles the
+#' extreme scatter tail can form a mode of its own: on 21 whole-blood files with
+#' manual gates, the granulocytes of one sample fell from 68% to 0.4% of CD45+
+#' cells, because the SSC-A cut moved between that mode and the granulocytes.
+#' Saturated events are removed when the file is read ([margin_events()]).
 #' @param ex Numeric expression matrix, events x channels.
 #' @param sc The sc.
 #' @param fsc_hi_q The fsc hi q. Default `0.999`.
-#' @param ssc_q The ssc q. Default `c(0.005, 0.995)`.
+#' @param ssc_q Lower and upper SSC-A percentile of the gate. Default `c(0.005,
+#'   0.995)`.
 #'
-#' WHERE FSC-A HAS NO MINIMUM the cut would be the 60th percentile, which
-#' discards three events in five whatever they are. Files whose debris was
-#' removed before (FlowJo exports of live single cells, `*_clean.fcs`) have no
-#' debris mode, and there the percentile threw away cells: on one ICS data set
-#' 61% of the events below it were CD3+, against 69% above. So the events below
-#' the percentile are tested first ([scatter_debris_test()]): if they carry
-#' CD45, or the lineage markers the configuration gates on, about as often as
-#' the events above, they are cells and no cut is applied; only the outer 0.1%
-#' is trimmed (`fsc_source` `skipped_no_debris`). The percentile stays where the
-#' test says debris, and, as before, where nothing can be tested.
+#'   Where FSC-A has no minimum, the events below its 60th percentile are tested
+#'   first ([scatter_debris_test()]). If they carry CD45, or the lineage markers
+#'   of the configuration, about as often as the events above, they are cells,
+#'   and only the outer 0.1% is removed (`fsc_source` `skipped_no_debris`). This
+#'   is the usual case for files whose debris was removed before, such as FlowJo
+#'   exports of live single cells. If the test finds debris, or if nothing can be
+#'   tested, the cut is the 60th percentile.
 #' @param ex Numeric expression matrix, events x channels.
 #' @param sc The sc.
 #' @param fsc_hi_q The fsc hi q. Default `0.999`.
@@ -76,19 +66,16 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
   # below the gap, granulocytes included; see density_valley(prefer =).
   v <- density_valley(lf, bins = 240L, smooth = 5, min_gap_frac = 0.10, prefer = "lowest")
   src <- "valley"; not_applied <- NA_real_; dt <- NULL; not_applied_src <- NA_character_
-  # A VALLEY IS A DEBRIS BOUNDARY ONLY IF DEBRIS LIES BELOW IT. Files exported
-  # after the authors' own live/singlet gating have no debris mode, and the
-  # lowest FSC-A minimum is then the one between lymphocytes and monocytes: on
-  # one public PBMC set it kept 8% of the events, 82% of them CD14+, and the T
-  # cells came out at 1-2%. The events below are tested as for the fallback,
-  # with the same limits: on CD45 a share of events below reaching the median
-  # of those above under 0.125 is debris. On the open data and a PBMC cohort
-  # the events below a debris valley gave 0.0004-0.019 (31 files) and cells
-  # below a cut 0.14-0.50 (102 files, six open sets); 0.125 lies in that gap.
-  # Smaller CD45+ cells can fall under it (two mouse spleens); they go to the
-  # stained-share test, which keeps them. The earlier limit of 0.25 gave the
-  # same outcome on every file. On the lineage markers both
-  # branches use the same rule: at least 0.8 times the stained share above.
+  # A valley is a debris boundary only if debris lies below it. In files
+  # exported after live/singlet gating the lowest FSC-A minimum lies between
+  # lymphocytes and monocytes: in one public PBMC set it kept 8% of the events,
+  # 82% of them CD14+. The events below are therefore tested as for the
+  # fallback. On CD45 they are debris when less than 0.125 of them reach the
+  # median of those above. On open data and a PBMC cohort this share was
+  # 0.0004-0.019 for debris (31 files) and 0.14-0.50 for cells (102 files, six
+  # open sets). Smaller CD45+ cells can fall below the limit (two mouse
+  # spleens); the test on the stained share then keeps them. For the lineage
+  # markers the limit is 0.8 times the stained share above.
   if (is.finite(v)) {
     dt <- scatter_debris_test(lf, v, cd45 = cd45, lineage = lineage,
                               cd45_on_scale = cd45_on_scale)
@@ -124,27 +111,23 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
 
 #' Are the events below a scatter cut debris?
 #'
-#' Debris carries no CD45 and no lineage marker. The test compares the events
-#' below the cut with those above. Where the panel has CD45 it compares CD45:
-#' were the two groups the same cells, half of the events below would exceed
-#' the median of those above, and fewer than `min_share` means debris. Smaller
-#' cells carry less CD45, though: in two open spleen files the FSC-A minimum
-#' kept the largest 8% of the events, the events below were 87% CD45+ against
-#' 95% above, yet few of them reached the median of the larger cells above. So
-#' where CD45 is on the analysis scale the stained shares are compared as for
-#' the lineage markers (CD45 cut at its lowest density minimum, or a tail
-#' gate), and the events below are debris only when both tests say so.
+#' Debris carries neither CD45 nor a lineage marker, so the events below the cut
+#' are compared with those above.
 #'
-#' Without CD45 it asks how many events carry ANY lineage marker. Each marker
-#' is cut on its own values at its lowest density minimum (or, without one, a
-#' tail gate above its negative mode), and an event counts as stained when it
-#' is above the cut of at least one marker. The events below are debris when
-#' fewer of them are stained than 0.8 times the share above (`min_ratio`). An
-#' average over the markers does not work here: after the authors' own gating
-#' the minimum in FSC-A lies between lymphocytes and monocytes, and monocytes
-#' are bright in many channels (CD14, HLA-DR, CD11c, CD33, autofluorescence),
-#' so the lymphocytes below scored like debris on the mean percentile rank of
-#' 13 markers, although 72% of them were CD3+.
+#' With CD45 in the panel: if both groups were the same cells, half of the events
+#' below would exceed the median of those above, and fewer than `min_share` means
+#' debris. Smaller cells also carry less CD45, so where CD45 is on the analysis
+#' scale the stained shares are compared too, and the events below are debris
+#' only when both tests say so. In two open spleen files 87% of the events below
+#' the cut were CD45+, against 95% above, although few reached the median of the
+#' larger cells.
+#'
+#' Without CD45, each lineage marker is cut at its lowest density minimum, or
+#' with a tail gate where there is none. An event counts as stained when it is
+#' above the cut of at least one marker. The events below are debris when their
+#' stained share is less than `min_ratio` times the share above. The average over
+#' the markers is not used, because monocytes are bright in many channels and
+#' lymphocytes would then look like debris.
 #' @param lf log10 FSC-A of every event.
 #' @param v the cut on that scale.
 #' @param cd45 CD45 of every event, or NULL.
@@ -157,15 +140,13 @@ derive_scatter_gate <- function(ex, sc, fsc_hi_q = 0.999,
 #'   Default 0.125, in the gap between debris below a valley (0.0004-0.019,
 #'   31 files) and cells below a cut (0.14-0.50, 102 files) on the open data
 #'   and a PBMC cohort.
-#' @param min_ratio lineage markers, and CD45 on the analysis scale: the events below are debris when
-#'   their stained share is below this fraction of the share above. Default
-#'   0.8. A tail-gate cut on a channel with spreading calls some debris
-#'   "stained", so debris does not read as unstained: on open bone-marrow
-#'   organoid files 43-51% of the events below the FSC-A minimum were stained
-#'   for one of five markers against 76-90% above (ratio 0.54-0.65), while
-#'   real cells below a minimum gave 0.91-1.00 on eleven other open-data runs.
-#'   It assumes the markers cover the cells: where more than about a fifth of
-#'   the cells below carry none of them, those cells read as debris.
+#' @param min_ratio lineage markers, and CD45 on the analysis scale: the events
+#'   below are debris when their stained share is below this fraction of the share
+#'   above. Default 0.8. Spreading makes some debris look stained, so its share
+#'   is not zero: in open bone-marrow organoid files the ratio was 0.54 to 0.65
+#'   for debris, and in eleven other open data sets 0.91 to 1.00 for cells. The
+#'   markers must cover the cells: if more than about a fifth of the cells below
+#'   the cut carry none of them, they are read as debris.
 #' @param max_events events used to place each marker's cut. Default 20000.
 #' @return list(debris = TRUE, FALSE or NA when nothing can be tested,
 #'   share, signal, below, above): for CD45 `share` is the share of events
@@ -239,9 +220,8 @@ stained_shares <- function(lf, v, mat, max_events = 20000L) {
 #' CD45-negative ends in this tube, measured under the same staining and the
 #' same settings.
 #' @param cd45_x Transformed CD45 values for every event.
-#' @param in_gate Logical, `TRUE` for events NOT to use as debris. The caller
-#'   passes everything except the debris core, the events well below the FSC
-#'   boundary.
+#' @param in_gate Logical, `TRUE` for events that must not be used as debris. The
+#'   caller passes everything except the events well below the FSC boundary.
 #' @param q Quantile taken. Default `0.995`.
 #' @param min_events Fewer rejected events than this gives `NA`. Default `500L`.
 #' @return The reference value, or `NA_real_`.
@@ -269,28 +249,21 @@ cd45_cut_splits_positive <- function(x, cut, neg_ref, max_frac = 0.10) {
 
 #' Derive the singlet gate from the FSC height-to-area ridge
 #'
-#' WHY: doublet exclusion assumes height and area track together for single
-#' cells. The RATIO at which they track is instrument- and gain-dependent -- on
-#' this cytometer the ridge sits near 0.56, not the 1.0 that a hardcoded gate
-#' would assume, and a band centred on 1.0 discards essentially every real cell.
-#' Centering on the measured median with a MAD-scaled width adapts to any
-#' instrument. MAD is used rather than SD because doublets are a heavy tail.
+#' For single cells pulse height and area rise together. Their ratio depends on
+#' the instrument and the gain (0.56 on one cytometer), so the gate is centred on
+#' the measured median and its width is a multiple of the MAD, which the tail of
+#' doublets hardly affects.
 #'
-#' ONE-SIDED. Two cells passing together give a pulse of about twice the area
-#' and much less than twice the height, so a doublet's height-to-area ratio is
-#' LOW (Wersto et al. 2001, a DNA cell-cycle study; it also shows that doublet
-#' estimates from pulse shape differ for cells that are not round, so some
-#' doublets stay in). Nothing about a doublet raises it. The gate
-#' therefore has a lower bound only; an upper bound removed single cells from
-#' the top of the ridge for no reason.
+#' The gate has a lower bound only. Two cells that pass together give about twice
+#' the area and much less than twice the height, so a doublet has a low ratio
+#' (Wersto et al. 2001). The same study shows that estimates from the pulse shape
+#' differ for cells that are not round, so some doublets remain.
 #'
-#' WHY NO SIDE-SCATTER STEP. SSC-H against SSC-A after the forward-scatter
-#' gate is common manual practice (Cossarizza et al. 2019), and was tried here
-#' with the same rule. Scored against manual gating on 21 whole-blood files it
-#' removed 3.8% of the low-scatter cells and 0.7% of the granulocytes: where
-#' little light is scattered the SSC ratio is noisy, and a cut below its median
-#' removes lymphocytes rather than doublets. Granulocyte shares rose by about
-#' a point against the manual counts, so it is not applied.
+#' Side scatter is not used for a second step. The gate of SSC-H against SSC-A is
+#' common in manual gating (Cossarizza et al. 2019). With the same rule it
+#' removed 3.8% of the low-scatter cells and 0.7% of the granulocytes on 21
+#' whole-blood files with manual gates, because the ratio is noisy where little
+#' light is scattered.
 #' @param ex Numeric expression matrix, events x channels.
 #' @param sc The sc.
 #' @param parent_mask The parent mask.
@@ -301,10 +274,9 @@ cd45_cut_splits_positive <- function(x, cut, neg_ref, max_frac = 0.10) {
 #'   gate.
 #' @keywords internal
 derive_singlet_band <- function(ex, sc, parent_mask, k = 3) {
-  # The two must be present AND be different columns. On a height-only
-  # acquisition the reading stage points FSC-A at the height channel so the
-  # scatter gate can run, which would otherwise make this ratio identically 1:
-  # a MAD of zero, a band of zero width, and every event discarded.
+  # Both must be present and be different columns. For an acquisition with
+  # height only, FSC-A points at the height channel, the ratio would be 1 for
+  # every event, and the band would have no width.
   have_both <- all(c("FSC-H", "FSC-A") %in% names(sc)) &&
                !identical(unname(sc[["FSC-H"]]), unname(sc[["FSC-A"]]))
   if (!have_both) {
@@ -344,9 +316,9 @@ live_mode <- function(x) {
 }
 
 #' Locate the viability dye among the available markers
-#' WHY: the dye differs per panel (Zombie-NIR, Zombie-Violet, L/D, 7-AAD, DAPI,
-#' PI, Live/Dead...). Detect by pattern so no panel needs code changes, but let
-#' the user name it explicitly when the pattern is ambiguous.
+#'
+#' Common names (Zombie, L/D, Live/Dead, 7-AAD, DAPI, PI and others) are found by
+#' pattern. The marker can also be named by the user.
 #' @param markers Character vector of marker names to use.
 #' @param explicit The explicit.
 #' @return the name of the marker, or `NA` when none is found.
@@ -377,12 +349,10 @@ detect_viability_marker <- function(markers, explicit = NULL) {
 #' @param viability_name The viability name.
 #' @param cd45_name The cd45 name. Default `"CD45"`.
 #' @param transform Intensity transform from [make_transform()]. Defaults to
-#'   arcsinh with `cofactor`, which is what every caller got before the
-#'   transform became selectable.
-#' @param overrides Optional per-marker override entries for THIS sample, as
+#'   arcsinh with `cofactor`.
+#' @param overrides Optional per-marker override entries for this sample, as
 #'   returned by indexing the config's `sample_overrides` block by sample id.
-#'   See [sample_override()]. Absent by default, in which case every threshold is
-#'   derived exactly as before.
+#'   See [sample_override()]. By default there are none.
 #' @param adaptive Sweep the kernel bandwidth and try the tail and Otsu rules
 #'   before falling back to a quantile, for both hierarchy gates. See
 #'   [best_threshold()]. `FALSE` by default, because it moves thresholds.
@@ -418,10 +388,8 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
   mass <- identical(rd$platform, "mass")
   if (mass) withr::local_options(count_scale_option(cofactor))
   ex <- rd$exprs; mc <- rd$marker_cols
-  # Default to arcsinh with the supplied cofactor so every existing caller keeps
-  # its behaviour unchanged; a caller that wants logicle passes the object built
-  # by make_transform() instead. The gate code below never learns which is in
-  # force, which is the point of routing both through one closure.
+  # arcsinh with the given cofactor, unless a transform from make_transform() is
+  # passed. The code below is the same for both.
   tr <- transform %||% make_transform("arcsinh", cofactor = cofactor)
   tf <- function(m) tr$fn(ex[, mc[[m]]], m)           # transform one marker
 
@@ -480,29 +448,27 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
             "gating, a minimum between two groups of cells can pass for the debris boundary")
   if (!is.na(vmk)) {
     vx_raw <- tf(vmk)
-    # DEAD-CELL SIDE. Amine-reactive and DNA dyes stain dead cells brightly, and
-    # everything below is written for that case. A live-cell dye (calcein-AM and
-    # the like) is bright on the living, so with dead_side = "lower" the rule is
-    # applied to the negated values: the same arithmetic, mirrored.
+    # Side of the dead cells. Amine-reactive and DNA dyes stain dead cells
+    # brightly, and the code below is written for this case. A dye of live cells
+    # (calcein-AM, for example) is bright on the living. With dead_side =
+    # "lower" the same rule is applied to the negated values.
     vsign <- if (identical(dead_side, "lower")) -1 else 1
     vx <- vsign * vx_raw
-    # THE LIVE/DEAD BOUNDARY LIES ABOVE THE LIVE CELLS. Dead cells take up more
-    # amine-reactive dye than live ones (Perfetto et al. 2006,
-    # https://doi.org/10.1016/j.jim.2006.04.007), so the cut sits
-    # between the dominant, live mode and a brighter one. A valley at or below
-    # the live mode is a ripple in the live cells' own distribution: on a
-    # whole-blood cohort with few dead cells the deepest one sat at 0.1, just
-    # above zero signal, and kept 3% of the singlets as live, which left the
-    # CD45 gate no parent and failed the sample. Floored at the live mode, such
-    # a dye resolves no valley and gets the tail gate above the live cells.
+    # The boundary lies above the live cells. Dead cells take up more
+    # amine-reactive dye (Perfetto et al. 2006,
+    # https://doi.org/10.1016/j.jim.2006.04.007), so the cut lies between the
+    # dominant, live mode and a brighter one. A valley at or below the live mode
+    # is a fluctuation within the live cells: in a whole-blood cohort with few
+    # dead cells the deepest one lay at 0.1 and kept 3% of the singlets. With
+    # the live mode as the lower limit such a dye has no valley and gets the
+    # tail gate above the live cells.
     vmode <- live_mode(vx[sb$mask])
     vfloor <- if (vsign > 0) max(tr$fn(0, vmk), vmode, na.rm = TRUE) else vmode
-    # A SECOND READING, FOR REVIEW. A minimum BELOW the dominant mode means
-    # either that the dominant mode is the dead cells, a mostly dead sample the
-    # rule above reads as mostly live, or a second live mode near zero, which
-    # whole blood often shows. The share below it is what the live share would
-    # be in the first case; staining_qc.csv reports it beside the share kept,
-    # and only the dye's plot can say which case it is.
+    # A second reading for review. A minimum below the dominant mode means
+    # either that the dominant mode is the dead cells, or that there is a second
+    # live mode near zero, as often in whole blood. The share below it would be
+    # the live share in the first case. staining_qc.csv reports it beside the
+    # share kept; the plot of the dye shows which case applies.
     v_alt <- if (is.finite(vmode) && vsign > 0)
       density_valley(vx[sb$mask], floor = tr$fn(0, vmk), ceiling = vmode) else NA_real_
     v_alt_live <- if (is.finite(v_alt)) 100 * mean(vx[sb$mask] < v_alt) else NA_real_
@@ -519,23 +485,20 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                               .ov
                             },
                             adaptive = adaptive, floor = vfloor,
-                            # THE FIRST MINIMUM ABOVE THE LIVE CELLS, NOT THE
-                            # DEEPEST. A dye can show the live mode, a dim mode
-                            # of damaged cells and a bright mode of dead ones.
-                            # Both brighter modes have taken up dye through a
-                            # damaged membrane (Perfetto et al. 2006), and the
-                            # deepest valley is often the dim/bright one: taking
-                            # it called the damaged cells live, and their
-                            # non-specific staining came out as cytokine-positive
-                            # cells (one well of an open ICS data set: 55% of the
-                            # manually dead singlets called live, live share 91%
-                            # where the other wells had 68%).
-                            # The dim mode overlaps the live one, so that valley
-                            # is shallow (relative depth 0.18 in all three wells,
-                            # against 0.30 for a marker). Any significant minimum
-                            # above the live mode marks dye uptake, so the depth
-                            # asked of it is lower; density_valley()'s noise test
-                            # still has to pass.
+                            # The first minimum above the live cells, not the
+                            # deepest. A dye can show a live mode, a dim mode of
+                            # damaged cells and a bright mode of dead ones. Both
+                            # brighter modes have taken up dye through a damaged
+                            # membrane (Perfetto et al. 2006), and the deepest
+                            # valley is often the one between them. In one well
+                            # of an open ICS data set it called 55% of the
+                            # manually dead singlets live, and their
+                            # non-specific staining looked like
+                            # cytokine-positive cells. The dim mode overlaps the
+                            # live one, so its valley is shallow (relative depth
+                            # 0.18 there, against 0.30 asked for a marker). The
+                            # depth asked here is therefore lower; the noise
+                            # test of density_valley() still applies.
                             prefer = "lowest", tail_gate = TRUE,
                             min_rel_depth = VIABILITY_MIN_REL_DEPTH)
     v_thr <- rr$threshold; v_src <- rr$source
@@ -544,9 +507,9 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     if (is.finite(v_thr) && !any(vx[sb$mask] >= v_thr, na.rm = TRUE))
       log_msg("  viability '", vmk, "': no dead population found (the cut, ", v_src,
               ", lies above every singlet)")
-    # The candidate mask is built BEFORE the gate is judged, because one of the
+    # The candidate mask is built before the gate is judged, because one of the
     # two things being judged is how much it keeps. A "below" gate on a fallback
-    # threshold keeps exactly fallback_q of its parent -- 90% -- whatever the dye
+    # threshold keeps exactly fallback_q of its parent, 90%, whatever the dye
     # did; a badly placed valley can keep almost nothing. See R/gate-autofix.R.
     .live_try <- sb$mask & vx < v_thr        # dead cells are the BRIGHT tail
     .fx <- gate_needs_autofix(v_src, autofix, kept = sum(.live_try),
@@ -592,41 +555,33 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
                             # granulocytes are leukocytes too
                             prefer = "lowest")
     c_thr <- rr$threshold; c_src <- rr$source
-    # A CD45 CUT MUST NOT SPLIT THE CD45+ CELLS. The gate exists to remove
-    # CD45-negative events. In whole blood the CD45 distribution has a dim mode
-    # (granulocytes) and a bright one (lymphocytes), and where the scatter gate
-    # has already removed nearly all the debris there is no negative mode left
-    # in the parent: the only valley is then the dim/bright one, and taking it
-    # removed the granulocytes. On one cohort that happened in 4 of 21 samples,
-    # which reported granulocytes at 4-10% of CD45+ cells where clustering found
-    # 51-70%.
+    # A CD45 cut must not divide the CD45+ cells. In whole blood CD45 has a dim
+    # mode (granulocytes) and a bright one (lymphocytes). Where the scatter gate
+    # has removed nearly all the debris, the only valley is the one between
+    # them, and using it removes the granulocytes: in one cohort 4 of 21 samples
+    # then had 4-10% granulocytes where clustering found 51-70%.
     #
-    # The events the scatter gate rejected are debris, and debris is
-    # CD45-negative, so their CD45 values are a negative reference measured in
-    # the same tube. When a valley-derived cut would leave more than 10% of the
-    # parent between that reference's 99.5th percentile and the cut -- cells
-    # positive by the reference, excluded by the cut -- the cut is replaced by
-    # the reference's 99.5th percentile and the source says so.
-    # Only the debris CORE: events well below the FSC boundary. Cells just under
-    # the boundary are rejected by the scatter gate too, carry CD45, and a few
-    # hundred of them were enough to put the reference among the CD45+ cells.
+    # The events rejected by the scatter gate are debris and CD45-negative, so
+    # they are a negative reference from the same tube. If a cut from a valley
+    # leaves more than 10% of the parent between the 99.5th percentile of that
+    # reference and the cut, the cut is replaced by this percentile and the
+    # source says so. Only events well below the FSC boundary are used, because
+    # the cells just below it carry CD45.
     .neg_ref <- cd45_negative_reference(cd45_x, !(sg$fsc_log10 < sg$fsc_lo - 0.15))
     # Ion counts have a true zero, so the background is known without debris to
     # measure it on. With no density minimum every cell is on one side of it.
     if (mass) .neg_ref <- count_scale()$background
-    # A CUT ABOVE THE DOMINANT MODE OF THE LIVE CELLS. Where most live cells
-    # are leukocytes, that cut excludes most of them: in a thymus the tail gate
-    # (4.21) kept 7% of live cells, the thymocytes being CD45+ but dimmer than
-    # mature T cells; in a Peyer's patch and in blood the lowest valley the
-    # search accepted lay between dim and bright CD45+ cells (4.58, 4.93). Each
-    # had a minimum near 0.9 between the few CD45-negative events and the
-    # cells, too small a mode for the default search. So below the dominant
-    # mode the search is repeated with modes down to 0.5% of the tallest (as
-    # in low_peak_valley()) and 0.1% of events below the minimum: the
-    # CD45-negative events below it were 0.6-0.7% of live cells there, under
-    # the 1% the default search asks for. In tissue with few leukocytes (brain)
-    # the dominant mode is the negative or CD45-low one and nothing lies below
-    # it, so the cut above stands.
+    # A cut above the dominant mode of the live cells. Where most live cells are
+    # leukocytes, such a cut excludes most of them. In a thymus the tail gate
+    # (4.21) kept 7% of the live cells, because thymocytes have less CD45 than
+    # mature T cells. In a Peyer's patch and in blood the lowest accepted valley
+    # lay between dim and bright CD45+ cells (4.58, 4.93). Each had a minimum
+    # near 0.9 below a very small negative mode. Below the dominant mode the
+    # search is therefore repeated with modes down to 0.5% of the tallest (as in
+    # low_peak_valley()) and 0.1% of the events below the minimum; the negative
+    # events there were 0.6-0.7% of the live cells. In tissue with few
+    # leukocytes, such as brain, the dominant mode is the negative one, nothing
+    # lies below it, and the cut stays.
     .m45 <- live_mode(cd45_x[live])
     if (!mass && is.finite(c_thr) && is.finite(.m45) && c_thr > .m45 &&
         !c_src %in% c("manual", "config")) {
@@ -668,17 +623,16 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
     # and the 10% is entirely an artefact of the constant. Judged on retention
     # too, for the reason given beside the live gate above.
     .cd45_try <- live & cd45_x > c_thr
-    # GRANULOCYTES ARE CD45lo IN MASS CYTOMETRY. The bivariate gating of the
-    # Maxpar Direct Immune Profiling Assay (technical note PN 400248 B1) has no
-    # CD45 gate before immune gating: the live singlets are the parent, and a
-    # CD45 vs CD66b plot splits them into CD45+CD66b- cells and CD45lo CD66b+
-    # granulocytes. On that panel CD45 is on 89Y, and in fresh whole blood
-    # (Capelle et al. 2023) the neutrophils' CD45 reached the background in
-    # some files: of the events below 8 counts, 93-99% were CD66b+, and the cut
-    # at the background limit removed 18-21% of live cells in three of 50
-    # files. So in mass data, live events below the CD45 cut that carry CD66b
-    # above the background limit stay in the parent. Fluorescence is not
-    # changed: there granulocytes are CD45-dim, not negative, and the cut is
+    # Granulocytes are CD45lo in mass cytometry. The gating of the Maxpar Direct
+    # Immune Profiling Assay (technical note PN 400248 B1) has no CD45 gate
+    # before the immune gates: a plot of CD45 against CD66b divides the live
+    # singlets into CD45+CD66b- cells and CD45lo CD66b+ granulocytes. In fresh
+    # whole blood (Capelle et al. 2023) the CD45 signal of the neutrophils
+    # reached the background in some files: 93-99% of the events below 8 counts
+    # were CD66b+, and the cut at the background limit removed 18-21% of the
+    # live cells in three of 50 files. In mass data, live events below the CD45
+    # cut with CD66b above the background limit therefore stay in the parent. In
+    # fluorescence granulocytes are CD45-dim and not negative, and the cut is
     # placed below them (see above).
     if (mass && !c_src %in% c("manual", "config")) {
       .g66 <- cd45_or_marker(names(mc))
@@ -754,7 +708,7 @@ apply_gate_hierarchy <- function(rd, cofactor, cfg = list(), control_ref = NULL,
 #' Which declared controls may serve as the unstained reference
 #'
 #' A declared control is a tube kept out of the cohort statistics. That does
-#' not make it UNSTAINED, and only an unstained tube can be the reference whose
+#' not make it unstained, and only an unstained tube can be the reference whose
 #' 99.5th percentile sets the cut for every unimodal marker in its panel. Two
 #' kinds of declared control are stained and are refused here:
 #'
@@ -794,33 +748,27 @@ reference_controls <- function(candidates, gates, fmo_tubes = character(0),
 
 #' Staining QC verdict per file
 #'
-#' WHY: an unstained or failed-staining file has essentially no CD45+ events.
-#' Embedding it silently places a cloud of background-only cells in the shared
-#' space and corrupts every frequency table. Flag and exclude, but still report.
+#' A file that is unstained, or whose staining failed, has almost no CD45+
+#' events. It is flagged and left out of the embedding, and it is still reported.
 #' @param gate The gate.
 #' @param declared_control The declared control. Default `NA`.
 #' @param min_cd45_pct The min cd45 pct. Default `5`.
-#' @return list(..., qc_status, is_control, is_reference). The three differ and
-#'   every difference is load-bearing:
-#'     qc_status    -- "pass" | "control" | "failed". The REPORTING category.
-#'                    "control" is an unstained reference tube; "failed" is a
-#'                    biological sample whose staining or CD45 gate did not work.
-#'                    Both are excluded, for different reasons, and a figure that
-#'                    calls a failed patient sample a "control" is simply wrong.
-#'     is_control   -- TRUE only for an actual control tube. NOT an exclusion flag:
-#'                    exclusion is `!include`, which covers failures too.
-#'     is_reference -- additionally usable as the UNSTAINED REFERENCE from which
-#'                    thresholds for unimodal markers are taken.
-#'   Only a sample the operator DECLARED as a control earns is_reference. A
-#'   biological sample that merely failed staining is excluded, never promoted to
-#'   reference: its distributions are a broken assay, and adopting them as the
-#'   negative reference propagates one bad tube's failure into every threshold in
-#'   the panel. When no sample map declares controls at all (declared = NA) the
-#'   inference may still promote, because then it is the only signal available.
+#' @return list(..., qc_status, is_control, is_reference):
+#'
+#'   * `qc_status`: `"pass"`, `"control"` (an unstained reference tube) or
+#'     `"failed"` (a biological sample whose staining or CD45 gate did not work).
+#'     Controls and failed samples are both excluded.
+#'   * `is_control`: TRUE only for a control tube. Use `!include` for exclusion,
+#'     which covers failed samples too.
+#'   * `is_reference`: the tube can also serve as the unstained reference for the
+#'     thresholds of markers with one mode. Only a sample declared as a control
+#'     qualifies, because the distributions of a failed sample are no negative
+#'     reference. Where the sheet declares no controls (`declared = NA`), a
+#'     control may be inferred.
 #' @param force_include when TRUE (--include-qc-failed), a DECLARED sample (not
 #'   a control) that would otherwise fail is included anyway, using whatever
 #'   threshold was already computed. It is still excluded when the sample map
-#'   itself says this is a control tube -- that case is an unstained reference,
+#'   itself says this is a control tube, that case is an unstained reference,
 #'   and embedding it puts a cloud of background-only events in the shared
 #'   space regardless of this flag. Only meant for the "too few samples to
 #'   afford losing any" situation; the verdict text still records the forcing
@@ -880,7 +828,7 @@ VIABILITY_MIN_REL_DEPTH <- 0.12
 
 #' Samples whose live share stands apart from the rest of their panel
 #'
-#' WHY. A live gate can resolve a valid minimum and still be in the wrong
+#' A live gate can resolve a valid minimum and still be in the wrong
 #' place: where a viability dye shows a dim mode of damaged cells between the
 #' live and the dead ones, a cut above the dim mode calls the damaged cells
 #' live, and nothing about that sample alone says so. Its live share then
@@ -939,11 +887,10 @@ cd45_verdict <- function(gate, declared_control = NA, min_cd45_pct = 5,
                 include = FALSE, is_control = TRUE, is_reference = TRUE))
   force <- force_include && !may_reference
 
-  # A CD45 threshold that came from the quantile fallback carries NO evidence of
-  # a positive population: the fallback exists precisely because CD45 was
-  # unimodal, and the fraction above a q-quantile cut is (1-q) BY CONSTRUCTION.
-  # Testing that fraction against a floor is circular -- it would pass an
-  # unstained file every time. Absence of a CD45 mode is itself the diagnosis.
+  # A CD45 threshold from the quantile fallback is no evidence of a positive
+  # population. The share above a quantile q is always 1 - q, so testing it
+  # against a minimum would pass every unstained file. The absence of a CD45
+  # mode is itself the finding.
   if (identical(gate$cd45_source, "quantile_fallback")) {
     if (force)
       return(list(pct_cd45_of_live = pct,
@@ -1052,38 +999,28 @@ viability_dead_side <- function(declared = NULL, named = NULL) {
 
 #' Whether each lineage marker stained in each sample
 #'
-#' WHY. The staining verdict judges CD45 and viability only. A sample whose CD3
-#' stain failed has no CD3-positive cells; its CD3 cut then has no density
-#' minimum to sit in, is borrowed from the other samples or placed by rule,
-#' and its T-cell populations come out at almost 0%. Seen on a validation cohort:
-#' five samples with T cells at 0.007-0.26% of CD45+ cells where the others had
-#' 7-59%. Whether such a sample lost the stain or has almost no T cells cannot
-#' be told from the data, so the flag does not remove anything: the populations
-#' are reported and tested as measured (as cyCONDOR reports every cluster in
-#' every sample), and the user decides from the gating pages whether to exclude
-#' the sample.
+#' The staining verdict looks at CD45 and viability only. If the CD3 stain of a
+#' sample fails, its T-cell populations are reported at almost 0%. The data
+#' cannot show whether the stain failed or the sample has almost no T cells, so
+#' the flag removes nothing. The populations are reported and tested as measured,
+#' and the user decides from the gating pages whether to exclude the sample.
 #'
-#' WHAT. For every marker a population requires `above`, the share of each
-#' sample's CD45+ cells above a REFERENCE cut common to the panel: the median of
-#' the cuts that sat at a density minimum in the panel's samples (controls left
-#' out). A sample is flagged for that marker when its own cut had no density
-#' minimum (borrowed from peers, tail rule or fixed quantile) AND its share above
-#' the reference is under `1 / ratio` of the cohort's median share (the cohort
-#' median at least `min_cohort_pct`). A density minimum, however few cells lie
-#' above it, is evidence the stain worked, so it is not flagged, unless it lies
-#' more than `z_low` robust SDs below the panel's other density-minimum cuts
-#' (the `scale_outlier` rule of `thresholds_used.csv`, MAD floored at 0.25): a
-#' split found inside the cohort's negative range is not the same boundary. On
-#' a validation cohort an Otsu split at 0.20 against a reference of 4.06 called
-#' 51.5% of one sample's cells CD16-positive; the file's 99th percentile of raw
-#' CD16 was 3,933 against about 100,000 in the others.
+#' For every marker that a population requires `above`, the function takes the
+#' share of the sample's CD45+ cells above a reference cut. The reference is the
+#' median of the cuts that lie at a density minimum in the samples of the panel,
+#' without the controls. A sample is flagged when both conditions hold:
 #'
-#' The share is not read above the sample's own cut: a tail rule can place that
-#' cut above the positive cells of a stain that worked. On whole blood the CD16
-#' tail cut went above the neutrophils in five samples, leaving 0-0.2% of
-#' cells above it while the manual gating found 47-71% granulocytes and 2.5-6%
-#' NK cells in the same samples. That share is still reported
-#' (`pct_above_cut`), but it does not decide.
+#' * its own cut has no density minimum (taken from other samples, a tail gate or
+#'   a fixed quantile), or its minimum lies more than `z_low` robust SDs below
+#'   the other minima of the panel (the `scale_outlier` rule of
+#'   `thresholds_used.csv`, MAD at least 0.25);
+#' * its share above the reference is less than `1 / ratio` of the cohort median,
+#'   and that median is at least `min_cohort_pct`.
+#'
+#' The share above the sample's own cut is reported as `pct_above_cut` and does
+#' not decide, because a tail gate can lie above the positive cells of a stain
+#' that worked. In whole blood this happened with CD16 on neutrophils in five
+#' samples.
 #'
 #' @param pops per-sample scoring results (tmat, thresholds, details).
 #' @param gates per-sample gate objects.
@@ -1171,7 +1108,7 @@ lineage_staining_check <- function(pops, gates, spec, controls = character(0),
 
 #' Markers a population needs above its cut that are positive in no sample
 #'
-#' WHY. A defining marker cut above its stained cells in every sample empties
+#' A defining marker cut above its stained cells in every sample empties
 #' every population that needs it, and per sample that only shows as a cut
 #' flagged for review. On one public mass cytometry data set the CD3 tail gate
 #' sat above every event in all eight files and the T cells came out at 0%.
@@ -1224,13 +1161,12 @@ markers_positive_nowhere <- function(lst, controls = character(0), n_cd45 = NULL
 
 #' The cells no definition describes, and whether they look like granulocytes
 #'
-#' A PBMC preparation can carry low-density granulocytes, which stay with the
-#' mononuclear cells on a density gradient;
-#' a specification without a granulocyte definition leaves them in the
-#' remainder ("Other CD45+") or lets them into a definition that does not
-#' exclude them, and they stay in the CD45+ denominator of every percentage.
-#' Per sample: the remainder's share of CD45+ cells and its median log10 SSC-A
-#' beside the labelled cells'.
+#' A PBMC preparation can contain low-density granulocytes. If the configuration
+#' has no granulocyte definition, they are counted in the remainder ("Other
+#' CD45+") or in a definition that does not exclude them, and they are part of
+#' the CD45+ denominator of every percentage. The table gives, per sample, the
+#' share of the remainder among CD45+ cells and its median log10 SSC-A beside
+#' that of the labelled cells.
 #' @param pops per-sample scoring results (labels).
 #' @param gates per-sample gate objects (scatter values, CD45+ mask).
 #' @return data.frame, or NULL.
@@ -1259,27 +1195,20 @@ unlabelled_cells_table <- function(pops, gates) {
 
 #' Marker pairs the configuration keeps apart
 #'
-#' Two markers are kept apart when one population needs A above and B below
-#' and another needs B above and A below, both cut on all cells (T cells
-#' CD3+ CD19-, B cells CD19+ CD3-), and the two populations descend from
-#' different top-level populations, and no population needs both above.
-#' Subsets of one lineage (CD4+ CD8- and CD8+ CD4- T cells) are not lineages
-#' kept apart: double-positive thymocytes are cells. Nor are markers that
-#' split subsets: naive B cells CD19+ CD27- and CD27+ T cells CD27+ CD19-
-#' exclude each other, but memory B cells, CD19+ CD27+, are cells, and a
-#' configuration that defines them says so. A definition that needs one of
-#' the two above and leaves the other free says so too: on a PBMC validation
-#' cohort, CD14 and HLA-DR were taken as kept apart (HLA-DR-low monocytes
-#' against non-classical monocytes), and 2-6% of CD45+ events, classical
-#' monocytes, were reported in 23 samples as held by no population.
-#' Monocytic MDSC are the CD14+ cells that have lost HLA-DR (CD14+
-#' HLA-DR low/-, gated as HLA-DR downregulation within the monocytes;
-#' Bronte et al. 2016, doi:10.1038/ncomms12150), so CD14+ HLA-DR+ cells are
-#' ordinary monocytes and a definition that leaves HLA-DR free is right to
-#' hold them. On the open PBMC sets 91-99.5% of classical monocytes are above
-#' the HLA-DR cut on all cells (median 98-99% per set; 99.2% of the CD14+
-#' monocytes of a 45-colour spectral donor), so CD14+ HLA-DR+ is the usual
-#' monocyte, not an event outside every population.
+#' Two markers A and B are kept apart when all of these hold:
+#'
+#' * one population needs A above and B below, and another B above and A below,
+#'   both cut on all cells (T cells CD3+ CD19-, B cells CD19+ CD3-);
+#' * the two populations descend from different top-level populations;
+#' * no population needs both markers above;
+#' * no definition needs one of the two above and leaves the other free.
+#'
+#' Subsets of one lineage are not kept apart: CD4+ CD8+ thymocytes are cells. The
+#' same holds for markers that split subsets, such as CD19 and CD27, because
+#' memory B cells are CD19+ CD27+. CD14 and HLA-DR are not kept apart either:
+#' most classical monocytes are HLA-DR+ (91 to 99.5% of them in the open PBMC
+#' sets), and monocytic MDSC are the CD14+ cells with low HLA-DR (Bronte et al.
+#' 2016, doi:10.1038/ncomms12150).
 #' @param spec resolved specification.
 #' @return a two-column character matrix (a, b), one row per pair; zero rows
 #'   when there is none.

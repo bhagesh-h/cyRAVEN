@@ -1,8 +1,6 @@
-# =============================================================================
-# cyRAVEN -- a mixture-model contour on two markers
-# =============================================================================
+# A mixture-model contour on two markers
 #
-# WHAT A CONTOUR CONDITION IS. In the specification,
+# In the specification,
 #
 #   Classical monocytes:
 #     parent: Monocytes
@@ -10,66 +8,49 @@
 #       markers: [CD14, CD16]
 #       toward: [high, low]
 #
-# asks for the cells inside one cluster of a two-marker mixture fitted to the
-# parent's cells: the cluster that lies toward CD14-high, CD16-low. A one-marker
-# cut and a `pair:` line both need a density valley between the populations;
-# subsets that sit in one continuous cloud (classical and intermediate
-# monocytes on CD14 x CD16) often have none, and the line then falls back to
-# a corner of two cuts. A mixture separates overlapping clusters by their
-# shape instead.
+# selects the cells inside one cluster of a two-marker mixture fitted to the
+# cells of the parent: the cluster toward high CD14 and low CD16. A cut on one
+# marker and a `pair:` line both need a density valley between the populations.
+# Subsets in one continuous cloud, such as classical and intermediate monocytes
+# on CD14 x CD16, often have none. A mixture separates overlapping clusters by
+# their shape.
 #
-# THE METHOD IS PUBLISHED, NOT OURS. The fit is flowClust's: a mixture of
-# bivariate t distributions estimated by EM (Lo, Brinkman & Gottardo 2008,
-# Cytometry A 73:321). The gate is openCyto's gate_flowclust_2d (Finak et al.
-# 2014, PLoS Comput Biol 10:e1003806): per sample, the cluster whose centre is
-# nearest a target, gated at the contour holding a fraction `level` of that
-# cluster. For a bivariate t with location mu, scale matrix Sigma and nu
-# degrees of freedom, d^2 / 2 follows an F(2, nu) distribution, where d^2 is
-# the Mahalanobis distance (x - mu)' Sigma^-1 (x - mu); the contour is
-# d^2 = 2 qf(level, 2, nu), as in openCyto's .getEllipseGate().
+# The fit is that of flowClust, a mixture of bivariate t distributions estimated
+# by EM (Lo, Brinkman & Gottardo 2008, Cytometry A 73:321). The gate is
+# openCyto's gate_flowclust_2d (Finak et al. 2014, PLoS Comput Biol
+# 10:e1003806): per sample, the cluster whose centre is nearest to a target,
+# gated at the contour that holds a fraction `level` of it. For a bivariate t
+# with location mu, scale matrix Sigma and nu degrees of freedom, d^2 / 2
+# follows an F(2, nu) distribution, where d^2 = (x - mu)' Sigma^-1 (x - mu). The
+# contour is d^2 = 2 qf(level, 2, nu), as in openCyto's .getEllipseGate().
 #
-# SETTINGS AND WHERE THEY COME FROM.
-#   level = 0.9           flowClust's and openCyto's default.
-#   nu                    estimated, one value for all clusters (flowClust's
-#                         nu.est = 1), not fixed at flowClust's default of 4.
-#                         On simulated clusters with Gaussian tails, BIC over
-#                         t components with nu fixed at 4 chose 4 or 5
-#                         clusters for 2 or 3 true ones, splitting the wanted
-#                         cluster into pieces; with nu estimated it chose the
-#                         true number every time (tests/testthat/
-#                         test-contour-gates.R). The contour uses the
-#                         estimated nu. `nu:` in the specification fixes it.
-#   trans = 0             no Box-Cox step: the values are already on the
-#                         analysis scale, as openCyto's default assumes.
-#   min.count = max.count = -1
-#                         no events dropped at the ends of the range
-#                         (openCyto's default); margin events are cyRAVEN's
-#                         business, upstream.
-#   K                     chosen by BIC among 1 to 4 clusters, the criterion
-#                         Lo et al. used; or fixed by `k: 2`. The range 1-4
-#                         is cyRAVEN's default, not a published one; when BIC
-#                         takes its top the cluster kept can depend on it, so
-#                         contour_cuts.csv records K and k_at_max. ICL, the
-#                         other criterion flowClust offers, was not used: it
-#                         penalises overlap, and on the same simulations
-#                         merged the two overlapping clusters into one.
-#   target                openCyto takes a coordinate. cyRAVEN takes a side,
-#                         as `pair:` does, and turns it into a coordinate per
-#                         sample: the 90th percentile of the parent's values
-#                         on a `high` marker, the 10th on a `low` one. The
-#                         cluster nearest it, each marker scaled by its
-#                         standard deviation in the parent, is kept. This
-#                         translation is cyRAVEN's own.
+# Settings:
+# * level = 0.9: the default of flowClust and openCyto.
+# * nu: estimated, one value for all clusters (flowClust's nu.est = 1). With nu
+#   fixed at flowClust's default of 4, BIC chose 4 or 5 clusters for 2 or 3
+#   simulated clusters with Gaussian tails; with nu estimated it chose the true
+#   number every time (tests/testthat/test-contour-gates.R). `nu:` in the
+#   specification fixes it.
+# * trans = 0: no Box-Cox step, since the values are on the analysis scale
+#   already, as in openCyto.
+# * min.count = max.count = -1: no events are dropped at the ends of the range
+#   (openCyto's default); saturated events are removed when the file is read.
+# * K: chosen by BIC among 1 to 4 clusters, the criterion of Lo et al., or fixed
+#   with `k: 2`. The range 1 to 4 is a default of cyRAVEN and not published, so
+#   contour_cuts.csv records K and k_at_max. ICL penalises overlap and merged
+#   the two overlapping clusters in the same simulations.
+# * target: openCyto takes a coordinate. cyRAVEN takes a side, as for `pair:`,
+#   and turns it into a coordinate per sample: the 90th percentile of the
+#   parent's values for a `high` marker, the 10th for a `low` one. The nearest
+#   cluster is kept, with each marker scaled by its standard deviation in the
+#   parent. This step is specific to cyRAVEN.
 #
-# HOW IT IS SCORED. A contour becomes a condition on a derived channel, as a
-# pair does: each cell's contour level, the share of the chosen cluster lying
-# inside the contour through that cell, pf(d^2 / 2, 2, nu). The channel is
-# `contour(CD14 high, CD16 low) in Monocytes: below`, cut at `level`. The cut is
-# declared, not estimated, so it is kept out of thresholds_used.csv, peer cuts
-# and drift; contour_cuts.csv records each sample's fit. The fit itself is
-# estimated, and its uncertainty is bootstrapped by refitting (see
-# contour_uncertainty()).
-# =============================================================================
+# A contour becomes a condition on a derived channel, as a pair does: the
+# contour level of each cell, pf(d^2 / 2, 2, nu). The channel is `contour(CD14
+# high, CD16 low) in Monocytes: below`, cut at `level`. The cut is declared, so
+# it is not part of thresholds_used.csv, the peer cuts or the drift checks.
+# contour_cuts.csv records the fit of each sample, and its uncertainty is
+# estimated by refitting on bootstrap samples (see contour_uncertainty()).
 
 #' The derived channel name of a contour condition
 #'

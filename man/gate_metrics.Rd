@@ -17,11 +17,7 @@ gate_metrics(inside, y, n_target_total = sum(y == 1))
 named numeric vector
 }
 \description{
-Recall is measured against \code{n_target_total} rather than against the targets
-present, so that in a hierarchy it stays CUMULATIVE: a level-3 gate is judged
-on the fraction of the ORIGINAL population it still holds, not on the
-fraction of whatever survived level 2. A hierarchy that discards half the
-population at each level and reports 100\% recall three times is exactly the
-failure this guards against.
+Recall is measured against \code{n_target_total}, the size of the original
+population, so in a hierarchy it includes the cells lost at earlier levels.
 }
 \keyword{internal}

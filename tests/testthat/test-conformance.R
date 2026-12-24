@@ -29,9 +29,8 @@ test_that("a baseline round-trips and a run compared against itself passes", {
 })
 
 test_that("a cohort that moved as a whole fails, where the peer check cannot", {
-  # THE CASE THIS FEATURE EXISTS FOR. Every sample's CD3 cut shifts by the same
-  # amount. Within the run each sample still agrees with its peers, because the
-  # peers moved too; only a fixed external reference sees it.
+  # The CD3 cut of every sample is shifted by the same amount. The samples agree
+  # with each other, so only a comparison with a saved baseline shows it.
   thr <- synth_thresholds()
   fq  <- synth_freq()
   spec <- list(`B cells` = list(CD19 = "above"))
@@ -77,7 +76,7 @@ test_that("a redefined population is not comparable rather than drifting", {
   expect_identical(cf$spec_changes$change[cf$spec_changes$population == "CD4 T cells"],
                    "redefined")
   expect_true("NK cells" %in% cf$spec_changes$population[cf$spec_changes$change == "added"])
-  # Its frequency comparison is withdrawn rather than reported as drift.
+  # its frequencies are not compared
   r <- cf$populations[cf$populations$population == "CD4 T cells", ]
   expect_identical(r$verdict, "not comparable")
   expect_true(is.na(r$robust_z))
@@ -119,10 +118,10 @@ test_that("cuts are compared in instrument units when the cofactor changed", {
 })
 
 test_that("a cut placed by a control in the baseline and by the data now is not a pass", {
-  # Found on a validation cohort: one minus-multiple tube set every sample's cut
-  # for twelve markers, so the baseline's spread was zero, the 0.25 floor set
-  # the tolerance, and a batch acquired without the tube moved CCR9 from 0.72 to
-  # 0.09 and passed. The two medians come from two methods.
+  # In one study a control with several dyes left out set the cut of twelve
+  # markers in every sample. The baseline then had no spread, the tolerance was
+  # the minimum of 0.25, and a batch without the control passed although CCR9
+  # moved from 0.72 to 0.09. The two medians come from two methods.
   thr <- synth_thresholds()
   fq  <- synth_freq()
   spec <- list(`B cells` = list(CD19 = "above"))

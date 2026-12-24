@@ -13,10 +13,8 @@ mfi_panel_key(mfi)
 \code{mfi} with the key in its \code{population} column.
 }
 \description{
-WHY: fig_group_comparison() panels on \code{population}. A marker only means
-something inside the population it was measured in -- CD16 in monocytes and
-CD16 in NK cells are different biology -- so the panel unit is the PAIR.
-Mirrors fx_panel_key() in the baseline, which solved the same problem for
-functional blocks.
+fig_group_comparison() draws one panel per \code{population}. The intensity of a
+marker is read within one population, so the panel here is the pair of
+population and marker. fx_panel_key() does the same for the functional blocks.
 }
 \keyword{internal}

@@ -16,11 +16,8 @@ match_absolute_counts_samples(ac, smap)
 matched no sample.
 }
 \description{
-Tries patient_id first, then the acquisition filename (both
-case/whitespace-insensitive, extension and a trailing " copy" stripped),
-because real exports are not internally consistent about which one labels
-a given row (seen in practice: most rows use the filename, a handful use
-the patient_id instead). Whichever key matches wins; rows matching neither
-are dropped with a NOTE naming them, rather than silently guessed at.
+Tries the patient_id first, then the file name. Case, spaces, the extension
+and a trailing " copy" are ignored. Rows that match neither are dropped and
+named in the log.
 }
 \keyword{internal}

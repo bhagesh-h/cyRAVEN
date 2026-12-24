@@ -88,25 +88,4 @@ Known limitations, and packages and methods that are not included.
 | Cell-level p-values | degrees of freedom would come from acquisition time; `subcluster_marker_shifts.csv` gives effect sizes only | |
 | Automatic event removal | impact is reported first; `--drop-unstable-events`, `--peacoqc` | |
 | A graphical interface | cyRAVEN runs from the command line or R, so that every setting of a run is recorded | |
-| Benchmarks on public expert-gated data | third-party FCS is not stored in this repository; needs an external harness | |
-
-### Methods survey to August 2026
-
-| Method | Adds | Status |
-|---|---|---|
-| [staRgate](https://bioconductor.org/packages/release/bioc/html/staRgate.html) (MIT) | gating against a unimodal background, the case cyRAVEN gives a tail gate; 0.97 concordance with manual gating on 266 subpopulations | worth adopting |
-| [CompensAID](https://www.bioconductor.org/packages/release/bioc/html/CompensAID.html) (GPL-3) | a validated rule for wrong compensation controls, where `trend_rho` uses an unvalidated cut | worth adopting |
-| [CytoScan](https://www.biorxiv.org/content/10.1101/2025.09.24.678276v1) (preprint) | between-file anomaly detection; cyRAVEN's acquisition QC is within-file | worth adopting |
-| [CytoMDS](https://onlinelibrary.wiley.com/doi/10.1002/cyto.a.24921) (GPL-3) | which channels make a batch differ | worth adopting |
-| [Rajwa & Roederer 2025](https://onlinelibrary.wiley.com/doi/10.1002/cyto.a.24972) | effective rank, information efficiency, Cramer-Rao bound from the spillover matrix | worth adopting |
-| sccomp | differential variability; pulls Stan into the image | declined |
-| propeller | variance borrowed across populations; worth offering beside the rank tests | declined for now |
-| [CytoBatchFlagR](https://onlinelibrary.wiley.com/doi/10.1002/cyto.a.70024) | CC BY-NC-ND forbids redistribution; overlaps existing checks | declined |
-| [flowMagic](https://github.com/semontante/flowMagic) | 65% accuracy on rare populations; a trained model is not auditable | declined |
-| GPCT | outcome prediction, a different question | declined |
-
-Unchanged in that period: MIFlowCyt, Gating-ML 2.0, FCS 3.2, the third
-edition of the Cossarizza EJI guidelines. There is no published guidance for
-statistics on cohorts under 20; the approach here (rank tests, Cliff's delta,
-BH within families, bootstrap intervals, the smallest reachable p) therefore
-does not follow a published standard.
+| Benchmarks on public expert-gated data | third-party FCS is not stored in this repository | |

@@ -27,15 +27,13 @@ grouped run with the default options has.}
 data.frame.
 }
 \description{
-Every commonly reported test in the immunophenotyping and cytometry
-literature, what this run did about it, and why. Written on every run so the
-reasoning travels with the numbers.
+Lists the tests that are commonly reported in immunophenotyping and cytometry,
+whether this run used them, and why. Written on every run.
 }
 \details{
-WHAT "USED" MEANS. A method is listed as used only where this run wrote its
-result, which \code{ran} records from the files actually written. The parametric
-tests are written by default beside the rank tests (parametric_tests.csv,
-posthoc_tests.csv), so they are used, as secondary results; listing them as
-not used, as this table once did, contradicted the run's own outputs.
+A method is listed as used only when this run wrote its result, which \code{ran}
+records from the files. The parametric tests are written by default beside the
+rank tests (parametric_tests.csv, posthoc_tests.csv) and are listed as
+secondary results.
 }
 \keyword{internal}

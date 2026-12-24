@@ -1,22 +1,15 @@
-# SECTION 8 -- CONFIG EMISSION
-# =============================================================================
+# Config output
 
 #' Write the derived values out as an editable YAML config
 #'
-#' The config is an OVERRIDE mechanism: the script derives everything at
-#' runtime and runs without it. Values under `derived_from_batch` document what
-#' THIS batch produced -- editing them changes future runs; deleting the file
-#' changes nothing.
+#' A run does not need this file; it derives every value itself. Values in it
+#' override the derived ones.
 #'
-#' THE DERIVED CUTS ARE DOCUMENTED, NOT DECLARED. A value under `thresholds:`
-#' is a fixed cut applied to every sample of the next run. The cuts this run
-#' derived are per sample, and this used to write each marker's cut from the
-#' first sample that had one there, so running with the written config
-#' replaced every sample's own cut by one sample's. They are now summarised
-#' under `thresholds_derived:` (median, range, sources, how many need review),
-#' which no run reads; copying a value into `thresholds:` is how an analyst
-#' fixes a cut. The transform is recorded as the one used, since every cut is
-#' on its scale.
+#' The cuts of this run are summarised under `thresholds_derived:` (median,
+#' range, sources, number that need review), which no run reads, because they
+#' differ between samples. To fix a cut for every sample, copy a value to
+#' `thresholds:`. The transform is recorded as well, since every cut is on its
+#' scale.
 #' @param path File path.
 #' @param derived Per-marker summary of the derived cuts, written under
 #'   `thresholds_derived`.
@@ -61,20 +54,14 @@ write_config <- function(path, derived, cofactors, spec = default_population_spe
   invisible(cfg)
 }
 
-# =============================================================================
-# SECTION 9 -- SESSION STATE PERSISTENCE
-# =============================================================================
+# Saving the session state
 
 #' Save the complete analysis state to an .RData file
 #'
-#' WHY: reading and gating a multi-hundred-megabyte batch is the expensive part
-#' of this pipeline. Saving the state means re-plotting, re-thresholding or
-#' re-embedding never requires re-reading the FCS files.
-#'
-#' The raw expression matrices are dropped by default (they are large and
-#' re-readable from the FCS files); everything derived -- masks, thresholds,
-#' coordinates, tables, gate geometry -- is kept. Pass keep_exprs = TRUE to
-#' include them for a fully self-contained but much larger file.
+#' Figures, thresholds and the embedding can then be redone without reading the
+#' FCS files again. The raw expression matrices are left out by default because
+#' they are large; `keep_exprs = TRUE` includes them. Masks, thresholds,
+#' coordinates, tables and gates are always saved.
 #' @param path File path.
 #' @param state The state.
 #' @param keep_exprs The keep exprs. Default `FALSE`.

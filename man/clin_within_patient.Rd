@@ -30,7 +30,7 @@ file is. With two levels it is the correlation with the 0/1 variable; with
 more, the rank F test of the variable after the patients.
 }
 \details{
-WHY. The visits of a patient used to be tested as independent samples. With
+The visits of a patient used to be tested as independent samples. With
 no true association, and patients who differ in both measurements, 14\% of
 p-values were below 0.05 for 12 patients with 3 visits and 27\% for 8 with 6.
 With the patient held fixed 4-6\% are, from 4 patients with 2 visits up, for

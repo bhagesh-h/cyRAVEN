@@ -156,7 +156,7 @@ test_that("a contour is written as the ellipse it gated with", {
   id <- grep("Classical_monocytes$", names(mem), value = TRUE)
   expect_length(id, 1L)
   expect_gt(sum(s$masks[["Classical monocytes"]]), 1500)
-  # events exactly on the contour are measure zero; allow none to differ
+  # no event is expected to lie on the contour itself
   expect_identical(mem[[id]], s$masks[["Classical monocytes"]])
 })
 

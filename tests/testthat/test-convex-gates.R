@@ -1,12 +1,7 @@
-# =============================================================================
-# Learned convex gates: is the geometry right, is the gradient right, and does
-# it find a gate that is actually there?
-# =============================================================================
+# Learned convex gates: geometry, gradient and the gate that is found
 
-# A target blob sitting on a DIAGONAL boundary. Chosen deliberately: an
-# axis-aligned rectangle -- which is what the population spec can express --
-# cannot separate this without either admitting non-targets or losing targets,
-# so a test that passes here is testing the thing convex gates are for.
+# A target population behind a diagonal boundary, which one cut per marker
+# cannot separate without other cells or losses.
 synth_gate_data <- function(n = 3000, seed = 11) {
   withr::local_seed(seed)
   a <- stats::rnorm(n); b <- stats::rnorm(n)
@@ -16,10 +11,8 @@ synth_gate_data <- function(n = 3000, seed = 11) {
 }
 
 test_that("the analytic gradient matches a numeric one", {
-  # The whole reason this package needs no automatic-differentiation dependency
-  # is that gate_objective() carries its own derivative. If that derivative is
-  # wrong the optimiser still returns something, and it is silently not the
-  # minimum -- which is exactly the kind of failure that survives to publication.
+  # gate_objective() calculates its own derivative. With a wrong derivative the
+  # optimiser would still return a value, but not the minimum.
   withr::local_seed(3)
   Z  <- matrix(stats::runif(400), ncol = 2L)
   y  <- as.integer(rowSums(Z) > 1)
@@ -51,8 +44,8 @@ test_that("half-plane intersection returns the polygon it should", {
   expect_identical(nrow(p), 4L)
   expect_equal(sort(unique(round(as.vector(p), 8))), c(0, 1))
 
-  # An unbounded wedge has no polygon, and must say so rather than return a
-  # partial one. This is why four normals are pinned to the PC axes.
+  # An open wedge is not a polygon, and the function says so. For this reason
+  # four normals lie along the PC axes.
   expect_null(halfplane_polygon(cbind(c(1, 0), c(0, 1)), c(0, 0)))
 })
 
@@ -76,10 +69,8 @@ test_that("a diagonal population is recovered better than any rectangle can", {
   expect_false(is.null(g))
   expect_gt(g$metrics[["f1"]], 0.8)
 
-  # The comparison that justifies the whole file: the best axis-aligned
-  # rectangle, which is the most the population spec can express for this pair.
-  # It is fitted generously -- the exact bounding box of the targets -- and the
-  # convex gate must still beat it.
+  # Compared with the bounding box of the target cells, the best that one cut
+  # per marker and side can do here. The convex gate must be better.
   tg <- d$X[d$y == 1, c("CD4", "CD8"), drop = FALSE]
   box <- apply(tg, 2L, range)
   in_box <- d$X[, "CD4"] >= box[1, 1] & d$X[, "CD4"] <= box[2, 1] &
@@ -88,13 +79,10 @@ test_that("a diagonal population is recovered better than any rectangle can", {
 })
 
 test_that("the polygon stays within the range of the data", {
-  # REGRESSION. Parametrising the free normals as free VECTORS makes the
-  # objective scale-degenerate: (w, b) and (cw, cb) describe the same half-plane
-  # but sharpen the sigmoid, so on separable data the optimiser drives ||w|| to
-  # infinity. The offsets grow with it until the PC-box planes are satisfied
-  # everywhere, stop bounding anything, and the polygon escapes to coordinates
-  # thousands of times the data range -- while still reporting a high F1, which
-  # is what made it survive a first round of testing. Angles cannot do this.
+  # The normals of the planes are given as angles. As free vectors, (w, b) and
+  # (cw, cb) are the same plane, and on separable data the optimiser made ||w||
+  # ever larger, until the polygon lay far outside the data although its F1 was
+  # high.
   d <- synth_gate_data()
   for (sd in 1:3) {
     g <- learn_convex_gate(d$X[, c("CD4", "CD8")], d$y, seed = sd)
@@ -109,12 +97,9 @@ test_that("the polygon stays within the range of the data", {
 })
 
 test_that("recall does not depend on the subsample ceiling", {
-  # REGRESSION. n_target_total was captured before the max_cells subsample and
-  # then used as the denominator for counts taken after it, so recall was
-  # divided by the subsample ratio: exactly 0.5 at the default ceiling against
-  # 40,000 cells. It reads as "the gate loses half the population" while
-  # precision sits at 1.00, which looks like a conservative gate rather than an
-  # arithmetic error -- the reason it survived the first round of tests.
+  # The number of target cells was once counted before the subsample to
+  # max_cells and recall after it, so recall was too low by the share that was
+  # drawn: 0.5 for 40,000 cells.
   withr::local_seed(7)
   n <- 12000
   a <- stats::rnorm(n); b <- stats::rnorm(n)
@@ -124,17 +109,15 @@ test_that("recall does not depend on the subsample ceiling", {
   full <- learn_convex_gate(X, y, max_cells = 20000L, seed = 1)   # no subsample
   half <- learn_convex_gate(X, y, max_cells = 6000L,  seed = 1)   # 2x subsample
   expect_false(is.null(full)); expect_false(is.null(half))
-  # Subsampling changes which cells are seen, so the gates differ a little. What
-  # must NOT differ is the SCALE of recall: a factor-of-two gap is the bug.
+  # The gates differ a little between subsamples. The scale of recall must not.
   expect_lt(abs(full$metrics[["recall"]] - half$metrics[["recall"]]), 0.2)
   expect_gt(half$metrics[["recall"]], 0.7)
 })
 
 test_that("a large target population does not overflow the recall rescale", {
-  # REGRESSION. After subsampling, the recall denominator was rescaled as the
-  # product of two integer counts (targets before, targets kept). With 123,322
-  # target cells in a cluster of a PBMC cohort the product passed
-  # .Machine$integer.max, became NA, and the run logged "no gate could be fitted".
+  # Recall is rescaled with the product of two integer counts. With 123,322
+  # target cells it exceeded .Machine$integer.max and became NA, and the log
+  # said "no gate could be fitted".
   withr::local_seed(7)
   n <- 200000
   a <- stats::rnorm(n); b <- stats::rnorm(n)
@@ -165,8 +148,7 @@ test_that("held-out metrics are reported and are not the in-sample ones", {
   g <- learn_convex_gate(d$X[, c("CD4", "CD8")], d$y, seed = 2)
   expect_true(all(c("precision", "recall", "f1") %in% names(g$metrics)))
   expect_false(is.null(g$metrics_insample))
-  # Both are finite and in range; the point is that BOTH exist, so a reader can
-  # see the optimism rather than being handed one number.
+  # both the training and the held-out value are reported
   expect_true(all(g$metrics[c("precision", "recall", "f1")] >= 0))
   expect_true(all(g$metrics[c("precision", "recall", "f1")] <= 1))
   expect_gte(g$n_test, 1L)
@@ -177,7 +159,7 @@ test_that("marker ranking puts the informative markers first", {
   d <- synth_gate_data()
   rk <- rank_gate_markers(d$X, d$y)
   expect_setequal(rk$marker[1:2], c("CD4", "CD8"))
-  # And the noise markers score near zero rather than merely lower.
+  # the noise markers score near zero
   expect_lt(max(rk$score[rk$marker %in% c("CD3", "CD19")]), 0.01)
 })
 
@@ -187,22 +169,21 @@ test_that("recall is cumulative down a hierarchy, not per level", {
   expect_false(is.null(st))
   expect_true(all(diff(st$summary$cumulative_recall) <= 1e-9))   # monotone down
   expect_lte(max(st$summary$depth), 3L)
-  # Each level's gate must actually shrink the surviving set.
+  # each level keeps fewer cells than the one before
   expect_true(all(diff(st$summary$cells_in_gate) < 0))
 })
 
-test_that("a population with no signal yields no strategy rather than a bad one", {
+test_that("a population with no signal yields no strategy", {
   withr::local_seed(9)
   X <- matrix(stats::rnorm(3000 * 3), ncol = 3L,
               dimnames = list(NULL, c("A", "B", "C")))
   y <- stats::rbinom(3000, 1L, 0.25)          # label independent of every marker
   st <- explain_cluster(X, y, max_depth = 3L, seed = 6)
-  # It may fit one gate -- noise always admits some polygon -- but it must not
-  # claim to separate anything.
+  # Noise can give one gate, but it must not be reported as a separation.
   if (!is.null(st)) expect_lt(max(st$summary$holdout_f1, na.rm = TRUE), 0.6)
 })
 
-test_that("too few target cells returns NULL, not a fitted-to-nothing gate", {
+test_that("too few target cells returns NULL, not a gate", {
   d <- synth_gate_data()
   y <- integer(length(d$y)); y[1:5] <- 1L
   expect_null(learn_convex_gate(d$X[, 1:2], y))

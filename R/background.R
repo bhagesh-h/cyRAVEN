@@ -1,37 +1,28 @@
-# =============================================================================
-# UNSTIMULATED BACKGROUND WELLS (intracellular cytokine staining)
-# =============================================================================
+# Unstimulated background wells (intracellular cytokine staining)
 #
-# WHY. A cytokine or degranulation marker in a mostly unresponsive population
-# has one mode and a thin tail. There is no density minimum, so the cut is a
-# tail gate above the negative mode, a convention that on an open ICS data set
-# sat at asinh 2.2 where the manual gate started at 3.9 and reported 26 times
-# the manual count of CD107a+ CD4 T cells. ICS reports the response of a
-# stimulated well after subtracting the frequency in the unstimulated well of
-# the same donor; in a multi-site ICS study 98% of CD4 and 84% of CD8
-# backgrounds were 0.1% or lower (Maecker et al. 2005, BMC Immunol 6:13,
-# https://doi.org/10.1186/1471-2172-6-13). A cut that calls at most 0.1% of
-# the unstimulated parent positive therefore stays at that background level.
-# On the same open ICS set, with its least responsive well taken as the
-# background, that percentile within CD4 T cells was 3.93 where the manual
-# CD107a gate started at 3.9. A 99.9th percentile needs at least 1,000 events
-# to have one event or more above it. Retested on the same set: the
-# unstimulated parents (CD4 and CD8 T cells, 45,000-84,000 events) were
-# subsampled for each of the four cytokines, and the positive share in the
-# most responsive well read at the subsample's 99.9th percentile. Against the
-# full parent it was off by a median 44% of itself with 250 events, 23% with
-# 500, 16% with 1,000, 11% with 2,000 and 6% with 5,000 (300 subsamples each;
-# responses 0.15-3%). The error halves with each fourfold increase, with no
-# break; 1,000 is where the percentile first rests on events above it, and a
-# smaller background well is refused rather than read at a median error
-# above a fifth of the response.
+# A cytokine or degranulation marker in a mostly unresponsive population has one
+# mode and a thin tail, so its cut would be a tail gate. On an open ICS data set
+# that cut lay at asinh 2.2, the manual gate at 3.9, and it reported 26 times
+# the manual count of CD107a+ CD4 T cells.
 #
-# HOW. The sample sheet's `background_sample` column names, for each
-# stimulated well, its unstimulated well. For every functional-block marker
-# that a population cuts within a parent, the cut in those wells and in the
-# unstimulated well itself is the 99.9th percentile of that marker in the same
-# parent of the unstimulated well: at most 0.1% of the unstimulated parent is
-# called positive. The cut the sample's own density gave is kept beside it.
+# ICS reports the response of a stimulated well less the frequency in the
+# unstimulated well of the same donor. In a multi-site study 98% of the CD4 and
+# 84% of the CD8 backgrounds were 0.1% or lower (Maecker et al. 2005, BMC
+# Immunol 6:13, https://doi.org/10.1186/1471-2172-6-13). The cut used here is
+# the 99.9th percentile of the unstimulated parent, so at most 0.1% of it is
+# called positive. On the open set above this gave 3.93.
+#
+# At least 1,000 events are needed. The 99.9th percentile then has an event
+# above it. In subsamples of the same set the positive share of the most
+# responsive well differed from the one with the full parent by a median of 44%
+# with 250 events, 23% with 500, 16% with 1,000, 11% with 2,000 and 6% with
+# 5,000.
+#
+# The `background_sample` column of the sample sheet names the unstimulated well
+# of each stimulated well. For every marker of a functional block that is cut
+# within a parent, the cut in those wells and in the unstimulated well itself is
+# taken from the same parent of the unstimulated well. The cut from the sample's
+# own density is kept beside it.
 
 #' Unstimulated wells declared in a sample sheet
 #'

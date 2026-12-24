@@ -20,7 +20,7 @@ population_cuts_without_minimum(freq, spec, thr, scoped = NULL)
 character per row of \code{freq}: \code{"marker (source); ..."}, or \code{""}.
 }
 \description{
-WHY. A marker with one mode and no control gets a tail gate above the
+A marker with one mode and no control gets a tail gate above the
 dominant mode (see \code{\link[=tail_gate_cut]{tail_gate_cut()}}). That is a convention, not a boundary
 in the data. For a rare functional population such as cytokine-positive T
 cells it decides almost the whole result: on an open ICS data set the

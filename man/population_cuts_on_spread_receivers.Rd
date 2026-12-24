@@ -20,15 +20,13 @@ character per row of \code{freq}: \code{"marker (above; from source)"}
 joined with \code{"; "}, or \code{""}.
 }
 \description{
-A tail gate sits a fixed distance above the negative mode. On a channel that
-receives substantial spillover spreading, the negative population is wider
-than its core suggests, so negative cells spread above that cut and are
-counted as positive. On an open data set the plasmacytoid dendritic cells
-were reported at 2.4\% of events, where 0.1 to 0.5\% of PBMC is usual: the
-defining CD123 cut was a tail gate, and CD123 received spreading from
-HLA-DR and CD4. Spreading grows with the intensity in the source channel
-(Nguyen et al. 2013, https://doi.org/10.1002/cyto.a.22251), so a cut that
-does not see it cannot be right for all cells. For an \code{above} condition on
-such a cut the frequency is best read as an upper bound.
+A tail gate lies at a fixed distance above the negative mode. Spillover
+spreading from another channel widens the negative population, more so with
+increasing intensity in the source channel (Nguyen et al. 2013,
+https://doi.org/10.1002/cyto.a.22251), and some negative cells then lie above
+the cut. For an \code{above} condition on such a cut, read the frequency as an
+upper bound. In one open data set the plasmacytoid dendritic cells came out at
+2.4\% of events, where 0.1 to 0.5\% of PBMC is usual, because CD123 received
+spreading from HLA-DR and CD4.
 }
 \keyword{internal}

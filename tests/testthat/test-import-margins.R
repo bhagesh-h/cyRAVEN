@@ -1,12 +1,9 @@
-# =============================================================================
-# Reading: log-amplified channels, margin events, and cuts on tied values
+# Reading: logarithmic channels, saturated events and cuts on tied values
 #
-# Three faults found by auditing the reader against FCS 3.1 and the published
-# QC tools. Log-amplified integer channels were analysed as channel numbers;
-# every value above $PnR was capped whatever scale $PnR described, which on the
-# demo cohort piled 6% of CD45 events onto one value in the middle of the data;
-# and a quantile cut sitting on that pile selected nothing under a strict `>`.
-# =============================================================================
+# Checked against FCS 3.1: integer channels with logarithmic amplification are
+# converted to a linear scale, values above $PnR are handled on the scale that
+# $PnR describes, and a quantile cut on a repeated value still selects the
+# cells above it.
 
 test_that("integer log channels are linearised as flowCore does", {
   ex <- cbind(`FL1-H` = c(0, 256, 512, 1023), `FSC-H` = c(0, 100, 500, 1023))
@@ -68,7 +65,7 @@ test_that("a few percent saturated in scatter only is logged, not warned about",
   msg <- capture_messages(m <- margin_events(ex, sc, used = 1:2, scatter = 1L, label = "f"))
   expect_identical(sum(m$scatter_only), 40L)
   expect_false(any(grepl("WARNING", msg)))
-  # 30% in scatter only: the voltages are worth a look
+  # 30% in scatter only: check the voltages
   ex[1:600, "SSC-A"] <- 262143
   msg <- capture_messages(margin_events(ex, sc, used = 1:2, scatter = 1L, label = "f"))
   expect_true(any(grepl("WARNING f: 30% of events are saturated in scatter", msg)))
@@ -390,8 +387,8 @@ test_that("the live mode is the tallest one, not a bump below it", {
 })
 
 test_that("linearised log data get a tail gate above their negative mode", {
-  # Linearised log data start at 1 unit, so the negative mode sits well above
-  # zero signal; the tail gate still goes above it rather than falling back.
+  # Linearised logarithmic data start at 1, so the negative peak lies above
+  # zero. The tail gate is still placed above it.
   set.seed(51)
   neg <- asinh((10^(4 * pmax(rnorm(9000, 100, 40), 0) / 1024)) / 2.3)
   pos <- asinh((10^(4 * rnorm(500, 700, 60) / 1024)) / 2.3)

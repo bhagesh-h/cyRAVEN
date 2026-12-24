@@ -2,34 +2,30 @@ Bootstrap: docker
 From: rocker/r-ver:4.4.3
 Stage: builder
 
-# =============================================================================
 # cyRAVEN as a Singularity / Apptainer container, built from scratch
-# =============================================================================
 #
 # For clusters without Docker. It starts from the same two public base images as
-# the Dockerfile (R 4.4.3 with CRAN frozen at one date, then plain Ubuntu 24.04)
-# and installs the same package versions. The cyRAVEN Docker image is not used.
-# Keep the two files in step.
+# the Dockerfile (R 4.4.3 with CRAN of one date, then plain Ubuntu 24.04) and
+# installs the same package versions. The cyRAVEN Docker image is not used. When
+# one of the two files changes, change the other.
 #
-# BUILD, from the package root (the folder holding DESCRIPTION):
+# Build, from the package root (the folder holding DESCRIPTION):
 #   apptainer build cyraven.sif inst/scripts/cyraven.def
 #   singularity build --fakeroot cyraven.sif inst/scripts/cyraven.def
 #   Needs internet access and about 10 GB in $APPTAINER_TMPDIR (default /tmp).
 #
-# RUN
+# Run:
 #   apptainer run cyraven.sif --help
 #   apptainer run --bind /path/to/data:/data:ro cyraven.sif \
 #     --dir /data/fcs --samples /data/samples.csv --config /data/panel.yaml \
 #     --outdir "$PWD/results"
 #
-# WHAT DIFFERS FROM DOCKER
+# Differences from Docker:
 #   * You run as yourself, and the current folder and your home are visible
 #     without --bind. Results go to any folder you can write to.
 #   * The container is read-only. --outdir /results works only with a --bind.
-#   * Your home holds your own R set-up. A package in ~/R would otherwise be
-#     loaded in place of the pinned one, so %environment turns off the personal
-#     library, ~/.Rprofile and ~/.Renviron.
-# -----------------------------------------------------------------------------
+#   * R packages, ~/.Rprofile and ~/.Renviron in your home are not used
+#     (%environment turns them off).
 
 %files
     DESCRIPTION /opt/cyraven/src/DESCRIPTION

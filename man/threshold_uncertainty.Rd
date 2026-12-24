@@ -54,35 +54,25 @@ list(u_sampling, u_method, u_combined, rel_depth, valley_rate,
 n_events, basis)
 }
 \description{
-Returns the standard uncertainty of the cut, in the units of \code{x}, split into
-the component from finite sampling and the component from the placement
-settings, plus their quadrature sum.
+Returns the standard uncertainty of the cut in the units of \code{x}: the component
+from finite sampling, the component from the settings of the placement, and
+their quadrature sum.
 }
 \details{
-HOW EACH SOURCE IS TREATED. \code{source} is the string
-\code{\link[=resolve_threshold]{resolve_threshold()}} recorded for this threshold, and it determines what
-"uncertain" even means:
+\code{source} is the string that \code{\link[=resolve_threshold]{resolve_threshold()}} recorded for the threshold:
 \itemize{
-\item \code{config}: the value was declared, not estimated. Uncertainty is zero by
-construction, and saying so is different from saying it is small.
-\item \code{valley}: both components are computed as described at the top of this
-file.
-\item \code{quantile_fallback}: no valley was found, so there is no valley to
-resample. Sampling uncertainty is the bootstrap spread of the quantile.
-The method component sweeps which quantile, because the choice of 0.90 is
-arbitrary and the spread it produces is normally large. That is the
-correct answer: a fallback threshold is barely determined by the data, and
-this is the number that says so.
-\item \code{control_q995} and \code{control_q995_valley_rejected}: the cut came from a
-separate control tube not passed here, so neither component can be
-computed from \code{x}. Both are NA with a reason, rather than a small number
-that would read as confidence.
-\item \code{tailgate}: no valley, so the tail rule placed the cut. Sampling
-uncertainty is the bootstrap spread of the tail cut; the method component
-sweeps the multiple of the robust SD it is placed at.
-\item \code{peer_median}: \code{--auto-fix-gates} took the cut from the density minima
-of the other samples (see \code{peer_cut_replacements()}), so it was not
-placed on \code{x} and there is nothing in \code{x} to resample. NA with a reason.
+\item \code{config}: the value was declared and not estimated, so its uncertainty is
+zero.
+\item \code{valley}: both components are computed.
+\item \code{quantile_fallback}: the sampling uncertainty is the bootstrap spread of the
+quantile. The method component varies the quantile itself and is usually
+large, because the choice of 0.90 is arbitrary.
+\item \code{control_q995} and \code{control_q995_valley_rejected}: the cut comes from a
+control tube that is not passed here. Both components are NA, with a reason.
+\item \code{tailgate}: the sampling uncertainty is the bootstrap spread of the tail
+cut. The method component varies the multiple of the robust SD.
+\item \code{peer_median}: \code{--auto-fix-gates} took the cut from the other samples (see
+\code{peer_cut_replacements()}). NA, with a reason.
 }
 }
 \examples{

@@ -17,19 +17,16 @@ untie_cut(x, cut, target_above = NA_real_)
 the cut, unchanged unless some value of \code{x} equals it.
 }
 \description{
-Populations are scored with strict inequalities, \code{>} for above and \code{<} for
-below, so an event whose value EQUALS the cut is in neither. On continuous
-data that never happens; on a pile of identical values it decides the
-result. A quantile of data whose top 15\% sit on one value IS that value, and
-\verb{> cut} then selects nothing: on the demo cohort that emptied every
-population of 11 samples. Integer channel data, and the capped values of
-\code{--keep-margin-events}, are piles of exactly this kind.
+Populations are scored with \code{>} and \code{<}, so an event equal to the cut belongs
+to neither side. This matters where many events share one value, as in integer
+channel data or with the capped values of \code{--keep-margin-events}. If the top
+15\% of the events have the same value, a high quantile equals that value and
+\verb{> cut} selects nothing.
 }
 \details{
-The cut is moved to the midpoint between the tied value and its nearest
-neighbour on one side, so the block falls wholly on the other. With a
-\code{target_above} (a quantile's intended positive fraction) the side giving the
-fraction nearer the target is taken; without one the block is kept below the
-cut, which leaves a density-derived cut where it was to within one step.
+The cut is moved to the midpoint between the shared value and its nearest
+neighbour on one side. With \code{target_above} (the intended positive fraction of
+a quantile) the side that comes closer to the target is taken. Without it the
+block stays below the cut.
 }
 \keyword{internal}

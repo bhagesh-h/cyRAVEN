@@ -37,14 +37,12 @@ write_miflowcyt(
 the path, invisibly
 }
 \description{
-Emits the parts of the ISAC MIFlowCyt checklist a run can establish on its
-own, and marks the parts that require a human as outstanding rather than
-leaving them out.
+Writes the parts of the ISAC MIFlowCyt checklist that a run can fill in, and
+marks the parts that a person has to complete.
 }
 \details{
-The instrument and data-file sections are read from the FCS keyword block. The
-data-analysis section is read from the run itself, so it cannot disagree with
-what was actually computed.
+The instrument and data-file sections come from the FCS keywords, the
+data-analysis section from the run itself.
 }
 \examples{
 set.seed(1)

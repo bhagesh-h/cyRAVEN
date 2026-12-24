@@ -1,12 +1,8 @@
-# =============================================================================
 # Run report
 #
-# The claims: the outputs are presented in the order the documentation says they
-# must be read; a run that excluded samples says so before anything else; a
-# section with nothing behind it is omitted rather than shown empty; the file is
-# self-contained, so it references nothing; and no output the run wrote is left
-# out of it.
-# =============================================================================
+# The outputs are in the documented order, excluded samples are named first,
+# sections without content are left out, the file refers to no other file, and
+# every output of the run is in it.
 
 #' A results directory holding the named files. Deliberately NOT
 #' withr::local_tempdir(): that is scoped to the frame it is called in, so the
@@ -52,7 +48,7 @@ test_that("sections appear in the documented reading order", {
             pos("Between-group differences"))
 })
 
-test_that("headings state what the section reports rather than asking", {
+test_that("headings state what the section reports", {
   d <- fake_results(c("gating_qc.png", "staining_qc.csv"))
   suppressMessages(write_run_report(d))
   txt <- read_report(d)
@@ -83,14 +79,13 @@ test_that("excluded samples are announced before any result", {
   txt <- read_report(d)
 
   expect_match(txt, "1 of 3 sample\\(s\\) failed staining QC")
-  # And it comes before the first result section, not after it. Anchored on the
-  # section element rather than its title, because the title also appears in the
-  # sidebar, which precedes everything.
+  # It is before the first section of results. The section tag is used, because
+  # the title is also in the sidebar.
   expect_lt(regexpr("failed staining QC", txt, fixed = TRUE),
             regexpr("<section class='sec' id='s8'", txt, fixed = TRUE))
 })
 
-test_that("a clean run says so rather than staying silent", {
+test_that("a run without problems says so", {
   d <- fake_results("staining_qc.csv")
   suppressMessages(write_run_report(
     d, verdicts = list(S1 = list(qc_status = "pass", is_control = FALSE),
@@ -155,8 +150,7 @@ test_that("a quote in the data does not corrupt the JSON payload", {
 })
 
 test_that("no output the run wrote is left out of the report", {
-  # The sections name their files explicitly, so a file no section names would
-  # be silently absent. The sweep is what stops that.
+  # A file that no section names is listed in the last section.
   d <- fake_results(c("staining_qc.csv", "some_future_output.csv",
                       "some_future_figure.png"))
   suppressMessages(write_run_report(d))
@@ -205,10 +199,8 @@ test_that("a figure's split-out variants follow the pooled one, ordered by numbe
   file.create(file.path(d, c("umap_markers_d10.png", "umap_markers_d3.png",
                              "umap_markers.png", "umap_markers_d0.png",
                              "umap_markers_d7.png")))
-  # Pooled FIRST. The collation order on the usual locales ignores punctuation
-  # when comparing, so a plain sort() puts umap_markers_d0.png ahead of
-  # umap_markers.png and the tab strip opens on a single day rather than on the
-  # pooled view the section tells the reader to take first.
+  # The figure of all cells is first. sort() ignores punctuation in most locales
+  # and would put umap_markers_d0.png before umap_markers.png.
   expect_identical(pooled_then_split(d, "umap_markers"),
                    c("umap_markers.png", "umap_markers_d0.png",
                      "umap_markers_d3.png", "umap_markers_d7.png",
@@ -235,12 +227,9 @@ test_that("the by-timepoint twin is named beside its pooled figure, not left to 
                       "absolute_vs_share.png", "absolute_vs_share_by_timepoint.png"))
   suppressMessages(write_run_report(d))
   txt <- read_report(d)
-  # Section 8 holds them; the catch-all exists to be empty. Its whole purpose is
-  # to surface files no section names, so a day-separated figure reaching it is
-  # the bug this guards: present on disk, invisible where anyone would look.
-  # Split on the section opener rather than slicing with a greedy regex: the
-  # report is one long string with newlines and several ids sharing the "s8"
-  # prefix, which makes a regex slice easy to get quietly wrong.
+  # Section 8 holds the figures by timepoint. The last section lists files that
+  # no other section names, so they must not be there. The report is split at
+  # the section tags, because several ids start with "s8".
   chunks <- strsplit(txt, "<section class='sec' id='", fixed = TRUE)[[1]]
   s8 <- chunks[startsWith(chunks, "s8'")]
   expect_length(s8, 1L)
@@ -255,8 +244,8 @@ test_that("figures and tables are separate tab groups", {
   txt <- read_report(d)
   expect_match(txt, ">Figures <span", fixed = TRUE)
   expect_match(txt, ">Tables <span", fixed = TRUE)
-  # Each group is wrapped, which is what keeps cyTab() from blanking the other
-  # group's open pane: it searches the button's grandparent for panes.
+  # Each group has its own wrapper, because cyTab() hides all panes under the
+  # grandparent of the button.
   expect_gte(length(gregexpr("class='tabgroup'", txt, fixed = TRUE)[[1]]), 2L)
 })
 

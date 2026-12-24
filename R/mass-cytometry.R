@@ -1,26 +1,23 @@
-# =============================================================================
 # Mass cytometry (CyTOF)
 #
-# WHY IT NEEDS ITS OWN PATH. A mass cytometer measures metal ions. There is no
-# scatter to find cells by, no autofluorescence and no photon noise, and the
-# files hold calibration beads beside the cells. What replaces the scatter and
-# singlet gates is the DNA intercalator, the event length and, on recent
-# instruments, four parameters of the Gaussian fitted to each ion cloud.
+# A mass cytometer measures metal ions. There is no scatter, no autofluorescence
+# and no photon noise, and the files contain calibration beads. The DNA
+# intercalator, the event length and, on recent instruments, four parameters of
+# the Gaussian fitted to each ion cloud replace the scatter and singlet gates.
 #
-# EVERY STEP IS ONE CUT ON ONE CHANNEL, so it can be drawn, counted, written as
-# Gating-ML and checked by eye:
-#   1. cells      no bead metal (140Ce), DNA above the debris
-#   2. singlets   DNA below the doublets, which carry twice the DNA and so sit
-#                 log(2) above the singlets; event length and the Gaussian
-#                 parameters inside the singlets' own range
-# The live, CD45 and population gates after them are the ones used for
-# fluorescence, on arcsinh(counts / 5), the scale in common use for this
-# technique (Bendall et al. 2011; Nowicka et al. 2017).
+# Every step is a cut on one channel:
+# 1. cells: no bead metal (140Ce), DNA above the debris
+# 2. singlets: DNA below the doublets, which carry twice the DNA and lie log(2)
+#    above the singlets; event length and the Gaussian parameters inside the
+#    range of the singlets
 #
-# NORMALISATION IS NOT DONE HERE. The instrument software or CATALYST does it,
-# with the beads, before. What the beads left in a file say about it is
-# reported (mass_events.csv).
-# =============================================================================
+# The live, CD45 and population gates are those used for fluorescence, on
+# arcsinh(counts / 5), the usual scale for this technique (Bendall et al. 2011;
+# Nowicka et al. 2017).
+#
+# Normalisation with the beads is done before, by the instrument software or
+# CATALYST. What the beads left in a file show about it is reported
+# (mass_events.csv).
 
 MASS_COFACTOR <- 5
 # Ion counts a channel can show without the marker. In bead events, which hold
@@ -457,8 +454,8 @@ cell_and_singlet_gates <- function(rd, k = 3, autofix = FALSE, lineage_markers =
                             },
                             lineage = .linx, saturated = .any,
                             cd45_on_scale = !is.na(.c45) && !is.null(tf))
-  # The FSC-H/FSC-A ratio means nothing at the ceiling: the band is found on
-  # the other events, and an event saturated in FSC is not judged by it.
+  # At the ceiling the FSC-H/FSC-A ratio has no meaning. The band is derived
+  # from the other events, and an event saturated in FSC is not judged by it.
   if (is.null(.sat) || !any(.sat$fsc))
     return(list(scatter = sg, singlet = derive_singlet_band(rd$exprs, rd$scatter_cols,
                                                             sg$mask, k = k)))

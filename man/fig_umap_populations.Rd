@@ -31,15 +31,8 @@ fig_umap_populations(
 The ggplot object, invisibly.
 }
 \description{
-WHAT: a single panel, every population in its own colour, its name printed at
-its median position, and a key beside the panel giving each population's
-share of the embedded cells.
-}
-\details{
-WHY: umap_overview.png answers several questions at once, sample mixing, sex,
-age, cohort, and to fit six panels in one image each is small, the points are
-specks and nothing is labelled. The first question anyone asks of a UMAP is
-which island is which population, and that needs one panel large enough to
-read, with the answer written on it rather than matched by eye against a key.
+A single panel. Every population has its own colour and its name at its median
+position. The key beside the panel gives the share of the embedded cells in
+each population.
 }
 \keyword{internal}

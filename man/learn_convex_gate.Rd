@@ -47,23 +47,19 @@ list with \code{polygon}, \code{hull}, \code{metrics}, \code{metrics_hull},
 be fitted
 }
 \description{
-WHAT: fits an intersection of half-planes that separates \code{y == 1} cells from
-the rest in the plane of two markers, then reports how well it does on cells
-held out of the fit.
+Fits an intersection of half-planes that separates the \code{y == 1} cells from the
+rest in the plane of two markers, and reports how well it does on held-out
+cells.
 }
 \details{
-HOW THE TIGHTNESS IS CHOSEN: \code{lambda} is not a tuning parameter the caller has
-to guess. The function fits at each value of \code{lambda_grid}, scores every fit
-on held-out cells, and keeps the best; it then refines once around the winner.
-Searching against held-out F1 rather than training F1 is what stops the search
-from always selecting the loosest gate, which is what fits the training cells
-best and generalises worst.
+The tightness \code{lambda} is chosen by the function: it fits at each value of
+\code{lambda_grid}, scores every fit on held-out cells, keeps the best and refines
+once around it.
 
-WHY IT RETURNS TWO POLYGONS. \code{polygon} is the fitted half-plane intersection.
-\code{hull} is the convex hull of the target cells that fell inside it -- strictly
-tighter, usually more precise, and much more prone to memorising the training
-cells, since it is drawn around them. Both are returned with their own
-held-out metrics so the trade is visible instead of being made silently.
+Two polygons are returned. \code{polygon} is the fitted intersection. \code{hull} is the
+convex hull of the target cells inside it: tighter and usually more precise,
+but it follows the training cells more closely. Both have their own held-out
+metrics.
 }
 \examples{
 set.seed(1)

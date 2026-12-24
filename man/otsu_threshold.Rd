@@ -15,8 +15,8 @@ otsu_threshold(x, nbins = 512L)
 the cut.
 }
 \description{
-Parameter-free and direction-neutral, and right where the two classes are of
-comparable size. It splits a single population when the positive fraction is
-small, which is why it is one candidate among several rather than the rule.
+Has no parameters and works where the two classes are of similar size. It
+splits a single population when the positive fraction is small, so it is one
+candidate among several.
 }
 \keyword{internal}

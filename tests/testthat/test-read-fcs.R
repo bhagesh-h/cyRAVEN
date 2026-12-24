@@ -1,11 +1,4 @@
-# =============================================================================
-# Channel resolution
-#
-# The reading stage decides which columns become markers and which become the
-# scatter gate. Both decisions are silent when they go wrong: a file whose
-# markers do not resolve produces an empty population table several stages later,
-# with a message that blames the specification rather than the panel.
-# =============================================================================
+# Which columns are markers and which are used for the scatter gate
 
 #' The classification read_fcs_resolved() applies, called on a parameter
 #' block shaped like the one flowCore returns, without needing a file on disk.
@@ -28,10 +21,8 @@ test_that("an area acquisition resolves area channels and ignores height", {
 })
 
 test_that("a height-only acquisition resolves its markers rather than none", {
-  # THE REGRESSION. Older instruments and some clinical archives record height
-  # only. Applying the area rule unchanged resolved ZERO markers, and the run
-  # then failed several stages later reporting every population UNAVAILABLE,
-  # which points at the specification instead of the panel.
+  # Older instruments record only the height. The rule to use the area then
+  # found no marker at all.
   r <- resolve(
     nm   = c("FSC-H", "SSC-H", "FL1-H", "FL2-H", "FL3-H", "FL4-H", "Time"),
     desc = c("FSC-Height", "SSC-Height", "CD15", "CD45", "CD14", "CD33", "Time"))
@@ -40,22 +31,20 @@ test_that("a height-only acquisition resolves its markers rather than none", {
 })
 
 test_that("the scatter gate falls back to height when no area channel exists", {
-  # derive_scatter_gate() requires FSC-A and SSC-A by name and stops without
-  # them, so a height-only file could not be gated at all.
+  # derive_scatter_gate() needs FSC-A and SSC-A by name, so the height takes
+  # their place.
   r <- resolve(
     nm   = c("FSC-H", "SSC-H", "FL1-H", "Time"),
     desc = c("FSC-Height", "SSC-Height", "CD15", "Time"))
   expect_true(all(c("FSC-A", "SSC-A") %in% names(r$scatter)))
-  # They point at the height columns, which is what makes the singlet guard
-  # below necessary.
+  # They are the height columns, so the singlet gate needs the check below.
   expect_identical(unname(r$scatter[["FSC-A"]]), unname(r$scatter[["FSC-H"]]))
 })
 
 test_that("area and height are chosen per detector, not per file", {
-  # THE REGRESSION. A file with an area channel for one detector and height for
-  # the others -- flowCore's FACSCalibur example, and the GvHD frames before the
-  # demo script drops FL2-A -- used to keep the one area channel and silently
-  # drop every height-only marker.
+  # A file with the area of one detector and the height of the others, as
+  # flowCore's FACSCalibur example. Only the marker with an area was kept
+  # before.
   r <- resolve(
     nm   = c("FSC-H", "SSC-H", "FL1-H", "FL2-H", "FL2-A", "FL4-H", "Time"),
     desc = c("FSC-Height", "SSC-Height", "CD15", "CD45", NA, "CD33", "Time"))
@@ -84,9 +73,8 @@ test_that("scatter and time are never treated as markers on either path", {
 })
 
 test_that("the singlet gate refuses a ratio of a channel with itself", {
-  # With the scatter fallback above, FSC-H and FSC-A name the same column. The
-  # ratio would be identically 1: a MAD of zero, a band of zero width, and every
-  # event discarded.
+  # FSC-H and FSC-A are then the same column. Their ratio is 1 with a MAD of
+  # zero, and every event would be removed.
   ex <- cbind(FSC = c(100, 200, 300, 400), SSC = c(10, 20, 30, 40))
   sc <- c(`FSC-H` = 1L, `FSC-A` = 1L)
   out <- suppressMessages(derive_singlet_band(ex, sc, rep(TRUE, 4L)))

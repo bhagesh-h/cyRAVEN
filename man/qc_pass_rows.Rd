@@ -19,16 +19,10 @@ Drops unstained controls and staining-QC failures from a table before it
 reaches a figure or a test.
 }
 \details{
-Both checks are needed, and \code{is_control} alone is not enough. Population
-scoring runs for every gated sample regardless of its staining verdict --
-the frequency, MFI and functional tables deliberately keep failed and control
-rows so the CSV exports stay auditable. A sample that FAILED staining (no
-separable CD45+ mode, or below the minimum CD45 percentage) has
-\code{is_control = FALSE} and \code{qc_status = "failed"}; its percentages carry no more
-evidence than a control's, and without the second check they would enter every
-abundance figure and test by default rather than only under
-\code{--include-qc-failed}. That flag works by relabelling a forced sample's
-\code{qc_status} to \code{"pass"}, so filtering on \code{qc_status} here is what gives the
-flag any meaning for figures and tests rather than for the embedding alone.
+Both columns are needed. Population scoring runs for every gated sample, and
+the tables keep controls and failed samples. A sample whose staining failed has
+\code{is_control = FALSE} and \code{qc_status = "failed"}; without the second check it
+would enter every figure and test. \code{--include-qc-failed} sets the \code{qc_status}
+of such a sample to \code{"pass"}.
 }
 \keyword{internal}

@@ -43,18 +43,18 @@ reference (the rest of \code{pos} then falls back to medians and is not read).}
 data.frame with one row per cluster and a \code{call} column.
 }
 \description{
-cyCONDOR's idea: cluster coarsely first, then judge WHOLE CLUSTERS on their
-marker profile, so no per-event cutoff is invented. Three calls, all derived
-rather than hard-coded:
+Clusters coarsely and then judges whole clusters by their marker profile, as
+cyCONDOR does, so that no cutoff per event is needed:
 }
 \details{
-debris     leukocyte marker low
-dead       viability marker high
-saturated  top-percentile in most channels at once -- no real cell type is,
-so these are aggregates and doublets
+\itemize{
+\item \code{debris}: the leukocyte marker is low;
+\item \code{dead}: the viability marker is high;
+\item \code{saturated}: in the top percentile of most channels at once, which means
+aggregates or doublets.
+}
 
-The improvement over doing it blind: when per-sample thresholds exist, the
-leukocyte and viability calls use them, so "CD45 low" means "below this
-sample's own CD45 cut" rather than "in the lower of two pooled modes".
+Where thresholds per sample exist, the calls for the leukocyte and the
+viability marker use them.
 }
 \keyword{internal}

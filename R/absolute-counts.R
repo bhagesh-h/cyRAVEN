@@ -1,39 +1,27 @@
-# SECTION 6b -- EXTERNAL ABSOLUTE CELL COUNTS (--absolute-counts)
-# =============================================================================
+# External absolute cell counts (--absolute-counts)
 #
-# WHY THIS EXISTS ALONGSIDE wbc_per_ul (Section 6, abundance_measure() below):
-# wbc_per_ul derives an absolute count by multiplying THIS pipeline's own
-# pct_of_cd45_pos by a single whole-blood WBC number -- one absolute anchor
-# spread across every population under this run's own gating. A directly
-# measured absolute count per population (dual-platform counting, counting
-# beads, or a clinical flow lab's own analysis) is independent evidence and
-# does not depend on this pipeline's gates agreeing with theirs, so it is
-# ingested and reported as its own dataset rather than forced into `freq`.
+# wbc_per_ul turns this pipeline's own pct_of_cd45_pos into a concentration with
+# one blood count per sample. A count measured per population (dual-platform
+# counting, counting beads, a clinical laboratory) is independent of the gates
+# here, so it is read and reported as its own dataset and not merged into
+# `freq`.
 #
-# EXPECTED LAYOUT (wide, matches how these are exported from Excel/FlowJo):
-#   first row    = population names, one per column, starting anywhere after
-#                  column 1 (a units-label spacer column, e.g. "in 1 mL
-#                  blood", is auto-detected and skipped: it has a header but
-#                  no numeric data in any row)
-#   first column = a sample identifier, one row per sample
-#   blank rows   = tolerated (cohort block separators); ignored
+# Expected layout (wide, as exported from Excel or FlowJo):
+# * first row: population names, one per column, starting after column 1. A
+#   column with a header and no numbers, such as "in 1 mL blood", is a unit
+#   label and is skipped.
+# * first column: sample identifier, one row per sample.
+# * blank rows are ignored.
 #
-# The identifier is matched against --sample-map by EITHER patient_id OR the
-# acquisition filename (case/whitespace-insensitive) because real exports mix
-# both conventions row to row -- not every collaborator names every row the
-# same way the FCS files were named.
+# The identifier is matched to the patient_id or to the file name of the
+# --sample-map, because exports often mix the two.
 
-#' Normalize any --absolute-counts input down to one CSV on disk
+#' Normalize any --absolute-counts input to one CSV file
 #'
-#' WHY funnel every format through a written CSV rather than branch the parser
-#' on format: the source layout is irregular (blank separator rows, a
-#' units-label spacer column) and that scan should exist exactly once,
-#' regardless of whether the input arrived as .xlsx, .csv, or .tsv. CSV, not
-#' TSV, because every other tabular input this pipeline reads (--sample-map,
-#' --patient-table) is already CSV -- one delimiter convention throughout
-#' rather than a second one just for this file. Writing the intermediate into
-#' outdir (not a tempfile) also gives the user something to open when a match
-#' or a number looks wrong.
+#' Spreadsheets with counts have an irregular layout (blank rows, a column with
+#' units). Every input format is therefore converted to one CSV first, and only
+#' that CSV is parsed. It is written to `outdir`, so it can be opened when a
+#' match or a number looks wrong.
 #' @param path File path.
 #' @param outdir Directory to write outputs to.
 #' @return the path of the CSV file written.
@@ -75,14 +63,11 @@ absolute_counts_to_csv <- function(path, outdir) {
 
 #' Parse the normalized CSV into long format: sample_raw, population, cells_per_ul
 #'
-#' Auto-detects which columns are real population data (header text AND at
-#' least one numeric value somewhere below it) versus a units-label spacer
-#' column (header text, never any numeric value below it -- e.g. "in 1 mL
-#' blood"), and uses that spacer text, if found, to convert per-mL counts to
-#' the cells_per_ul convention this pipeline's own wbc_per_ul route uses.
-#' Falls back to assuming cells/uL already, LOUDLY, when no unit is found --
-#' silently guessing a 1000x factor wrong is worse than asking the user to
-#' check.
+#' A column holds counts when it has header text and at least one number below
+#' it. A column with header text and no numbers (for example "in 1 mL blood") is
+#' read as the unit, and counts per mL are converted to cells per microlitre.
+#' Without a unit the values are taken as cells per microlitre, with a message in
+#' the log.
 #' @param csv_path The csv path.
 #' @return a data.frame with `sample_raw`, `population` and `cells_per_ul`.
 #' @keywords internal
@@ -182,12 +167,9 @@ sample_groups <- function(patients, smap, gcol = NULL) {
 
 #' Match each --absolute-counts row to this run's sample_id
 #'
-#' Tries patient_id first, then the acquisition filename (both
-#' case/whitespace-insensitive, extension and a trailing " copy" stripped),
-#' because real exports are not internally consistent about which one labels
-#' a given row (seen in practice: most rows use the filename, a handful use
-#' the patient_id instead). Whichever key matches wins; rows matching neither
-#' are dropped with a NOTE naming them, rather than silently guessed at.
+#' Tries the patient_id first, then the file name. Case, spaces, the extension
+#' and a trailing " copy" are ignored. Rows that match neither are dropped and
+#' named in the log.
 #' @param ac The ac.
 #' @param smap Sample map joining sample_id to patient_id.
 #' @return `ac` with its `sample_id` column filled in, without the rows that

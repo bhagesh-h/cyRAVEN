@@ -42,11 +42,9 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHAT: one small UMAP per marker, coloured by that marker's asinh intensity.
-WHY:  this is the check that the embedding is biologically structured -- each
-lineage marker should light up a coherent region. If markers are
-smeared uniformly, the embedding is driven by noise (which is exactly
-what the ungated template produced).
+One small UMAP per marker, coloured by the transformed intensity. A lineage
+marker should be bright in one coherent region. Markers that are spread evenly
+over the map mean that the embedding is driven by noise.
 }
 \examples{
 set.seed(1)

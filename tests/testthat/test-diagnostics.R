@@ -13,9 +13,8 @@ test_that("LISI stays within its definitional bounds", {
 })
 
 test_that("partial neighbour selection picks the same set as a full sort", {
-  # Optimisation guard: lisi_score() replaced order(dr)[seq_len(k)] with a
-  # partial select. Only the SET matters to the Simpson index, but the sets must
-  # match exactly, ties included.
+  # lisi_score() selects the k nearest with a partial sort. The Simpson index
+  # needs only the set, which must be the same as after a full sort, with ties.
   withr::local_seed(8)
   for (trial in 1:20) {
     dr <- c(stats::rnorm(200), rep(0.5, 5))          # deliberate ties
@@ -47,7 +46,7 @@ test_that("batch report restores the RNG stream", {
   expect_identical(before, stats::runif(3))
 })
 
-test_that("a single batch level yields nothing rather than a vacuous figure", {
+test_that("a single batch level yields no figure", {
   cells <- synth_cells(); cells$batch <- "only"
   expect_null(suppressMessages(batch_mixing_report(cells, "batch")))
 })
@@ -125,11 +124,8 @@ test_that("verbosity is controlled by an option, not by an argument", {
 })
 
 test_that("batch confounding is reported for every design variable, not only the study group", {
-  # A cohort whose batches each fall at one visit: batch is entangled with the
-  # timepoint and NOT with the study group. Checking only the group column
-  # returns "low" and says nothing about the comparison the design exists to
-  # make, so a timepoint difference that is partly an acquisition difference
-  # would pass through as biology.
+  # Each batch falls on one visit, so batch overlaps with the timepoint and not
+  # with the study group. The group column alone would give "low".
   set.seed(1)
   n <- 600
   tp <- rep(c("d0", "d3", "d7"), each = n / 3)

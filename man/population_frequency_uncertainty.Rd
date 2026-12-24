@@ -82,34 +82,21 @@ counted missing.}
 list(per_population = data.frame, budget = data.frame)
 }
 \description{
-For every marker a population's definition reads, the frequency is re-scored
-with that marker's threshold displaced by plus and minus its standard
-uncertainty, and half the resulting spread is taken as that marker's
-contribution. Contributions are summed in quadrature across markers, which is
-the GUM treatment of independent terms and is the same arithmetic the operator
-studies apply to manual gates.
+For every marker in the definition of a population, the frequency is scored
+again with the threshold moved up and down by its standard uncertainty. Half
+the difference is the contribution of that marker. The contributions are added
+in quadrature, as the GUM does for independent terms.
 }
 \details{
-THE PARENT TERM IS INCLUDED AND MATTERS MOST. Displacing the CD45 cut moves
-cells into and out of the denominator every population is expressed against,
-so it perturbs every population at once. The operator work finds the first
-gate dominates the budget; reporting the per-marker terms without it would
-leave out the largest one.
+The CD45 parent gate is included. Moving its cut changes the denominator of
+every population, and it is often the largest term.
 
 Markers whose uncertainty is NA contribute nothing and are counted in
-\code{n_terms_missing}, so a small total that is small only because most terms
-could not be computed is distinguishable from a genuinely tight one.
+\code{n_terms_missing}.
 
-THE COUNTING TERM IS REPORTED BESIDE THE GATE TERMS, NOT MIXED INTO THEM.
-\code{u_pct_points} keeps its meaning: gate placement only. \code{u_counting_pct_points}
-is what the frequency carries from the number of events behind it, and
-\code{u_total_pct_points} is their quadrature sum. Keeping the first column fixed
-means every number this table published before is still the same number.
-
-The two are not strictly independent, since displacing a cut also changes the
-count. Quadrature treats them as though they were, which is the same
-approximation the GUM makes for the marker terms and is stated here rather
-than left for the reader to find.
+\code{u_pct_points} covers the placement of the gates, \code{u_counting_pct_points} the
+number of events, and \code{u_total_pct_points} is their quadrature sum. The two are
+not fully independent, because moving a cut also changes the count.
 }
 \examples{
 set.seed(1)

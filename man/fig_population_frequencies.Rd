@@ -15,7 +15,7 @@ fig_population_frequencies(
 \arguments{
 \item{freq}{population_frequencies table; rows flagged \code{is_control} are
 DROPPED, because a control's percentages are fractions of a quantile-
-fallback slice rather than of a real CD45+ population -- plotting them
+fallback slice rather than of a real CD45+ population, plotting them
 beside stained samples invites a false comparison.
 split by group with tests; when absent all samples form one group and the
 panels show the pooled mean/median/SD/points.}
@@ -33,16 +33,9 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-Delegates to fig_group_comparison() so the frequency overview and the
-between-group comparison are THE SAME LAYOUT. The previous version was one
-dodged bar per sample per population on a shared axis, which showed each
-sample's value but no summary at all: mean, median and spread could not be
-read off it, and the rare populations were invisible next to the abundant ones
-because every population shared one x-axis.
-}
-\details{
-Giving each population its own panel gives each its own y-scale, so a
-population at 0.3\% is as legible as one at 40\%.
+Drawn with fig_group_comparison(), so it has the same layout as the comparison
+of the groups. Each panel has its own y-axis, so rare populations can be read
+as well as frequent ones.
 }
 \examples{
 set.seed(1)

@@ -35,10 +35,8 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY SIDE BY SIDE AND NOT TWO FILES: the entire value is the comparison. A
-cluster panel alone is a pretty picture; against the gate panel it is an
-audit, and a reader can see in one glance which islands the spec named and
-which it missed.
+The two panels show which clusters correspond to declared populations and
+which do not.
 }
 \examples{
 set.seed(1)

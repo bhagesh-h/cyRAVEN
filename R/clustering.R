@@ -1,5 +1,5 @@
 # =============================================================================
-# cyRAVEN -- unsupervised clustering and embedding-model persistence
+# cyRAVEN, unsupervised clustering and embedding-model persistence
 #   * unsupervised clustering (FlowSOM-style SOM + consensus metaclustering)
 #   * gate-vs-cluster agreement: the check that supervised gating lacks
 #   * data-driven k for the reference subclustering (silhouette)
@@ -11,59 +11,33 @@
 # =============================================================================
 
 
-# =============================================================================
-# UNSUPERVISED CLUSTERING
-# =============================================================================
+# Unsupervised clustering
 #
-# THE GAP THIS CLOSES, AND WHY IT IS THE BIGGEST ONE. Every population in the
-# baseline is a Boolean conjunction of per-marker thresholds written down in
-# advance (config_cohorts.yaml). That has real advantages -- the populations are
-# named, reproducible, and mean exactly what the gating strategy document says --
-# and one decisive weakness: it CANNOT FIND ANYTHING THE SPEC DOES NOT DESCRIBE.
-# Cells matching no definition become "Other CD45+", which is excluded from the
-# UMAPs by default, so unexpected biology is not merely unlabelled -- it is not
-# drawn.
+# The populations of the specification are combinations of thresholds that were
+# written down in advance. Cells that match none of them are "Other CD45+",
+# which the UMAPs hide by default. A wrong threshold gives a population of the
+# wrong size, and nothing in the frequency table shows it. Clustering is
+# independent of the thresholds, so a disagreement between clusters and gates
+# points to such cases; see cluster_gate_agreement().
 #
-# It also has no way to be wrong out loud. If a threshold lands badly, the
-# affected population comes out the wrong size and there is nothing to contradict
-# it: a mis-set CD4 cut and a genuine absence of CD4 T cells produce identical
-# output. Unsupervised clustering is what breaks that tie, because a CD4 T-cell
-# cluster appears at its true size whether or not the CD4 threshold was set well,
-# and the DISAGREEMENT between cluster and gate is the diagnosis (see
-# cluster_gate_agreement() below).
+# The algorithm is FlowSOM (Van Gassen et al. 2015), which did best in the
+# benchmark of Weber & Robinson (2016). It has two stages:
+# 1. a self-organising map, a grid of about 100 nodes in marker space trained so
+#    that neighbouring nodes hold similar cells;
+# 2. hierarchical clustering of the nodes into the requested number of
+#    populations.
 #
-# THE ALGORITHM, AND WHY THIS ONE. FlowSOM (Van Gassen et al. 2015) is the
-# field standard and won the Weber & Robinson (2016) benchmark on both accuracy
-# and runtime. It has two stages:
-#   1. a self-organising map -- a grid of prototype vectors, trained so
-#      neighbouring nodes hold similar cells. This is a fast, order-preserving
-#      quantisation of the marker space into ~100 micro-clusters.
-#   2. metaclustering -- hierarchical clustering of those 100 prototypes down to
-#      the requested number of populations.
-# The two-stage design is what makes it scale: the expensive step touches every
-# cell once per epoch, and the clustering step operates on 100 vectors, not 10^6.
-#
-# WHY BOTH A PACKAGE PATH AND A BUILT-IN PATH. When the FlowSOM package is
-# installed it is used, because a reference implementation is worth more than a
-# re-derivation and its results are directly comparable to published work. When
-# it is not, the built-in below runs the same two-stage algorithm rather than
-# skipping the analysis, so this pipeline keeps its property of adding no
-# mandatory dependencies. The two are algorithmically equivalent and will NOT be
-# numerically identical -- different initialisation, different neighbourhood decay
-# -- and `method` in the output records which one ran, because a cluster number
-# from one is not a cluster number from the other.
+# The FlowSOM package is used when it is installed. Otherwise the implementation
+# below runs the same two stages. The results of the two are not numerically
+# identical, because the initialisation and the decay of the neighbourhood
+# differ, and `method` in the output records which one ran.
 
 #' Train a self-organising map on the marker matrix
 #'
-#' WHAT: batch-SOM training. Each epoch assigns every cell to its best-matching
-#' node, then moves every node toward the weighted mean of the cells assigned
-#' near it, with the neighbourhood radius shrinking over epochs.
-#'
-#' WHY BATCH AND NOT ONLINE: batch SOM is deterministic given the initialisation,
-#' order-independent (an online SOM's result depends on the order cells arrive,
-#' which here is the order files were read), and vectorises. Reproducibility of
-#' cluster identity between runs is a hard requirement in this pipeline -- the
-#' whole subcluster-lettering machinery exists for that reason.
+#' Batch training: each epoch assigns every cell to its best-matching node, then
+#' moves every node towards the weighted mean of the cells near it, with a
+#' shrinking neighbourhood. The result does not depend on the order of the cells
+#' and is reproducible for a given start.
 #'
 #' @param X numeric matrix, cells x markers, already scaled
 #' @param xdim,ydim SOM grid dimensions
@@ -80,9 +54,8 @@ som_train <- function(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L) {
 
   local_draws(seed)
 
-  # Initialise on a random sample of real cells rather than on noise: the map
-  # starts inside the data manifold, which is what lets a modest epoch count
-  # converge.
+  # Start from a random sample of real cells, so that the map lies within the
+  # data and converges in few epochs.
   codes <- X[sample.int(n, nodes), , drop = FALSE]
 
   # Radius decays from covering roughly a third of the grid to a single node.
@@ -104,7 +77,7 @@ som_train <- function(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L) {
     # over grid distance, the standard SOM neighbourhood.
     hood <- exp(-gd2 / (2 * radii[ep]^2))
     cnt  <- tabulate(mapping, nbins = nodes)
-    # Per-node column sums in ONE pass over the data.
+    # Per-node column sums in one pass over the data.
     #
     # The loop this replaces ran `mapping == j` and subset X for each of the 100
     # nodes, every epoch: 100 full-length logical scans plus 100 matrix
@@ -113,7 +86,7 @@ som_train <- function(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L) {
     # epochs that is 100 million redundant comparisons.
     #
     # rowsum() returns only the groups that OCCUR, labelled by group value, so
-    # the result is placed back by name -- an empty node must stay a zero row,
+    # the result is placed back by name, an empty node must stay a zero row,
     # and silently shifting rows up would corrupt the codebook.
     sums <- matrix(0, nodes, p)
     rs <- rowsum(X, mapping, reorder = FALSE)
@@ -136,12 +109,9 @@ som_train <- function(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L) {
 
 #' Unsupervised clustering of the embedded cells
 #'
-#' WHY IT CLUSTERS THE MARKER MATRIX AND NOT THE UMAP COORDINATES: UMAP is a
-#' visualisation. Its distances are not metric, it does not preserve density, and
-#' the gaps between its islands are partly an artefact of min_dist. Clustering it
-#' would give clusters of the PICTURE. Every established tool -- FlowSOM and
-#' Phenograph among them -- clusters the high-dimensional space and uses the
-#' embedding only to display the result, which is what this does.
+#' Clusters the marker matrix and not the UMAP coordinates, as FlowSOM and
+#' Phenograph do. UMAP does not preserve distances or density, and part of the
+#' gaps between its islands comes from `min_dist`.
 #'
 #' @param cells embedding cell table
 #' @param markers marker columns to cluster on (normally the UMAP feature set)
@@ -189,21 +159,10 @@ run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
   method <- NA_character_
   codes <- NULL
 
-  # Seed and stream guard for BOTH branches.
-  #
-  # WHY IT IS HERE AND NOT ONLY IN som_train(). The guard used to sit inside
-  # som_train(), which covers the built-in path and nothing else. FlowSOM's
-  # metaClustering_consensus() takes a seed, but BuildSOM() does not: it draws
-  # its node initialisation from the global stream. So with the FlowSOM package
-  # installed, this function was neither reproducible (two calls with the same
-  # `seed` argument saw different stream states and built different maps) nor
-  # stream-safe (it left the stream advanced, which silently changes which cells
-  # every later stage subsamples). Neither showed up while FlowSOM was absent
-  # from the test environment, and both are exactly what a Suggests-dependent
-  # code path can hide.
-  #
-  # Setting the seed here makes the two branches behave the same way, which is
-  # the contract the `seed` argument already advertised.
+  # Seed and restored random stream for both branches. FlowSOM's
+  # metaClustering_consensus() takes a seed, but BuildSOM() uses the global
+  # stream. Without this the result with FlowSOM would not be reproducible, and
+  # later steps would draw different cells.
   local_draws(seed)
 
   if (requireNamespace("FlowSOM", quietly = TRUE)) {
@@ -226,7 +185,7 @@ run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
     som <- som_train(Xs, xdim = grid, ydim = grid, epochs = epochs, seed = seed)
     # Metacluster the codebook by hierarchical clustering. Ward's criterion on
     # Euclidean distance is what FlowSOM's consensus step converges to in
-    # practice and, unlike k-means on the codes, is deterministic -- which matters
+    # practice and, unlike k-means on the codes, is deterministic, which matters
     # here because a cluster number has to mean the same thing between runs.
     hc <- stats::hclust(stats::dist(som$codes), method = "ward.D2")
     meta <- stats::cutree(hc, k = min(n_clusters, nrow(som$codes)))
@@ -251,37 +210,19 @@ run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
 }
 
 
-# =============================================================================
-# GATE vs CLUSTER AGREEMENT: the cross-check supervised gating lacks
-# =============================================================================
+# Agreement of gates and clusters
 #
-# WHAT IT ANSWERS. For every unsupervised cluster: which gate label do its cells
-# carry, and how pure is that? And for every gate label: is it recovered as a
-# cluster, or is it scattered across several?
+# For every cluster: which gate labels its cells carry, and how pure it is. For
+# every gate label: whether it is found as one cluster or spread over several.
 #
-# HOW TO READ IT, which is the part that matters:
-#
-#   A cluster that is >80% one gate label      the gate and the data agree.
-#   A cluster that is mostly "Other CD45+"     a real population the spec does
-#                                              not describe. This is the finding
-#                                              supervised gating structurally
-#                                              cannot produce.
-#   A gate label split across many clusters    the label is a union of distinct
-#                                              phenotypes; the gate is coarser
-#                                              than the biology.
-#   A gate label with far fewer cells than the
-#   cluster it dominates                       THE THRESHOLD IS WRONG. The cells
-#                                              are there and cluster together;
-#                                              the Boolean rule is rejecting
-#                                              them. This is the diagnosis that
-#                                              a frequency table alone cannot
-#                                              deliver, and the specific reason
-#                                              this function exists.
-#
-# The last case is worth stating concretely, because it is what motivated this:
-# if CD4 T cells score 0.29% of cells while a cluster of ~20% of cells is
-# CD4-bright and labelled "Other CD45+", the population is not absent -- the cut
-# is misplaced, and the two numbers side by side say so immediately.
+# How to read it:
+# * a cluster with more than 80% of one label: gate and data agree;
+# * a cluster that is mostly "Other CD45+": a population that the specification
+#   does not describe;
+# * a label spread over many clusters: the gate covers several phenotypes;
+# * a label with far fewer cells than the cluster it dominates: the threshold is
+#   probably misplaced. If 0.29% of the cells are labelled CD4 T cells while a
+#   CD4-bright cluster of 20% is "Other CD45+", the cut is wrong.
 
 #' Cross-tabulate unsupervised clusters against gate labels
 #'
@@ -458,10 +399,8 @@ agreement_nesting <- function(labs, spec = NULL, cluster_markers = NULL) {
 #' Unsupervised-clustering figure: the embedding by cluster, next to the same
 #' embedding by gate label
 #'
-#' WHY SIDE BY SIDE AND NOT TWO FILES: the entire value is the comparison. A
-#' cluster panel alone is a pretty picture; against the gate panel it is an
-#' audit, and a reader can see in one glance which islands the spec named and
-#' which it missed.
+#' The two panels show which clusters correspond to declared populations and
+#' which do not.
 #' @param cells Embedded cell table: one row per cell, carrying `umap_1`/`umap_2`, `sample_id`, `population_label` and one column per marker.
 #' @param cluster Integer vector of cluster assignments, one per cell.
 #' @param outfile Path to write the figure to.
@@ -494,7 +433,7 @@ fig_unsupervised_clusters <- function(cells, cluster, outfile, agreement = NULL,
   ccols <- setNames(pop_palette(length(lv), colors = colors), lv)
 
   # Cluster number printed at each cluster's median position, matching the way
-  # the multigraph overlay labels its clusters -- plain text with a halo, no box.
+  # the multigraph overlay labels its clusters, plain text with a halo, no box.
   cc <- do.call(rbind, lapply(lv, function(k) {
     s <- d$.cluster == k
     data.frame(.cluster = k, x = stats::median(d$umap_1[s]),
@@ -561,29 +500,17 @@ fig_unsupervised_clusters <- function(cells, cluster, outfile, agreement = NULL,
 }
 
 
-# =============================================================================
-# DATA-DRIVEN k FOR THE REFERENCE SUBCLUSTERING
-# =============================================================================
+# Number of subclusters from the data
 #
-# THE GAP THIS CLOSES. subcluster_by_reference() fixes k = 3 for every
-# population. Nothing checks whether three compartments is what the data
-# contains, and every subcluster label in umap_multigraph_overlay.png and every
-# row of subcluster_marker_shifts.csv rests on that number. A population with two
-# real compartments gets one of them split arbitrarily; a population with five
-# gets four of them merged.
+# subcluster_by_reference() uses k = 3 for every population by default. With
+# --auto-subcluster-k the number is chosen by the mean silhouette width over a
+# range of k, computed on the cells of the reference group, on which the
+# subclusters are fitted. The silhouette compares the mean distance of a cell to
+# its own cluster with that to the nearest other cluster.
 #
-# THE METHOD. Mean silhouette width over a range of k, computed on the reference
-# group's cells only -- the same cells the subclustering is fitted to. Silhouette
-# compares each cell's mean distance to its own cluster against its mean distance
-# to the nearest other cluster, so it rewards partitions that are both tight and
-# separated, and needs no ground truth.
-#
-# HONEST LIMITS, because a "chosen" k invites more trust than a fixed one:
-# silhouette systematically favours small k and compact, roughly spherical
-# clusters, which is also what k-means favours -- so the criterion and the
-# algorithm share a bias. It is a principled alternative to the fixed k = 3 used
-# without --auto-subcluster-k, not an oracle. The chosen k and the full score
-# curve are both written out so the choice is inspectable rather than implicit.
+# The silhouette favours few, compact and roughly spherical clusters, as k-means
+# does, so the two share a bias. The chosen k and the scores of all k are
+# written out.
 
 #' Mean silhouette width for a k-means partition
 #'
@@ -670,38 +597,26 @@ choose_subcluster_k <- function(cells, markers, group_col = "cohort",
 }
 
 
-# =============================================================================
-# PERSIST THE UMAP MODEL
-# =============================================================================
+# Saving the UMAP model
 #
-# THE GAP THIS CLOSES. run_umap() discards uwot's model, so adding one sample
-# re-embeds everything and every coordinate moves. Cluster 4 in this run is not
-# cluster 4 in the next, and two results folders from the same study cannot be
-# laid side by side. The README documents adding batches over time, which makes
-# this a live problem rather than a hypothetical one.
+# Without a saved model a new sample changes the whole embedding, and cluster 4
+# of one run is not cluster 4 of the next. With uwot's ret_model = TRUE later
+# data can be projected into the same space with umap_transform().
 #
-# The established remedy is to train once with uwot's ret_model = TRUE, then
-# project later data through umap_transform() into the SAME space.
+# Projected cells are placed by the existing model and do not change it. A
+# population that occurs only in the new samples is placed next to whatever is
+# nearest. Projection suits more samples of the same kind; a new panel or cell
+# type needs a new model.
 #
-# WHAT PROJECTION IS AND IS NOT. Projected cells are placed by the existing
-# model; they do not move the manifold. That is the point -- coordinates stay
-# comparable -- and it is also the limitation: a population present only in the
-# new samples has no region of its own to land in and will be placed among
-# whatever it is nearest. Projection is right for adding more of the same kind of
-# sample, and wrong for adding a new panel or a new cell type. Retrain when the
-# biology changes; project when the cohort grows.
-#
-# WHY save_uwot() AND NOT saveRDS(): a uwot model holds an external pointer to
-# its nearest-neighbour index, which saveRDS serialises as a null pointer that
-# fails on load -- usually at transform time, well after the file looked fine.
-# save_uwot() bundles the index properly. saveRDS is used only as a labelled
-# fallback on uwot versions that lack it.
+# save_uwot() is used and not saveRDS(), because the model holds an external
+# pointer to its index of nearest neighbours that saveRDS cannot store. saveRDS
+# is the fallback for uwot versions without save_uwot(), and is labelled.
 
 #' Save a trained UMAP model plus the scaling needed to reproduce its input
 #'
 #' The scaling parameters travel WITH the model. Re-deriving median/MAD from a
 #' new batch would scale it against itself, so the projection would land in a
-#' space subtly different from the one the model was trained in -- a silent error
+#' space subtly different from the one the model was trained in, a silent error
 #' that looks like a batch effect.
 #' @param model A trained uwot model.
 #' @param path File path.
@@ -784,9 +699,8 @@ load_umap_model <- function(path) {
 
 #' Project new cells into a saved embedding
 #'
-#' Refuses rather than improvises when the feature sets differ: a model trained
-#' on 11 markers cannot place cells described by 9, and quietly filling the gap
-#' with zeros would produce coordinates that look plausible and mean nothing.
+#' Stops when a marker of the model is missing from the new cells. Filling the
+#' gap with zeros would give coordinates without a meaning.
 #' @param saved A model loaded by [load_umap_model()].
 #' @param mat Numeric matrix, cells x features.
 #' @param n_threads Number of threads. Default `1L`.
@@ -815,12 +729,11 @@ project_umap <- function(saved, mat, n_threads = 1L, transform = NULL) {
     return(NULL)
   }
   X <- mat[, saved$features, drop = FALSE]
-  # ONTO THE TRAINING RUN'S SCALE FIRST. The cofactor and logicle widths are
-  # re-derived from each run's data, so the same intensity is a different
-  # number here than in the run that trained the model, and the model would
-  # place it where that run's cells of another intensity sat. Each feature is
-  # carried back to instrument units by this run's transform and forward by
-  # the training run's before the training scaling is applied.
+  # Convert to the scale of the training run first. The cofactor and the logicle
+  # widths are derived from the data of each run, so the same intensity has
+  # another value here. Each feature is carried back to instrument units with
+  # this run's transform and forward with that of the training run, and then
+  # scaled.
   st <- rebuild_transform(saved$transform)
   same <- !is.null(transform) && identical(saved$transform,
     list(method = transform$method, params = transform$params))

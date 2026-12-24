@@ -35,7 +35,7 @@ data.frame(marker, n_samples, max_pct, sources), one row per such
 marker; zero rows when there is none.
 }
 \description{
-WHY. A defining marker cut above its stained cells in every sample empties
+A defining marker cut above its stained cells in every sample empties
 every population that needs it, and per sample that only shows as a cut
 flagged for review. On one public mass cytometry data set the CD3 tail gate
 sat above every event in all eight files and the T cells came out at 0\%.

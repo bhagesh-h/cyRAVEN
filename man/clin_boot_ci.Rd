@@ -22,23 +22,11 @@ numeric vector of two, the lower and upper end of the 95\% interval;
 both \code{NA} when it cannot be estimated.
 }
 \description{
-WHY AN INTERVAL AND NOT ONLY A POINT ESTIMATE. On nine samples a rho of 0.61
-and a rho of 0.05 can be the same underlying quantity, and the point estimate
-alone cannot say so. The interval is the part of the answer that carries how
-little the cohort constrains the effect, and reporting the effect with its
-interval beside the p-value is the standard recommendation for exactly this
-situation.
+In a small cohort the interval shows how little the data restrict the effect.
+It is approximate: below about nine observations its coverage is less than
+95\%. Below \code{min_n} no interval is given.
 }
 \details{
-WHAT IT IS NOT. A percentile bootstrap at this sample size is itself
-approximate: below about nine observations the effective resample is smaller
-than the nominal one and coverage falls short of 95\%. The interval is written
-anyway, because a visibly wide interval is a better description of the
-evidence than a bare point estimate, and it is suppressed below \code{min_n} rather
-than being quoted at a width nobody should trust.
-
-The RNG stream is saved and restored, so the interval is reproducible for a
-given table no matter what sampled before it, and nothing downstream of here
-sees a different stream than it would have.
+The random stream is restored afterwards.
 }
 \keyword{internal}

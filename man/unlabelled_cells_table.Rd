@@ -15,12 +15,11 @@ unlabelled_cells_table(pops, gates)
 data.frame, or NULL.
 }
 \description{
-A PBMC preparation can carry low-density granulocytes, which stay with the
-mononuclear cells on a density gradient;
-a specification without a granulocyte definition leaves them in the
-remainder ("Other CD45+") or lets them into a definition that does not
-exclude them, and they stay in the CD45+ denominator of every percentage.
-Per sample: the remainder's share of CD45+ cells and its median log10 SSC-A
-beside the labelled cells'.
+A PBMC preparation can contain low-density granulocytes. If the configuration
+has no granulocyte definition, they are counted in the remainder ("Other
+CD45+") or in a definition that does not exclude them, and they are part of
+the CD45+ denominator of every percentage. The table gives, per sample, the
+share of the remainder among CD45+ cells and its median log10 SSC-A beside
+that of the labelled cells.
 }
 \keyword{internal}

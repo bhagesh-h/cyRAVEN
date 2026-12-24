@@ -35,17 +35,15 @@ for the rows where the sample's own cut was the one applied.}
 a data.frame, or NULL
 }
 \description{
-The diagnostic the feature exists for. Positive means the sample's own density
-put the cut above the control; negative means below.
+Positive means that the cut from the sample's own density lies above the cut
+from the control, negative that it lies below.
 }
 \details{
-HOW TO READ \code{distance_in_u}. It is the gap expressed in units of that
-threshold's own standard uncertainty, from \code{threshold_uncertainty.csv}. Within
-about one, the two methods agree to the precision either can claim, and the
-derived cut is corroborated by an independent experiment. Beyond about three,
-they disagree by more than either can explain and one of them is wrong: a
-derived cut far above the FMO is discarding real signal, and one far below is
-calling spillover positive.
+\code{distance_in_u} is the distance in units of the standard uncertainty of the
+threshold (\code{threshold_uncertainty.csv}). Up to about one, the two agree within
+their precision. Above about three they differ by more than the uncertainty
+explains: a derived cut far above the FMO loses positive cells, and one far
+below counts spillover as positive.
 }
 \examples{
 set.seed(1)

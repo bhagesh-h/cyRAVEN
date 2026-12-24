@@ -15,23 +15,16 @@ marker_symbol(desc, nm = NULL)
 Character vector of resolved marker names.
 }
 \description{
-Spectral instruments write \verb{$PnS} as \code{"CD45 : SparkUV-387 - Area"}, the
-antibody, the detector, and the pulse statistic in one string. The name a
-population specification has to use is the antibody alone, so everything from
-\code{" : "} onward is stripped. Where \verb{$PnS} is empty the channel name \verb{$PnN}
-stands in.
+Spectral instruments write \verb{$PnS} as \code{"CD45 : SparkUV-387 - Area"}: antibody,
+detector and pulse statistic. The population definitions use the antibody, so
+everything from \code{" : "} onward is removed. Where \verb{$PnS} is empty the channel
+name \verb{$PnN} is used.
 }
 \details{
-A raw file of a Sony ID7000 holds the laser and the detector there instead
-(\code{"355nm : CH1 - Area"}, \code{"UV : CH1 - Area"}). That label names no marker, and
-stripped it is the same for every detector of a laser, all but one of which
-would then be dropped as duplicates. \verb{$PnN} stands in for these too.
+A raw file of a Sony ID7000 holds the laser and the detector there (\code{"355nm : CH1 - Area"}, \code{"UV : CH1 - Area"}). That label names no marker and is the same
+for every detector of a laser once shortened, so \verb{$PnN} is used for these too.
 
-EXTRACTED SO IT CANNOT DIVERGE. \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} and
-\code{\link[=report_input_check]{report_input_check()}} both need it, and for a while only the first had it:
-\code{--check} then reported markers as the full \verb{$PnS} string and told the user
-that every population named a marker no file contained, on data where the run
-itself would have resolved all of them. A false alarm from the one command
-whose whole purpose is to catch real ones.
+\code{\link[=read_fcs_resolved]{read_fcs_resolved()}} and \code{\link[=report_input_check]{report_input_check()}} both use this function, so
+\code{--check} reports the names that a run uses.
 }
 \keyword{internal}

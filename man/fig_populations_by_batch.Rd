@@ -34,11 +34,9 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY THIS EXISTS SEPARATELY from the batch diagnostics. Those ask whether the
-EMBEDDING separates by batch, which is a question about the cells. This asks
-whether the reported numbers differ by batch, which is a question about the
-result: a population that shifts with acquisition batch is a population whose
-between-group difference may be an acquisition difference.
+Shows whether the reported frequencies differ between batches. The other batch
+diagnostics look at the embedding instead. If a population differs between
+batches, its difference between groups may come from the acquisition.
 }
 \examples{
 set.seed(1)

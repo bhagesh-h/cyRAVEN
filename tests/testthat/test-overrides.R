@@ -1,10 +1,7 @@
-# =============================================================================
-# Per-sample threshold overrides
+# A cut set by hand for one sample
 #
-# The claim: an analyst can correct one sample's cut without applying that
-# correction to every other sample, and the correction is recorded with who made
-# it and why. The second half is the part that makes the first half acceptable.
-# =============================================================================
+# The correction applies to that sample only and is recorded with the person
+# and the reason.
 
 bimodal <- function(gap = 5, n = 4000L, seed = 3) {
   had <- exists(".Random.seed", .GlobalEnv)
@@ -34,8 +31,7 @@ test_that("an override wins over every derived source and says so", {
   expect_equal(man$threshold, 2.15)
   expect_identical(man$override_reason, "valley sat inside the negative mode")
   expect_identical(man$override_by, "ab")
-  # It also beats a config value, which is the whole ordering question: config
-  # applies to the cohort, an override applies to one tube.
+  # An override also has priority over the config, which applies to all samples.
   both <- resolve_threshold("CCR7", x, cfg_value = 9.9, override = OVR$D07$CCR7)
   expect_identical(both$source, "manual")
   expect_equal(both$threshold, 2.15)
@@ -52,19 +48,16 @@ test_that("`manual` is a distinct source from `config`", {
 })
 
 test_that("the derived path is untouched when no override applies", {
-  # ADDITIVITY AT THE FUNCTION LEVEL. Every field a caller read before must hold
-  # the value it held before.
+  # the fields of the result without overrides are unchanged
   x <- bimodal()
   r <- resolve_threshold("CCR7", x)
   expect_identical(r$source, "valley")
   expect_false(r$needs_review)
   expect_true(is.na(r$override_reason))
   expect_true(is.na(r$override_by))
-  # And the no-minimum branch still flags itself for review: the tail gate,
-  # which replaced the quantile there. 20000 uniform draws, not fewer:
-  # density_valley() finds a spurious minimum in uniform noise at a few
-  # thousand events often enough to make a smaller fixture flaky, which is the
-  # property test-uncertainty.R measures directly.
+  # A cut without a minimum (here a tail gate) is still marked for review.
+  # 20,000 uniform values, because density_valley() can find a minimum in a few
+  # thousand; test-uncertainty.R measures how often.
   withr::local_seed(1)
   f <- resolve_threshold("m", stats::runif(20000))
   expect_true(f$source %in% c("tailgate", "quantile_fallback"))
@@ -92,8 +85,8 @@ test_that("a bare number is accepted but carries no attribution", {
 })
 
 test_that("a malformed entry is ignored rather than applied", {
-  # An override that cannot be read must not become a threshold of NA, which
-  # would silently drop the marker from every population that reads it.
+  # An override that cannot be read must not give a cut of NA, because the
+  # marker would then be missing from every population that uses it.
   bad <- list(S1 = list(M = list(reason = "forgot the number")))
   expect_null(sample_override(bad, "S1", "M"))
   expect_null(sample_override(list(S1 = list(M = list(threshold = "abc"))), "S1", "M"))
@@ -103,9 +96,8 @@ test_that("a malformed entry is ignored rather than applied", {
   expect_identical(r$source, "valley")
 })
 
-test_that("an override that matched nothing is reported, not swallowed", {
-  # THE FAILURE THIS GUARDS. The analyst believes a cut was corrected, the run
-  # says nothing, and the uncorrected number is published.
+test_that("an override that matched nothing is reported", {
+  # An override that matches nothing is reported.
   msgs <- capture.output(
     unused <- report_unused_overrides(OVR, applied = "D07\rCCR7"),
     type = "message")

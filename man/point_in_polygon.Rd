@@ -15,9 +15,7 @@ point_in_polygon(xy, poly)
 logical vector
 }
 \description{
-WHY A WINDING-NUMBER TEST AND NOT A RAY CAST: both are short, but the winding
-rule gives the same answer for a vertex-on-boundary point regardless of which
-direction the ray was cast, so a cell sitting exactly on a gate edge does not
-change classification when the polygon is rotated. Vectorised over points.
+Uses the winding number, which gives the same answer for a point on an edge
+whatever the orientation of the polygon. Vectorised over points.
 }
 \keyword{internal}

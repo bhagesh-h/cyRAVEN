@@ -15,11 +15,8 @@ clin_cat_palette(levels, colors = fcs_colors())
 a character vector of colours named by \code{levels}.
 }
 \description{
-WHY NOT \code{population_colours()}. That spreads the population palette by index,
-and the population palette holds two greens: at three levels it returns red,
-green and spring-green, whose last two pair is the closest in the whole
-palette. \code{study_palette} is the set chosen for exactly this job -- few
-categories, each about a sixth of the hue wheel from the last -- so batches
-and clinical strata come out as distinguishable as cohorts already do.
+\code{population_colours()} returns two similar greens at three levels.
+\code{study_palette} holds a few clearly different colours and is used here for
+batches and clinical categories.
 }
 \keyword{internal}

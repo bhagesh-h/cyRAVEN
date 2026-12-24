@@ -16,8 +16,8 @@ data.frame of pairwise comparisons, or NULL when there are fewer than
 two usable groups.
 }
 \description{
-The rank-based post-hoc test that follows a Kruskal-Wallis result. Compares
-mean ranks computed over the whole data, which is what makes it the correct
-follow-up rather than a set of pairwise Wilcoxon tests.
+The rank-based post-hoc test that follows a Kruskal-Wallis test. It compares
+the mean ranks computed over all groups, unlike a set of pairwise Wilcoxon
+tests.
 }
 \keyword{internal}

@@ -2,75 +2,62 @@
 # cyRAVEN analysis configuration
 # =============================================================================
 #
-# This file and one sample sheet specify a run completely:
+# A run is described by two files:
 #
-#   samples.csv    one row per FCS file: what it is, whose it is, which group
-#                  and batch it belongs to, and any measured counts for it.
-#                  See inst/examples/samples_template.csv.
-#   analysis.yaml  this file: what to score and how, shared by every sample.
-#
-# The split is deliberate. Anything that varies per sample belongs in the CSV;
-# anything that is one decision for the whole study belongs here. Putting an
-# analysis choice in the CSV would repeat it on every row and invite the rows
-# to disagree about it.
+#   samples.csv    one row per FCS file: sample, patient, group, batch and any
+#                  measured counts. See inst/examples/samples_template.csv.
+#   analysis.yaml  this file: the populations and the settings for all samples.
 #
 #   docker run --rm -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
 #     cyraven:0.99.0 --dir /data/fcs --samples /data/samples.csv \
 #     --config /data/analysis.yaml --outdir /results --check
 #
-# Run with --check first. It validates the pair against the FCS headers in
-# seconds and reports every problem it can find without analysing anything.
+# Run with --check first. It compares both files with the FCS headers and lists
+# the problems without analysing anything.
 #
-# Every section below is OPTIONAL except `populations:`. A section left out
-# takes its built-in default, which is reported in the run log.
+# Only `populations:` is required. A section left out takes its default, which
+# the run log names.
 
 # -----------------------------------------------------------------------------
-# populations: what to score.
+# populations: what to count.
 # -----------------------------------------------------------------------------
-# Each population is a conjunction of marker directions, evaluated per sample
-# against that sample's own thresholds. Marker names must match the $PnS keyword
-# of the FCS files EXACTLY; a name that does not match scores nothing and the
-# population is reported UNAVAILABLE. --check lists every marker the files
-# actually carry.
+# A population is a list of markers, each with a direction: `above`, `below` or
+# `intermediate`. A cell belongs to it when every condition holds, using the cuts
+# of its own sample. Marker names must be exactly those in $PnS of the FCS files;
+# --check lists them. A population with an unknown marker is reported
+# UNAVAILABLE.
 #
-# Directions are `above`, `below` and `intermediate`. Declare lineage-level
-# populations first and confirm they score plausibly before adding subsets: an
-# error in a parent gate propagates to everything beneath it.
+# Start with the main lineages and add subsets when their frequencies look right.
 #
-# No population repeats CD45. Every population is already scored inside the
-# CD45+ parent gate, and a second CD45 cut inside it separates CD45-dim cells
-# from CD45-bright ones: in whole blood that drops the granulocytes, which are
-# the dim ones.
+# Do not add CD45. Populations are counted inside the CD45+ gate, and a second
+# CD45 cut inside it separates CD45-dim from CD45-bright cells. In whole blood
+# that removes the granulocytes, which are CD45-dim.
 #
-# `parent:` names another population: this population's own markers are then
-# cut on that parent's events rather than across every CD45+ cell, and the
-# parent's conditions are inherited. For a subset that is a minority of its
-# parent, Tregs within CD4 T cells for instance:
+# `parent:` names another population. The markers of the subset are then cut on
+# the cells of that parent, and the conditions of the parent apply too:
 #
 #   Tregs:
 #     parent: CD4 T cells
 #     CD25: above
 #     CD127: below
 #
-# Each cell also gets ONE label, used for the embedding colours and the
+# Each cell also gets one label, used for the colours of the UMAP and for the
 # compositional tests. A cell in a population and in its subset takes the
-# subset. A cell matching two definitions where neither contains the other
-# takes the one with more conditions only if a third declared population is
-# contained in both (two subsets of one lineage cutting across each other);
-# otherwise it is "Several definitions", since two lineages claim it. Two keys
-# change this for one population:
+# subset. A cell in two populations, neither inside the other, takes the one with
+# more conditions if a third population contains both; otherwise it is labelled
+# "Several definitions". Two keys change this for one population:
 #
 #   NKT-like cells:
 #     CD3: above
 #     CD56: above
-#     cuts_across: [CD4 T cells, CD8 T cells]   # sharing cells with these is expected
+#     cuts_across: [CD4 T cells, CD8 T cells]   # shares cells with these
 #   HLA-DR low monocytes:
 #     parent: Monocytes
 #     HLA-DR: below
-#     label: false                              # counted, but never the single label
+#     label: false                              # counted, but never the label
 #
-# Two populations that overlap on each marker alone and separate only on the
-# diagonal of the two take a pair cut, inside the parent holding both:
+# Two populations that separate only along the diagonal of two markers take a
+# pair cut, inside the parent that holds both:
 #
 #   Classical monocytes:
 #     parent: Monocytes
@@ -90,86 +77,61 @@ populations:
     CD14: below
 
 # -----------------------------------------------------------------------------
-# samples: how to read the sample sheet.
+# samples: the columns of the sample sheet.
 # -----------------------------------------------------------------------------
-# Naming the roles here means the CSV and this file specify the run on their own,
-# with no further flags. A command-line flag still wins: the config is a study's
-# standing choice, a flag is this run's.
+# An option on the command line overrides the value given here.
 samples:
   group_column: cohort        # the comparison; any column of the sheet
-  # batch_column: batch       # acquisition occasion, for the batch diagnostics.
-  #                           # Add a batch column to the sheet, then uncomment.
-  #                           # Left on by default it named a column that
-  #                           # --write-samples does not write, so a first
-  #                           # --check reported a problem nobody had made.
+  # batch_column: batch       # acquisition batch. Add the column to the sheet,
+  #                           # then uncomment this line.
   count_unit: cells/uL        # units of the count.<population> columns
                               # (cells/mL is accepted and divided by 1000)
 
 # -----------------------------------------------------------------------------
-# CLINICAL VARIABLES: a severity score, a laboratory value, an outcome flag.
+# clinical_columns: a severity score, a laboratory value, an outcome.
 # -----------------------------------------------------------------------------
-# These are NOT the study group and NOT confounders. A confounder is screened to
-# decide whether a group difference can be believed; a clinical variable is the
-# question. Name any sheet column here and it is associated with every population
-# and every marker:
+# Each column named here is tested against every population and every marker:
 #
-#   numeric    (SOFA, CRP, lactate, BMI)  -> Spearman's rho
-#   two-level  (28-day survival yes/no)   -> Wilcoxon rank-sum + Cliff's delta
-#   3+ levels  (infection focus)          -> Kruskal-Wallis + epsilon-squared
+#   numeric     (SOFA, CRP, lactate, BMI)  Spearman's rho
+#   two levels  (28-day survival yes/no)   Wilcoxon rank-sum and Cliff's delta
+#   3+ levels   (infection focus)          Kruskal-Wallis and epsilon-squared
 #
-# Every signed effect is written with a 95 percent percentile bootstrap interval.
-# On ten patients most of those intervals span zero, and that is the result: an
-# effect of 0.6 whose interval runs -0.1 to 0.9 is a lead, not a finding.
+# Signed effects have a 95 percent percentile bootstrap interval. With few
+# patients most of these intervals include zero.
 #
-# p-values are adjusted with Benjamini-Hochberg WITHIN each variable, because
-# each variable is its own question asked of every population. That assumes the
-# variables are independent of each other, which they often are not -- where the
-# sickest patients are also the ones who died, two columns describe one gradient.
-# clinical_variables_correlation.png is where that is visible, and it is the first
-# figure to read.
+# p-values are adjusted with Benjamini-Hochberg within each variable. Clinical
+# variables are often correlated with each other;
+# clinical_variables_correlation.png shows how much.
 #
-# WHY THIS EXISTS. The sheet recognises a fixed set of subject attributes and
-# carries everything else as a study column, usable only to GROUP samples. A
-# severity score cannot group anything, so before this it was read from the
-# sheet, written into the manifest, and never analysed.
+# An outcome after 28 days is tested as a comparison of two groups. No survival
+# model is fitted, because the sheet has no follow-up time.
 #
-# Association, not survival analysis: a 28-day flag is tested as the two-group
-# comparison it is. No time-to-event model is fitted, because the sheet carries
-# no follow-up time.
-#
-# Declared inside samples:, beside the other column roles. The equivalent flag is
-# --clinical-columns, and a flag always wins over the config.
+# The key belongs in samples:, beside the other columns. The option is
+# --clinical-columns.
 #
 # samples:
 #   clinical_columns: [sofa, survival_28d, crp, lactate]
 
 # -----------------------------------------------------------------------------
-# functional_blocks: markers read INSIDE a population rather than defining one.
+# functional_blocks: markers measured inside a population.
 # -----------------------------------------------------------------------------
-# Scope resolves in this order: an explicit `populations:` list, then `require:`
-# (populations whose definition has that marker `above`), then everything except
-# `exclude:`.
+# The populations of a block are, in this order: the list in `populations:`, the
+# populations that have the marker in `require:` as `above`, or all except those
+# in `exclude:`.
 #
-# One rule decides whether a block is meaningful: a marker must not be read
-# inside a gate its own threshold helped draw. CD15 measured within a
-# CD15-positive population is 100 percent in every sample, which has zero
-# variance and an undefined p-value, and measures the definition rather than the
-# biology.
+# Do not measure a marker inside a population it defines: CD15 in CD15-positive
+# cells is 100 percent in every sample.
 #
-# Declaring this section REPLACES the built-in blocks rather than adding to
-# them. See ?default_functional_blocks for what those are.
+# This section replaces the default blocks (?default_functional_blocks).
 functional_blocks:
   CD33 on gated myeloid subsets:
     markers: [CD33]
     populations: [Granulocytes, Monocytes]
 
 # -----------------------------------------------------------------------------
-# ratios: derived quantities, tested like any abundance.
+# ratios: the ratio of two populations, tested like a frequency.
 # -----------------------------------------------------------------------------
-# Worth declaring when both populations are percentages of the same parent: a
-# shift in either moves both frequencies, and the ratio is the only quantity
-# that isolates their relative change. There is no default, because a ratio
-# naming populations a panel does not contain would be silently meaningless.
+# Useful when both are percentages of the same parent. There is no default.
 ratios:
   gran_lymph:
     label: "Granulocyte:lymphocyte ratio"
@@ -177,16 +139,13 @@ ratios:
     denominator: Lymphocytes
 
 # -----------------------------------------------------------------------------
-# thresholds: per-marker declarations that apply to every sample.
+# thresholds: settings for one marker in every sample.
 # -----------------------------------------------------------------------------
-# `threshold` pins the marker's cut for the whole run (source `config`), which
-# brings back the fixed-coordinate bias per-sample cuts exist to remove; a
-# control is the better reference where one exists. `tail: lower` keeps the cut
-# per sample and says only which side of the dominant mode the tail gate goes
-# where the marker shows no density minimum: below it, because that mode is the
-# positive population, as openCyto's `side` argument declares it. A single mode
-# cannot say which it is, so without this a marker most of the parent carries
-# is cut above its positive mode and reads near 0%.
+# `threshold` sets the same cut in every sample (source `config`). A control is
+# the better reference where there is one. `tail: lower` keeps one cut per sample
+# and is for a marker that most cells of the parent carry: where the density has
+# no minimum, the cut is placed below the main peak and not above it (openCyto
+# has the argument `side` for this).
 #
 # thresholds:
 #   CD127:
@@ -195,13 +154,11 @@ ratios:
 #     threshold: 2.1
 
 # -----------------------------------------------------------------------------
-# sample_overrides: one sample's cut, corrected by hand, with attribution.
+# sample_overrides: a cut set by hand for one sample.
 # -----------------------------------------------------------------------------
-# Use only where the QC figure shows the derived cut is wrong for that sample.
-# `set_by` and `reason` are recorded in run_manifest.txt, so a run touched by
-# hand says so in its provenance rather than only in the table it altered. An
-# override naming a sample this cohort does not contain is reported, not
-# silently ignored.
+# For a sample whose cut is wrong in the QC figure. `set_by` and `reason` are
+# written to run_manifest.txt. An override for a sample that is not in the run is
+# reported.
 #
 # sample_overrides:
 #   PT-01_v1:
@@ -211,23 +168,22 @@ ratios:
 #       reason: "bimodal but the minimum fell in the shoulder, see gating_qc.png"
 
 # -----------------------------------------------------------------------------
-# gating: thresholds that apply to every sample.
+# gating: limits for every sample.
 # -----------------------------------------------------------------------------
 # gating:
 #   staining_qc:
-#     min_cd45_pct_of_live: 5     # below this a sample has no usable parent gate
-#     min_live_pct_of_singlets: 80  # the assay's viability minimum; unset, the
-#                                   # live share is reported, not judged
+#     min_cd45_pct_of_live: 5     # below this the sample fails the staining check
+#     min_live_pct_of_singlets: 80  # viability minimum of the assay; without it
+#                                   # the live share is reported, not judged
 #   singlet_band:
 #     mad_k: 3                    # width of the FSC-H against FSC-A band
 
 # -----------------------------------------------------------------------------
-# metadata: header spellings and value translations.
+# metadata: other names for columns and values.
 # -----------------------------------------------------------------------------
-# The defaults already resolve English and German spellings of the standard
-# columns and translate the common clinical values. Extend rather than replace
-# when a study uses its own vocabulary; an unmapped value is passed through
-# unchanged and reported, never silently mangled.
+# English and German names of the standard columns and the common clinical values
+# are known. Add those of your study here. An unknown value is kept as it is and
+# reported.
 #
 # metadata:
 #   column_map:
@@ -236,11 +192,11 @@ ratios:
 #     sex: {m: male, w: female}
 
 # -----------------------------------------------------------------------------
-# colors: the palette every figure draws with.
+# colors: the colours of the figures.
 # -----------------------------------------------------------------------------
-# Any key left out keeps its built-in default. See ?default_colors, or
+# A key left out keeps its default. See ?default_colors, or
 # system.file("examples", "colors_template.yaml", package = "cyRAVEN") for the
-# full annotated list.
+# full list.
 #
 # colors:
 #   reference_group: "#0a7d4a"

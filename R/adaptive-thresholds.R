@@ -1,43 +1,23 @@
-# =============================================================================
-# ADAPTIVE THRESHOLD SELECTION
-# =============================================================================
+# Adaptive threshold selection
 #
-# WHY THIS EXISTS. `density_valley()` answers one question well: where is the
-# deepest separation between two modes. It answers with NA when the marker is
-# unimodal, and `resolve_threshold()` then falls back to a fixed quantile of the
-# parent. On a spectral panel that fallback is not rare. On the cohort this was
-# written for, 65% of every sample-by-marker cut came back `quantile_fallback`,
-# which means two thirds of the gates in the run were placed by the constant
-# `fallback_q` rather than by the data, and the viability gate was skipped in all
-# 20 samples because L/D never resolved.
+# `density_valley()` returns NA for a marker with one mode, and
+# `resolve_threshold()` then uses a rule that does not depend on a minimum. On
+# some spectral panels this happens for most cuts, often because the histogram
+# (220 bins, moving average of 9) is too little smoothed and shows many small
+# peaks.
 #
-# The diagnosis was not that the markers are unimodal. It is that the histogram
-# `density_valley()` smooths -- 220 bins, a 9-bin moving average -- is badly
-# under-smoothed for these data: L/D showed 32 "peaks" in one sample and CD45
-# showed 10, nearly all of them noise. Widen the kernel and CD45 resolves to
-# exactly two modes.
+# This file adds methods in the terms of openCyto (Finak et al. 2014, PLoS
+# Comput Biol 10:e1003806):
+# * the density minimum over a series of bandwidths;
+# * a tail gate for a marker with one mode and a positive tail, placed by the
+#   mode and robust SDs, see tail_threshold();
+# * Otsu's threshold for two classes of similar size.
 #
-# WHAT THIS ADDS, and it is deliberately the openCyto vocabulary rather than a
-# new one (Finak and others, PLoS Comput Biol 2014;10:e1003806):
+# Every method proposes a cut, and every cut is scored by the depth of the
+# density gap in which it lies: near 1 in a clear minimum, near 0 in the middle
+# of one population. No marker needs a setting of its own.
 #
-#   * mindensity over a BANDWIDTH LADDER rather than one fixed smoothing
-#   * a tail gate, for a marker with one real mode and a positive tail (the
-#     openCyto name for the case; the rule here is the mode plus robust SDs,
-#     not gate_tail's slope rule, see tail_threshold())
-#   * Otsu, for a marker whose two classes are of comparable size
-#
-# and then one selector over all of them, so no marker needs configuring by hand.
-#
-# HOW A CANDIDATE IS JUDGED. Every method proposes a cut; each cut is scored the
-# same way, by how deep a density gap it sits in. That is method-agnostic, needs
-# no per-marker prior, and measures the property a gate is supposed to have. A
-# cut through a real trough scores near 1; a cut through the middle of one
-# population scores near 0.
-#
-# WHAT IT WILL NOT DO. It cannot find a population that was not stained. On this
-# cohort one sample carries CD3 at 0.3% positive while its CD45 stains normally,
-# and no threshold rule recovers T cells from a channel that holds none. The
-# selector reports what is there.
+# A population that was not stained cannot be found by any of these rules.
 
 #' How deep a density gap does a candidate cut sit in
 #'
@@ -66,38 +46,27 @@ gate_gap_quality <- function(x, cut, adjust = 2) {
 
 #' Cut a robust spread above (or below) the dominant mode
 #'
-#' The robust form of the conventional positivity rule, the negative
-#' population's centre plus k of its standard deviations. The centre is the
-#' dominant mode. Its spread is estimated twice, each estimate immune to a
-#' different contamination, and the smaller is used, since contamination only
-#' ever widens a spread:
+#' The conventional positivity rule, the centre of the negative population plus k
+#' standard deviations, with robust estimates. The centre is the dominant mode.
+#' Its spread is estimated twice and the smaller value is used, since
+#' contamination only widens a spread:
 #'
-#' * the MAD of the half the positive tail cannot reach, mirrored about the
-#'   mode, which a positive tail or shoulder on the cut side cannot inflate;
-#' * the half-width at half maximum of the mode's flank on the cut side,
-#'   converted to a standard deviation (HWHM / sqrt(2 ln 2)) after removing the
-#'   kernel's own variance, which a second negative population on the far side
-#'   cannot inflate. Peak width at half maximum is cytometry's established
-#'   measure of a population's spread (the half-peak CV).
+#' * the MAD of the half on the far side from the cut, mirrored about the mode,
+#'   which a positive tail cannot widen;
+#' * the half-width at half maximum of the mode on the cut side, converted to a
+#'   standard deviation (HWHM / sqrt(2 ln 2)) after removing the variance of the
+#'   kernel, which a second negative population on the far side cannot widen.
 #'
-#' The second exists because the first fails where the negative cells are
-#' themselves two populations with different background, as monocytes and
-#' lymphocytes are on PBMC: the mirrored half takes in the second hump and the
-#' cut lands past a small positive shoulder, or past every cell. On one PBMC
-#' cohort the MAD alone put CD19 beyond every cell in 3 of 30 samples. For a
-#' single normal negative the two estimates agree.
+#' The second estimate is needed where the negative cells are two populations
+#' with different background, such as monocytes and lymphocytes in PBMC. On one
+#' PBMC cohort the MAD alone put the CD19 cut above every cell in 3 of 30
+#' samples. For a single normal negative population the two estimates agree.
 #'
-#' NOT openCyto's `gate_tail`, which places the cut where the density's first
-#' derivative, past the reference peak's steepest descent, falls below a
-#' tolerance (cytoUtils `.cytokine_cutpoint`). On a normal negative mode the two
-#' land near each other. Under `auto_tol` the tolerance is 1% of the steepest
-#' slope, which a normal reaches 3.57 SD out. The default `tol = 0.01` is an
-#' absolute slope, so where it cuts depends on the data's units and the
-#' population's share: 3.1 SD out of a unit-variance normal holding every event,
-#' 2.5 SD at SD 2, 3.6 SD at SD 0.5. The slope rule also
-#' depends on the kernel bandwidth; tried on the PBMC cohort it called 55% of
-#' one sample's cells Vd2+ at a bandwidth where it found the B cells, and was not
-#' adopted.
+#' This is not the rule of openCyto's `gate_tail`, which cuts where the slope of
+#' the density falls below a tolerance. On a normal negative mode the two cuts
+#' are close. The slope rule depends on the units of the data (with the default
+#' `tol`) and on the bandwidth, and was not adopted: on the PBMC cohort it called
+#' 55% of one sample's cells Vd2+.
 #'
 #' @param x transformed values.
 #' @param k how many robust standard deviations from the mode. Default `3.5`.
@@ -154,32 +123,22 @@ flank_sd <- function(d, i, side = c("upper", "lower")) {
 
 #' The tail gate of a marker with no density minimum, where it can be placed
 #'
-#' Above the dominant mode, openCyto's default side, never below zero signal (a
-#' negative population ending below zero puts the cut at zero), and only where
-#' it leaves under 60% of the parent above it (more means the dominant mode was
-#' not a negative one). NOTHING above the cut is an
-#' answer rather than a failure: a viability dye in a sample with no dead
-#' cells, a marker no cell in this sample carries. Shared by the default path
-#' of [resolve_threshold()] and the last resort of [best_threshold()], so the
-#' two cannot disagree on where a tail goes.
+#' The cut lies above the dominant mode, as in openCyto by default, and never
+#' below zero. It is used only when less than 60% of the parent lies above it,
+#' because a larger share means that the dominant mode was not a negative one. A
+#' cut with no cell above it is a valid result: a viability dye in a sample
+#' without dead cells, for example.
 #'
-#' WHY THE SIDE IS NOT GUESSED. A single mode does not say whether it is the
-#' marker's negative or positive population. Its distance from zero signal
-#' does not either: granulocyte autofluorescence and the spillover spread of
-#' bright cells put a NEGATIVE mode well above zero, and a per-marker cofactor
-#' small enough to resolve the negatives stretches that offset into many
-#' standard deviations. A version that cut below any mode lying 3.5 of its SDs
-#' above zero took the lower side 17 times in two runs on one 24-sample whole-blood cohort
-#' scored against manual gating, and was wrong every time it could be checked:
-#' Vd1, Vd2 and CD11c, all rare, called positive on 90-99% of CD45+ cells,
-#' emptying CD4 and CD8 T cells (defined Vd1- Vd2-), and a CD16 cut below the
-#' bulk that took classical monocytes to 0% and non-classical to 12% (manual
-#' 6.4% and 0.1%). openCyto takes the side from the analyst for this reason.
-#' A marker carried by most of its parent with no density minimum gets a cut
-#' above its mode, flagged `needs_review`, unless the analyst declares the
-#' other side, as openCyto's `side` argument does: `thresholds: <marker>:
-#' {tail: lower}` in the configuration. A control, a fixed cut or a `parent:`
-#' in which the marker separates are the alternatives.
+#' The side is not guessed. A single mode does not show whether it is the
+#' negative or the positive population, and its distance from zero does not
+#' either, because autofluorescence and spillover spreading move a negative mode
+#' above zero. A version that cut below modes far from zero did so 17 times in
+#' two runs on one whole-blood cohort, and was wrong every time it could be
+#' checked against manual gating. A marker carried by most of its parent
+#' therefore gets a cut above its mode that is flagged `needs_review`, unless the
+#' configuration declares the other side with `thresholds: <marker>: {tail:
+#' lower}`, like openCyto's `side` argument. A control, a fixed cut, or a
+#' `parent:` in which the marker separates are the alternatives.
 #'
 #' @param x transformed values within the parent gate.
 #' @param floor the transformed value of zero signal, `-Inf` for scatter.
@@ -240,9 +199,9 @@ main_peak_above_zero <- function(x, zero = 0) {
 
 #' Otsu's between-class variance threshold
 #'
-#' Parameter-free and direction-neutral, and right where the two classes are of
-#' comparable size. It splits a single population when the positive fraction is
-#' small, which is why it is one candidate among several rather than the rule.
+#' Has no parameters and works where the two classes are of similar size. It
+#' splits a single population when the positive fraction is small, so it is one
+#' candidate among several.
 #'
 #' @param x transformed values.
 #' @param nbins histogram resolution. Default `512L`.
@@ -329,11 +288,9 @@ best_threshold <- function(x, ladder = c(4, 6, 8, 12, 16, 24, 32, 48, 64),
     }
   }
 
-  # NO REAL TROUGH ANYWHERE. That is a fact about the staining rather than a
-  # failure to look hard enough, and the honest answer is a cut anchored to this
-  # sample's own mode and spread. The quantile declares a fixed share positive
-  # whatever the data look like, which is the fabrication this module exists to
-  # remove, so it is the last resort and still reported as one.
+  # No method found a minimum. The cut is then anchored to the mode and spread
+  # of this sample. The quantile declares a fixed share positive in every
+  # sample, so it is the last resort and is reported as such.
   tu <- tail_gate_cut(x, floor, tail)
   if (is.finite(tu))
     return(list(threshold = tu, source = "tailgate", quality = NA_real_))

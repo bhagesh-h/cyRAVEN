@@ -1,9 +1,7 @@
-# A population cut that --peer-cuts replaces changes the cells of every
-# population it gates. The cuts, pairs and contours found within such a parent
-# were derived before the replacement, on the old parent, and the sample was
-# scored again with them: on one sample the parent held 2 events when its
-# within-parent cuts were looked for and 2,961 when it was counted, so no cut
-# within it was found at all.
+# When --peer-cuts replaces a cut of a population, the cells of the population
+# change. The cuts, pairs and contours inside it are then derived again on the
+# new cells. Before, they were kept from the old ones: in one sample from 2
+# events, where the population then held 2,961.
 
 test_that("cuts within a parent are found on the parent a peer cut leaves", {
   skip_if_not_installed("flowCore")

@@ -1,56 +1,38 @@
-# SECTION 1b -- ACQUISITION-TIME QUALITY CONTROL
-# =============================================================================
+# Quality control over the acquisition time
 #
-# WHY THIS FILE EXISTS. Every number this package reports for a sample is derived
-# from the pooled events of that sample: one cofactor, one threshold per marker,
-# one frequency per population. That is correct only if the instrument was doing
-# the same thing throughout the acquisition.
+# Every number reported for a sample comes from all of its events together: one
+# cofactor, one threshold per marker, one frequency per population. This assumes
+# that the instrument did not change during the acquisition. A clog, an air
+# bubble, a pressure change or a drift of the laser changes the event rate or
+# the signal within a file, and the later checks compare samples with each other
+# and do not see it.
 #
-# It frequently was not. A partial clog, an air bubble, a pressure change or a
-# slow drift in laser power moves the event rate or the signal part-way through a
-# file. A file that was two different instruments over its run produces one
-# threshold that suits neither half, and nothing downstream can detect it: the
-# threshold's own uncertainty widens a little, staining QC still passes, and the
-# within-run peer check in threshold_scale_qc.csv compares the sample against
-# other samples rather than against itself.
+# The Time channel is divided into intervals of equal width, and two quantities
+# are followed:
+# * event rate: events per interval. A clog is a drop, a bubble a spike. The
+#   intervals have equal width in time, because intervals with equal numbers of
+#   events cannot show a change of the rate.
+# * channel location: the mean rank of a marker's values in the interval, among
+#   all values of the file. It shows drift and steps that leave the rate
+#   unchanged.
 #
-# WHAT IS MEASURED. The Time channel is binned into equal-width intervals, and
-# two quantities are tracked across them:
+# The median is not used for the location. Where about half of the events carry
+# a marker, the median lies in the gap between the negative and the positive
+# cells and jumps between them by chance: in simulated stable files with 20
+# markers, 56-100% had a flagged interval, and none with the mean rank. flowCut
+# and flowAI use the mean (Meskas et al. 2023, Monaco et al. 2016), PeacoQC the
+# density peaks, flowClean the cell frequencies. Ranks are used because the
+# values are not transformed here and a few bright events would decide a plain
+# mean.
 #
-#   event rate  -- events per bin. A clog is a drop, a bubble is a spike. Bins
-#     are equal in TIME rather than equal in count, because a bin defined to hold
-#     a fixed number of events cannot show that the rate changed.
+# Both are judged by a robust z-score against the median over the intervals.
 #
-#   channel location -- the mean rank of each marker's values within the bin,
-#     among all values of the file. This catches drift and step changes that
-#     leave the rate untouched, which is what a laser or detector problem looks
-#     like. WHY NOT THE MEDIAN, used before: where about half of the events carry
-#     a marker, the median lies in the gap between the negative and the positive
-#     cells and jumps from one side to the other by chance. In simulated stable
-#     files with 20 markers, 56-100% had a flagged bin; with the mean rank none
-#     had. The published tools do not rely on the median alone either: flowCut
-#     and flowAI use the mean (Meskas et al. 2023, Monaco et al. 2016), PeacoQC
-#     each density peak, flowClean the cell frequencies. The mean is taken over
-#     ranks because the values judged here are not transformed, and a few bright
-#     events would decide a plain mean.
+# Nothing is removed by default. The run reports the flagged intervals and how
+# far each frequency would change without them. `--drop-unstable-events` removes
+# them and is recorded in the manifest.
 #
-# Both are judged by robust z against the across-bin median, so a file whose
-# signal legitimately varies a little is not flagged for it.
-#
-# WHAT IS DELIBERATELY NOT DONE. Nothing is removed by default. Removing events
-# changes every count, every frequency and every threshold in the file, and doing
-# that silently is the outcome this codebase treats as worst. The run reports the
-# flagged windows and, separately, how far each population's frequency would move
-# if they were excluded. A file with a visible clog that moves no population by
-# more than its own gate uncertainty does not need re-acquiring, and that
-# judgement is not one a QC tool should make on the analyst's behalf.
-# `--drop-unstable-events` performs the removal, and is recorded in the manifest.
-#
-# RELATION TO PeacoQC AND flowCut. Both solve this problem well and both would be
-# a Bioconductor dependency. The detector here is a binned robust location test,
-# which is the shared core of those methods, written directly so the container
-# stays as it is. Emmaneel et al. 2022, Cytometry A 101:325 is the reference for
-# the approach and the comparison against flowAI, flowClean and flowCut.
+# Emmaneel et al. 2022, Cytometry A 101:325 describes the approach and compares
+# PeacoQC with flowAI, flowClean and flowCut. PeacoQC can be run with --peacoqc.
 
 #' Locate the Time channel in a read FCS file
 #'
@@ -86,7 +68,7 @@ find_time_column <- function(rd) {
 #' @param mad_k robust z above which a bin is flagged
 #' @param min_events_per_bin bins holding fewer events than this are not judged
 #'   on their channels, because a few events say little; they are still judged on
-#'   their rate, which is the point
+#'   their rate
 #' @return list(bins = data.frame, flagged = logical per event, reason)
 #' @examples
 #' set.seed(1)
@@ -124,11 +106,11 @@ detect_time_anomalies <- function(time, mat, n_bins = 40L, mad_k = 5,
   # channel, so a single misbehaving detector is not diluted by the others.
   chan_z <- matrix(0, nrow = n_bins, ncol = max(1L, ncol(mat)))
   worst <- rep(NA_character_, n_bins)
-  # THE SCALE FLOOR. The natural denominator is the spread of the bins' mean
-  # ranks, but where they agree closely that spread approaches zero and every
-  # trivial difference becomes a large z. A shift by a twentieth of the channel's
-  # own event-level spread (its MAD) is therefore the least that counts as one
-  # unit: for normal values it moves the mean rank by this much.
+  # Lower limit of the scale. The denominator is the spread of the mean ranks
+  # over the intervals. Where they agree closely it approaches zero and small
+  # differences give a large z. One unit is therefore at least a shift by a
+  # twentieth of the channel's event-level MAD; for normal values it moves the
+  # mean rank by this much.
   floor_rank <- stats::pnorm(0.05 * stats::qnorm(0.75) / sqrt(2)) - 0.5
   if (!is.null(mat) && ncol(mat) > 0L) {
     for (j in seq_len(ncol(mat))) {

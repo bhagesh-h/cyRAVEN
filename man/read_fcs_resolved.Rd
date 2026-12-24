@@ -49,30 +49,20 @@ file, sample_id, scatter_saturated: NULL or list(fsc, ssc) of logical per
 kept event, saturated in a forward or side scatter channel)
 }
 \description{
-WHY marker symbols, not channel names: detector/channel names are
-instrument-specific and \code{alter.names = TRUE} mangles them (e.g. \verb{[[RB613]]-A}
-becomes \code{X..RB613...A}). The biological identity lives in $PnS, which on this
-instrument reads "CD45 : SparkUV-387 - Area" -- the symbol is the text before
-" : ". Building an embedding on channel names (as the original template did)
-means no marker identity ever reaches the analysis.
+Channel names depend on the instrument, and \code{alter.names = TRUE} changes them
+(\verb{[[RB613]]-A} becomes \code{X..RB613...A}), so the marker names are taken from
+\verb{$PnS}. In "CD45 : SparkUV-387 - Area" the marker is the text before " : ".
 }
 \details{
-Note: FCS files larger than 99,999,999 bytes cannot express their data offset
-in the 8-character HEADER field and write 0 there; the true offsets live in
-the $BEGINDATA/$ENDDATA keywords. flowCore handles this fallback internally.
+Files larger than 99,999,999 bytes store their data offsets in the keywords
+$BEGINDATA and $ENDDATA; flowCore reads them.
 
-LOG-AMPLIFIED DATA ARE LINEARISED. An analog instrument with log amplifiers
-writes integer channel numbers on a log scale and says so in \verb{$PnE}. Every
-transform this package applies assumes linear intensities, so those channels
-are converted first, exactly as flowCore's own default does: see
-\code{\link[=linearise_channels]{linearise_channels()}}.
+Log-amplified channels, declared in \verb{$PnE}, are converted to a linear scale
+first, as flowCore does; see \code{\link[=linearise_channels]{linearise_channels()}}.
 
-SATURATED EVENTS ARE REMOVED. A saturated event at the top of a channel's
-range has no true value in that channel, so it is dropped, as flowAI and
-PeacoQC's \code{RemoveMargins()} do. Values that spread on continuously above a
-declared range that is too low are measurements and are kept. See
-\code{\link[=margin_events]{margin_events()}} for how the two are told apart, and \code{margins = "cap"} for
-the earlier behaviour.
+Saturated events have no true value in the saturated channel and are removed,
+as in flowAI and PeacoQC's \code{RemoveMargins()}. Values that continue above a
+declared range that is too low are kept; see \code{\link[=margin_events]{margin_events()}}. \code{margins = "cap"} keeps saturated events at the limit of the channel.
 }
 \examples{
 set.seed(1)

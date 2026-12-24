@@ -39,16 +39,19 @@ vectors within the CD45+ parent), verdict (character, from staining QC).}
 the composed patchwork object (also written to \code{outfile}).
 }
 \description{
-WHAT: a three-row diagnostic across all input files:
-row 1  log10 FSC-A vs log10 SSC-A occupancy with the derived leukocyte gate
-row 2  CD45 (asinh) vs log10 SSC-A with the derived CD45 cutoff
-row 3  overlaid density of the lineage markers within the CD45+ parent
-WHY:  this is the figure that catches the three failure modes that silently
-ruin a run: (a) gating debris instead of leukocytes -- visible as a
-dense low-FSC blob sitting at CD45 background, (b) a mis-placed CD45
-cutoff, and (c) unstained or failed-staining files, visible as marker
-densities collapsed into a single background peak. It must be inspected
-before any downstream result is trusted.
+Three rows across all input files:
+}
+\details{
+\itemize{
+\item log10 FSC-A against log10 SSC-A with the leukocyte gate;
+\item CD45 (transformed) against log10 SSC-A with the CD45 cut;
+\item the densities of the lineage markers within the CD45+ parent.
+}
+
+Check this figure before using any result. It shows three common faults:
+debris gated as leukocytes (a dense group at low FSC with background CD45), a
+CD45 cut in the wrong place, and files that are unstained or whose staining
+failed (marker densities with a single background peak).
 }
 \examples{
 set.seed(1)

@@ -17,14 +17,9 @@ save_session(path, state, keep_exprs = FALSE)
 invisibly, \code{path}.
 }
 \description{
-WHY: reading and gating a multi-hundred-megabyte batch is the expensive part
-of this pipeline. Saving the state means re-plotting, re-thresholding or
-re-embedding never requires re-reading the FCS files.
-}
-\details{
-The raw expression matrices are dropped by default (they are large and
-re-readable from the FCS files); everything derived -- masks, thresholds,
-coordinates, tables, gate geometry -- is kept. Pass keep_exprs = TRUE to
-include them for a fully self-contained but much larger file.
+Figures, thresholds and the embedding can then be redone without reading the
+FCS files again. The raw expression matrices are left out by default because
+they are large; \code{keep_exprs = TRUE} includes them. Masks, thresholds,
+coordinates, tables and gates are always saved.
 }
 \keyword{internal}

@@ -17,14 +17,8 @@ kw_value(kw, i, suffix)
 Trimmed character scalar, "" when absent or NA.
 }
 \description{
-read.FCSHeader returns a NAMED CHARACTER VECTOR rather than a list, and \code{[[}
-on one raises "subscript out of bounds" for a name that is absent, where the
-same call on a list returns NULL. An \verb{if (is.null(v))} guard therefore never
-runs: the error is raised before it is reached.
-}
-\details{
-A parameter with no \verb{$PnS} is ordinary rather than exceptional. Time channels
-routinely carry none, and some instruments omit it for scatter. Reading a
-cohort containing one used to abort the whole command.
+read.FCSHeader returns a named character vector, and \code{[[} stops with an error
+for a name that is absent, so the name is checked first. A parameter without
+\verb{$PnS} is common, for example a time channel.
 }
 \keyword{internal}

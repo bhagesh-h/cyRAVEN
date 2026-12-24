@@ -20,7 +20,7 @@ Character vector of the files written.
 }
 \description{
 Every call is guarded individually: a figure that cannot be drawn from one
-visit's samples -- a population with no cells at that visit, a marker absent
-from those acquisitions -- must not take the rest of the set down with it.
+visit's samples, a population with no cells at that visit, a marker absent
+from those acquisitions, must not take the rest of the set down with it.
 }
 \keyword{internal}

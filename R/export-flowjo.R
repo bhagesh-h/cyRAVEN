@@ -1,69 +1,33 @@
-# =============================================================================
-# cyRAVEN -- turn the embedding into FlowJo-native parameters
-# =============================================================================
+# The embedding as parameters in FCS files for FlowJo
 #
-# DUAL-USE: exported as a function and also runnable as a stand-alone script.
-#
+# Can be used as a function or as a script:
 #   export_flowjo_fcs(cells, "output/flowjo")
 #   Rscript -e 'cyRAVEN::export_flowjo_fcs(...)'
+# The command-line block at the end runs only when Rscript runs this file
+# directly (`sys.nframe() == 0L`).
 #
-# The CLI block at the bottom is guarded by `sys.nframe() == 0L`, true only when
-# Rscript runs this file directly and false when the package loads it. That is
-# what lets run_cyraven(flowjo_export = TRUE) call the function in-process, with
-# no second container, no re-read of a CSV it already has in memory, and no
-# second copy of this logic to keep in step.
+# With UMAP-1 and UMAP-2 as parameters, clusters can be gated, back-gated and
+# overlaid in FlowJo. The command line of FlowJo cannot compute a UMAP, so the
+# embedding is computed here.
 #
-# WHY IT EXISTS
-#   The pipeline produces a STATIC umap_overview.png. To interrogate the
-#   embedding interactively -- lasso a cluster, back-gate it, overlay a marker --
-#   the coordinates have to live inside FlowJo as real parameters.
+# FlowJo's CLR import (`-importCLR`) is not used. CLR values are probabilities
+# between 0 and 1 and are scaled to a range of 4096 on import, while UMAP
+# coordinates are any real numbers. A CLR file must also have one row per event
+# of the sample file, and the embedding uses a subsample.
 #
-#   FlowJo's command line CANNOT compute a UMAP. Its documented operations are
-#   loading, compensation, gating, statistics, batching layouts/tables, and
-#   export; UMAP is a plugin, and plugins are not among them. So the embedding
-#   must be computed outside FlowJo and carried in.
-#
-# WHY EXTRA FCS PARAMETERS RATHER THAN CLR
-#   FlowJo's CLR import (`-importCLR`) is the other candidate route, and it is
-#   the wrong one here for two documented reasons:
-#
-#     1. CLR values are PROBABILITIES -- "a value between 0 and 1" -- and are
-#        renormalised to a 4096 range on import. UMAP coordinates are unbounded
-#        reals including negatives. Squeezing them into \code{[0,1]} costs precision
-#        and makes the axes lie about their own units.
-#     2. "The number of data rows in the CLR/CSV file must be equal to the
-#        number of events in the sample file." The pipeline subsamples
-#        (--cells-per-sample), so a CLR built from cells_umap.csv would have
-#        far fewer rows than the source FCS and would be rejected.
-#
-#   Writing UMAP-1 / UMAP-2 as ordinary FCS parameters sidesteps both. FlowJo
-#   treats them exactly like acquired channels: plottable, gateable, and
-#   available to statistics -- which is the whole point.
-#
-# WHAT IT WRITES (into outdir)
+# Written to outdir:
 #   <sample>.fcs           one per sample: markers + UMAP-1 + UMAP-2 +
 #                          Population + SampleID + CohortID
-#   _ALL_SAMPLES.fcs       every cell concatenated -- open THIS one first; it is
-#                          the whole embedding in a single plot
-#   _GROUP_<cohort>.fcs    one per study group, that group's cells concatenated
-#   population_codes.csv   Population / CohortID / SampleID code -> label legend
-#   samples.txt            newline-delimited sample list, the input FlowJo's CLI
-#                          accepts as a first argument to build a workspace with
-#                          no template
+#   _ALL_SAMPLES.fcs       every cell in one file; open this one first
+#   _GROUP_<cohort>.fcs    one per study group
+#   population_codes.csv   legend of the Population, CohortID and SampleID codes
+#   samples.txt            list of the samples, which FlowJo's command line
+#                          accepts to build a workspace without a template
 #
-# WHY A PER-GROUP FILE AND NOT JUST A CohortID GATE: the cohort comparison is the
-# question this study exists to ask, and in the GUI it is made by overlaying the
-# groups on one axis. Doing that from _ALL_SAMPLES means re-deriving a range gate
-# on the CohortID code channel every session, in every layout, before any overlay
-# can be built. Shipping each group as its own openable sample makes the overlay a
-# drag-and-drop: the three cohorts land in the Layout Editor as three series with
-# no gating at all. The per-sample files stay for within-group work, and
-# _ALL_SAMPLES stays for the pooled embedding -- these are additive, not a
-# replacement for either.
-# =============================================================================
+# With one file per group, the groups can be overlaid in the Layout Editor
+# without a gate on the CohortID channel.
 
-# Columns that are metadata rather than measured signal. Everything NOT in this
-# list is treated as a marker channel, so a panel change needs no edit here.
+# Columns that are metadata. Every other column is treated as a marker channel.
 FLOWJO_META_COLS <- c("patient_id", "sample_id", "population_label", "panel",
                       "event_index", "file_event", "umap_1", "umap_2", "timepoint", "sex",
                       "age_years", "cohort")
@@ -117,26 +81,17 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
   }
 
   markers <- setdiff(names(cells), FLOWJO_META_COLS)
-  # A non-numeric column here would silently become NA in the matrix, so drop
-  # anything unmeasurable rather than exporting a channel of NaNs.
+  # Drop columns that are not numeric; they would become NA in the matrix.
   markers <- markers[vapply(cells[markers], is.numeric, logical(1))]
   if (!length(markers)) stop("no numeric marker columns found", call. = FALSE)
 
   dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
 
-  # FCS carries numbers, not strings. Every categorical becomes an integer code
-  # plus a legend CSV, because a factor level silently renumbering between runs
-  # would make two exports look comparable when they are not. Levels are sorted
-  # so the mapping is deterministic.
-  # NA/blank is folded into an explicit "unassigned" LEVEL rather than left to
-  # become an NA code. sort() drops NA, so match() against its output returns NA
-  # for those rows; that NA reaches the FCS matrix, makes the channel's $PnR
-  # unwritable, and flowCore dies with "missing value where TRUE/FALSE needed" --
-  # an error that names nothing relevant. This is reachable in a normal run: the
-  # pipeline deliberately tolerates a sample whose patient_id has no patient-table
-  # row ("covariates will be NA for these samples"), and every such cell arrives
-  # here with cohort = NA. Giving them a real level keeps them in the export, in
-  # the legend, and visible as their own group instead of crashing the write.
+  # FCS files hold numbers only, so every category becomes an integer code with
+  # a legend in a CSV. The levels are sorted, so that the codes are the same in
+  # every run. Missing values get the level "unassigned". An NA code would make
+  # the $PnR of the channel invalid and stop flowCore. This happens for samples
+  # without a row in the patient table.
   code_of <- function(x) {
     x <- as.character(x)
     x[is.na(x) | !nzchar(trimws(x))] <- "unassigned"
@@ -168,12 +123,12 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
   storage.mode(mat) <- "numeric"
 
   # FCS has no representation for NA/Inf, and leaving one in place fails the same
-  # way an NA code does -- an unwritable $PnR and a flowCore error that names
+  # way an NA code does, an unwritable $PnR and a flowCore error that names
   # nothing useful. This is reachable whenever a run spans more than one panel:
   # the pipeline concatenates panels with rbindlist(fill = TRUE), so a marker
   # present in one panel and absent from another arrives as NA for the other
-  # panel's cells. Name the affected channels and the count, then zero-fill, so
-  # one absent marker costs a channel's honesty rather than the entire export.
+  # panel's cells. The affected channels and the count are named, and the
+  # values are set to zero, so that the export does not fail.
   bad <- !is.finite(mat)
   if (any(bad)) {
     hit <- colnames(mat)[apply(bad, 2L, any)]
@@ -239,9 +194,8 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
       log("  NOTE no '", group_col, "' column, per-group FCS files skipped")
     } else {
       gv <- as.character(cells[[group_col]])
-      # An unmatched patient carries NA here. Those cells are still real and
-      # still in _ALL_SAMPLES, so they get their own file rather than being
-      # dropped silently from the per-group view.
+      # Cells of a patient without a match have NA here. They get a file of
+      # their own.
       gv[is.na(gv) | !nzchar(trimws(gv))] <- "unassigned"
       lv <- sort(unique(gv))
       # One level means the group file would be a byte-for-byte copy of
@@ -269,7 +223,7 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
     suppressWarnings(flowCore::write.FCS(build_frame(mat, "ALL_SAMPLES"), all_path))
   }
 
-  # Order is deliberate -- FlowJo opens samples in list order, so the pooled
+  # Order is deliberate, FlowJo opens samples in list order, so the pooled
   # embedding lands first, the groups next (they are what the overlay is built
   # from), and the individual samples last.
   written <- c(all_path, group_paths, sample_paths)
@@ -298,9 +252,8 @@ if (sys.nframe() == 0L) {
                 help = "cells_umap.csv produced by run_cyraven() [%default]"),
     optparse::make_option("--outdir", type = "character", default = "output/flowjo",
                 help = "directory to write FCS files into [%default]"),
-    # dest is set explicitly: optparse's derived name for a flag containing a
-    # dash is not worth guessing, and a silently-NULL option would make
-    # --no-concat a no-op rather than an error.
+    # dest is set explicitly, because a wrong guess of the name that optparse
+    # derives from a flag with a dash would make --no-concat have no effect.
     optparse::make_option("--no-concat", action = "store_true", default = FALSE,
                 dest = "no_concat",
                 help = "skip the concatenated _ALL_SAMPLES.fcs"),

@@ -2,9 +2,7 @@
 % Please edit documentation in R/figures.R
 \name{apply_color_config}
 \alias{apply_color_config}
-\title{Merge a --config \verb{colors:} block over the defaults
-WHY modifyList() and not replacing wholesale: a config that overrides only
-\code{gate_highlight} should not silently blank out every other colour to NULL.}
+\title{Merge a --config \verb{colors:} block over the defaults}
 \usage{
 apply_color_config(cfg_colors)
 }
@@ -16,8 +14,6 @@ the list of \code{\link[=default_colors]{default_colors()}} with the colours of 
 place of the defaults.
 }
 \description{
-Merge a --config \verb{colors:} block over the defaults
-WHY modifyList() and not replacing wholesale: a config that overrides only
-\code{gate_highlight} should not silently blank out every other colour to NULL.
+Colours that the config does not name keep their default.
 }
 \keyword{internal}

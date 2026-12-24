@@ -1,10 +1,6 @@
-# =============================================================================
-# Rare-preserving subsampling, and bead calibration
+# Subsampling that keeps rare cells, and calibration with beads
 #
-# Both change numbers the previous version reported, which is why both are
-# opt-in. The tests below check that they do what they claim AND that the
-# default path is untouched.
-# =============================================================================
+# Both change the reported numbers and are optional. The default is unchanged.
 
 #' A common population and a rare one, well separated in marker space.
 rare_cohort <- function(n_common = 9500L, n_rare = 500L, seed = 9) {
@@ -30,8 +26,8 @@ test_that("inverse-density weights are larger in sparse regions", {
 })
 
 test_that("the rare draw over-represents the sparse population", {
-  # THE CLAIM THE FEATURE RESTS ON. Under a uniform draw a 5% population stays
-  # at 5%, which at these sizes is too few cells to form a cluster.
+  # In a uniform draw a population of 5% stays at 5%, too few cells here for a
+  # cluster of its own.
   d <- rare_cohort()
   idx <- seq_len(nrow(d$X))
   n_take <- 1000L
@@ -47,8 +43,7 @@ test_that("the rare draw over-represents the sparse population", {
 })
 
 test_that("the sampling weight reweights the drawn cells back toward the truth", {
-  # Without this the embedded set cannot be used for any quantity, because it is
-  # a biased sample by design.
+  # The weights are needed to calculate frequencies from the embedded cells.
   d <- rare_cohort()
   idx <- seq_len(nrow(d$X))
   r <- draw_subsample_rare(idx, d$X, 2000L, seed = 2L)
@@ -155,8 +150,7 @@ test_that("a linear map to the assigned units is fitted and scored", {
 })
 
 test_that("a channel whose fit does not hold is left in instrument units", {
-  # A calibration nobody checked is worse than none: it turns an honest
-  # arbitrary number into a dishonest absolute one.
+  # A calibration with a poor fit is refused.
   b <- synth_beads(c(500, 5000, 50000, 200000))
   assigned <- data.frame(marker = "FITC", p1 = 1, p2 = 900, p3 = 20, p4 = 5,
                          stringsAsFactors = FALSE)

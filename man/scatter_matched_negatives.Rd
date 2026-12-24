@@ -28,9 +28,8 @@ integer indices into the negatives, or NULL when scatter is unusable
 }
 \description{
 For each positive event, its \code{k} nearest negative events in log10 FSC-A x
-log10 SSC-A, with repetition, as spectracle and AutoSpectral match
-negatives: the positive cells of a cell control are often another cell type
-than its negatives, with another autofluorescence, and part of what an
-unmatched negative contributes is then cell type, not optics.
+log10 SSC-A, with repetition, as in spectracle and AutoSpectral. The positive
+cells of a control are often another cell type than its negatives, with a
+different autofluorescence. Matching on scatter reduces that difference.
 }
 \keyword{internal}

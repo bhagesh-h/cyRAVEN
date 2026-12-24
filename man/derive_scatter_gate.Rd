@@ -45,26 +45,19 @@ logical \code{mask} of the events inside, how the lower bound was found
 \code{n_saturated_kept}), the log10 scatter values and \code{debris_test}.
 }
 \description{
-WHAT: lower FSC bound = the lowest qualifying valley in log10 FSC-A; upper
-bound = a high percentile; SSC bounds = robust percentiles within the FSC
+The lower FSC bound is the lowest qualifying valley of log10 FSC-A, the upper
+bound a high percentile. The SSC bounds are robust percentiles within the FSC
 window.
 }
 \details{
-WHY THIS IS COUNTER-INTUITIVE AND IMPORTANT: on this data a large majority of
-recorded events (roughly two thirds in the test batch) are sub-cellular debris
-sitting BELOW the FSC valley, and that debris is CD45-negative. A conventional
-"draw a box low on FSC/SSC for lymphocytes" gate therefore selects debris, not
-cells. Deriving the boundary from the valley puts the gate above the debris
-mode wherever that mode happens to fall for a given instrument and sample.
+In many files most events are debris below the FSC valley without CD45. A
+fixed box at low FSC and SSC would then select debris. The valley places the
+gate above the debris for each instrument and sample.
 
-WHY THE PERCENTILE TRIMS STAY. They drop about 1\% of events by construction,
-and an audit against published practice suggested bounding SSC by its
-margins instead. Tried, and scored against manual gating on 21 whole-blood
-files: in one sample the untrimmed top of the SSC distribution formed a
-small mode of its own, the SSC-A population cut then fell between it and
-the granulocytes, and the granulocytes went from 68\% to 0.4\% of CD45+
-cells. Saturated events are now removed at reading as well
-(\code{\link[=margin_events]{margin_events()}}); the trims are what keeps the extreme scatter tail from
-becoming a mode.
+The percentiles remove about 1\% of the events. Without the SSC percentiles the
+extreme scatter tail can form a mode of its own: on 21 whole-blood files with
+manual gates, the granulocytes of one sample fell from 68\% to 0.4\% of CD45+
+cells, because the SSC-A cut moved between that mode and the granulocytes.
+Saturated events are removed when the file is read (\code{\link[=margin_events]{margin_events()}}).
 }
 \keyword{internal}

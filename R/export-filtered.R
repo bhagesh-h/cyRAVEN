@@ -1,22 +1,19 @@
-# =============================================================================
 # The events left after each step, as FCS files
 #
-# WHY. A saved gate reproduces a gate. It does not reproduce what was removed
-# before gating (saturated events, unstable intervals, PeacoQC), so a reader who
-# wants the cells behind a number in another program could not get them.
+# A saved gate does not contain what was removed before gating (saturated
+# events, unstable intervals, PeacoQC). These files hold the cells behind a
+# number for use in another program.
 #
-# HOW. Every read carries `file_event`, each kept event's position in the file.
-# A step is therefore a set of rows of the original file, and the file is read
-# once more and written without the other rows. Nothing is taken from the
-# analysis matrix, so the values are the instrument's own.
+# Every read carries `file_event`, the position of each kept event in the file.
+# A step is a set of rows of the original file, which is read again and written
+# without the other rows. The values are those of the instrument.
 #
-# WHICH VALUES. "stored" keeps what the file holds together with its spillover
-# matrix, so a program that compensates on opening does so once. "compensated"
-# writes the linear compensated values and removes the matrix, for programs that
-# do not compensate on import (CATALYST's prepData(), Spectre's read.files()).
-# Transformed values are never written: whatever opens the file would transform
-# them again.
-# =============================================================================
+# "stored" keeps the values of the file together with its spillover matrix, so a
+# program that compensates on opening does this once. "compensated" writes the
+# linear compensated values and removes the matrix, for programs that do not
+# compensate on import (CATALYST's prepData(), Spectre's read.files()).
+# Transformed values are not written, because the reading program would
+# transform them again.
 
 #' The steps `--export-filtered-fcs` can write, in the order they are applied
 #' @return a named character vector: the folder of each step.
@@ -103,8 +100,8 @@ filtered_source_frame <- function(path, values = "stored", external = NULL,
   comp <- "none applied to the stored values"
   if (identical(values, "compensated")) {
     if (cap) ex <- suppressMessages(clamp_to_declared_range(ex, lin$scale, used))
-    # The matrix names channels as the file writes them ("FITC-A"); the run
-    # reads both under make.names() spelling, and so must this.
+    # The matrix names the channels as the file does ("FITC-A"). The run reads
+    # both with make.names(), and so does this function.
     ckw <- kw
     for (k in intersect(SPILL_KEYWORDS, names(ckw)))
       if (is.matrix(ckw[[k]])) colnames(ckw[[k]]) <- make.names(colnames(ckw[[k]]))

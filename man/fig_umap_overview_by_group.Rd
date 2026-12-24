@@ -22,7 +22,7 @@ and the resolved group column.}
 \item{outfile}{Path to write the figure to.}
 
 \item{group_col}{column in \code{cells} defining the groups (e.g. "cohort").
-Returns NULL (writes nothing) when it resolves to fewer than 2 groups --
+Returns NULL (writes nothing) when it resolves to fewer than 2 groups,
 there is nothing to compare side by side.}
 
 \item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
@@ -40,40 +40,15 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHAT: for each colouring fig_umap_overview() already draws (gated
-population, sample, and discovered covariates -- excluding the group column
-itself), one FACETED ROW: "All samples" first (every group pooled -- the
-same view fig_umap_overview() shows), then one facet per resolved group,
-each restricted to that group's cells on the same shared axes.
+For each colouring of fig_umap_overview() (gated population, sample and the
+covariates found, without the group column itself), one row of facets: "All
+samples" first, then one facet per group with the cells of that group.
 }
 \details{
-WHY A SEPARATE FIGURE, NOT A CHANGE TO fig_umap_overview(): that figure
-answers "what does the pooled embedding look like"; this one answers "does
-any group's embedding look different from the others" -- the same split
-section 8.1 draws between population_frequencies.png and group_comparison.png,
-applied to the embedding itself instead of to abundance.
-
-WHY facet_wrap() PER ROW, NOT ONE PANEL PER (colouring x group) HAND-BUILT
-WITH patchwork: an earlier version built every small panel as its own
-ggplot object with its own manually-sized title and legend, then tiled
-them with patchwork::wrap_plots(). It looked fine on short synthetic group
-names but collapsed into an unreadable mess on this study's real group
-names (a long cohort label, say) -- long strip text has nowhere
-fixed-size manual titles can absorb it. facet_wrap() is the same
-mechanism umap_density_by_group.png already uses successfully: ONE ggplot
-object per row, ONE colour scale, ONE legend, and ggplot's own (far more
-battle-tested) strip-label layout instead of a hand-rolled one.
-
-WHY the "All samples" facet is a literal duplicate of every group's rows,
-not a separate panel bolted on: a single shared scale_colour_*() only
-exists once you give ggplot one data frame and one aesthetic mapping to
-compute it from. Duplicating the pooled rows under a synthetic group level
-means population_colours()/scale_colour_viridis_c() sees every level that
-exists ANYWHERE, so a population missing from one group keeps its colour
-rather than shifting every alphabetically-later population in that facet.
-facet_wrap()'s default \code{scales = "fixed"} gives every facet the same x/y
-range for the same reason -- coordinates only mean the same thing across
-panels if the axes are literally the same.
+Each row is one ggplot object with one colour scale and one legend. The cells
+are repeated under the level "All samples", so a population keeps its colour
+in every facet, also where it is missing from one group. All facets share the
+same axes.
 }
 \examples{
 set.seed(1)

@@ -1,24 +1,18 @@
-# SECTION 9b -- BETWEEN-GROUP ABUNDANCE COMPARISON
-# =============================================================================
+# Between-group abundance comparison
 
 #' Choose the abundance measure for the group tests
 #'
-#' WHY THIS IS A FUNCTION AND NOT A HARDCODED COLUMN: three quantities in the
-#' frequency table look interchangeable and are not.
+#' The frequency table holds three measures:
 #'
-#'   `count`           EVENT count. Depends on how long the operator ran the tube
-#'                     and on --max-events-per-file. NEVER comparable between
-#'                     samples; never a valid y-axis for a group comparison.
-#'   `pct_of_cd45_pos` Comparable, but COMPOSITIONAL: populations are constrained
-#'                     to sum to 100%, so one lineage expanding mathematically
-#'                     forces the others down. A significant fall in "% NK" is
-#'                     equally consistent with NK loss and with granulocyte gain.
-#'   `cells_per_ul`    Absolute. Independent per population, so a change in one
-#'                     says nothing about the others. Requires wbc_per_ul.
+#' * `count`, the number of events. It depends on the acquisition time and on
+#'   `--max-events-per-file` and cannot be compared between samples.
+#' * `pct_of_cd45_pos`, the share of CD45+ cells. It can be compared, but the
+#'   shares sum to 100%, so an increase of one population lowers the others.
+#' * `cells_per_ul`, the concentration. It is independent for each population and
+#'   needs `wbc_per_ul`.
 #'
-#' Prefer absolute when available and fall back to frequency otherwise, carrying
-#' the axis label and the compositional caveat with the choice so the figure
-#' cannot silently misrepresent which of the two it is showing.
+#' The concentration is used where it is available, the share otherwise. The axis
+#' label and the note on compositional data are returned with the choice.
 #' @param freq Population frequency table, one row per sample x population.
 #' @param prefer Preferred choice; auto picks the best available. Default `c("auto", "absolute", "frequency")`.
 #' @return a list: `col` (the column of `freq` to use), `label` (its axis
@@ -120,27 +114,19 @@ donors_of <- function(smap) {
 
 #' Test each population's abundance between groups
 #'
-#' WHAT: for every population, compares each non-reference group against the
-#' reference group, and (with 3+ groups) also reports an omnibus test.
+#' For every population, compares each group with the reference group. With three
+#' or more groups an omnibus test is reported as well.
 #'
-#' WHY THESE TESTS: group sizes in this design are single-digit to low-double-digit
-#' and cell-abundance distributions are right-skewed with outliers, so normality is
-#' not a safe assumption and a t-test's nominal p-value would be unreliable.
-#' Wilcoxon rank-sum (Mann-Whitney) assumes only independence and ordinal
-#' comparability. Its p-value is computed exactly, ties included (see
-#' [rank_sum_p()]), so it behaves sensibly at n = 6. Kruskal-Wallis is its
-#' multi-group extension; its p-value comes from rank permutations when any
-#' group has fewer than five donors, where the chi-squared approximation is
-#' conservative, and from the chi-squared otherwise (`kruskal_p()`). It is read
-#' as an omnibus screen before the pairwise columns.
+#' Rank tests are used because the groups are small and cell abundances are
+#' skewed, with outliers. The p-value of the Wilcoxon rank-sum test is exact,
+#' also with ties (see [rank_sum_p()]). The Kruskal-Wallis p-value comes from
+#' rank permutations when a group has fewer than five donors, and from the
+#' chi-squared distribution otherwise (`kruskal_p()`).
 #'
-#' WHY BOTH RAW AND ADJUSTED p: testing 12 populations x 2 groups is 24 tests, at
-#' which, under the null and taking the tests as independent, about one
-#' p < 0.05 (1.2) is expected and the chance of at least one is
-#' 1 - 0.95^24 = 71%. Reporting only raw p invites reading noise as signal; reporting only
-#' adjusted p hides a real trend in an underpowered study. Both are written, with
-#' Benjamini-Hochberg FDR (not Bonferroni) because these tests are correlated and
-#' the goal is a ranked shortlist, not a single confirmatory decision.
+#' Raw p-values and p-values adjusted by the method of Benjamini and Hochberg are
+#' both written. With 24 tests and no true difference, 1.2 raw p-values below
+#' 0.05 are expected, and the chance of at least one is 71% if the tests are
+#' independent.
 #'
 #' @param freq population_frequencies table
 #' @param group_of named character vector sample_id -> group label
@@ -185,7 +171,7 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
       if ("n_samples" %in% names(dp)) as.integer(sum(dp$n_samples[i])) else sum(i)
     }
     n_by <- vapply(groups, function(g) length(vals[[g]] %||% numeric(0)), integer(1))
-    # Omnibus first, so a reader can see whether ANY group differs before reading
+    # Omnibus first, so a reader can see whether any group differs before reading
     # the pairwise columns.
     p_omni <- NA_real_
     if (length(groups) > 2L && all(n_by >= min_n)) {
@@ -223,8 +209,8 @@ stats_group_comparison <- function(freq, group_of, reference = NULL, min_n = 3L,
   }
   if (!length(rows)) return(NULL)
   out <- do.call(rbind, rows)
-  # FDR across ALL tests in the family, which is every population x group
-  # comparison in this figure -- the family a reader scans when hunting for a hit.
+  # FDR across all tests in the family, which is every population x group
+  # comparison in this figure, the family a reader scans when hunting for a hit.
   out$p_adj_BH <- stats::p.adjust(out$p_value, method = "BH")
   out$significant_raw <- !is.na(out$p_value) & out$p_value < 0.05
   out$significant_BH  <- !is.na(out$p_adj_BH) & out$p_adj_BH < 0.05
@@ -243,33 +229,27 @@ p_annotation <- function(p, style = c("stars_and_trend", "stars", "numeric")) {
   stars <- if (p < 0.0001) "****" else if (p < 0.001) "***" else
            if (p < 0.01) "**" else if (p < 0.05) "*" else NA_character_
   if (!is.na(stars)) return(stars)
-  # Trends are printed as an exact number rather than "ns": at these group sizes
-  # p = 0.06 is a result worth a reader's eye, and hiding it behind "ns" loses
-  # information that an exact value preserves without overclaiming.
+  # Trends are printed as a number and not as "ns", because a p-value of 0.06 is
+  # of interest in groups of this size.
   if (style == "stars_and_trend" && p < 0.10) return(sprintf("p: %.4f", p))
   NA_character_
 }
 
 #' Grouped abundance figure: one panel per population, bar + SD + every sample
 #'
-#' WHAT: mean bar, SD whiskers, one point per sample, significance brackets from
-#' the reference group to each other group. Panels are lettered.
-#'
-#' WHY POINTS AND NOT JUST BARS: at n = 6-11 a bar and a whisker hide whether a
-#' "difference" rests on one outlier or on a consistent shift. Every sample is
-#' drawn, so the reader can see the shape of the evidence -- which is also why the
-#' bar is left unfilled for the reference group: the fill carries group identity,
-#' not emphasis.
+#' The mean as a bar, the SD as whiskers, one point per sample, and brackets with
+#' the tests of each group against the reference group. The panels are lettered.
+#' In small groups the points show whether a difference rests on one outlier.
 #'
 #' @param freq population_frequencies table
 #' @param group_of named vector sample_id -> group
 #' @param stats output of stats_group_comparison(); NULL to skip brackets
-#' @param p_source "raw" or "BH" -- which p-value the brackets display
+#' @param p_source "raw" or "BH", which p-value the brackets display
 #' @param value_col,value_label,value_caveat override the abundance measure
 #'   with an arbitrary numeric column of `freq` (must still be one row per
 #'   sample_id x population). Used to draw the same bar/median/whisker/points
 #'   layout, with the same Wilcoxon-bracket machinery, for tables that share
-#'   `freq`'s shape but not its meaning -- functional-marker positivity, or a
+#'   `freq`'s shape but not its meaning, functional-marker positivity, or a
 #'   derived population ratio.
 #' @param title_noun the figure title's subject, e.g. "Population abundance"
 #'   or "Functional marker positivity"; " by group" is appended automatically
@@ -283,8 +263,8 @@ p_annotation <- function(p, style = c("stars_and_trend", "stars", "numeric")) {
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `300`.
 #' @param panel_order `"abundance"` orders panels common to rare; `"name"` groups
-#'   them by the part of the panel name before the first comma -- the cell type,
-#'   for callers that name panels `"<population>, <marker>"` -- and orders by
+#'   them by the part of the panel name before the first comma, the cell type,
+#'   for callers that name panels `"<population>, <marker>"`, and orders by
 #'   abundance within each group. Default `"abundance"`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
 #' @return invisibly, the figure (a ggplot or patchwork object) that was
@@ -321,9 +301,8 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
   d <- d[!is.na(d$group), , drop = FALSE]
   if (!nrow(d)) { log_msg("[fig] no grouped samples, group comparison skipped"); return(invisible(NULL)) }
   groups <- sort(unique(d$group))
-  # A single group is a legitimate layout, not a failure: it is exactly the
-  # "all samples pooled" view used for the frequency overview, where the value of
-  # the panel is the mean/SD/median/spread of one group rather than a comparison.
+  # A single group is a valid layout. It is used for the overview of the
+  # frequencies.
   if (length(groups) < 2L) stats <- NULL
   if (is.null(reference) || !reference %in% groups) reference <- groups[1]
   # Reference group first on the x-axis, so every bracket reads left-to-right.
@@ -336,12 +315,12 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
            # Pass the reference this figure actually resolved, not the global
            # default. population_colours() only reaches the separated
            # study palette when the reference is one of the levels, and the
-           # global default is whatever some earlier call left set -- so the
+           # global default is whatever some earlier call left set, so the
            # same cohort could come out green/red/purple in one run and
            # red/orange/yellow in another, purely on call order.
            else population_colours(glev, reference = reference, colors = colors)
-  # One group needs no key -- it would label a single bar with what the title
-  # already says -- and a full-width bar reads as a filled panel rather than a bar.
+  # One group needs no key, it would label a single bar with what the title
+  # already says, and a full-width bar reads as a filled panel rather than a bar.
   show_key <- length(glev) > 1L
   bar_w <- if (length(glev) == 1L) 0.30 else 0.62
 
@@ -349,20 +328,16 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
   # populations rather than alphabetically.
   ord <- stats::aggregate(stats::reformulate("population", meas$col), d, median)
   pops <- if (identical(panel_order, "name")) {
-    # BY CELL TYPE, for the callers whose panel name is "<population>, <marker>".
-    # Pure abundance order interleaves the cell types -- every population's CD3
-    # panel first because those are all near 100%, then every population's CD56,
-    # and so on -- so reading one cell type's phenotype means hunting its markers
-    # across a grid of two hundred panels. Splitting at the first comma keeps a
-    # cell type's markers contiguous, and abundance still orders the markers
-    # inside each block, so the common-to-rare reading survives within it.
+    # Grouped by cell type, for panel names of the form "<population>,
+    # <marker>". The name is divided at the first comma, so the markers of a
+    # cell type stay together. Within a cell type they are ordered by abundance.
     order(sub(",.*$", "", ord$population), -ord[[meas$col]])
   } else order(-ord[[meas$col]])
   pops <- ord$population[pops]
 
   # ncol = 3 reads well at the population counts this was developed against.
-  # fig_functional_markers() can hand this population x marker panels -- a
-  # full marker panel across several functional blocks easily passes 100 --
+  # fig_functional_markers() can hand this population x marker panels, a
+  # full marker panel across several functional blocks easily passes 100,
   # and a fixed 3-wide column would turn that into a page many yards tall.
   # Only auto-widen when the caller left ncol at its default: an explicit
   # ncol is a deliberate choice and stays honoured.
@@ -374,7 +349,7 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
     pop <- pops[i]
     # The panel key is the y-axis title, and a y-axis title is ROTATED, so the
     # space it has is the panel's HEIGHT, not its width. A population name like
-    # "CD4 T cells" fits; the key fig_functional_markers() supplies does not --
+    # "CD4 T cells" fits; the key fig_functional_markers() supplies does not,
     # "Homing receptors on T cells: CD8 T cells, CXCR3" is 47 characters and
     # overflowed into the neighbouring panel, landing on its axis numbers and
     # its tag letter. Wrapping trades length for lines, which the panel has
@@ -422,8 +397,8 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
                     width = 0.20, linewidth = 0.35, colour = colors$bar_outline) +
       # Median as a rule that OVERHANGS the bar on both sides. The bar height is
       # the mean, so mean and median are both readable off one panel and their
-      # divergence -- the signature of a skewed population, or of one outlier
-      # dragging the mean -- is visible directly instead of having to be inferred.
+      # divergence, the signature of a skewed population, or of one outlier
+      # dragging the mean, is visible directly instead of having to be inferred.
       # The overhang, not a colour, is what distinguishes it: a hue would risk
       # colliding with a group fill and would vanish under colour-vision
       # deficiency, whereas the geometry reads at any n of groups (section 4.5).
@@ -432,7 +407,7 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
                        y = median, yend = median),
                    linewidth = 0.7, colour = colors$bracket) +
       # Raw samples on top of the summary; jittered only horizontally so no point's
-      # vertical position -- its actual value -- is distorted.
+      # vertical position, its actual value, is distorted.
       geom_point(data = dp, aes(group, .data[[meas$col]]),
                  position = position_jitter(width = 0.13, height = 0),
                  size = 1.15, colour = colors$bracket, inherit.aes = FALSE) +
@@ -467,16 +442,11 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
   }
   if (!length(panels)) return(invisible(NULL))
 
-  # One shared legend for the whole figure: group identity is figure-wide, so
-  # repeating it in 12 panels would spend the label budget over and over (section 2.2).
-  # patchwork collects it from the panels, so the guide always matches the fills
-  # actually drawn rather than a separately-constructed copy that could drift.
+  # One shared legend for the whole figure. patchwork collects it from the
+  # panels, so it matches the fills that are drawn.
   if (show_key)
-    # ON THE RIGHT, JUSTIFIED TO THE TOP. patchwork collects the guide once for
-    # the whole composition and by default centres it vertically. On a tall grid
-    # -- functional_markers.png runs to 26 panels and six thousand pixels -- that
-    # puts the key thousands of pixels below the top of the image, so it is
-    # pinned to the top, beside the first row of panels.
+    # On the right, at the top. By default patchwork centres the guide
+    # vertically, which puts it far from the first row in a tall figure.
     panels[[1]] <- panels[[1]] +
       theme(legend.position = "right", legend.justification = "top",
             legend.direction = "vertical",
@@ -506,13 +476,8 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
         if (n_ctrl > 0) sprintf(". %d unstained control%s left out", n_ctrl,
                                 if (n_ctrl > 1) "s" else "") else "",
         if (!is.null(meas$caveat)) paste0("\n", meas$caveat) else ""),
-      # Newline-separated, not one long line: a single-line caption is silently
-      # CLIPPED at the device edge, losing the significance key entirely.
-      # Splitting on semantic boundaries alone is not enough -- with long group
-      # names the "n = ..." and "Bars left to right: ..." line reached 205
-      # characters on this cohort and ran off the canvas mid-name. Each line is
-      # wrapped to what the figure's own width can hold, so the caption grows
-      # downwards rather than off the edge.
+      # Each line of the caption is wrapped to the width of the figure, because
+      # ggplot2 cuts off a line that is too long.
       caption = local({
         cap_w <- max(60L, floor((2.75 * ncol + 0.6) * 16))
         ln <- c(
@@ -527,13 +492,9 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
           else NULL)
         paste(unlist(lapply(ln, strwrap, width = cap_w)), collapse = "\n")
       }),
-      # legend.position BELONGS HERE, not only on panels[[1]]. `guides =
-      # "collect"` lifts the guide out of the panel and draws it against the
-      # COMPOSITION, so the panel's own legend.position stops applying and
-      # patchwork falls back to its default -- right, centred vertically over
-      # the whole grid. On absolute_counts.png that put the key halfway down a
-      # 5500-pixel image with its last label clipped off the canvas. Setting it
-      # on the patchwork theme is what actually moves it.
+      # legend.position is set here and not only on panels[[1]]. `guides =
+      # "collect"` draws the guide against the composition, so the setting of a
+      # panel no longer applies.
       theme = ggplot2::theme(
         plot.title = element_text(size = 11, face = "bold"),
         plot.subtitle = element_text(size = 8, lineheight = 1.15),
@@ -551,19 +512,12 @@ fig_group_comparison <- function(freq, outfile, group_of, stats = NULL,
 
 #' Wrap a panel's axis title so a long key does not overrun its neighbour
 #'
-#' WHY THIS IS NEEDED. The panel key becomes the y-axis title, and a y-axis
-#' title is rotated, so the room it has is the panel's HEIGHT rather than its
-#' width. A population name fits comfortably. The key
-#' [fig_functional_markers()] supplies does not: it is
-#' "block: population, marker", which reaches 47 characters and more, and an
-#' unwrapped title of that length runs out of the panel and lands on the axis
-#' numbers and tag letter of the panel beside it.
+#' The panel key is the title of the y-axis and is rotated, so its length is
+#' limited by the height of the panel. The keys of [fig_functional_markers()]
+#' ("block: population, marker") can be longer than that.
 #'
-#' WHY IT REBALANCES RATHER THAN WRAPPING AT A FIXED WIDTH. `strwrap()` at a
-#' fixed width leaves the last line short, so a 47-character title at width 30
-#' gives one full line and one stub. Choosing the line count first and then
-#' dividing gives lines of roughly equal length, which reads better rotated and
-#' keeps the block from looking ragged.
+#' The number of lines is chosen first and the text is then divided into lines of
+#' similar length.
 #'
 #' @param x Character scalar, the title to wrap.
 #' @param width Target characters per line before wrapping starts.
@@ -581,13 +535,11 @@ wrap_axis_title <- function(x, width = 30L, max_lines = 3L) {
   paste(strwrap(x, width = w), collapse = "\n")
 }
 
-#' Axis labels in the 1x10^7 form these figures conventionally use
+#' Axis labels in the 1x10^7 form
 #'
-#' WHY NOT scales::label_scientific(): it renders "1e+07", which is code notation.
-#' WHY NOT plain numerals: absolute cell concentrations span 10^3 to 10^7 across
-#' populations, so full numerals make the tick column wider than the panel.
-#' Returns an expression vector so the exponent renders as a true superscript;
-#' a plain "10^7" string would print the caret literally.
+#' Cell concentrations range from 10^3 to 10^7, and full numerals would make the
+#' axis too wide. Returns an expression vector, so that the exponent is drawn as
+#' a superscript.
 #' @param x A vector of values.
 #' @return an expression vector, one label per value.
 #' @keywords internal
@@ -606,15 +558,11 @@ sci_labels <- function(x) {
 
 #' Smallest two-sided p a rank-sum test can produce at these group sizes
 #'
-#' WHY THIS MATTERS ON A SMALL COHORT. A Wilcoxon rank-sum test has
-#' `choose(n1 + n2, n1)` equally likely rank arrangements under the null, so the
-#' most extreme possible separation gives a two-sided p of
-#' `2 / choose(n1 + n2, n1)` and nothing smaller is reachable. At 4 against 5 that
-#' floor is 0.016; after correcting across a dozen populations, no population can
-#' reach 0.05 no matter how cleanly the groups separate. A reader looking at a
-#' volcano plot with an empty top has no way to tell "nothing differs" from "this
-#' design cannot produce a significant p", and those are opposite conclusions.
-#' Drawing the floor answers it on the figure.
+#' A Wilcoxon rank-sum test has `choose(n1 + n2, n1)` equally likely rank
+#' arrangements, so the smallest two-sided p is `2 / choose(n1 + n2, n1)`. For
+#' groups of 4 and 5 this is 0.016. After correction for a dozen populations no
+#' result can then reach 0.05, however clearly the groups differ. The volcano
+#' plot draws this limit.
 #' @param n1,n2 group sizes.
 #' @return one number, or `NA` when a group is empty.
 #' @keywords internal
@@ -625,30 +573,23 @@ rank_sum_p_floor <- function(n1, n2) {
 
 #' Between-group differences for every population in one figure
 #'
-#' WHAT IT IS. One point per population: the effect on the x-axis, the evidence on
-#' the y-axis. `group_comparison.png` gives each population a panel and shows
-#' every sample, which is the right figure for reading one population carefully
-#' and the wrong one for finding which population to read -- a dozen panels have
-#' to be compared by eye, and the effect sizes never appear on it at all. This is
-#' the shortlist: everything far from the centre line moved, everything high up
-#' moved consistently.
+#' One point per population, with the effect on the x-axis and the p-value on the
+#' y-axis. Use it to find the populations to look at in `group_comparison.png`,
+#' which shows every sample.
 #'
-#' WHY CLIFF'S DELTA AND NOT A FOLD CHANGE by default. A fold change of medians is
-#' unbounded and, at these group sizes, dominated by whichever sample sits at the
-#' median; a population whose reference median is near zero produces a fold change
-#' of 40 that means nothing. Cliff's delta is bounded `[-1, 1]`, is the effect size
-#' the rank test actually corresponds to, and is directly readable: 0.5 means that
-#' in three quarters of the cross-sample pairs the comparison group was higher.
-#' `effect = "log2fc"` gives the conventional axis for anyone who wants it.
+#' The default effect is Cliff's delta, the effect size that belongs to the rank
+#' test. It lies in `[-1, 1]`. A value of 0.5 means that, without ties, the
+#' comparison group is higher in three quarters of the pairs of samples. A fold
+#' change has no upper limit and becomes very large when the reference median is
+#' near zero; `effect = "log2fc"` draws it.
 #'
-#' WHAT THE TWO HORIZONTAL LINES MEAN. The upper is p = 0.05. The lower is the
-#' smallest p this design can produce at all (see [rank_sum_p_floor()]); when it
-#' sits BELOW the 0.05 line the design can reach significance, and when it sits
-#' above, no population can, and an empty upper region says nothing about biology.
+#' There are two horizontal lines. One is p = 0.05. The other is the smallest p
+#' that these group sizes can give (see [rank_sum_p_floor()]). If that limit is
+#' larger than 0.05, no population can be significant in this design.
 #' @param stats output of [stats_group_comparison()].
 #' @param outfile path.
 #' @param effect `"cliff"` (default) or `"log2fc"`.
-#' @param p_source `"raw"` or `"BH"` -- which p-value on the y-axis.
+#' @param p_source `"raw"` or `"BH"`, which p-value on the y-axis.
 #' @param label_n how many of the strongest populations to name on the figure.
 #' @param title_noun the subject of the title, e.g. "Population abundance".
 #' @param dpi resolution.
@@ -677,7 +618,7 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
     d$.x <- d$cliffs_delta
     xlab <- "Cliff's delta (positive = higher in the comparison group)"
     # Romano's rank-effect conventions: 0.147 small, 0.33 medium, 0.474 large.
-    # Drawn as guides, not thresholds -- nothing in this package filters on them.
+    # Drawn as guides, not thresholds, nothing in this package filters on them.
     guides_at <- c(-0.474, -0.33, 0.33, 0.474)
   } else {
     d$.x <- suppressWarnings(log2(d$fold_change))
@@ -694,24 +635,14 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
     c(colors$gate_highlight %||% "#D62728", colors$study_palette[3] %||% "#8E44E8",
       colors$axis_ticks %||% "grey30"),
     c("BH p < 0.05", "raw p < 0.05", "not significant"))
-  # Only the strongest few are named, AND per comparison rather than across the
-  # figure. Ranking the whole table put seven of eight labels in one facet and
-  # left the other panel unnamed, which reads as "nothing here" rather than "the
-  # other panel had smaller p-values".
+  # Only the strongest few are named, per comparison and not across the figure,
+  # so that every panel has labels.
   .top <- function(g) utils::head(g[order(g$.p), , drop = FALSE], max(0L, label_n))
   lab <- do.call(rbind, lapply(split(d, d$comparison_group), .top))
-  # PUSH LABELS APART. Two populations with nearly the same effect and the same
-  # p-value put their names on top of each other, and the overlap was unreadable
-  # -- which defeats the one job a label has. ggrepel would do this properly but
-  # is not a dependency, so the labels are separated by hand: within each panel,
-  # walk up the y-axis and lift any label that is closer to the one below it than
-  # a fixed fraction of the axis range.
-  #
-  # ACROSS THE WHOLE PANEL, not per side of the zero line. Separating by side was
-  # right while labels were pushed outward, because each side then had its own
-  # column of text. Labels now point inward, so every one of them lands in the
-  # middle of the panel: two populations either side of zero at the same p-value
-  # printed into each other and rendered as "BVdellsT cells".
+  # Labels that overlap are moved apart. ggrepel is not a dependency, so within
+  # each panel a label that is too close to the one below it is moved up. This
+  # is done across the whole panel and not per side of the zero line, because
+  # the labels point inward.
   if (nrow(lab) > 1L) {
     span <- diff(range(d$.y, na.rm = TRUE))
     gap <- if (is.finite(span) && span > 0) span * 0.055 else 0.04
@@ -726,21 +657,14 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
       }
     }
   } else lab$.ty <- lab$.y
-  # Both columns are assigned even when `lab` has no rows: label_n = 0 leaves the
-  # frame empty, and a layer whose aes names a column the data does not carry
-  # fails at build time even when there is nothing for it to draw.
-  # LABELS POINT INWARD, TOWARDS THE CENTRE OF THE PANEL. Placing them outward
-  # clipped every name on an extreme point: "HLA-DR low monocytes" at a Cliff's
-  # delta of -1 ran off the left edge and rendered as "low monocytes", which is a
-  # different population. A point at the edge of the axis has room on one side
-  # only, and that side is the middle.
+  # Both columns are assigned even when `lab` has no rows, because ggplot2 stops
+  # when a column named in aes is missing.
+  #
+  # The labels point toward the centre of the panel. A label that points outward
+  # would be cut off for a point at the edge.
   lab$.hj <- ifelse(lab$.x >= 0, 1.12, -0.12)
-  # THE FLOOR IS PER COMPARISON, NOT ONE FOR THE FIGURE. Each comparison group has
-  # its own size, so each has its own attainable minimum: comparing 3 against 6
-  # cannot go below 0.024 while 6 against 6 reaches 0.0022. Taking the minimum
-  # across all of them and drawing one line would put the most permissive group's
-  # floor on every panel, telling a reader that a comparison could have reached a
-  # p-value it cannot -- which is the exact misreading this line exists to stop.
+  # The limit is drawn per comparison, because it depends on the sizes of the
+  # groups: 0.024 for 3 against 6 and 0.0022 for 6 against 6.
   floor_p <- vapply(seq_len(nrow(d)), function(i)
     rank_sum_p_floor(d$n_reference[i], d$n_comparison[i]), numeric(1))
   fl_by <- stats::aggregate(
@@ -769,10 +693,8 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
     labs(title = paste0(title_noun, ": effect size and p-value"),
          x = xlab,
          y = paste0("-log10(", if (p_source == "BH") "BH-adjusted p" else "p", ")"))
-  # THE SIZE KEY APPEARS ONLY WHEN SIZE MEANS SOMETHING. In the usual design every
-  # population is measured in every sample, so every point is the same size and a
-  # key would label one value. Where a population is missing from some samples the
-  # sizes differ, and then the key is the only thing that says so.
+  # The key for the size appears only when the sizes differ, that is, when a
+  # population is missing from some samples.
   fig <- fig + if (length(unique(d$n_reference + d$n_comparison)) > 1L)
     scale_size_continuous(range = c(1.4, 3.6), name = "samples tested")
   else scale_size_continuous(range = c(2.2, 2.2), guide = "none")
@@ -815,19 +737,13 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
 
 #' Population frequencies, one panel per population
 #'
-#' Delegates to fig_group_comparison() so the frequency overview and the
-#' between-group comparison are THE SAME LAYOUT. The previous version was one
-#' dodged bar per sample per population on a shared axis, which showed each
-#' sample's value but no summary at all: mean, median and spread could not be
-#' read off it, and the rare populations were invisible next to the abundant ones
-#' because every population shared one x-axis.
-#'
-#' Giving each population its own panel gives each its own y-scale, so a
-#' population at 0.3% is as legible as one at 40%.
+#' Drawn with fig_group_comparison(), so it has the same layout as the comparison
+#' of the groups. Each panel has its own y-axis, so rare populations can be read
+#' as well as frequent ones.
 #'
 #' @param freq population_frequencies table; rows flagged `is_control` are
 #'   DROPPED, because a control's percentages are fractions of a quantile-
-#'   fallback slice rather than of a real CD45+ population -- plotting them
+#'   fallback slice rather than of a real CD45+ population, plotting them
 #'   beside stained samples invites a false comparison.
 #'   split by group with tests; when absent all samples form one group and the
 #'   panels show the pooled mean/median/SD/points.
@@ -846,7 +762,7 @@ fig_group_volcano <- function(stats, outfile, effect = c("cliff", "log2fc"),
 #' @export
 fig_population_frequencies <- function(freq, outfile, panel_label = "", dpi = 300,
                                        colors = fcs_colors()) {
-  # Deliberately POOLED and always in per-cent, even when a group column and a
+  # Deliberately pooled and always in per-cent, even when a group column and a
   # blood count exist: this figure answers "what does the cohort look like", and
   # group_comparison.png answers "do the groups differ". Splitting this one by
   # group too would emit the same figure twice under two filenames.
@@ -870,12 +786,8 @@ fx_panel_key <- function(fx) {
 
 #' Functional-marker positivity figure
 #'
-#' Delegates to fig_group_comparison(), exactly as fig_population_frequencies()
-#' does, so a monocyte HLA-DR shift gets the same bar/median/whisker/points
-#' treatment and the same Wilcoxon brackets as a population-abundance shift --
-#' before this figure existed, functional_markers.csv was written but never
-#' plotted, so a functional difference between cohorts was visible only as
-#' rows in a CSV.
+#' Draws functional_markers.csv with fig_group_comparison(), with the same bars,
+#' points and Wilcoxon brackets as the abundance of the populations.
 #'
 #' @param fx functional_markers table (sample_id, block, population, marker,
 #'   pct_positive, is_control). Population x marker becomes the panel key,
@@ -928,12 +840,8 @@ fig_functional_markers <- function(fx, outfile, group_of = NULL, stats = NULL,
 
 #' Derived abundance ratios (e.g. CD4:CD8), from the config's `ratios:` block
 #'
-#' WHY CONFIG-DRIVEN, NOT HARDCODED: population names live in `populations:`
-#' (section 5.4) and are study-specific -- a ratio hardcoded to "CD4 T cells"/"CD8 T
-#' cells" would silently mean nothing (or error) under a config using
-#' different labels. Each ratio supplies its own numerator/denominator
-#' population name, the same way each functional_blocks entry supplies its
-#' own marker list, so this stays generic across cohorts and panels.
+#' Each ratio names its numerator and denominator population. The names are those
+#' of the `populations:` block, so ratios can be defined for any configuration.
 #'
 #' @param freq population_frequencies table (sample_id, population,
 #'   pct_of_cd45_pos, is_control)
@@ -1034,21 +942,20 @@ fig_population_ratios <- function(rt, outfile, group_of = NULL, stats = NULL,
 
 # =============================================================================
 
-# =============================================================================
-# COUNT-MODEL ABUNDANCE TEST, opt-in (--edger)
-# =============================================================================
+# Count model for abundances (--edger)
 #
-# The rank tests above compare per-sample percentages and stay primary. A count
-# model compares the cell counts themselves, with each sample's total as the
-# offset, and is what diffcyt's differential-abundance method does (Weber et
-# al. 2019, Commun Biol 2:183; testDA_edgeR). It is run here as diffcyt runs
-# it, on populations that partition the parent, since a count model of nested
-# populations counts a cell more than once: each sample's exclusive labels
-# (exclusive_label_frequencies()). Populations with fewer than 3 cells in more
-# than half the samples are filtered out; library sizes are the remaining
-# counts' column sums; no TMM normalisation; dispersions from estimateDisp()
-# with no abundance trend; a likelihood-ratio test per group against the
-# reference; Benjamini-Hochberg within each comparison.
+# The rank tests above compare percentages and stay the primary result. A count
+# model compares the numbers of cells with the total of each sample as offset,
+# as in diffcyt (Weber et al. 2019, Commun Biol 2:183; testDA_edgeR). It is run
+# on populations that partition the parent, the exclusive labels of each sample
+# (exclusive_label_frequencies()), because nested populations would count a cell
+# more than once.
+#
+# Populations with fewer than 3 cells in more than half the samples are removed.
+# The library sizes are the column sums of the remaining counts, without TMM
+# normalisation. The dispersions come from estimateDisp() without an abundance
+# trend. Each group is tested against the reference with a likelihood-ratio
+# test, with Benjamini-Hochberg correction within each comparison.
 
 #' Each population's denominator for the nested count model
 #'
@@ -1125,9 +1032,10 @@ stats_edger_abundance <- function(counts, group_of, reference = NULL,
   keep <- rowSums(M >= min_cells) >= min_samples
   if (sum(keep) < 1L) return(NULL)
   M <- M[keep, , drop = FALSE]
-  # A DONOR BLOCK where samples are repeated measures: ~ donor + group, so the
-  # group effect is estimated within donors. Used only when the design can
-  # still estimate every group coefficient; otherwise the unblocked model, said.
+  # Donor as a block for repeated measures: ~ donor + group, so the group effect
+  # is estimated within donors. Used only when the design can still estimate
+  # every group coefficient. Otherwise the model without the block is used and
+  # this is reported.
   blocked <- FALSE
   design <- stats::model.matrix(~ g)
   if (!is.null(block)) {

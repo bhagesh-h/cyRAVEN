@@ -15,9 +15,7 @@ total_counts_to_csv(path, outdir)
 the path of the CSV file written.
 }
 \description{
-Mirrors \code{absolute_counts_to_csv()} deliberately: same reasons (one
-irregular-layout scan, written once, into outdir so the user can open
-exactly what was parsed), and the same CSV convention every other tabular
-input to this pipeline already uses.
+Works like \code{absolute_counts_to_csv()}: the input is converted once and the
+result is written to outdir, where it can be opened.
 }
 \keyword{internal}

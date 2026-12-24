@@ -13,8 +13,8 @@ declared_controls(smap = NULL)
 character vector of sample ids, empty when none are declared.
 }
 \description{
-Used wherever a cohort-wide quantity is pooled over samples -- the
-transform, and the peer cuts and peer comparison of thresholds -- so that a
+Used wherever a cohort-wide quantity is pooled over samples, the
+transform, and the peer cuts and peer comparison of thresholds, so that a
 control tube is gated like a sample but never counted as one of the cohort.
 }
 \keyword{internal}

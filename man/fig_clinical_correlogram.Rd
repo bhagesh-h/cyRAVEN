@@ -20,22 +20,17 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY THIS IS NOT AN AFTERTHOUGHT. \code{\link[=stats_clinical_association]{stats_clinical_association()}} adjusts
-p-values within each variable, on the grounds that each variable is its own
-question. That is only true when the variables carry different information. A
-cohort where the sickest patients are also the ones who died has one gradient
-and two columns describing it, and an association found against both is one
-finding reported twice. This figure is where that is visible.
+\code{\link[=stats_clinical_association]{stats_clinical_association()}} adjusts p-values within each variable. If two
+variables are correlated, an association found with both may be one finding.
+This figure shows which variables are correlated.
 }
 \details{
-WHAT IS INCLUDED. Numeric variables, and two-level variables coded 0/1 -- for
-which Spearman is the point-biserial correlation of the ranks, a legitimate
-quantity. It is not the rank-biserial correlation: it is that times
-sqrt(3pq n^2 / (n^2 - 1)), so two perfectly separated groups of five give
-0.87 rather than 1, and its magnitude is not comparable with a Cliff's delta.
-Variables with three or more unordered levels are excluded and named in the
-caption: there is no ordering to correlate, and coding them 1/2/3 would invent
-one.
+It includes numeric variables and two-level variables coded 0/1. For the
+latter Spearman is the point-biserial correlation of the ranks. This is
+smaller than the rank-biserial correlation: two perfectly separated groups of
+five give 0.87 and not 1, so it cannot be compared with a Cliff's delta.
+Variables with three or more unordered levels have no order to correlate; they
+are left out and named in the caption.
 }
 \examples{
 set.seed(1)

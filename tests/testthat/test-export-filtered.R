@@ -201,7 +201,7 @@ test_that("the files of an earlier run are not read as further samples", {
   for (x in c(d, paste0(d, "/")))
     expect_setequal(basename(found(x)), c("a.fcs", "kept.fcs"))
   expect_length(found(d), 2L)
-  # the folder given on purpose is read
+  # the folder given in the option is read
   expect_length(found(file.path(d, "results", "filtered_fcs", "06_cd45")), 1L)
   # results written into the data folder itself
   put("run_manifest.txt")

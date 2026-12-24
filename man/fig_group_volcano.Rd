@@ -22,7 +22,7 @@ fig_group_volcano(
 
 \item{effect}{\code{"cliff"} (default) or \code{"log2fc"}.}
 
-\item{p_source}{\code{"raw"} or \code{"BH"} -- which p-value on the y-axis.}
+\item{p_source}{\code{"raw"} or \code{"BH"}, which p-value on the y-axis.}
 
 \item{label_n}{how many of the strongest populations to name on the figure.}
 
@@ -37,27 +37,20 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHAT IT IS. One point per population: the effect on the x-axis, the evidence on
-the y-axis. \code{group_comparison.png} gives each population a panel and shows
-every sample, which is the right figure for reading one population carefully
-and the wrong one for finding which population to read -- a dozen panels have
-to be compared by eye, and the effect sizes never appear on it at all. This is
-the shortlist: everything far from the centre line moved, everything high up
-moved consistently.
+One point per population, with the effect on the x-axis and the p-value on the
+y-axis. Use it to find the populations to look at in \code{group_comparison.png},
+which shows every sample.
 }
 \details{
-WHY CLIFF'S DELTA AND NOT A FOLD CHANGE by default. A fold change of medians is
-unbounded and, at these group sizes, dominated by whichever sample sits at the
-median; a population whose reference median is near zero produces a fold change
-of 40 that means nothing. Cliff's delta is bounded \verb{[-1, 1]}, is the effect size
-the rank test actually corresponds to, and is directly readable: 0.5 means that
-in three quarters of the cross-sample pairs the comparison group was higher.
-\code{effect = "log2fc"} gives the conventional axis for anyone who wants it.
+The default effect is Cliff's delta, the effect size that belongs to the rank
+test. It lies in \verb{[-1, 1]}. A value of 0.5 means that, without ties, the
+comparison group is higher in three quarters of the pairs of samples. A fold
+change has no upper limit and becomes very large when the reference median is
+near zero; \code{effect = "log2fc"} draws it.
 
-WHAT THE TWO HORIZONTAL LINES MEAN. The upper is p = 0.05. The lower is the
-smallest p this design can produce at all (see \code{\link[=rank_sum_p_floor]{rank_sum_p_floor()}}); when it
-sits BELOW the 0.05 line the design can reach significance, and when it sits
-above, no population can, and an empty upper region says nothing about biology.
+There are two horizontal lines. One is p = 0.05. The other is the smallest p
+that these group sizes can give (see \code{\link[=rank_sum_p_floor]{rank_sum_p_floor()}}). If that limit is
+larger than 0.05, no population can be significant in this design.
 }
 \examples{
 set.seed(1)

@@ -31,7 +31,7 @@ table so a row can be matched to the figure.}
 mode's matched subset).}
 
 \item{levels}{Optional label order. Every label in it gets a row, at 0\%
-where absent, and rows keep this order -- so the per-timepoint tables and
+where absent, and rows keep this order, so the per-timepoint tables and
 figures list the cell types in the same order as the pooled one.}
 
 \item{marker_pct}{Optional numeric matrix, labels x markers, of the percent
@@ -39,15 +39,15 @@ of each label positive for each marker; appended as \verb{pct_pos_<marker>}.}
 }
 \value{
 data.frame, largest share first and the catch-all last. With a
-group column, \verb{pct_<group>} is the label's share WITHIN that group (each
+group column, \verb{pct_<group>} is the label's share within that group (each
 such column sums to 100 down) and \verb{pct_of_embedded_<group>} is the same
-cells as a share of ALL embedded cells (summing across a row to
+cells as a share of all embedded cells (summing across a row to
 \code{pct_of_embedded}).
 }
 \description{
-Each embedded cell carries ONE label, its most specific population (or its
+Each embedded cell carries one label, its most specific population (or its
 cluster), so the shares sum to 100. That is why the numbers differ from
-population_frequencies.csv, where the gates overlap -- "CD3 pos" there
+population_frequencies.csv, where the gates overlap, "CD3 pos" there
 includes the CD4 and CD8 T cells, and here it holds only the CD3+ cells no
 deeper population claimed. Under \verb{--subsample rare} the cells carry a
 \code{sampling_weight}, and the shares are weighted back to the true composition.

@@ -31,15 +31,10 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHAT IS ON THE TILE. The signed effect where one exists -- Spearman's rho, or
-Cliff's delta -- so the colour carries direction as well as strength. A
-Kruskal-Wallis row has no signed effect and is drawn grey with its p-value,
-because a three-level variable has no single direction to show.
-}
-\details{
-Significance is marked on the tile rather than encoded in the colour, so a
-large effect that did not survive correction still reads as large. On a cohort
-this size that distinction is most of the message.
+The colour is the signed effect, Spearman's rho or Cliff's delta. A
+Kruskal-Wallis result has no sign and is drawn grey with its p-value.
+Significance is marked on the tile and does not change the colour, so a large
+effect that is not significant can still be seen.
 }
 \examples{
 set.seed(1)

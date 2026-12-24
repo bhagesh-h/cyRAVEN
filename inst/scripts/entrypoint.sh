@@ -1,40 +1,27 @@
 #!/bin/sh
-# Runs the cyRAVEN command-line front end -- against the copy of the package
-# installed into the image at build time by default, or against a source tree
-# mounted at $CYRAVEN_SOURCE instead. That indirection is what lets the image and
-# the package be updated independently: mount your checkout read-only (the same
-# device already used for --config/--sample-map/--patient-table, applied to the
-# code as well) and every edit takes effect on the next `docker run`, with no
-# rebuild in between.
+# Runs the cyRAVEN command line, from the package installed in the image or from
+# a source tree mounted at $CYRAVEN_SOURCE.
 #
 #   # installed copy
 #   docker run --rm -v "$PWD:/data:ro" -v "$PWD/results:/results" \
-#     cyraven:0.1.0 --dir /data ...
+#     cyraven:0.99.0 --dir /data ...
 #
 #   # mounted source tree
 #   docker run --rm -v "$PWD:/src:ro" -v "$PWD/results:/results" \
 #     -e CYRAVEN_SOURCE=/src \
-#     cyraven:0.1.0 --dir /data ...
+#     cyraven:0.99.0 --dir /data ...
 #
-# A rebuild is still required when the mounted source starts needing a package
-# the image doesn't have -- no amount of mounting can install a package that
-# isn't there. R says so plainly at startup ("there is no package called ...").
+# A mounted source that uses a package the image does not have needs a new image.
 #
-# WHY BOTH BRANCHES END IN `Rscript <file> "$@"` AND NOT `Rscript -e '...' "$@"`:
-# two reasons, both learned the hard way.
-#   1. R inserts its own `--args` separator ahead of the arguments that follow
-#      `-e`, so an explicit one arrives at the front end as a literal option and
-#      optparse rejects it ("long flag \"args\" is invalid").
-#   2. Without a real script file there is no `--file=` in commandArgs(), so
-#      optparse cannot name the program and its --help output reads `%prog`.
-# Handing Rscript an actual file avoids both. The source branch gets its package
-# loaded through R_PROFILE_USER, which runs before the script does, so the
-# front end is invoked identically either way.
+# Both branches call `Rscript <file> "$@"` and not `Rscript -e`: with `-e`, R adds
+# an `--args` that optparse rejects, and the help shows `%prog` in place of the
+# program name. For a mounted source the package is loaded through
+# R_PROFILE_USER, before the script starts.
 set -e
 
-# Singularity and Apptainer pass on the user's variables and home folder. A
-# package in ~/R, or a path in R_LIBS, would be loaded in place of the pinned
-# one, so the user's own R set-up is turned off here.
+# Singularity and Apptainer pass on the user's variables and home folder. The
+# user's own R packages would be loaded in place of those of the image, so they
+# are turned off here.
 if [ -n "${APPTAINER_CONTAINER}${SINGULARITY_CONTAINER}" ]; then
   export R_HOME=/usr/local/lib/R R_LIBS=/usr/local/lib/R/site-library
   export R_LIBS_SITE=/usr/local/lib/R/site-library R_LIBS_USER=/nonexistent
@@ -42,10 +29,8 @@ if [ -n "${APPTAINER_CONTAINER}${SINGULARITY_CONTAINER}" ]; then
 fi
 
 if [ -n "${CYRAVEN_SOURCE}" ]; then
-  # pkgload::load_all() gives the mounted tree the same namespace semantics as an
-  # installed package -- internal functions resolve, system.file() finds inst/ --
-  # without writing to the image's library, which is read-only in most run
-  # configurations.
+  # pkgload::load_all() loads the mounted source like an installed package and
+  # writes nothing to the image's library.
   profile="$(mktemp)"
   cat > "$profile" <<'PROFILE'
 local({

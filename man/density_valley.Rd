@@ -35,9 +35,9 @@ density_valley(
 
 \item{range_q}{The range q. Default \code{c(0.001, 0.999)}.}
 
-\item{min_rel_depth}{minimum valley depth AS A FRACTION of the smaller of the
-two flanking peaks. This is the parameter that makes minority positive
-populations findable -- see the note on scoring below.}
+\item{min_rel_depth}{minimum depth of the valley, as a fraction of the smaller
+of the two peaks beside it. It decides whether small positive populations are
+found.}
 
 \item{min_upper_frac}{the upper mode must hold at least this fraction of events,
 so a cut cannot be placed out in the extreme tail where a handful of events
@@ -76,7 +76,7 @@ ripple in the tail of the negative mode does not count as a separation.}
 
 \item{details}{when TRUE return a list carrying the cut plus the relative
 depth of the valley and why no cut was found, instead of the bare cut.
-The default returns exactly what it always has: one number or \code{NA_real_}.
+The default returns one number or \code{NA_real_}.
 \code{\link[=threshold_uncertainty]{threshold_uncertainty()}} uses the list form, because how deep a valley is
 determines how far the cut can move under resampling, and recomputing the
 smoothed histogram elsewhere would let the two drift apart.}
@@ -97,7 +97,7 @@ viability step passes the dye's dominant mode to look for a minimum below
 it (see \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}}).}
 
 \item{spike}{for ion counts, the transformed value of one count. Most cells
-have exactly zero counts of a marker they do not express, and that spike
+have zero counts of a marker they do not express, and that spike
 sets the scale every other peak is measured against, so a positive
 population of a few percent no longer counts as a peak. Values up to
 \code{spike} are left out of the histogram, and the lowest bin may then be the
@@ -110,12 +110,13 @@ relative to the lower peak), \code{n_peaks} and \code{reason} (why there is no c
 otherwise \code{NA}).
 }
 \description{
-WHAT: smooths a histogram, locates peaks above \code{peak_frac} of the maximum,
-and returns the valley between the peak pair maximising depth * min(height).
-Returns NA when the distribution is unimodal -- the honest answer, which then
-routes threshold resolution to the unstained-control fallback.
-WHY: for a bimodal marker the valley is the least-arbitrary cutoff available
-and adapts to each sample's own staining intensity.
+Smooths a histogram, finds the peaks above \code{peak_frac} of the maximum, and
+returns the valley between the pair of peaks with the largest depth *
+min(height). Returns NA when the distribution has one mode; the threshold then
+comes from a control or from the tail gate.
+}
+\details{
+The valley follows the staining intensity of each sample.
 }
 \examples{
 set.seed(1)

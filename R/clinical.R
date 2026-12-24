@@ -1,44 +1,23 @@
-# =============================================================================
-# SECTION 14 -- CLINICAL VARIABLES AGAINST POPULATIONS AND MARKERS
-# =============================================================================
+# Clinical variables against populations and markers
 #
-# WHY THIS FILE EXISTS. A sample sheet may carry clinical variables that are
-# neither the study group nor a nuisance covariate: a severity score, a
-# laboratory value, an outcome. Before this, the sheet recognised a fixed list of
-# subject attributes -- patient_id, sex, age_years, height_cm, weight_kg,
-# infection_focus, cohort, wbc_per_ul -- and anything outside it was carried as a
-# "study column", usable only to GROUP samples. A SOFA score cannot sensibly
-# group anything, and a 28-day survival flag grouped as a cohort loses the fact
-# that it is an outcome rather than a design variable. So those columns were read
-# from the sheet, written into the manifest, and never analysed.
+# A sample sheet can carry clinical variables that are neither the study group
+# nor a covariate: a severity score, a laboratory value, an outcome. For each
+# population and marker this file tests whether it changes with such a variable:
+# * numeric variable (SOFA, CRP, lactate, BMI): Spearman's rho
+# * two levels (survival yes/no): Wilcoxon rank-sum test and Cliff's delta
+# * several levels (infection focus): Kruskal-Wallis test
+# * a variable recorded at each visit of patients seen more than once: the same
+#   rank tests with the patient held fixed, see clin_within_patient()
 #
-# WHAT THIS ADDS. One question, asked per population and per marker: does this
-# quantity move with that clinical variable?
+# Rank methods are used because clinical scores are ordinal, laboratory values
+# are skewed with real outliers, and cohorts are small.
 #
-#   numeric variable  (SOFA, CRP, lactate, BMI)  -> Spearman's rho
-#   two-level variable (survival yes/no)          -> Wilcoxon rank-sum + Cliff's delta
-#   many-level variable (infection focus)         -> Kruskal-Wallis
+# Every test uses one value per sample, a frequency or a median intensity.
+# Testing cells would count each cell as an independent observation.
 #
-# and, for a variable recorded at each visit of patients seen more than once, the
-# same rank tests with the patient held fixed. See clin_within_patient().
-#
-# WHY RANK METHODS THROUGHOUT. Same reason the rest of the package uses them.
-# Clinical scores are ordinal by construction, laboratory values are skewed and
-# carry outliers that are real rather than erroneous, and cohorts are small. A
-# Pearson correlation on nine points with one extreme creatinine is a statement
-# about that one patient.
-#
-# WHY ONE VALUE PER SAMPLE. Every test here runs on the per-sample frequency or
-# the per-sample median intensity, never on pooled cells. Correlating a clinical
-# score against tens of thousands of events treats one deeply acquired patient as
-# tens of thousands of independent observations, and the p-value that comes out
-# is a statement about acquisition depth.
-#
-# WHAT IS DELIBERATELY NOT CLAIMED. This is association, not survival analysis.
-# A 28-day flag is tested as a two-group comparison, which is what it is; there
-# is no time-to-event model here, because the sheet carries no follow-up time and
-# a Cox model on a binary column with no time is a category error. If follow-up
-# times are recorded later, that is the point to add one.
+# This is association and not survival analysis. A 28-day flag is tested as a
+# comparison of two groups. The sheet has no follow-up time, which a
+# time-to-event model needs.
 
 #' Is a vector usable as a numeric clinical variable?
 #' @param v vector.
@@ -65,14 +44,10 @@ clin_cliff <- function(a, b) {
 
 #' Epsilon-squared, the rank effect size for Kruskal-Wallis
 #'
-#' WHY IT WAS ADDED. A three-level variable such as infection focus produced a
-#' p-value and nothing else, so it appeared in the heatmap as a grey tile: the
-#' reader could see that a test had been run and not whether it had found
-#' anything. Epsilon-squared is `H / (n - 1)`, the standard rank effect size for
-#' this test (Tomczak & Tomczak 2014), and is the proportion of rank variance the
-#' grouping accounts for. It is bounded 0 to 1 and UNSIGNED, because a variable
-#' with three levels has no single direction -- which is why it is carried in its
-#' own column and never coloured on the signed scale.
+#' `H / (n - 1)`, the share of the rank variance that the grouping explains
+#' (Tomczak & Tomczak 2014). It lies between 0 and 1 and has no sign, because a
+#' variable with three or more levels has no direction. It has its own column and
+#' is not drawn on the signed colour scale.
 #' @param h Kruskal-Wallis statistic.
 #' @param n total number of observations.
 #' @return one number between 0 and 1, or `NA`.
@@ -84,23 +59,11 @@ clin_epsilon2 <- function(h, n) {
 
 #' Percentile bootstrap interval for a rank effect size
 #'
-#' WHY AN INTERVAL AND NOT ONLY A POINT ESTIMATE. On nine samples a rho of 0.61
-#' and a rho of 0.05 can be the same underlying quantity, and the point estimate
-#' alone cannot say so. The interval is the part of the answer that carries how
-#' little the cohort constrains the effect, and reporting the effect with its
-#' interval beside the p-value is the standard recommendation for exactly this
-#' situation.
+#' In a small cohort the interval shows how little the data restrict the effect.
+#' It is approximate: below about nine observations its coverage is less than
+#' 95%. Below `min_n` no interval is given.
 #'
-#' WHAT IT IS NOT. A percentile bootstrap at this sample size is itself
-#' approximate: below about nine observations the effective resample is smaller
-#' than the nominal one and coverage falls short of 95%. The interval is written
-#' anyway, because a visibly wide interval is a better description of the
-#' evidence than a bare point estimate, and it is suppressed below `min_n` rather
-#' than being quoted at a width nobody should trust.
-#'
-#' The RNG stream is saved and restored, so the interval is reproducible for a
-#' given table no matter what sampled before it, and nothing downstream of here
-#' sees a different stream than it would have.
+#' The random stream is restored afterwards.
 #' @param stat function of an index vector returning the effect.
 #' @param n number of observations to resample.
 #' @param B resamples.
@@ -117,8 +80,8 @@ clin_boot_ci <- function(stat, n, B = 2000L, min_n = 6L, seed = 42L) {
     if (inherits(r, "try-error") || !is.finite(r)) NA_real_ else r
   }, numeric(1))
   v <- v[is.finite(v)]
-  # A resample that degenerates -- every draw the same patient, so no variance to
-  # correlate -- is dropped rather than counted as zero. Too few survivors means
+  # A resample that degenerates, every draw the same patient, so no variance to
+  # correlate, is dropped rather than counted as zero. Too few survivors means
   # the statistic is not estimable here at all, and no interval is claimed.
   if (length(v) < B * 0.5) return(c(NA_real_, NA_real_))
   unname(stats::quantile(v, c(0.025, 0.975), na.rm = TRUE))
@@ -126,30 +89,18 @@ clin_boot_ci <- function(stat, n, B = 2000L, min_n = 6L, seed = 42L) {
 
 #' Is this clinical variable a property of the patient or of the sample?
 #'
-#' WHY THE DISTINCTION DECIDES THE UNIT OF ANALYSIS, AND SO THE RESULT.
+#' A cohort sampled at several timepoints has two kinds of clinical variables:
 #'
-#' A cohort sampled at several timepoints carries two kinds of clinical column,
-#' and they are different questions that happen to look identical in the sheet:
+#' * Constant within a patient, such as age, sex or 28-day survival. The question
+#'   is whether patients differ, so the samples of a patient are reduced to one
+#'   value before testing. Treating them as independent would be
+#'   pseudoreplication: six patients with three samples each would count as 18.
+#' * Varying within a patient, such as a severity score recorded at each visit.
+#'   The question is whether the population changes with the score in the same
+#'   patient, so every sample is used and the patient is held fixed; see
+#'   [clin_within_patient()].
 #'
-#'   CONSTANT WITHIN A PATIENT -- 28-day survival, BMI, age, sex. This is a
-#'     BETWEEN-SUBJECT question: do patients who died differ from patients who
-#'     lived? Three samples from one patient are three measurements of one person.
-#'     Testing them as three observations is pseudoreplication: it inflates the
-#'     apparent sample size, narrows the interval and makes significance more
-#'     likely, with no additional patient recruited. On a cohort of six patients
-#'     sampled at three timepoints it turns n = 6 into n = 18. The standard remedy
-#'     for a between-subject question is to collapse to one value per subject
-#'     before testing, which is what this function's verdict triggers.
-#'
-#'   VARYING WITHIN A PATIENT -- a severity score recorded at each draw. This is a
-#'     WITHIN-SUBJECT question: as this patient's score moved, did the population
-#'     move with it? Collapsing to a patient median would delete exactly the
-#'     variation being asked about, so every sample is used and the patient is
-#'     held fixed: see [clin_within_patient()].
-#'
-#' With no patient mapping every sample is treated as its own subject, which is
-#' correct for a cross-sectional cohort and is the only thing that can be assumed
-#' when the sheet does not say otherwise.
+#' Without a patient column every sample counts as its own subject.
 #' @param v named vector sample_id -> value for one clinical variable.
 #' @param patient_of named vector sample_id -> patient, or NULL.
 #' @return `"patient"` or `"sample"`.
@@ -162,9 +113,8 @@ clin_variable_unit <- function(v, patient_of = NULL) {
   val <- v[ids]
   keep <- !is.na(pat) & !is.na(val)
   pat <- pat[keep]; val <- val[keep]
-  # A patient sampled once tells us nothing either way, so the verdict rests on
-  # the patients that were sampled more than once. With none of those, the design
-  # is cross-sectional and the sample IS the subject.
+  # Decided on the patients that were sampled more than once. Without any, the
+  # design is cross-sectional and the sample is the subject.
   rep_pat <- names(which(table(pat) > 1L))
   if (!length(rep_pat)) return("sample")
   varies <- vapply(rep_pat, function(p)
@@ -172,15 +122,10 @@ clin_variable_unit <- function(v, patient_of = NULL) {
   if (any(varies)) "sample" else "patient"
 }
 
-#' Wrap a caption to the canvas it will be drawn on
+#' Wrap a caption to the width of its figure
 #'
-#' WHY IT TAKES THE WIDTH. A caption is drawn at one text size with no wrapping of
-#' its own, so a line longer than the canvas is silently CLIPPED -- the figure
-#' still writes and the end of the sentence is gone. A fixed wrap width therefore
-#' only works for a fixed canvas, and several of these figures size themselves from
-#' the data. Roughly seventeen characters fit per inch at the caption's size, with
-#' the constant kept slightly conservative because the exact figure depends on the
-#' device's font metrics.
+#' ggplot2 does not wrap captions and cuts off a line that is too long. About
+#' seventeen characters fit in one inch at the size of the caption.
 #' @param txt one or more strings, pasted together.
 #' @param width_in the canvas width in inches, the same value passed to ggsave.
 #' @return the text as one string with line breaks.
@@ -208,12 +153,9 @@ clin_levels_all <- function(v) {
 
 #' Well-separated colours for a small set of categories
 #'
-#' WHY NOT `population_colours()`. That spreads the population palette by index,
-#' and the population palette holds two greens: at three levels it returns red,
-#' green and spring-green, whose last two pair is the closest in the whole
-#' palette. `study_palette` is the set chosen for exactly this job -- few
-#' categories, each about a sixth of the hue wheel from the last -- so batches
-#' and clinical strata come out as distinguishable as cohorts already do.
+#' `population_colours()` returns two similar greens at three levels.
+#' `study_palette` holds a few clearly different colours and is used here for
+#' batches and clinical categories.
 #' @param levels category labels.
 #' @param colors palette.
 #' @return a character vector of colours named by `levels`.
@@ -221,21 +163,14 @@ clin_levels_all <- function(v) {
 clin_cat_palette <- function(levels, colors = fcs_colors()) {
   levels <- as.character(levels)
   base <- colors$study_palette
-  # TWO LEVELS GET BLUE AND AMBER, NOT GREEN AND RED. The study palette leads with
-  # green then red, and levels arrive alphabetically, so a survival flag came out
-  # "no" green and "yes" red -- a value judgement the wrong way round, asserted by
-  # the palette rather than by anything in the data. Blue and amber carry no
-  # good/bad reading, separate cleanly under red-green colour vision deficiency,
-  # and leave green and red to mean reference-and-study where they already do.
+  # Two levels are drawn in blue and amber. The study palette starts with green
+  # and red, which would read as good and bad and are hard to tell apart with
+  # red-green colour blindness.
   if (length(levels) == 2L)
     return(stats::setNames(c("#0072F0", "#FFA400"), levels))
-  # PAST THE STUDY PALETTE, EXTEND WITH HUES IT DOES NOT ALREADY USE. The six
-  # are green, red, purple, yellow, blue and pink, and the extension used to be
-  # hcl.colors("Dark 3"), whose first colour is also a pink: a seventh category
-  # was then indistinguishable from the sixth. On a microbiology column that put
-  # Staphylococcus and Streptococcus in two shades of one colour. These six
-  # continue in hues the base set leaves free, so twelve categories stay
-  # separable, and only beyond that is an evenly spaced palette appended.
+  # Six further hues that the study palette does not contain, so that twelve
+  # categories can be told apart. An evenly spaced palette is added only beyond
+  # that.
   extra <- c("#2B2B2B", "#8C564B", "#00A6A6", "#F28E2B", "#808000", "#1F2E7A")
   pool <- c(base, extra)
   cols <- if (length(levels) <= length(pool)) pool[seq_along(levels)]
@@ -254,7 +189,7 @@ clin_cat_palette <- function(levels, colors = fcs_colors()) {
 #' file is. With two levels it is the correlation with the 0/1 variable; with
 #' more, the rank F test of the variable after the patients.
 #'
-#' WHY. The visits of a patient used to be tested as independent samples. With
+#' The visits of a patient used to be tested as independent samples. With
 #' no true association, and patients who differ in both measurements, 14% of
 #' p-values were below 0.05 for 12 patients with 3 visits and 27% for 8 with 6.
 #' With the patient held fixed 4-6% are, from 4 patients with 2 visits up, for
@@ -324,12 +259,9 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
       dk$.pat <- if (!is.null(patient_of))
         unname(patient_of[dk$sample_id]) else dk$sample_id
       n_pat <- length(unique(stats::na.omit(dk$.pat)))
-      # ONE VALUE PER PATIENT WHEN THE VARIABLE IS A PATIENT'S. Three samples from
-      # one patient are three measurements of one person, and testing them as
-      # three observations is pseudoreplication: it inflates n, narrows the
-      # interval and makes significance more likely, without one extra patient
-      # having been recruited. Collapsing to the patient median is the standard
-      # remedy for a between-subject question.
+      # One value per patient, the median, when the variable belongs to the
+      # patient. Several samples of one patient are not independent
+      # observations.
       if (identical(unit, "patient")) {
         dk <- dk[!is.na(dk$.pat), , drop = FALSE]
         if (!nrow(dk)) next
@@ -346,9 +278,8 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
       if (nrow(dk) < min_n) next
       y <- dk[[value_col]]
 
-      # SEVERAL SAMPLES OF A PATIENT AND A VARIABLE THAT CHANGES BETWEEN THEM:
-      # tested within patients, never as if the samples were independent.
-      # A sample without a patient is its own subject.
+      # Several samples per patient and a variable that changes between them:
+      # tested within patients. A sample without a patient is its own subject.
       dk$.subj <- ifelse(is.na(dk$.pat), paste0("sample ", dk$sample_id), dk$.pat)
       if (identical(unit, "sample") && anyDuplicated(dk$.subj)) {
         x <- if (numeric_cv) suppressWarnings(as.numeric(as.character(dk$cv)))
@@ -402,8 +333,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
       } else {
         f <- factor(trimws(as.character(dk$cv)))
         if (nlevels(f) < 2L || min(table(f)) < 2L) {
-          # Said, not skipped silently: a level held by one subject cannot be
-          # compared with anything.
+          # Reported: a level held by one subject cannot be compared with anything.
           tb <- table(f)
           skipped[[cv]] <- data.frame(variable = cv, unit = unit,
             reason = if (nlevels(f) < 2L) "fewer than two levels with data"
@@ -417,11 +347,9 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
           # Exact, ties included: see R/rank-tests.R.
           p_wt <- rank_sum_p(b, a)
           if (!is.finite(p_wt)) next
-          # Stratified resample: within each arm separately, so every resample
-          # keeps both groups non-empty and the group sizes it was asked about.
-          # THE MINIMUM IS PER ARM. An arm of two has three distinct resamples,
-          # so a percentile interval over it is a statement about three numbers;
-          # below four per arm no interval is claimed, whatever the total.
+          # Stratified resampling, within each arm, so that both groups keep
+          # their size. The minimum applies to each arm: with fewer than four
+          # values there are too few distinct resamples for an interval.
           ci <- if (min(length(a), length(b)) < 4L) c(NA_real_, NA_real_) else
             clin_boot_ci(function(i) {
               ia <- sample.int(length(a), length(a), replace = TRUE)
@@ -469,32 +397,24 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
   out <- do.call(rbind, rows)
   attr(out, "skipped") <- sk
   names(out)[names(out) == "key"] <- key_col
-  # BH WITHIN a variable, across the populations tested against it. Each clinical
-  # variable is its own question asked of every population, which is the family;
-  # pooling across variables would penalise a well-powered variable for the
-  # company it keeps.
+  # Benjamini-Hochberg within a variable, over the populations tested against
+  # it. Each clinical variable is a question of its own.
   out$p_adj_BH <- stats::ave(out$p_value, out$variable,
                              FUN = function(p) stats::p.adjust(p, method = "BH"))
   out$significant_BH <- out$p_adj_BH < 0.05
-  # An honest flag rather than a silent caveat: rank tests on this many samples
-  # detect only very large effects, so a null result is uninformative.
+  # Rank tests on this many samples detect only very large effects, so the
+  # absence of a significant result says little.
   out$underpowered <- out$n < 10L
   out[order(out$variable, out$p_value), , drop = FALSE]
 }
 
 #' Clinical variables against population frequencies and marker intensities
 #'
-#' MARKER INTENSITY IS TESTED WITHIN A POPULATION. A marker's level is a
-#' property of a defined cell population, which is how a differential-state
-#' test asks it (diffcyt-DS, Weber et al. 2019; [stats_marker_state()] here),
-#' so each population and marker pair is one test, keyed `"<population>,
-#' <marker>"`. This used to take, per sample and marker, the median of the
-#' declared populations' medians: populations nest and the list is the
-#' specification's, so that value followed whichever population type the
-#' specification listed most (for HLA-DR, the T-cell subsets) and described
-#' no set of cells. The pipeline passes functional_markers.csv, whose pairs are
-#' the ones the gating document scopes as interpretable, and
-#' population_marker_mfi.csv only where no functional block resolved.
+#' Marker intensity is tested within a population, as in a differential-state
+#' test (diffcyt-DS, Weber et al. 2019; [stats_marker_state()]). Each pair of
+#' population and marker is one test, with the key `"<population>, <marker>"`.
+#' The pipeline passes the pairs of functional_markers.csv, or
+#' population_marker_mfi.csv where no functional block applies.
 #'
 #' @param freq population_frequencies table.
 #' @param mfi per-sample marker medians by population, with `sample_id`,
@@ -551,14 +471,10 @@ stats_clinical_association <- function(freq, mfi = NULL, clin = list(),
 
 #' Heatmap of clinical association across populations or markers
 #'
-#' WHAT IS ON THE TILE. The signed effect where one exists -- Spearman's rho, or
-#' Cliff's delta -- so the colour carries direction as well as strength. A
-#' Kruskal-Wallis row has no signed effect and is drawn grey with its p-value,
-#' because a three-level variable has no single direction to show.
-#'
-#' Significance is marked on the tile rather than encoded in the colour, so a
-#' large effect that did not survive correction still reads as large. On a cohort
-#' this size that distinction is most of the message.
+#' The colour is the signed effect, Spearman's rho or Cliff's delta. A
+#' Kruskal-Wallis result has no sign and is drawn grey with its p-value.
+#' Significance is marked on the tile and does not change the colour, so a large
+#' effect that is not significant can still be seen.
 #' @param assoc data frame from [clin_associate()].
 #' @param key_col "population" or "marker".
 #' @param outfile path.
@@ -586,10 +502,9 @@ fig_clinical_heatmap <- function(assoc, key_col, outfile,
   d <- assoc
   d$.key <- factor(d[[key_col]], levels = sort(unique(d[[key_col]])))
   d$.var <- factor(d$variable, levels = sort(unique(d$variable)))
-  # SIGNED IS A COLUMN, NOT "the estimate happens to be finite". A multi-level
-  # variable now carries epsilon-squared, which is finite and always positive, so
-  # testing finiteness would have coloured every infection-focus tile red as
-  # though the association had a direction.
+  # A separate column says whether the estimate has a sign. Epsilon-squared for
+  # variables with several levels is finite and always positive, so it must not
+  # be coloured as a direction.
   sgn <- if ("signed" %in% names(d)) !is.na(d$signed) & d$signed
          else is.finite(d$estimate)
   d$.eff <- ifelse(sgn & is.finite(d$estimate), d$estimate, NA_real_)
@@ -676,11 +591,9 @@ fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
     if (!nrow(d)) return(invisible(NULL))
     fig <- ggplot(d, aes(.x, .y)) +
       geom_point(size = 1.5, alpha = 0.85, colour = colors$accent %||% "#806600") +
-      # A GUIDE FOR THE EYE, AND THE SUBTITLE SAYS SO. The test was Spearman on
-      # ranks and this line is least squares on the raw values, so its slope is
-      # not the tested quantity: it is here to make the direction of a cloud of
-      # nine points readable, and a reader who takes its steepness for the effect
-      # size has been told otherwise on the figure itself.
+      # The line is a guide for the eye. The test is Spearman's on ranks, and
+      # the line is least squares on the raw values, so its slope is not the
+      # tested quantity. The subtitle says so.
       geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.5,
                   colour = colors$threshold_review %||% "firebrick") +
       facet_wrap(~ population, scales = "free_y", ncol = ncol) +
@@ -691,22 +604,16 @@ fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
   } else {
     d$.x <- factor(trimws(as.character(d$cv)))
     lev <- levels(d$.x)
-    # ONE COLOUR PER CATEGORY ACROSS FIGURES. The palette is built from every
-    # category the variable has in the cohort, carried in from the caller when
-    # it has subset the samples (one visit's figure), and only then cut down to
-    # the categories present here. Each organism therefore keeps its colour on
-    # the pooled figure, on every visit's figure and in the landscape strip.
+    # One colour per category across figures. The palette is built from all
+    # categories of the variable in the cohort and then reduced to those in this
+    # figure.
     lev_all <- attr(clin_values, "levels_all") %||% clin_levels_all(clin_values)
     lev_all <- union(lev_all, lev)
-    # LABELS UNDER THE PANEL, OR A LEGEND. Short levels such as d0/d3/d7 or
-    # Yes/No fit beneath a 2.6-inch panel and read best there. Organism names do
-    # not: seven of them, the longest 36 characters, were written over one
-    # another into an unreadable band under every panel. Past roughly 48
-    # characters of label per panel (levels times the longest one, at the
-    # axis text size) the categories are colour-coded instead and named once,
-    # in a shared legend that also carries how many samples each holds.
-    # Decided on the full list, so a visit whose organisms happen to have short
-    # names does not switch to axis labels while the others use a legend.
+    # Labels under the panel, or a legend. Short levels such as d0/d3/d7 fit
+    # below a panel of 2.6 inches. Above about 48 characters per panel (levels
+    # times the longest label) the categories are shown in a shared legend with
+    # the number of samples. This is decided on the full list, so the figures of
+    # all visits use the same form.
     use_legend <- length(lev_all) * max(nchar(lev_all)) > 48L
     if (use_legend) {
       pal <- clin_cat_palette(lev_all, colors = colors)[lev]
@@ -763,57 +670,29 @@ fig_clinical_detail <- function(freq, clin_values, var_name, outfile,
   invisible(fig)
 }
 
-# -----------------------------------------------------------------------------
-# HOW THESE FIGURES WERE CHOSEN
+# Further figures
 #
-# The heatmap and the per-variable detail panels answer "which pairs moved
-# together" and "what do the points look like". Three questions a reader of a
-# small clinical cohort asks next had no figure at all:
-#
-#   How well is each effect pinned down?     -> fig_clinical_forest()
-#     The ordered effect with its bootstrap interval. On nine patients the
-#     interval usually spans zero, and seeing that is the finding: a rho of 0.61
-#     whose interval runs -0.1 to 0.9 is a lead, not a result. Reporting the
-#     effect with an interval beside the p-value rather than the p-value alone is
-#     the standard recommendation for this situation.
-#
-#   Do the variables agree with each other?  -> fig_clinical_correlogram()
-#     p-values are adjusted WITHIN each variable, which treats the variables as
-#     separate questions. When SOFA and survival are themselves correlated they
-#     are not separate questions, and the same finding is being counted twice.
-#     Nothing else in the run would show that.
-#
-#   Where does one patient sit in all of it? -> fig_clinical_landscape()
-#     One column per sample, ordered by the clinical variable, with every
-#     clinical variable drawn as a strip above the populations. This is the
-#     standard immunoprofiling layout -- a z-scored matrix with clinical
-#     annotation bars -- and it is the only figure here that shows severity,
-#     outcome, timepoint, infection focus and the cell populations at once, which
-#     is how a gradient across the cohort becomes visible rather than inferred
-#     from a table of correlations.
-#
-#   And where a cohort was sampled repeatedly:  fig_clinical_trajectory()
-#     Per-patient lines across timepoints, split by outcome. In the
-#     critical-care literature this is the figure that separates survivors from non-survivors:
-#     the difference is in the direction of travel, not in any single timepoint,
-#     and a boxplot per timepoint averages exactly that away.
-# -----------------------------------------------------------------------------
+# * fig_clinical_forest(): the ordered effects with their bootstrap intervals.
+#   In a small cohort the interval often includes zero.
+# * fig_clinical_correlogram(): the correlation between the clinical variables.
+#   The p-values are adjusted within each variable, so one finding can appear
+#   under two correlated variables.
+# * fig_clinical_landscape(): one column per sample, with the clinical variables
+#   as strips above a z-scored matrix of the populations.
+# * fig_clinical_trajectory(): lines per patient over the timepoints, split by
+#   outcome. A box plot per timepoint would hide the direction in which a
+#   patient changes.
 
 #' Ordered effect sizes with bootstrap intervals for one clinical variable
 #'
-#' WHAT IS ON IT. One row per population (or marker), ordered by effect: the
-#' point is Spearman's rho or Cliff's delta, the bar is its 95% percentile
-#' bootstrap interval, and the dashed line is no effect. Rows whose interval
-#' clears the line are the ones a follow-up cohort should be powered on.
+#' One row per population or marker, ordered by effect. The point is Spearman's
+#' rho or Cliff's delta, the bar its 95% percentile bootstrap interval and the
+#' dashed line no effect. A variable with three or more levels is drawn as
+#' epsilon-squared, which has no sign, so its axis starts at zero and it has no
+#' interval.
 #'
-#' A three-level variable is drawn on epsilon-squared instead, which is unsigned,
-#' so its axis starts at zero and no interval is drawn: there is no direction to
-#' put an interval around.
-#'
-#' WHY IT IS ORDERED BY EFFECT AND NOT BY p. At these sample sizes the p-value
-#' ordering is close to the effect ordering but not identical, and where they
-#' disagree the effect is the one worth reading: p carries how many samples there
-#' were as much as how large the difference is.
+#' The rows are ordered by effect and not by p-value, because a p-value also
+#' depends on the number of samples.
 #' @param assoc data frame from [stats_clinical_association()].
 #' @param key_col "population" or "marker".
 #' @param var_name which clinical variable to draw.
@@ -875,7 +754,7 @@ fig_clinical_forest <- function(assoc, key_col, var_name, outfile, dpi = 200,
     "patient" else "sample"
   fig <- fig +
     geom_point(size = 2.1) +
-    # The sample count sits INSIDE the panel on the right. At Inf with the default
+    # The sample count sits inside the panel on the right. At Inf with the default
     # expansion it landed in the plot margin, outside the panel border, which reads
     # as a stray annotation rather than as a column of the figure.
     geom_text(aes(label = paste0("n=", n, " ", unit_lab, ifelse(n == 1, "", "s"))),
@@ -919,21 +798,16 @@ fig_clinical_forest <- function(assoc, key_col, var_name, outfile, dpi = 200,
 
 #' Spearman correlation between the clinical variables themselves
 #'
-#' WHY THIS IS NOT AN AFTERTHOUGHT. [stats_clinical_association()] adjusts
-#' p-values within each variable, on the grounds that each variable is its own
-#' question. That is only true when the variables carry different information. A
-#' cohort where the sickest patients are also the ones who died has one gradient
-#' and two columns describing it, and an association found against both is one
-#' finding reported twice. This figure is where that is visible.
+#' [stats_clinical_association()] adjusts p-values within each variable. If two
+#' variables are correlated, an association found with both may be one finding.
+#' This figure shows which variables are correlated.
 #'
-#' WHAT IS INCLUDED. Numeric variables, and two-level variables coded 0/1 -- for
-#' which Spearman is the point-biserial correlation of the ranks, a legitimate
-#' quantity. It is not the rank-biserial correlation: it is that times
-#' sqrt(3pq n^2 / (n^2 - 1)), so two perfectly separated groups of five give
-#' 0.87 rather than 1, and its magnitude is not comparable with a Cliff's delta.
-#' Variables with three or more unordered levels are excluded and named in the
-#' caption: there is no ordering to correlate, and coding them 1/2/3 would invent
-#' one.
+#' It includes numeric variables and two-level variables coded 0/1. For the
+#' latter Spearman is the point-biserial correlation of the ranks. This is
+#' smaller than the rank-biserial correlation: two perfectly separated groups of
+#' five give 0.87 and not 1, so it cannot be compared with a Cliff's delta.
+#' Variables with three or more unordered levels have no order to correlate; they
+#' are left out and named in the caption.
 #' @param clin named list of clinical variables, sample_id -> value.
 #' @param outfile path.
 #' @param dpi resolution.
@@ -994,13 +868,13 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
   # The coefficient is printed only where it reached nominal significance, and the
   # circle is drawn either way: an unlabelled small circle says "measured, not
   # distinguishable from zero", which is different from a blank cell saying
-  # "not measured". The diagonal is skipped -- a variable correlates with itself at
+  # "not measured". The diagonal is skipped, a variable correlates with itself at
   # 1.00 by construction, and printing it there collided with the sample count,
   # which is the one thing the diagonal is carrying.
   d$.lab <- ifelse(!diagonal & is.finite(d$.p) & d$.p < 0.05,
                    sprintf("%.2f", d$.r), "")
   # The canvas is sized from the number of variables, so the caption has to be
-  # wrapped to that width and not to a constant -- at three variables a 108-column
+  # wrapped to that width and not to a constant, at three variables a 108-column
   # caption ran off the right edge and lost the end of every line.
   cell <- 0.7
   wd <- cell * nv + 3.1
@@ -1015,9 +889,8 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
     scale_fill_gradient2(low = "#2166AC", mid = "white", high = "#B2182B",
                          midpoint = 0, limits = c(-1, 1), na.value = colors$na_fill,
                          name = "Spearman rho") +
-    # A FLOOR ON THE SIZE, not scale_size_area, which maps zero to zero: a rho of
-    # 0.03 became an invisible dot, indistinguishable from a cell where the test
-    # could not run. Every measured cell now shows something.
+    # The size has a lower limit. With scale_size_area a rho of 0.03 would be an
+    # invisible point and look like a missing test.
     scale_size(range = c(1.8, 11), limits = c(0, 1), guide = "none") +
     labs(title = "Correlation between the clinical variables",
          subtitle = paste("Circle size: strength of the correlation (|rho|). Colour: direction.",
@@ -1039,11 +912,8 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
           legend.direction = "vertical",
           plot.caption = element_text(size = 7, hjust = 0,
                                       colour = colors$caption_text))
-  # A FIXED INCH BUDGET PER CELL rather than a square canvas. A correlation matrix
-  # is read as a grid, so the cells have to be about as tall as they are wide, and
-  # sizing the canvas by the number of variables is what achieves that. Sizing it
-  # square instead left three rows spread over six inches, with the circles lost
-  # in the middle of their cells.
+  # A fixed size in inches per cell, so the cells are about as wide as they are
+  # high for any number of variables.
   safe_ggsave(outfile, plot = fig, width = wd, height = cell * nv + 3.6,
               dpi = dpi, limitsize = FALSE)
   log_msg("[fig] wrote ", outfile)
@@ -1052,21 +922,12 @@ fig_clinical_correlogram <- function(clin, outfile, dpi = 200,
 
 #' Populations, samples and clinical variables in one figure
 #'
-#' WHAT IT IS. One column per sample, ordered along the clinical variable named in
-#' `order_by`. Below the strips, one row per population, filled by that sample's
-#' value expressed as a z-score WITHIN the population, so a row is readable
-#' whether the population is 40% of CD45+ or 0.4%. Above them, one strip per
-#' clinical variable.
+#' One column per sample, ordered by the clinical variable named in `order_by`.
+#' The strips at the top show the clinical variables. Below them is one row per
+#' population, filled with the z-score of the sample within that population, so
+#' that rare and frequent populations can both be read.
 #'
-#' WHY Z-SCORE WITHIN A ROW AND NOT ACROSS THE MATRIX. Populations differ by two
-#' orders of magnitude in abundance. On a shared scale the frequent lineages
-#' saturate the palette and every rare one is the same colour, so the figure shows
-#' which populations are large -- which is already known -- instead of which
-#' samples are unusual, which is the question.
-#'
-#' WHAT IT CANNOT SHOW. Nothing here is a test. A gradient that reads clearly
-#' across twelve ordered columns can still be the ordering the eye was given, and
-#' the tests in `clinical_association.csv` are what decide.
+#' The figure contains no test. The tests are in `clinical_association.csv`.
 #' @param freq population_frequencies table.
 #' @param clin named list of clinical variables, sample_id -> value.
 #' @param outfile path.
@@ -1106,19 +967,12 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
   # microbiology. The strips scale the figure's height, so more variables make
   # it taller rather than squeezing it.
   vars <- utils::head(names(clin), max_vars)
-  # ORDER BY THE DESIGN, NOT BY A SEVERITY SCORE. Ordering by the first numeric
-  # variable put the visits in the order sofa happened to fall -- d3 columns,
-  # then d0, then d7 -- so the timepoint strip was a scatter of three colours
-  # and the one comparison this cohort is built to make could not be read off
-  # the figure at all. The design variables come first instead: the visit, then
-  # the study group inside it, so each timepoint is a contiguous block and the
-  # infection foci line up the same way within every block. A severity score is
-  # a MEASUREMENT, and ordering columns by a measurement invites reading the
-  # gradient it necessarily produces as a result.
+  # The columns are ordered by the design: first the visit, then the study group
+  # within it. Ordered by a severity score, the visits would be mixed, and the
+  # gradient of the score could be read as a result.
   #
-  # order_by takes several variables, applied in turn. Numeric ones sort
-  # numerically; categorical ones sort by natural_cluster_factor, so d10 follows
-  # d7 instead of landing between d0 and d3.
+  # order_by takes several variables, applied in turn. Numeric ones are sorted
+  # by value, categorical ones by natural_cluster_factor, so d10 follows d7.
   if (is.null(order_by))
     order_by <- intersect(c("timepoint", "visit", "day"), names(clin))
   if (!length(order_by) || all(is.na(order_by))) {
@@ -1128,7 +982,7 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
   order_by <- order_by[!is.na(order_by) & order_by %in% names(clin)]
   # One string for the caption and subtitle. order_by is a VECTOR now, so the
   # `if (!is.na(order_by))` these two used to carry would be a length-0 or
-  # length-2 condition -- an error either way.
+  # length-2 condition, an error either way.
   ord_lab <- if (length(order_by)) paste(order_by, collapse = ", then ") else ""
   ids <- sort(unique(d$sample_id))
   if (length(ids) < 3L) return(invisible(NULL))
@@ -1218,13 +1072,9 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
   }
   strips <- lapply(vars, strip)
   npop <- nlevels(d$.pop)
-  # GUIDES COLLECTED, ON THE RIGHT, as in every figure of the package. Here
-  # there are as many keys as there are clinical variables plus one, and each of
-  # the strips is a plot of its own -- patchwork lays a collected guide out once
-  # for the whole composition, so collecting them is also what keeps the strips'
-  # columns aligned with the matrix below. Left uncollected, a strip with a wide
-  # key would have a narrower panel than the matrix and its columns would no
-  # longer stand over the samples they describe.
+  # The guides are collected on the right, as in every figure of the package.
+  # Each strip is a plot of its own, and patchwork then keeps the columns of the
+  # strips aligned with the matrix.
   fig <- patchwork::wrap_plots(
     c(strips, list(main)), ncol = 1, guides = "collect",
     heights = c(rep(0.34, length(strips)), max(2.6, 0.2 * npop))) +
@@ -1238,13 +1088,10 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
         theme(legend.position = "right", legend.key.size = grid::unit(0.32, "cm"),
               legend.text = element_text(size = 6.5),
               legend.title = element_text(size = 7)))
-  # TALL ENOUGH FOR THE KEYS, NOT ONLY THE TILES. The keys are stacked in one
-  # column beside the figure, one per variable plus the z-score scale. With six
-  # variables the tiles set the height and the keys fitted; with eleven the key
-  # column grew past the top of the figure and cut off the first key's title.
-  # Each key's height is estimated from what it holds: a colour bar is about an
-  # inch, a list of categories a fifth of an inch plus one line per category
-  # (NA included), and the larger of that and the tiles' height is used.
+  # The height covers the keys as well as the tiles. The keys are stacked beside
+  # the figure, one per variable plus the z-score scale. Estimated height: about
+  # an inch for a colour bar, and a fifth of an inch plus one line per category
+  # (including NA) for a list. The larger of keys and tiles is used.
   key_in <- vapply(vars, function(cv) {
     v <- clin[[cv]][ids]
     if (clin_is_numeric(v)) 1.05
@@ -1261,16 +1108,10 @@ fig_clinical_landscape <- function(freq, clin, outfile, order_by = NULL,
 
 #' Per-patient trajectories across timepoints, split by outcome
 #'
-#' WHY LINES AND NOT A BOX PER TIMEPOINT. In a repeated-measures cohort the signal
-#' is usually the DIRECTION each patient moves, and a box per timepoint averages
-#' exactly that away: two patients rising and two falling look like a flat cohort.
-#' In the critical-care literature this is the figure that separates survivors from
-#' non-survivors, because they differ in trajectory rather than at any one
-#' timepoint.
-#'
-#' WHAT IT IS NOT. Descriptive. The test for a repeated-measures design is the
-#' paired comparison in `paired_comparison_stats.csv`; a trajectory figure shows
-#' the shape of the data that test was run on.
+#' One line per patient. Box plots per timepoint would hide the direction in
+#' which each patient changes: two patients that rise and two that fall look like
+#' no change. The figure is descriptive; the test for repeated measures is in
+#' `paired_comparison_stats.csv`.
 #' @param freq population_frequencies table.
 #' @param time_of named vector sample_id -> timepoint.
 #' @param patient_of named vector sample_id -> patient.
@@ -1326,11 +1167,9 @@ fig_clinical_trajectory <- function(freq, time_of, patient_of, outfile,
     d$.out[is.na(d$.out)] <- "unknown"
     d$.out <- factor(d$.out, levels = sort(unique(d$.out)))
   } else d$.out <- factor("all samples")
-  # THE KEY CARRIES THE PATIENT COUNT. The thick line is a median, and a median
-  # over one patient is that patient drawn heavier than their own thin line --
-  # which asserts a cohort summary that does not exist. Putting n in the key is
-  # what stops "Yes" reading as a group when it is one person. Patients, not
-  # samples: the same patient contributes a point at every timepoint.
+  # The key gives the number of patients, because the thick line is a median and
+  # a median of one patient is only that patient. Patients are counted and not
+  # samples.
   .npat <- vapply(levels(d$.out), function(lv)
     length(unique(d$.pid[d$.out == lv])), integer(1))
   .out_lab <- sprintf("%s (%d patient%s)", levels(d$.out), .npat,
@@ -1381,11 +1220,9 @@ fig_clinical_trajectory <- function(freq, time_of, patient_of, outfile,
 
 #' Population abundance per batch
 #'
-#' WHY THIS EXISTS SEPARATELY from the batch diagnostics. Those ask whether the
-#' EMBEDDING separates by batch, which is a question about the cells. This asks
-#' whether the reported numbers differ by batch, which is a question about the
-#' result: a population that shifts with acquisition batch is a population whose
-#' between-group difference may be an acquisition difference.
+#' Shows whether the reported frequencies differ between batches. The other batch
+#' diagnostics look at the embedding instead. If a population differs between
+#' batches, its difference between groups may come from the acquisition.
 #' @param freq population_frequencies table.
 #' @param batch_of named vector sample_id -> batch.
 #' @param outfile path.
@@ -1423,12 +1260,8 @@ fig_populations_by_batch <- function(freq, batch_of, outfile, value_col = NULL,
                  colour = colors$bar_outline %||% "grey20") +
     geom_jitter(width = 0.15, height = 0, size = 1.2, alpha = 0.85,
                 colour = colors$label_text %||% "grey25") +
-    # A KEY, NOT ONLY AXIS TEXT. facet_wrap draws x-axis labels on the bottom
-    # panel of each column and nowhere else, so on a three-row grid two thirds of
-    # the panels had coloured boxes with nothing naming them: the batch could only
-    # be recovered by counting across from a panel three rows down. The key names
-    # every batch once, above the panels, and the axis text stays for the panels
-    # that have it.
+    # A key names the batches, because facet_wrap draws the x-axis labels only
+    # on the bottom panel of each column.
     scale_fill_manual(values = clin_cat_palette(levels(d$batch), colors = colors),
                       name = "Batch") +
     facet_wrap(~ population, scales = "free_y", ncol = ncol) +

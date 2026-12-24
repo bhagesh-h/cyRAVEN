@@ -40,8 +40,8 @@ fig_marker_state(
 \item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
 
 \item{max_panels}{Ceiling on the population x marker panel count. Populations
-over it are dropped rarest-first -- on abundance alone, before any test is
-consulted, and whole populations rather than individual pairs -- and named
+over it are dropped rarest-first, on abundance alone, before any test is
+consulted, and whole populations rather than individual pairs, and named
 in the log. Without a bound this figure grows as the product of two
 independently growing numbers and can exceed what the renderer can build.
 Default \code{400L}.}
@@ -59,23 +59,14 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY IT DELEGATES RATHER THAN DRAWING: fig_group_comparison() already renders
-exactly this shape -- one panel per unit, bar = mean, rule = median, whiskers =
-SD, points = samples, Wilcoxon brackets. Reusing it means the DS figure cannot
-drift from the abundance figure's layout, and a reader who has learned to read
-one has learned to read the other. Exactly the pattern
-fig_functional_markers() already uses.
+Drawn with fig_group_comparison(): one panel per pair of population and
+marker, with the mean as a bar, the median as a line, the SD as whiskers, one
+point per sample and brackets for the Wilcoxon tests.
 }
 \details{
-WHY pct_positive AND NOT median_asinh IS PLOTTED: fig_group_comparison() fixes
-the y axis at c(0, headroom) -- deliberately, since every quantity it was built
-for (percentages, concentrations, ratios) is non-negative. Arcsinh medians run
-negative for dim markers, and handing them to that scale would silently clip
-the bar to zero and draw a confident-looking panel of a value that is not
-there. pct_positive is bounded 0 to 100, is a genuine differential-state
-measure, and is what a bimodal shift moves most. The median_asinh results are
-not discarded -- they carry the full test in the CSV and are the quantity the
-state heatmap in fig_population_marker_heatmap() draws, where a diverging scale handles sign correctly.
+The figure shows \code{pct_positive}. The axis of fig_group_comparison() starts at
+zero, and transformed medians can be negative. The results for \code{median_asinh}
+are in the CSV and in fig_population_marker_heatmap().
 }
 \examples{
 set.seed(1)

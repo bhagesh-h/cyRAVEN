@@ -184,9 +184,6 @@ main img { max-width: 100%; height: auto; }
 main .figure img, main p > img { background: #fff; }
 main .figure, main p:has(> img) { margin: 1.2rem 0 1.5rem; }
 main .caption, main figcaption { color: var(--cy-muted); font-size: 0.875rem; }
-/* pkgdown darkens article images by inverting them. The illustrations keep their
-   colours: inverted, the logo's yellow turns brown. */
-[data-bs-theme="dark"] main img.r-plt[src^="images/"] { filter: none; }
 
 /* ---- right-hand column --------------------------------------------------- */
 aside h2, aside .h2, #toc > h2 {

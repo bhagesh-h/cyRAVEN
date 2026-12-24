@@ -39,23 +39,20 @@ for the covariates, and the BH-adjusted p-value. \code{NULL} when no population
 could be tested.
 }
 \description{
-WHAT: fits lm(rank(y) ~ covariates + group) per population and reports the
-partial F test for \code{group}. Ranking the response first is the Conover-Iman
-rank-transform approach: it keeps the robustness of a rank test while allowing
-the design matrix a parametric test cannot otherwise get from these n.
+Fits lm(rank(y) ~ covariates + group) per population and reports the partial F
+test for \code{group}, the rank-transform approach of Conover and Iman.
 }
 \details{
-WHY IT IS LABELLED EXPLORATORY IN THE OUTPUT ITSELF, not merely in the docs:
-the rank transform is not exact in the presence of covariates, its Type I
-error drifts at small n, and -- the binding constraint here -- if a covariate is
-near-collinear with cohort the adjusted estimate is extrapolation. The
-\code{min_resid_df} guard refuses to fit rather than return a number that looks
-like the others in the results folder but is not comparable to them.
+The output is labelled exploratory. The rank transform is not exact with
+covariates, and its type I error drifts in small samples. If a covariate is
+nearly collinear with the cohort, the adjusted estimate is an extrapolation.
+No model is fitted when fewer than \code{min_resid_df} residual degrees of freedom
+remain.
 
-READ IT ALONGSIDE stats_confounding(): if that table shows no covariate is
-both unbalanced and associated, this adjustment should barely move the
-unadjusted p-value, and agreement between the two is the reassurance. A large
-disagreement is a finding about the DESIGN, not about the biology.
+Read it together with stats_confounding(). If no covariate there is both
+unbalanced and associated with the outcome, the adjusted and unadjusted
+p-values should be similar. A large difference points to a problem of the
+design.
 }
 \examples{
 set.seed(1)

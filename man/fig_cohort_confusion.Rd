@@ -38,22 +38,14 @@ and cohort), or \code{NULL} when there was nothing to draw. The figure is writte
 to \code{outfile}.
 }
 \description{
-WHAT: for each population, the share of its cells contributed by each cohort
-AFTER equalising every cohort to the same notional cell count.
+For each population, the share of its cells that comes from each cohort, after
+scaling every cohort to the same number of cells. Without the scaling the
+cohort with the most cells would dominate every population. With it, a row
+that is not close to uniform shows a population that differs between cohorts.
 }
 \details{
-WHY THE EQUALISATION IS THE WHOLE POINT: cohorts differ in sample count and in
-acquisition depth, so raw contributions are dominated by whichever cohort has
-the most cells and every population looks like it belongs to that cohort. The
-normalisation -- the same device used by the cohort-confusion heatmaps
-elsewhere in the field, which equalise to a fixed cell count per group --
-removes that, so a row that is not near-uniform means a population is
-genuinely cohort-skewed.
-
-WHY IT IS NOT A SUBSTITUTE FOR group_comparison.png: this pools cells across
-donors, so it shows a pattern, not a tested effect. A population that looks
-skewed here is a lead to check against the sample-level abundance test, which
-is the figure that carries statistics.
+The cells of all donors in a cohort are combined, so this figure is not a
+test. The test per sample is shown in group_comparison.png.
 }
 \examples{
 set.seed(1)

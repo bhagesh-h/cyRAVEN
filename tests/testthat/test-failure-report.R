@@ -3,7 +3,7 @@
 # A run that stops still has to leave a record that explains itself, because the
 # person opening the results directory afterwards may never have seen stderr.
 
-test_that("known failure modes are interpreted rather than echoed", {
+test_that("known failure modes are explained", {
   d <- diagnose_failure("these input files are not in the sample sheet: a.fcs")
   expect_false(is.null(d))
   expect_match(d$meaning, "no row")

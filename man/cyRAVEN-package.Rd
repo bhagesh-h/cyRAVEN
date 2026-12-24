@@ -16,29 +16,29 @@ Automated gating of flow, spectral and mass cytometry data (FCS files). Gates ar
 can also be called on its own:
 
 \enumerate{
-\item \strong{Read} -- \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} resolves \verb{$PnN}/\verb{$PnS} to marker
+\item \strong{Read}: \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} resolves \verb{$PnN}/\verb{$PnS} to marker
 symbols, one channel per detector, linearises log-amplified channels,
 removes margin events, and applies the spillover matrix when the file
 carries one.
-\item \strong{Transform} -- \code{\link[=derive_cofactor_pooled]{derive_cofactor_pooled()}} derives the arcsinh
+\item \strong{Transform}: \code{\link[=derive_cofactor_pooled]{derive_cofactor_pooled()}} derives the arcsinh
 cofactor from the scatter-gated single cells, per panel or per marker.
-\item \strong{Gate} -- \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}} derives scatter, singlet,
+\item \strong{Gate}: \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}} derives scatter, singlet,
 viability and CD45 gates per sample; \code{\link[=density_valley]{density_valley()}} places each
 marker threshold in the gap between negative and positive cells of that
 sample.
-\item \strong{Score} -- \code{\link[=score_populations]{score_populations()}} counts the populations defined in the
+\item \strong{Score}: \code{\link[=score_populations]{score_populations()}} counts the populations defined in the
 config (see "Config" in
 \code{vignette("cyRAVEN", package = "cyRAVEN")}).
-\item \strong{Embed} -- \code{\link[=run_umap]{run_umap()}} builds one shared embedding per marker
+\item \strong{Embed}: \code{\link[=run_umap]{run_umap()}} builds one shared embedding per marker
 panel from a size-balanced subsample.
-\item \strong{Test} -- \code{\link[=stats_group_comparison]{stats_group_comparison()}} for abundance,
+\item \strong{Test}: \code{\link[=stats_group_comparison]{stats_group_comparison()}} for abundance,
 \code{\link[=stats_marker_state]{stats_marker_state()}} for marker state, both on per-sample values.
-\item \strong{Diagnose} -- \code{\link[=batch_mixing_report]{batch_mixing_report()}}, \code{\link[=stats_threshold_drift]{stats_threshold_drift()}},
+\item \strong{Diagnose}: \code{\link[=batch_mixing_report]{batch_mixing_report()}}, \code{\link[=stats_threshold_drift]{stats_threshold_drift()}},
 \code{\link[=stats_confounding]{stats_confounding()}} and \code{\link[=cluster_gate_agreement]{cluster_gate_agreement()}}.
-\item \strong{Explain} -- \code{\link[=explain_cluster]{explain_cluster()}} takes a cluster that matches no defined
+\item \strong{Explain}: \code{\link[=explain_cluster]{explain_cluster()}} takes a cluster that matches no defined
 population and finds gates on pairs of markers that select its cells. It
 does not change the scored populations.
-\item \strong{Report} -- figures and CSVs, plus \code{\link[=write_run_manifest]{write_run_manifest()}}.
+\item \strong{Report}: figures and CSVs, plus \code{\link[=write_run_manifest]{write_run_manifest()}}.
 }
 
 \code{system.file("scripts", "cyraven.R", package = "cyRAVEN")} runs the same

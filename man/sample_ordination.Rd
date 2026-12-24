@@ -19,14 +19,13 @@ n_features), or NULL.
 }
 \description{
 A principal component analysis of the samples (classical MDS on Euclidean
-distances, which is the same thing): once on each sample's centred
-log-ratio composition of the exclusive labels, once on its per-population
-marker medians, as the standard first look of the reference cytometry
-workflow (Nowicka et al. 2017). An outlier sample, or a batch that separates
-the cohort, shows before any test is read. Descriptive only: no test.
+distances is the same): once on each sample's centred log-ratio composition of
+the exclusive labels, once on its marker medians per population, as in the
+CyTOF workflow of Nowicka et al. (2017). It shows outlier samples and batches
+that separate the cohort. It is descriptive and contains no test.
 }
 \details{
-Features missing in any sample (a population too small to have a median
-there) are left out rather than imputed.
+Features missing in any sample, such as the median of a population that is too
+small there, are left out.
 }
 \keyword{internal}

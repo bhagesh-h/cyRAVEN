@@ -1,65 +1,38 @@
-# SECTION 6c -- EXTERNAL TOTAL CELL COUNTS PER SAMPLE (--total-counts)
-# =============================================================================
+# External total cell counts per sample (--total-counts)
 #
-# WHY THIS EXISTS ALONGSIDE --absolute-counts (Section 6b) AND wbc_per_ul:
-# the three are different measurements and are deliberately not merged.
+# Three kinds of external counts are kept apart:
+# * --absolute-counts: a measured number per population and sample. It is not
+#   multiplied by a result of this pipeline.
+# * wbc_per_ul: one blood leukocyte concentration per patient. It cannot differ
+#   between the timepoints of a patient.
+# * --total-counts: the total number of cells per acquisition (PBMC yield,
+#   viable count), keyed by patient and timepoint.
 #
-#   --absolute-counts  one directly measured number PER POPULATION per sample,
-#                      from a clinical lab's own gating. Independent evidence;
-#                      never multiplied by anything this pipeline computed.
-#   wbc_per_ul         one whole-blood concentration per PATIENT, from a
-#                      haemogram. Keyed by patient_id, so it cannot vary
-#                      between that patient's timepoints.
-#   --total-counts     one TOTAL cell yield per ACQUISITION -- the number of
-#                      cells the tube was loaded with (PBMC yield, viable count
-#                      off a haemocytometer or an automated counter). Keyed by
-#                      patient AND timepoint, because a yield is a property of
-#                      the draw, not of the person.
+# Percentages sum to 100, so they cannot show whether a population expanded or
+# the others contracted, and the centred log-ratio (stats-compositional.R) does
+# not change this. A share multiplied by the total gives a cell number. In
+# severe infection, for example, all lymphocyte populations can fall together.
 #
-# WHY IT IS WORTH HAVING AT ALL. Everything this pipeline reports about
-# abundance is compositional: pct_of_gated is a share of the events acquired,
-# and shares are constrained to sum to 100. That constraint means a frequency
-# table cannot, even in principle, distinguish "this population expanded" from
-# "everything else contracted" -- the composition is identical either way. The
-# centred log-ratio in stats-compositional.R fixes the geometry of the test but
-# not this; as its own header says, CLR does not recover absolute cell numbers,
-# and if every population doubles the composition is unchanged and CLR sees
-# nothing.
+# This is a dual-platform calculation, and the errors of both numbers enter the
+# product. Interlaboratory studies report coefficients of variation of about
+# 20-33% for dual-platform and 10-16% for single-platform bead counting. The
+# numbers therefore have their own columns and their own test, and every table
+# records how they were obtained.
 #
-# A per-acquisition total is the missing scale factor. Multiplying it by a
-# population share re-expresses that population as a cell number, and cell
-# numbers are unconstrained -- they can all move the same way. In severe infection, where
-# the characteristic finding is a global lymphopenia rather than a
-# redistribution between subsets, that is the difference between seeing the
-# effect and seeing nothing at all.
-#
-# WHAT IT COSTS. This is a DUAL-PLATFORM derivation: one number from this
-# pipeline (the share) multiplied by one number from a separate instrument (the
-# total). Both errors propagate into the product, and the interlaboratory
-# literature puts dual-platform CVs at roughly 20-33 percent against 10-16 for
-# single-platform bead counting. The derived numbers are therefore reported in
-# their own columns and their own test, NEVER by overwriting pct_of_gated, and
-# every table carrying them records which route produced them.
-#
-# EXPECTED LAYOUT (wide, blocked by timepoint -- how these come off Excel):
+# Expected layout (wide, one block per timepoint, as exported from Excel):
 #
 #     d0      |                   |  | d3      |          ...  <- block labels
 #     Patient | PBMC count x 10^6 |  | Patient | PBMC ...      <- block headers
 #     PT_016  | 15                |  | PT_016  | -             <- one row/patient
 #
-# A single unblocked block (just an identifier column and a count column, no
-# timepoint row above) is also accepted, and then the join is on patient alone.
-#
-# "-", blanks and any other non-numeric cell all mean not measured, and are
-# dropped rather than read as zero. A zero yield and an unperformed count are
-# not the same thing and must not become the same number.
+# A single block without a timepoint row is accepted as well and is joined on
+# the patient alone. "-", blanks and other text mean "not measured" and are left
+# out. They are not read as zero.
 
 #' Normalize any --total-counts input down to one CSV on disk
 #'
-#' Mirrors `absolute_counts_to_csv()` deliberately: same reasons (one
-#' irregular-layout scan, written once, into outdir so the user can open
-#' exactly what was parsed), and the same CSV convention every other tabular
-#' input to this pipeline already uses.
+#' Works like `absolute_counts_to_csv()`: the input is converted once and the
+#' result is written to outdir, where it can be opened.
 #' @param path File path.
 #' @param outdir Directory to write outputs to.
 #' @return the path of the CSV file written.
@@ -101,13 +74,9 @@ total_counts_to_csv <- function(path, outdir) {
 
 #' Read the multiplier out of a count column's own header text
 #'
-#' WHY THIS IS NEITHER OPTIONAL NOR GUESSED SILENTLY. "PBMC count x 10^6" and
-#' "PBMC count" differ by a factor of a million. Getting it wrong produces a
-#' table that is internally consistent, passes every downstream check, and is
-#' wrong by six orders of magnitude. So the multiplier is read from the header
-#' wherever one is stated, and where none is stated the values are taken at
-#' face value with a NOTE naming the header it looked at, which the user can
-#' confirm against a file they can open.
+#' "PBMC count x 10^6" and "PBMC count" differ by a factor of a million. The
+#' multiplier is read from the header. Without one the values are taken as they
+#' are, and a message names the header so that it can be checked.
 #' @param txt Header text of the count column.
 #' @return list(scale, label)
 #' @keywords internal
@@ -172,10 +141,9 @@ parse_total_counts_csv <- function(csv_path) {
     kc  <- key_cols[b]
     end <- if (b < length(key_cols)) key_cols[b + 1L] - 1L else ncol(grid)
     if (kc + 1L > end) return(NULL)
-    # The value column is the first column right of the key, inside this block,
-    # carrying a header AND at least one number beneath it. "First with data"
-    # rather than "kc + 1" so a sheet with an annotation column between the
-    # identifier and the count still parses.
+    # The value column is the first column right of the key within this block
+    # that has a header and at least one number, so a column with notes may lie
+    # between them.
     vc <- NA_integer_
     for (j in seq.int(kc + 1L, end)) {
       if (nzchar(grid[hdr_row, j]) && any(is_num(body[, j]))) { vc <- j; break }
@@ -236,19 +204,14 @@ parse_total_counts_csv <- function(csv_path) {
   out
 }
 
-#' Match parsed total counts to this run's sample_id, on patient AND timepoint
+#' Match parsed total counts to this run's sample_id, on patient and timepoint
 #'
-#' The timepoint half of the key is what separates this from
-#' `match_absolute_counts_samples()`. A yield belongs to one draw, so PT_018
-#' at d0 and PT_018 at d7 are different measurements and must not be allowed
-#' to collapse onto each other. Where the sheet carries no timepoint row the
-#' join falls back to patient alone, and that is accepted only while it stays
-#' unambiguous: a patient with several acquisitions and one unlabelled yield is
-#' reported as unmatched rather than broadcast across their timepoints. A yield
-#' that names its timepoint matches only an acquisition at that timepoint, also
-#' when the patient has a single acquisition in the run: otherwise a sheet run
-#' on fewer timepoints than the counts file gave that acquisition every
-#' timepoint's yield.
+#' A yield belongs to one draw, so the same patient at d0 and d7 has two
+#' measurements. If the sheet has no timepoint row, the patient alone is used, and
+#' only where this is unambiguous: a patient with several acquisitions and one
+#' yield without a timepoint is reported as unmatched. A yield with a timepoint
+#' matches only an acquisition at that timepoint, also when the run holds a
+#' single acquisition of the patient.
 #' @param tc Parsed total counts.
 #' @param smap Sample map joining sample_id to patient_id.
 #' @return `tc` with its `sample_id` column filled in, without the rows that
@@ -327,17 +290,13 @@ load_total_counts <- function(path, smap, outdir) {
 
 #' Attach absolute cell numbers to a per-sample abundance table
 #'
-#' Multiplies each population share by that acquisition's total yield. Rows for
-#' samples with no total are left NA rather than dropped, so the relative table
-#' and the absolute table always have the same shape and the same row order and
-#' can be read side by side.
+#' Multiplies the share of each population by the total yield of the acquisition.
+#' Samples without a total keep their rows with NA, so the relative and the
+#' absolute table have the same rows in the same order.
 #'
-#' WHY `cells_absolute` AND NOT A REPLACEMENT FOR pct_of_gated: the two answer
-#' different questions and have different error. The share is measured once, by
-#' this pipeline, on events it counted itself. The product carries the yield's
-#' error as well, from an instrument this pipeline never saw. Overwriting the
-#' share would hide that, so both travel together and the provenance column
-#' says so.
+#' `cells_absolute` is a separate column. The share is measured by this pipeline,
+#' and the product also carries the error of the yield, which comes from another
+#' instrument. A further column names the source of the yield.
 #' @param ab Abundance table with sample_id and a share column.
 #' @param tc Matched total counts from `load_total_counts()`.
 #' @param share_col Column holding the share, in percent.

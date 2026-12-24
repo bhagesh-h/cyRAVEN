@@ -21,7 +21,7 @@ cd45_verdict(
 \item{force_include}{when TRUE (--include-qc-failed), a DECLARED sample (not
 a control) that would otherwise fail is included anyway, using whatever
 threshold was already computed. It is still excluded when the sample map
-itself says this is a control tube -- that case is an unstained reference,
+itself says this is a control tube, that case is an unstained reference,
 and embedding it puts a cloud of background-only events in the shared
 space regardless of this flag. Only meant for the "too few samples to
 afford losing any" situation; the verdict text still records the forcing

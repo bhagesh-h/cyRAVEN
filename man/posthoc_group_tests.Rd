@@ -21,9 +21,8 @@ posthoc_group_tests(
 data.frame, or NULL.
 }
 \description{
-Runs all three: Games-Howell for the unequal-variance case, Tukey HSD for the
-equal-variance case, and Dunn for the rank case. All three are written, with
-the assumption columns from the parametric table saying which one to read, so
-the choice is documented rather than made silently.
+Runs three tests: Games-Howell for unequal variances, Tukey HSD for equal
+variances and Dunn's test for ranks. All three are written, and the assumption
+columns of the parametric table say which one to read.
 }
 \keyword{internal}

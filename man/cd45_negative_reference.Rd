@@ -9,9 +9,8 @@ cd45_negative_reference(cd45_x, in_gate, q = 0.995, min_events = 500L)
 \arguments{
 \item{cd45_x}{Transformed CD45 values for every event.}
 
-\item{in_gate}{Logical, \code{TRUE} for events NOT to use as debris. The caller
-passes everything except the debris core, the events well below the FSC
-boundary.}
+\item{in_gate}{Logical, \code{TRUE} for events that must not be used as debris. The
+caller passes everything except the events well below the FSC boundary.}
 
 \item{q}{Quantile taken. Default \code{0.995}.}
 

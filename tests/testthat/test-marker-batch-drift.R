@@ -1,10 +1,7 @@
-# =============================================================================
-# Per-marker batch drift
+# Differences of a marker between batches
 #
-# The claim under test: a marker that was measured differently between batches is
-# named, and one that was not is left alone. Both halves matter -- a diagnostic
-# that flags everything is as useless as one that flags nothing.
-# =============================================================================
+# A marker that was measured differently between batches is named, and the
+# others are not.
 
 #' Cells in two batches. `shift` displaces CD4 in batch B only; `spread`
 #' multiplies its scale in batch B without moving its centre.
@@ -52,9 +49,8 @@ test_that("a marker that shifted between batches is flagged and one that did not
 })
 
 test_that("drift in spread alone is caught, which a threshold test cannot see", {
-  # THE REASON THIS EXISTS ALONGSIDE stats_threshold_drift(). Batch B has the same
-  # centre and a much wider distribution. A density minimum between two modes, and
-  # therefore a threshold, can sit in exactly the same place in both.
+  # Batch B has the same centre and a much wider distribution. The cut can be at
+  # the same place in both, so stats_threshold_drift() does not show it.
   d <- marker_batch_drift(drift_cells(shift = 0, spread = 3), "batch",
                           min_cells = 100L)
   rownames(d) <- d$marker
@@ -86,7 +82,7 @@ test_that("a single batch is not a comparison", {
   expect_null(marker_batch_drift(NULL, "batch"))
 })
 
-test_that("the drift scan leaves the RNG stream exactly where it was", {
+test_that("the drift scan leaves the random stream unchanged", {
   # Same hazard as the uncertainty code: this subsamples each batch, and
   # run_cyraven() seeds once for the whole run.
   cl <- drift_cells(shift = 2, n = 5000L)
@@ -117,9 +113,9 @@ test_that("the threshold test accepts a batch map as readily as a group map", {
 })
 
 test_that("a sample attribute joined onto the cells is not tested as a marker", {
-  # Found on a validation cohort: age_years, joined from the sample sheet, was
-  # reported as 'differs between batches'. A column constant within every sample
-  # describes the donor, not the measurement.
+  # A column that is constant within every sample, such as an age joined from
+  # the sample sheet, describes the donor. It was once reported as a difference
+  # between batches.
   d <- drift_cells(shift = 0)
   d$age_years <- ifelse(d$sample_id == "S1", 40, 75)
   out <- marker_batch_drift(d, "batch", min_cells = 100L)

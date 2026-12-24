@@ -1,27 +1,23 @@
-# SECTION 2f -- EXPECTED SPREADING FROM THE PANEL'S FLUOROCHROMES
-# =============================================================================
+# Expected spreading from the fluorochromes of the panel
 #
-# WHY. spreading_pairs.csv measures spreading after the fact, from the stained
-# cells. On unmixed data nothing says what the panel's spectra predict, so an
-# observed spread, or a cut that fell back to a quantile, cannot be traced to a
-# fluorochrome pair. Two fluorochromes with similar spectra spread into each
-# other when unmixed (Mage et al. 2026, cited in spreading.R); the panel's
-# reference spectra say which, before any cell is looked at.
+# spreading_pairs.csv measures spreading in the stained cells. This file shows
+# what the spectra of the panel predict. Fluorochromes with similar spectra
+# spread into each other when unmixed (Mage et al. 2026, cited in spreading.R).
 #
-# THE MEASURES, as AutoSpectral computes them (Burton et al. 2025, bioRxiv
-# 10.1101/2025.10.27.684855), reimplemented: the cosine similarity between each
-# pair of reference spectra; the hotspot matrix, sqrt(|ginv(similarity)|),
-# whose off-diagonal entries grow with the noise one fluorochrome adds to
-# another when unmixed; and the complexity index, the condition number
-# sigma_max / sigma_min of the spectra. They were checked against AutoSpectral
-# 1.9.0's cosine.similarity(), calculate.hotspot.matrix() and
-# calculate.condition.number() on a 26-colour ID7000 panel (see NEWS).
+# The measures are those of AutoSpectral (Burton et al. 2025, bioRxiv
+# 10.1101/2025.10.27.684855), implemented here: the cosine similarity between
+# each pair of reference spectra; the hotspot matrix sqrt(|ginv(similarity)|),
+# whose off-diagonal entries grow with the noise that one fluorochrome adds to
+# another; and the complexity index, the condition number sigma_max / sigma_min
+# of the spectra. They were checked against cosine.similarity(),
+# calculate.hotspot.matrix() and calculate.condition.number() of AutoSpectral
+# 1.9.0 on a 26-colour ID7000 panel (see NEWS).
 #
-# THE SPECTRA ARE NOT SHIPPED. AutoSpectral's reference libraries and its
-# fluorophore database are AGPL-3. They are read at run time from AutoSpectral's
-# installed extdata, or from a directory holding the same files
-# (--reference-spectra, e.g. a checkout's inst/extdata). Library spectra are one
-# instrument configuration's; the output says "expected, from library spectra".
+# The spectra are not part of this package, because AutoSpectral's libraries and
+# its fluorophore database are under AGPL-3. They are read from the extdata
+# folder of an installed AutoSpectral or from a folder with the same files
+# (--reference-spectra). Library spectra apply to one instrument configuration;
+# the output says "expected, from library spectra".
 
 #' Normalise a fluorochrome name for matching
 #' @param x character

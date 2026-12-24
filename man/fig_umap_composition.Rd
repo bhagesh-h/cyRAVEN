@@ -48,7 +48,7 @@ last.
 \details{
 To the right of that, where \code{comp} carries \verb{pct_pos_<marker>} columns, a grid
 of the cells of each type positive for each marker. Every number in the
-figure is a percent of ALL embedded cells, so they add up: a row's group
+figure is a percent of all embedded cells, so they add up: a row's group
 columns to its share, a group column to that group's share of the cells, a
 marker tile to at most its row's share, and a marker column to the share of
 the embedded cells positive for it. The within-group and within-type

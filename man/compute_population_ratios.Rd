@@ -19,12 +19,8 @@ data.frame(sample_id, ratio, population (=label), numerator,
 denominator, numerator_pct, denominator_pct, value, is_control), or NULL
 }
 \description{
-WHY CONFIG-DRIVEN, NOT HARDCODED: population names live in \verb{populations:}
-(section 5.4) and are study-specific -- a ratio hardcoded to "CD4 T cells"/"CD8 T
-cells" would silently mean nothing (or error) under a config using
-different labels. Each ratio supplies its own numerator/denominator
-population name, the same way each functional_blocks entry supplies its
-own marker list, so this stays generic across cohorts and panels.
+Each ratio names its numerator and denominator population. The names are those
+of the \verb{populations:} block, so ratios can be defined for any configuration.
 }
 \examples{
 set.seed(1)

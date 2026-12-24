@@ -35,7 +35,7 @@ fig_group_comparison(
 
 \item{reference}{The group every other group is compared against.}
 
-\item{p_source}{"raw" or "BH" -- which p-value the brackets display}
+\item{p_source}{"raw" or "BH", which p-value the brackets display}
 
 \item{measure}{Which abundance measure to use. Default \code{"auto"}.}
 
@@ -49,7 +49,7 @@ fig_group_comparison(
 with an arbitrary numeric column of \code{freq} (must still be one row per
 sample_id x population). Used to draw the same bar/median/whisker/points
 layout, with the same Wilcoxon-bracket machinery, for tables that share
-\code{freq}'s shape but not its meaning -- functional-marker positivity, or a
+\code{freq}'s shape but not its meaning, functional-marker positivity, or a
 derived population ratio.}
 
 \item{title_noun}{the figure title's subject, e.g. "Population abundance"
@@ -60,8 +60,8 @@ when 2+ groups are plotted.}
 "<title_noun> by <group_noun>". \code{"group"} by default.}
 
 \item{panel_order}{\code{"abundance"} orders panels common to rare; \code{"name"} groups
-them by the part of the panel name before the first comma -- the cell type,
-for callers that name panels \code{"<population>, <marker>"} -- and orders by
+them by the part of the panel name before the first comma, the cell type,
+for callers that name panels \code{"<population>, <marker>"}, and orders by
 abundance within each group. Default \code{"abundance"}.}
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
@@ -71,15 +71,9 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHAT: mean bar, SD whiskers, one point per sample, significance brackets from
-the reference group to each other group. Panels are lettered.
-}
-\details{
-WHY POINTS AND NOT JUST BARS: at n = 6-11 a bar and a whisker hide whether a
-"difference" rests on one outlier or on a consistent shift. Every sample is
-drawn, so the reader can see the shape of the evidence -- which is also why the
-bar is left unfilled for the reference group: the fill carries group identity,
-not emphasis.
+The mean as a bar, the SD as whiskers, one point per sample, and brackets with
+the tests of each group against the reference group. The panels are lettered.
+In small groups the points show whether a difference rests on one outlier.
 }
 \examples{
 set.seed(1)

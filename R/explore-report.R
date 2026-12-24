@@ -1,14 +1,7 @@
-# A separate self-contained report for explore mode.
-#
-# Separate rather than a section in report.html, for one reason: the isolation
-# guarantee. --explore must not alter a single byte of the declared
-# deliverables, and report.html is one of them. A section inside it would change
-# that file on every run with the flag set, which is exactly the kind of quiet
-# coupling this feature is supposed to avoid.
-#
-# So explore/explore_report.html stands on its own, built from the same
-# machinery: every figure embedded at full resolution, every table embedded and
-# searchable, nothing loaded from a network.
+# A separate self-contained report for explore mode. --explore must not change
+# the outputs of the declared analysis, and report.html is one of them, so
+# explore/explore_report.html is a file of its own. It is built in the same way:
+# figures and tables are embedded and nothing is loaded from a network.
 
 #' Write the explore-mode report
 #'
@@ -35,11 +28,8 @@ write_explore_report <- function(ex_dir, opt = NULL) {
     f <- c(...)
     px(f[f %in% in_ex])
   }
-  # Same lookup, but tolerant of the panel suffix. A run that resolves to more
-  # than one panel writes explore_cluster_stats_panel_1.csv rather than
-  # explore_cluster_stats.csv, so an exact-name lookup finds nothing and a
-  # section gated on one disappears from the report entirely -- on exactly the
-  # runs that have the most in them.
+  # The same lookup, also with a panel suffix. A run with several panels writes
+  # explore_cluster_stats_panel_1.csv and not explore_cluster_stats.csv.
   has_stem <- function(...) {
     all_f <- in_ex
     out <- character(0)
@@ -50,7 +40,7 @@ write_explore_report <- function(ex_dir, opt = NULL) {
     }
     px(unique(out))
   }
-  # Exactly stem.ext or stem_panel_N.ext. has_stem() is looser -- any suffix --
+  # Exactly stem.ext or stem_panel_N.ext. has_stem() is looser, any suffix,
   # which would let explore_cluster_mfi_heatmap.png also collect the by-group
   # variant that its own section names, embedding it twice.
   has_panels <- function(stem, ext = "png")
@@ -217,9 +207,8 @@ write_explore_report <- function(ex_dir, opt = NULL) {
             "probably contains several subsets. One subset can change while",
             "the total stays the same.")),
     figures = has_stem("explore_cluster_identity.png"),
-    # explore_findings.csv is NOT named here: section 2 already names it, and a
-    # file named by two sections is embedded twice, at full size, in a report
-    # that is already the largest artefact the run writes.
+    # explore_findings.csv is not named here, because section 2 names it and a
+    # file named twice would be embedded twice.
     tables = c(has_stem("explore_cluster_identity.csv"),
                has("explore_vs_populations.csv",
                    "explore_population_split.csv")))))

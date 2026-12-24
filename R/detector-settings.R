@@ -2,10 +2,10 @@
 # Detector settings across files
 # =============================================================================
 #
-# WHY. Peer-median cuts, control-anchored cuts, threshold drift and baseline
+# Peer-median cuts, control-anchored cuts, threshold drift and baseline
 # conformance all assume every file was acquired at the same detector settings.
 # A voltage changed between samples, or between a sample and its control, moves
-# a cut for an optical reason, and nothing else in the run would say so. FCS 3.x
+# a cut for an optical reason. FCS 3.x
 # records the voltage as $PnV (some instruments, Cytek Mosaic among them, write
 # a gain as $PnG instead); the instrument is $CYT and its serial $CYTSN. Where a
 # file carries neither voltage nor gain, that is reported as unknown, never as

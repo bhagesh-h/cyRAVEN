@@ -50,36 +50,19 @@ objects, \code{umap} and \code{peaks}, or \code{NULL} when there was nothing to 
 figure is written to \code{outfile}.
 }
 \description{
-WHAT THIS IS: a port of FlowJo's Layout Editor "Make Multigraph Overlay ->
-Histograms" (docs.flowjo.com/flowjo/graphical-reports/graph-options-and-
-annotation/le-mgo/), which draws a histogram of every parameter with each
-overlaid subset kept in its own colour. Here the grid is CLUSTER (row) x
-MARKER (column) and the overlaid subsets are the STUDY GROUPS, so every panel
-asks one question: inside this population, does this marker sit at the same
-intensity in every cohort?
+One row per cluster, one column per marker, and one density curve per study
+group, like the "Make Multigraph Overlay" histograms of the FlowJo Layout
+Editor (docs.flowjo.com/flowjo/graphical-reports/graph-options-and-
+annotation/le-mgo/). A panel shows whether a marker has the same intensity in
+every group within one cluster, which figures of abundance cannot show.
 }
 \details{
-WHY IT IS WORTH A FIGURE OF ITS OWN: umap_overview_by_group.png shows WHERE a
-population sits and how big it is; this shows WHAT it expresses. A cohort can
-carry a normal-sized cluster in a normal position whose marker intensity has
-shifted, and no abundance figure in this pipeline can surface that -- they all
-count cells rather than reading them.
+Each curve is scaled to a maximum of 100, so the shapes and positions can be
+compared between groups of different size. Abundance is shown in
+population_frequencies.png and group_comparison.png.
 
-WHY THE PEAKS ARE MODE-NORMALISED (each curve scaled so its own maximum is
-100, which is FlowJo's "Count (\%)" convention): the groups differ several-fold
-in size, and within a rare population they differ far more. Plotted on a
-shared density axis the largest cohort's curve simply towers over the others
-and the figure silently becomes a cell-count comparison -- which
-population_frequencies.png and group_comparison.png already do properly, with
-statistics. Normalising to the mode puts every group on the same footing so
-the eye compares SHAPE and POSITION, the only thing this figure is for.
-Abundance is deliberately somebody else's job.
-
-MEMORY: the curves are precomputed with stats::density() rather than handing
-ggplot the raw per-cell values, for exactly the reason documented above
-fig_gating_qc -- a (population x marker x group) grid of raw cells rebuilds the
-multi-million-row frame that OOM-killed this pipeline. Do not "simplify" this
-into geom_density() either.
+The curves are computed with stats::density() before plotting, for the reason
+given in fig_gating_qc().
 }
 \examples{
 set.seed(1)

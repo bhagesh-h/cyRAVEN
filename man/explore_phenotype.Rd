@@ -17,8 +17,8 @@ explore_phenotype(pos, hi = 0.65, lo = 0.2, max_markers = 6L)
 Character vector, one phenotype per cluster.
 }
 \description{
-\verb{CD19+ HLA-DR+ CD3- CD14-}, from the positivity fractions. A marker is called
-\code{+} above \code{hi}, \code{-} below \code{lo}, and omitted in between -- an omitted marker is
-an honest "this cluster is mixed for it", not a silent negative.
+\verb{CD19+ HLA-DR+ CD3- CD14-}, from the positivity fractions. A marker is \code{+}
+above \code{hi} and \code{-} below \code{lo}. In between it is left out, because the cluster
+is mixed for it.
 }
 \keyword{internal}

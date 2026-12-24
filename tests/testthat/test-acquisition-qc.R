@@ -1,9 +1,7 @@
-# =============================================================================
-# Acquisition-time quality control
+# Signal and event rate over acquisition time
 #
-# The claim: a file whose event rate or signal moved part-way through the run is
-# named, a file that ran cleanly is not, and nothing is removed unless asked.
-# =============================================================================
+# A file whose event rate or signal changed during the measurement is named, a
+# stable file is not, and nothing is removed without the option.
 
 #' A synthetic acquisition. `clog` empties a window of events; `drift` shifts one
 #' channel over a window. Both leave the rest of the file untouched.
@@ -49,8 +47,8 @@ test_that("a clean acquisition is not flagged", {
 })
 
 test_that("a drop in event rate is flagged", {
-  # THE CANONICAL CASE. A partial clog empties a stretch of the acquisition; the
-  # signal is untouched, so only the rate test can see it.
+  # A partial clog: part of the acquisition has few events and the signal is
+  # unchanged, so only the test of the rate can find it.
   s <- synth_run(clog = c(400, 550))
   r <- detect_time_anomalies(s$time, s$mat)
   expect_true(any(r$bins$flagged))
@@ -67,7 +65,7 @@ test_that("a shift in one channel is flagged even when the rate is steady", {
   r <- detect_time_anomalies(s$time, s$mat)
   expect_true(any(r$bins$flagged))
   expect_gt(max(r$bins$worst_channel_z), 5)
-  # And it names the channel responsible rather than only the interval.
+  # the channel is named as well as the interval
   expect_identical(unique(r$bins$worst_channel[r$bins$flagged]), "CD3")
 })
 
@@ -170,7 +168,7 @@ test_that("the cohort driver returns one row per sample and per-event flags", {
 })
 
 test_that("the impact table states what excluding the events would cost", {
-  # This is what makes the flag actionable rather than alarming.
+  # the flag names what changed
   withr::local_seed(11)
   n <- 4000L
   tmat <- cbind(CD3 = c(stats::rnorm(n / 2, 4, 0.5), stats::rnorm(n / 2, 0, 0.5)))

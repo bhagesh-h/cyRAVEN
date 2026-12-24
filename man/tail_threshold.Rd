@@ -20,40 +20,29 @@ whose dominant mode is itself the positive population.}
 the cut.
 }
 \description{
-The robust form of the conventional positivity rule, the negative
-population's centre plus k of its standard deviations. The centre is the
-dominant mode. Its spread is estimated twice, each estimate immune to a
-different contamination, and the smaller is used, since contamination only
-ever widens a spread:
+The conventional positivity rule, the centre of the negative population plus k
+standard deviations, with robust estimates. The centre is the dominant mode.
+Its spread is estimated twice and the smaller value is used, since
+contamination only widens a spread:
 }
 \details{
 \itemize{
-\item the MAD of the half the positive tail cannot reach, mirrored about the
-mode, which a positive tail or shoulder on the cut side cannot inflate;
-\item the half-width at half maximum of the mode's flank on the cut side,
-converted to a standard deviation (HWHM / sqrt(2 ln 2)) after removing the
-kernel's own variance, which a second negative population on the far side
-cannot inflate. Peak width at half maximum is cytometry's established
-measure of a population's spread (the half-peak CV).
+\item the MAD of the half on the far side from the cut, mirrored about the mode,
+which a positive tail cannot widen;
+\item the half-width at half maximum of the mode on the cut side, converted to a
+standard deviation (HWHM / sqrt(2 ln 2)) after removing the variance of the
+kernel, which a second negative population on the far side cannot widen.
 }
 
-The second exists because the first fails where the negative cells are
-themselves two populations with different background, as monocytes and
-lymphocytes are on PBMC: the mirrored half takes in the second hump and the
-cut lands past a small positive shoulder, or past every cell. On one PBMC
-cohort the MAD alone put CD19 beyond every cell in 3 of 30 samples. For a
-single normal negative the two estimates agree.
+The second estimate is needed where the negative cells are two populations
+with different background, such as monocytes and lymphocytes in PBMC. On one
+PBMC cohort the MAD alone put the CD19 cut above every cell in 3 of 30
+samples. For a single normal negative population the two estimates agree.
 
-NOT openCyto's \code{gate_tail}, which places the cut where the density's first
-derivative, past the reference peak's steepest descent, falls below a
-tolerance (cytoUtils \code{.cytokine_cutpoint}). On a normal negative mode the two
-land near each other. Under \code{auto_tol} the tolerance is 1\% of the steepest
-slope, which a normal reaches 3.57 SD out. The default \code{tol = 0.01} is an
-absolute slope, so where it cuts depends on the data's units and the
-population's share: 3.1 SD out of a unit-variance normal holding every event,
-2.5 SD at SD 2, 3.6 SD at SD 0.5. The slope rule also
-depends on the kernel bandwidth; tried on the PBMC cohort it called 55\% of
-one sample's cells Vd2+ at a bandwidth where it found the B cells, and was not
-adopted.
+This is not the rule of openCyto's \code{gate_tail}, which cuts where the slope of
+the density falls below a tolerance. On a normal negative mode the two cuts
+are close. The slope rule depends on the units of the data (with the default
+\code{tol}) and on the bandwidth, and was not adopted: on the PBMC cohort it called
+55\% of one sample's cells Vd2+.
 }
 \keyword{internal}

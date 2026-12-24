@@ -1,29 +1,23 @@
-# SECTION 10f -- SHARED-DAY SENSITIVITY TEST
-# =============================================================================
+# Shared-day sensitivity test
 #
-# WHAT IT ASKS. How much of a group difference survives when each sample is
-# compared only with reference samples acquired on the same day? Where batch and
-# group are confounded the main tests compare samples acquired months apart,
-# and a difference between them is partly the instrument's. Restricting to days
-# that hold both groups removes the day from the comparison at the price of
-# samples (Leek et al. 2010, Nat Rev Genet: a batch effect correlated with the
-# outcome leads to wrong conclusions).
+# How much of a group difference remains when each sample is compared only with
+# reference samples of the same day? Where batch and group are confounded, the
+# main tests compare samples acquired months apart. Using only days with both
+# groups removes the day from the comparison and costs samples (Leek et al.
+# 2010, Nat Rev Genet).
 #
-# WHY VAN ELTEREN. It is the Wilcoxon rank-sum test stratified by a blocking
-# factor: ranks are taken within each day, and each day's rank sum is weighted
-# by 1/(n_day + 1), so a day with many samples does not dominate. Its p-value is
-# taken by permuting group labels within days, exactly when the arrangements are
-# few enough to enumerate, by a seeded Monte Carlo otherwise: days hold two to
-# four samples, where the normal approximation is poor.
+# The van Elteren test is the Wilcoxon rank-sum test stratified by a blocking
+# factor: ranks are taken within each day, and the rank sum of a day is weighted
+# by 1/(n_day + 1). Its p-value comes from permuting the group labels within
+# days, all arrangements if there are few enough, otherwise a seeded random
+# sample. The normal approximation is poor for days with two to four samples.
 #
-# WHY IT SAYS "NOT SEPARABLE". A group that shares no day with the reference
-# has no stratum at all. That is a finding about the
-# design, stated as such, not a missing value.
+# "Not separable" means that a group shares no day with the reference, which is
+# a property of the design.
 #
-# WHAT IT IS NOT. A sensitivity analysis beside the main tests, never a
-# replacement: it discards every sample on a day without the other group. On a
-# repeated-measures design samples within a day are not independent, so it is
-# not run there.
+# This is a sensitivity analysis beside the main tests, because it leaves out
+# every sample on a day without the other group. It is not run for repeated
+# measures, whose samples are not independent.
 
 #' Stratified rank-sum statistic (van Elteren)
 #'

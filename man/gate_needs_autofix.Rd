@@ -21,8 +21,7 @@ gate_needs_autofix(
 \code{list(skip, reason)}. \code{skip = TRUE} means apply no cut at this gate.
 }
 \description{
-Separated from \code{apply_gate_hierarchy()} so the decision is testable on its
-own and so the reason travels with it as text, rather than being implied by
-a threshold silently becoming NA.
+Separate from \code{apply_gate_hierarchy()} so that it can be tested alone. The
+reason is returned as text.
 }
 \keyword{internal}

@@ -54,49 +54,36 @@ states the same transform; 4.5 matches the logicle default.}
 \code{path}, invisibly, or NULL when there was nothing to write
 }
 \description{
-Each strategy becomes a chain of polygon gates, level \emph{n} declared as the
-child of level \emph{n-1}, which is what makes the file a gating STRATEGY rather
-than a bag of regions: software reading it applies them in the order they were
-learned, on the cells the previous gate kept.
+Each strategy is written as a chain of polygon gates, level \emph{n} as the child
+of level \emph{n-1}, so that software applies them in order.
 }
 \details{
-COORDINATES ARE ON THE ANALYSIS SCALE by default: one Gating-ML
-transformation per marker (\code{fasinh} for arcsinh, \code{logicle} for logicle)
-and each vertex divided into its units, which states the fitted region
-exactly. \code{space = "linear"} writes the region in the units the FCS file
-stores instead, edges subdivided before inversion.
+Coordinates are on the analysis scale by default: one Gating-ML transformation
+per marker (\code{fasinh} for arcsinh, \code{logicle} for logicle), with each vertex in
+its units. \code{space = "linear"} writes the units stored in the FCS file, with
+the edges subdivided before inversion.
 
-COMPENSATION. A gate drawn on data compensated with the file's own
-\verb{$SPILLOVER} is declared \code{compensation-ref="FCS"}, which tells the reader to
-apply that same matrix; data with no matrix in the file, already unmixed by
-the acquisition software, are declared \code{uncompensated}. The earlier export
-declared every gate \code{uncompensated}, which told readers to gate the stored,
-uncompensated values for gates cyRAVEN had placed on compensated ones.
-Data compensated with a matrix from \code{--spillover} (\code{"supplied"}) carry that
-matrix in the document as a \code{spectrumMatrix}, and each gate dimension it
-compensated references its identifier, as Gating-ML 2.0 section 7 defines:
-\code{"FCS"} would tell the reader to apply each file's own \verb{$SPILLOVER}, the matrix
-the run replaced. A dimension whose detector the matrix does not hold was
-never compensated and is declared \code{uncompensated}.
+A gate drawn on data compensated with the file's own \verb{$SPILLOVER} is declared
+\code{compensation-ref="FCS"}, and a reader applies the same matrix. Data without a
+matrix in the file are declared \code{uncompensated}. Data compensated with a
+matrix from \code{--spillover} (\code{"supplied"}) carry it in the document as a
+\code{spectrumMatrix}, and each compensated dimension refers to it (Gating-ML 2.0,
+section 7). A dimension whose detector is not in the matrix is declared
+\code{uncompensated}.
 
-READING "FCS" WITH flowCore. A reader applying an \code{"FCS"} gate fetches each
-file's \verb{$SPILLOVER} itself. flowCore 2.18 to 2.22, every release up to
-Bioconductor 3.22, stops there on R 4.2 or later ("the condition has length >
-1": \code{getSpilloverFromFlowFrame()} tests \code{class(mySpill) != "matrix"}, and a
-matrix has two classes since R 4.0); the fix (\code{!is(mySpill, "matrix")},
-upstream commit 903b5b3) is in flowCore 2.25 (Bioconductor devel), and the
-cyRAVEN image installs 2.18.0 with it (\code{inst/scripts/patch_flowcore.R}).
-Checked with flowUtils 1.63.0: on the patched 2.18 the three cases apply and
-count exactly the events computed directly.
+flowCore 2.18 to 2.22 (up to Bioconductor 3.22) cannot apply an \code{"FCS"} gate
+on R 4.2 or later and stops with "the condition has length > 1". The fix is in
+flowCore 2.25, and the cyRAVEN image installs 2.18.0 with it
+(\code{inst/scripts/patch_flowcore.R}). On the patched version flowUtils 1.63.0
+counted the same events as cyRAVEN in all three cases.
 
-DIMENSION NAMES. Gating-ML 2.0 names a dimension of an FCS file by its \verb{$PnN}
-(section 4.1), also under \code{"FCS"} (4.2.2), so \code{channel_map} should map each
-marker symbol to the files' \verb{$PnN} (\code{\link[=gating_ml_markers]{gating_ml_markers()}}); without it the
-marker symbols are written, which no FCS file holds as a column name. Under a
-\code{spectrumMatrix} a compensated dimension is named by its fluorochrome
-instead (7.3), here the marker symbol, prefixed \verb{Comp-} where it would equal
-a detector name, which section 7.2 forbids; a detector carrying no marker of
-the run is \verb{Comp-} and its \verb{$PnN}.
+Gating-ML names a dimension of an FCS file by its \verb{$PnN} (section 4.1), so
+\code{channel_map} should map each marker to the files' \verb{$PnN}
+(\code{\link[=gating_ml_markers]{gating_ml_markers()}}). Without it the marker names are written, which are
+not column names of an FCS file. Under a \code{spectrumMatrix} a compensated
+dimension is named by its fluorochrome (section 7.3), here the marker, with
+\verb{Comp-} in front where the name equals a detector name (section 7.2). A
+detector without a marker is \verb{Comp-} and its \verb{$PnN}.
 }
 \examples{
 polygon <- data.frame(label = "CD4 T cells", depth = 1, vertex = 1:4,

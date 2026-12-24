@@ -26,15 +26,9 @@ both tables: the two p-values, the two effect sizes, the group medians and a
 \code{verdict}. \code{NULL} when the tables share no comparison.
 }
 \description{
-WHAT THE READER GETS: for every population x comparison, whether the
-conclusion survives removing the compositional constraint, with a one-word
-verdict naming which of the four cases it falls into.
-}
-\details{
-WHY A TABLE AND NOT A LOG LINE: "significant on raw but not on CLR" is a
-per-population fact and populations behave differently. A single summary
-sentence would let a reader carry a global impression onto the one population
-where it does not hold.
+For every population and comparison, whether the conclusion is the same for the
+percentages and for the centred log-ratios. One word names which of the four
+possible cases applies.
 }
 \examples{
 set.seed(1)
