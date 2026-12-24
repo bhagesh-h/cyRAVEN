@@ -444,7 +444,39 @@ allowed. The inverse (a compensation matrix) is refused. Then add
 |---|---|
 | `--spillover file.csv` | apply this matrix to every file instead of `$SPILLOVER` |
 | `--single-stains dir/` | single-stain controls; writes `spillover_spreading_matrix.csv` and the checks of each control, `single_stain_controls.csv`. A file named `unstain*` or `autofluor*` is the unstained reference. Not analysed as samples |
+| `--compute-spillover` | compute the spillover matrix from the controls in `--single-stains` and use it for every file, see below |
 | `--reference-spectra dir/` | AutoSpectral's `fluorophore_database.csv` and `<instrument>_spectral_reference_library.csv`; writes `panel_spectral_complexity.csv`. Without it an installed AutoSpectral is used, then the libraries in the container images; with neither, skipped |
+
+### Computing the matrix from single stains
+
+For conventional files without a matrix, or to check the one they have:
+
+```bash
+--single-stains /data/single_stains --compute-spillover
+```
+
+The folder holds the single stains and, if there is one, the unstained control,
+recorded with the samples' detector settings, and nothing else. A control
+belongs to the detector named in its file name (`PE-Cy7.fcs`,
+`Compensation Controls_B 530,2f,30 Stained Control.fcs`), otherwise to its
+brightest detector. Every detector that has a marker name in the samples needs a
+control; if no detector has one, all do.
+
+Each coefficient is estimated in three ways. A control is used when they agree
+within 0.05 and at least 95% of its variation on its own detector is signal.
+If a detector has no such control, the run stops before any analysis:
+
+| File | Content |
+|---|---|
+| `spillover_matrix.csv` | the matrix used, in the layout `--spillover` reads |
+| `spillover_matrix_unconfirmed.csv` | written instead when the run stops. Correct it and pass it with `--spillover` |
+| `spillover_controls.csv` | per control: detector, `status` and `reason` |
+| `spillover_check.csv` | per pair of detectors: the three estimates, and the file's own value where it has a matrix |
+
+Controls on cells are refused more often than beads, because cell types differ
+in autofluorescence. Look at `spillover_controls.csv` before replacing a control:
+some refused ones are usable. How it works:
+[Read and compensate](about.html#read-and-compensate).
 
 ### Absolute counts
 
@@ -620,6 +652,7 @@ a result.
 | `--spillover` | none | spillover CSV for every file; with `--platform mass`, one measured on single-stained beads |
 | `--raw-files` | none | folder with the raw files of unmixed spectral data; writes `unmixing_residual.png`, see [Checking the unmixing](advanced.html#checking-the-unmixing-against-the-raw-files) |
 | `--single-stains` | none | single-stain folder for the spreading matrix |
+| `--compute-spillover` | off | compute the spillover matrix from `--single-stains`; conventional data only |
 | `--reference-spectra` | installed AutoSpectral, or the container's copy | library spectra for the expected spreading |
 | `--calibration-beads`, `--calibration-values`, `--calibration-min-r2` | none, none, 0.98 | bead calibration |
 

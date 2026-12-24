@@ -523,6 +523,7 @@ check_mass_options <- function(opt) {
            calibration_beads = "--calibration-beads", reference_spectra = "--reference-spectra")
   bad <- bad[vapply(names(bad), function(k) !is.null(opt[[k, exact = TRUE]]), logical(1))]
   if (isTRUE(opt$per_marker_cofactor)) bad <- c(bad, "--per-marker-cofactor")
+  if (isTRUE(opt$compute_spillover)) bad <- c(bad, "--compute-spillover")
   if (isTRUE(opt$peacoqc)) bad <- c(bad, "--peacoqc")
   if (identical(opt$transform, "logicle")) bad <- c(bad, "--transform logicle")
   if (length(bad))

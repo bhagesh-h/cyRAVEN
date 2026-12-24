@@ -19,6 +19,9 @@
 #   two-level variable (survival yes/no)          -> Wilcoxon rank-sum + Cliff's delta
 #   many-level variable (infection focus)         -> Kruskal-Wallis
 #
+# and, for a variable recorded at each visit of patients seen more than once, the
+# same rank tests with the patient held fixed. See clin_within_patient().
+#
 # WHY RANK METHODS THROUGHOUT. Same reason the rest of the package uses them.
 # Clinical scores are ordinal by construction, laboratory values are skewed and
 # carry outliers that are real rather than erroneous, and cohorts are small. A
@@ -142,12 +145,8 @@ clin_boot_ci <- function(stat, n, B = 2000L, min_n = 6L, seed = 42L) {
 #'   VARYING WITHIN A PATIENT -- a severity score recorded at each draw. This is a
 #'     WITHIN-SUBJECT question: as this patient's score moved, did the population
 #'     move with it? Collapsing to a patient median would delete exactly the
-#'     variation being asked about. The per-sample test is kept, and `n_patients`
-#'     and `repeated_measures` are reported beside it so a reader can see that the
-#'     observations are not independent. The correct dedicated method is a
-#'     repeated-measures correlation (Bland & Altman 1995; Bakdash & Marusich
-#'     2017, `rmcorr`), which is named in the statistics vignette rather than
-#'     implemented here, for the same reason the mixed models there are not.
+#'     variation being asked about, so every sample is used and the patient is
+#'     held fixed: see [clin_within_patient()].
 #'
 #' With no patient mapping every sample is treated as its own subject, which is
 #' correct for a cross-sectional cohort and is the only thing that can be assumed
@@ -244,6 +243,53 @@ clin_cat_palette <- function(levels, colors = fcs_colors()) {
   stats::setNames(cols, levels)
 }
 
+#' Association between two measurements repeated within patients
+#'
+#' The within-subject correlation of Bland and Altman (1995, BMJ 310:446),
+#' known as the repeated-measures correlation (Bakdash and Marusich 2017, Front
+#' Psychol 8:456, \doi{10.3389/fpsyg.2017.00456}): each patient has an intercept,
+#' and only the changes within patients are compared. It is taken on ranks here
+#' ([partial_spearman_within()], [rank_f_within()]), as every other test of this
+#' file is. With two levels it is the correlation with the 0/1 variable; with
+#' more, the rank F test of the variable after the patients.
+#'
+#' WHY. The visits of a patient used to be tested as independent samples. With
+#' no true association, and patients who differ in both measurements, 14% of
+#' p-values were below 0.05 for 12 patients with 3 visits and 27% for 8 with 6.
+#' With the patient held fixed 4-6% are, from 4 patients with 2 visits up, for
+#' normal and for skewed values. At 2 residual degrees of freedom (3 patients
+#' with 2 visits) it was 10%, so fewer than 3 are not tested.
+#'
+#' @param y per-sample quantity.
+#' @param x clinical variable: numeric, or a factor.
+#' @param pat patient of each sample.
+#' @param min_df fewest residual degrees of freedom. Default 3.
+#' @return list(estimate, p.value, ci, effect, signed), or NULL where there is
+#'   too little variation within patients to test. `ci` is Fisher's interval for
+#'   a partial correlation, NA for more than two levels.
+#' @keywords internal
+clin_within_patient <- function(y, x, pat, min_df = 3L) {
+  pat <- factor(pat)
+  num <- is.numeric(x) || nlevels(factor(x)) == 2L
+  xv <- if (is.numeric(x)) x else as.integer(factor(x))
+  df <- length(y) - nlevels(pat) - (if (num) 1L else nlevels(factor(x)) - 1L)
+  if (df < min_df) return(NULL)
+  if (num) {
+    r <- partial_spearman_within(xv, y, pat)
+    if (!is.finite(r$rho) || !is.finite(r$p)) return(NULL)
+    z <- atanh(max(-1 + 1e-12, min(1 - 1e-12, r$rho))) + c(-1, 1) * 1.959964 / sqrt(df - 1)
+    return(list(estimate = r$rho, p.value = r$p, ci = tanh(z),
+                effect = "rho within patients", signed = TRUE))
+  }
+  p <- rank_f_within(y, x, pat)
+  if (!is.finite(p)) return(NULL)
+  ry <- rank(y)
+  r0 <- sum(stats::residuals(stats::lm(ry ~ pat))^2)
+  r1 <- sum(stats::residuals(stats::lm(ry ~ pat + factor(x)))^2)
+  list(estimate = if (r0 > 0) max(0, 1 - r1 / r0) else NA_real_, p.value = p,
+       ci = c(NA_real_, NA_real_), effect = "partial eta squared", signed = FALSE)
+}
+
 #' Associate per-sample values with clinical variables
 #'
 #' @param d long data frame with `sample_id`, a key column and a value column.
@@ -252,7 +298,8 @@ clin_cat_palette <- function(levels, colors = fcs_colors()) {
 #' @param clin named list: variable -> named vector of sample_id -> value.
 #' @param patient_of named vector sample_id -> patient. When given, a variable
 #'   that is CONSTANT within a patient is tested on one value per patient rather
-#'   than one per sample. See [clin_variable_unit()].
+#'   than one per sample, and one that CHANGES between a patient's samples is
+#'   tested within patients. See [clin_variable_unit()], [clin_within_patient()].
 #' @param min_n fewest observations for a test to run at all.
 #' @return data frame, one row per key x variable, BH-adjusted within variable.
 #' @keywords internal
@@ -298,6 +345,38 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
       if (nrow(dk) < min_n) next
       y <- dk[[value_col]]
 
+      # SEVERAL SAMPLES OF A PATIENT AND A VARIABLE THAT CHANGES BETWEEN THEM:
+      # tested within patients, never as if the samples were independent.
+      # A sample without a patient is its own subject.
+      dk$.subj <- ifelse(is.na(dk$.pat), paste0("sample ", dk$sample_id), dk$.pat)
+      if (identical(unit, "sample") && anyDuplicated(dk$.subj)) {
+        x <- if (numeric_cv) suppressWarnings(as.numeric(as.character(dk$cv)))
+             else trimws(as.character(dk$cv))
+        ok <- is.finite(y) & !is.na(x)
+        r <- if (length(unique(x[ok])) >= 2L) clin_within_patient(y[ok], x[ok], dk$.subj[ok])
+        if (is.null(r)) {
+          skipped[[cv]] <- data.frame(variable = cv, unit = unit,
+            reason = paste("it changes between the samples of a patient, and there is too",
+                           "little change within patients to test"),
+            levels = sprintf("%d samples of %d patients", sum(ok),
+                             length(unique(dk$.subj[ok]))), stringsAsFactors = FALSE)
+          next
+        }
+        nl <- length(unique(x[ok]))
+        rows[[length(rows) + 1L]] <- data.frame(
+          variable = cv, key = k,
+          kind = if (numeric_cv) "numeric" else if (nl == 2L) "two-level" else "multi-level",
+          test = if (r$signed) "Spearman within patients" else "Rank F within patients",
+          n = sum(ok), unit = unit, n_patients = length(unique(dk$.subj[ok])),
+          repeated_measures = TRUE, estimate = round(r$estimate, 4),
+          effect = r$effect, signed = r$signed,
+          ci_low = round(r$ci[1], 4), ci_high = round(r$ci[2], 4), p_value = r$p.value,
+          levels_or_range = if (numeric_cv) sprintf("%.4g to %.4g", min(x[ok]), max(x[ok]))
+                            else paste(sort(unique(x[ok])), collapse = " / "),
+          stringsAsFactors = FALSE)
+        next
+      }
+
       if (numeric_cv) {
         x <- suppressWarnings(as.numeric(as.character(dk$cv)))
         ok <- is.finite(x) & is.finite(y)
@@ -313,8 +392,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
         rows[[length(rows) + 1L]] <- data.frame(
           variable = cv, key = k, kind = "numeric", test = "Spearman",
           n = sum(ok), unit = unit,
-          n_patients = n_pat, repeated_measures = !identical(unit, "patient") &&
-            n_pat < sum(ok), estimate = unname(round(ct$estimate, 4)),
+          n_patients = n_pat, repeated_measures = FALSE, estimate = unname(round(ct$estimate, 4)),
           effect = "rho", signed = TRUE,
           ci_low = round(ci[1], 4), ci_high = round(ci[2], 4),
           p_value = ct$p.value,
@@ -353,7 +431,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
             variable = cv, key = k, kind = "two-level",
             test = "Wilcoxon rank-sum", n = length(y), unit = unit,
             n_patients = n_pat,
-            repeated_measures = !identical(unit, "patient") && n_pat < length(y),
+            repeated_measures = FALSE,
             estimate = round(clin_cliff(a, b), 4), effect = "Cliff's delta",
             signed = TRUE,
             ci_low = round(ci[1], 4), ci_high = round(ci[2], 4),
@@ -371,7 +449,7 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
             variable = cv, key = k, kind = "multi-level",
             test = "Kruskal-Wallis", n = length(y), unit = unit,
             n_patients = n_pat,
-            repeated_measures = !identical(unit, "patient") && n_pat < length(y),
+            repeated_measures = FALSE,
             estimate = round(clin_epsilon2(unname(kw$statistic), length(y)), 4),
             effect = "epsilon squared", signed = FALSE,
             ci_low = NA_real_, ci_high = NA_real_, p_value = kw$p.value,
@@ -384,7 +462,8 @@ clin_associate <- function(d, key_col, value_col, clin, patient_of = NULL,
   sk <- if (length(skipped)) do.call(rbind, skipped) else NULL
   if (!is.null(sk)) for (r in seq_len(nrow(sk)))
     log_msg("  NOTE clinical variable '", sk$variable[r], "' not tested: ", sk$reason[r],
-            " (", sk$unit[r], "s per level: ", sk$levels[r], ")")
+            " (", if (!grepl("^it changes", sk$reason[r])) paste0(sk$unit[r], "s per level: "),
+            sk$levels[r], ")")
   if (!length(rows)) return(NULL)
   out <- do.call(rbind, rows)
   attr(out, "skipped") <- sk
@@ -514,8 +593,10 @@ fig_clinical_heatmap <- function(assoc, key_col, outfile,
                           "Grey: variable with three or more levels,",
                           "shown with its p-value"),
          x = NULL, y = NULL,
-         caption = paste("Rank tests with one value per sample. With few samples, also",
-                         "look at large effects that are not significant.")) +
+         caption = paste0("Rank tests with one value per sample",
+                          if ("repeated_measures" %in% names(d) && any(d$repeated_measures %in% TRUE))
+                            ", within patients where the variable changes between their samples",
+                          ". With few samples, also\nlook at large effects that are not significant.")) +
     theme_cyto(9, colors = colors) +
     theme(axis.text.x = element_text(angle = 30, hjust = 1),
           panel.grid = element_blank(),
@@ -738,7 +819,8 @@ fig_clinical_forest <- function(assoc, key_col, var_name, outfile, dpi = 200,
       colors$axis_ticks %||% "grey30", colors$axis_ticks %||% "grey30"),
     c("BH-adjusted p < 0.05", "interval excludes zero",
       "not distinguished from zero", "not significant after correction"))
-  eff_lab <- if (sgn) unique(d$effect)[1] else "epsilon squared (unsigned)"
+  eff_lab <- if (sgn) unique(d$effect)[1] else paste(unique(d$effect)[1], "(unsigned)")
+  within <- "repeated_measures" %in% names(d) && any(d$repeated_measures %in% TRUE)
 
   fig <- ggplot(d, aes(estimate, .key, colour = .sig))
   if (sgn)
@@ -763,12 +845,17 @@ fig_clinical_forest <- function(assoc, key_col, var_name, outfile, dpi = 200,
     scale_colour_manual(values = key_cols, name = NULL, drop = TRUE) +
     labs(title = paste0("Effect size per ", key_col, ": ", var_name),
          subtitle = if (sgn)
-           "Point: effect size. Bar: 95% bootstrap interval. Dashed line: no effect"
+           paste0("Point: effect size. Bar: 95% ", if (!within) "bootstrap ",
+                  "interval. Dashed line: no effect")
          else
            paste("Size of the effect without a direction, because the variable has",
                  "three or more levels"),
          x = eff_lab, y = NULL,
-         caption = cap_wrap(if (sgn) c(
+         caption = cap_wrap(if (within) c(
+           "Rank tests within patients: the variable changes between the samples",
+           "of a patient, so each patient's samples are compared with each other",
+           "and differences between patients do not count.")
+           else if (sgn) c(
            "Rank tests with one value per sample. A wide interval means that",
            "the size of the effect is uncertain. With fewer than about nine",
            "samples the interval itself is only approximate.")

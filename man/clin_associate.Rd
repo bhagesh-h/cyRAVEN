@@ -17,7 +17,9 @@ clin_associate(d, key_col, value_col, clin, patient_of = NULL, min_n = 4L)
 
 \item{patient_of}{named vector sample_id -> patient. When given, a variable
 that is CONSTANT within a patient is tested on one value per patient rather
-than one per sample. See \code{\link[=clin_variable_unit]{clin_variable_unit()}}.}
+than one per sample, and one that CHANGES between a patient's samples is
+tested within patients. See \code{\link[=clin_variable_unit]{clin_variable_unit()}},
+\code{\link[=clin_within_patient]{clin_within_patient()}}.}
 
 \item{min_n}{fewest observations for a test to run at all.}
 }

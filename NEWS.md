@@ -1,5 +1,44 @@
 # cyRAVEN (development)
 
+## A spillover matrix from single stains (optional)
+
+- **`--compute-spillover`**, with `--single-stains`, computes the spillover
+  matrix from single-stain controls and uses it for every file. It is off by
+  default, and for conventional flow cytometry only: spectral, unmixed, already
+  compensated and mass cytometry files are refused.
+- Each coefficient is the slope of a robust regression on the main scatter
+  population, the first step of AutoSpill (Roca et al. 2021,
+  [doi:10.1038/s41467-021-23126-8](https://doi.org/10.1038/s41467-021-23126-8)).
+- A control is used only when three ways of estimating its coefficients agree
+  within 0.05 and at least 95% of its variation on its own detector is signal.
+  If a stained detector has no such control the run stops, names the control and
+  writes the matrix as unconfirmed.
+- On 39 controls from two public conventional data sets the 38 accepted ones
+  were within 0.031 of the FACSDiva matrix (median difference 0.0001 to 0.0003).
+  The other one was too dim. On a set of cell controls kept apart until the method was
+  final, 4 of 6 were accepted, within 0.009. The two refused ones were within
+  0.024, so the check refuses some usable controls, mostly on cells.
+
+## Raw files of a Sony ID7000
+
+- Every detector is read. Their labels (`355nm : CH1 - Area`) name the laser
+  and the detector, but were read as marker and dye, so all detectors of a laser
+  got the same name and all but the first were dropped without a message. The
+  channel name (`355CH1-A`) is used now. Unmixed files are read as before.
+  On two public data sets 147 detectors are read per file. In the one where both
+  versions were run, the earlier version read 5.
+
+## Clinical variables that change between visits
+
+- **They are tested within patients.** A severity score recorded at each visit
+  was tested as if every visit were another person, with a flag beside it. With
+  no true association, 14 to 27% of simulated tests gave p < 0.05 (12 patients
+  with 3 visits, 8 with 6). The visits of a patient are now compared with each
+  other (repeated-measures correlation on ranks), which gives 4 to 6%, and
+  finds a true change within patients more often. `clinical_association.csv`
+  names the test. Variables that are constant within a patient, and studies
+  with one sample per patient, get the same results as before.
+
 ## Repeated samples of a donor, and cuts without a density minimum
 
 - **Between-group tests use one value per donor.** With a `patient_id` that has

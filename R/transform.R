@@ -324,7 +324,7 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL,
   key <- intersect(SPILL_KEYWORDS, names(keywords))
   if (!is.null(external)) {
     sp <- external
-    src <- "supplied matrix (--spillover)"
+    src <- attr(external, "origin") %||% "supplied matrix (--spillover)"
   } else if (!length(key)) {
     by <- declared_unmixed(keywords)
     if (!is.null(by)) {

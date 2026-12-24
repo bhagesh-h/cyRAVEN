@@ -451,26 +451,13 @@ spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NU
     # The primary is taken as the brightest detector, so a misassigned control
     # shows as a file name that names another one (`PE-Cy7_control.fcs`
     # brightest on PE). The longest detector name found in the file name wins.
-    # Names arrive in flowCore's make.names() form (`PE.Cy7.A`, `X..RB613...A`),
-    # so the brackets and the X are dropped and a name is matched as its runs
-    # of letters and digits with any separator or none between them:
-    # `PE.Cy7.A` is found in `PE-Cy7 ctrl.fcs`, `APC.Fire810.A` in
-    # `CD38 APC-Fire 810 (Cells).fcs` (OMIP-069, where `APC` alone had matched).
-    tok <- gsub("^[-._ ]+|[-._ ]+$", "", sub("[-.]?[AH]$", "",
-                gsub("\\[|\\]", "", sub("^X(?=[.])", "", det, perl = TRUE))))
-    in_name <- function(t) {
-      parts <- regmatches(t, gregexpr("[A-Za-z]+|[0-9]+", t))[[1]]
-      length(parts) > 0L &&
-        grepl(paste0("(^|[^A-Za-z0-9])", paste(parts, collapse = "[-._ ]*"), "([^A-Za-z0-9]|$)"),
-              nm, ignore.case = TRUE)
-    }
-    hit <- tok[vapply(tok, in_name, logical(1))]
-    if (length(hit)) {
-      named <- hit[which.max(nchar(hit))]
-      if (!identical(named, tok[match(pj, unname(mc))]))
-        warn <- c(warn, paste0("the file name names ", named, " but the control is brightest on ",
-                               pdet, ": check which detector it was meant for"))
-    }
+    hit <- detector_in_file_name(nm, det)
+    if (!is.na(hit) && hit != match(pj, unname(mc)))
+      warn <- c(warn, paste0("the file name names ",
+                             gsub("^[-._ ]+|[-._ ]+$", "", sub("[-.]?[AH]$", "",
+                               gsub("\\[|\\]", "", sub("^X(?=[.])", "", det[hit], perl = TRUE)))),
+                             " but the control is brightest on ",
+                             pdet, ": check which detector it was meant for"))
     c_row$warnings <- paste(warn, collapse = "; ")
     ctl[[nm]] <- c_row
   }
