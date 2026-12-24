@@ -541,6 +541,8 @@ Details:
   independent samples, 14 to 27% of simulated tests without an association gave
   p < 0.05; within patients 4 to 6%. Fewer than 3 residual degrees of freedom
   are not tested.
+- **Small cohorts.** There is no published guidance for statistics on fewer than
+  20 donors, so the choice of methods here does not follow a published standard.
 - **Not implemented.** CytoGLMM for marker expression and beta regression.
 
 Sources: Weber and others (2019, *Commun Biol* 2:183) for one value per sample;

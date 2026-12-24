@@ -17,14 +17,8 @@ template:
     body-color-dark: "#e4e7eb"
     border-radius: "0.25rem"
 
-# The licence in the sidebar is the GPLv3 BADGE, not a string and not a text
-# link. pkgdown prints the DESCRIPTION License field verbatim, and "GPL (>= 3)"
-# is not one of the abbreviations it knows how to autolink, so the site named a
-# licence and gave the reader no way to read it. The badge is the same one the
-# README carries, so the licence looks identical wherever it appears, and it
-# links to the canonical GNU text rather than to a page of this site. The
-# structure list repeats pkgdown's default so overriding one component cannot
-# drop the others.
+# The licence badge of the README, because pkgdown does not link "GPL (>= 3)".
+# The structure list is pkgdown's default.
 home:
   sidebar:
     structure: [links, license, community, citation, authors, dev]
@@ -323,7 +317,7 @@ articles:
   navbar: ~
   desc: >
     A worked example in R, input files and options, the methods, the output
-    files, example figures, known limitations and an explanation of the terms.
+    files, example figures and known limitations.
   contents:
   - cyRAVEN
   - options
@@ -331,16 +325,13 @@ articles:
   - advanced
   - gallery
   - limitations
-  - flow-cytometry
 
 navbar:
   structure:
-    left:  [intro, options, about, advanced, gallery, limitations, flowcyt, news]
+    left:  [intro, options, about, advanced, gallery, limitations, news]
     right: [search, github, lightswitch]
   components:
-    # One entry per chapter, in reading order, rather than two dropdown menus
-    # grouping fifteen pages. A dropdown hides the order, and the order is the
-    # point: each chapter assumes the one before it.
+    # One entry per article, in reading order.
     intro:
       text: Worked example
       href: articles/cyRAVEN.html
@@ -350,9 +341,6 @@ navbar:
     about:
       text: About
       href: articles/about.html
-    flowcyt:
-      text: Terms
-      href: articles/flow-cytometry.html
     advanced:
       text: Advanced
       href: articles/advanced.html

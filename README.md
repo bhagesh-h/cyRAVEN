@@ -365,7 +365,6 @@ positive cells. Check that population before you report it.
 | [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/options.html) | every input column, config section and option |
 | [About](https://bhagesh-h.github.io/cyRAVEN/articles/about.html) | how each step works and the reasons for the methods |
 | [Pipeline diagram](PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
-| [Terms](https://bhagesh-h.github.io/cyRAVEN/articles/flow-cytometry.html) | flow cytometry terms used here |
 | [Advanced](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html) | explore mode, diagnostics, every output file, statistics |
 | [Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.html) | every figure, and what to check in it |
 | [Limitations](https://bhagesh-h.github.io/cyRAVEN/articles/limitations.html) | known limitations and how to handle them |

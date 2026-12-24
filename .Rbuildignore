@@ -37,8 +37,5 @@
 ^diff\.md$
 # The pipeline diagram, read on GitHub
 ^PIPELINE\.md$
-# The illustrations of the articles, 25 MB. They are on the website; articles
-# built from the package leave them out.
-^vignettes/images$
 # Folder of the editor
 ^\.vscode$

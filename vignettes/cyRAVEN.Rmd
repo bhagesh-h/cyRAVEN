@@ -343,7 +343,6 @@ the gated cells as FCS files with `export_filtered_fcs()`.
 * [About cyRAVEN](about.html): how each step works, and why
 * [Advanced](advanced.html): the output files, and analyses for special designs
 * [Limitations](limitations.html)
-* [Terms](flow-cytometry.html): flow cytometry terms explained
 
 # References
 
