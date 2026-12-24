@@ -413,7 +413,7 @@ read_spillover_file <- function(path, platform = "fluorescence") {
     d <- stats::setNames(as.data.frame(m), names(d))
   }
   if (ncol(d) == nrow(d) + 1L && !is.numeric(d[[1]])) d <- d[, -1, drop = FALSE]
-  m <- suppressWarnings(as.matrix(sapply(d, as.numeric)))
+  m <- suppressWarnings(as.matrix(vapply(d, as.numeric, numeric(nrow(d)))))
   if (is.null(dim(m)) || nrow(m) != ncol(m) || any(!is.finite(m)))
     stop("--spillover: ", path, " is not a square numeric matrix with one ",
          "column per detector", call. = FALSE)

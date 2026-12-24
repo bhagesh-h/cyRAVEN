@@ -1,8 +1,9 @@
 ---
 title: "A worked example"
 output:
-  rmarkdown::html_vignette:
+  BiocStyle::html_document:
     toc: true
+    toc_depth: 2
 vignette: >
   %\VignetteIndexEntry{A worked example}
   %\VignetteEngine{knitr::rmarkdown}
@@ -50,11 +51,11 @@ from the data.
 ```{r install, eval = FALSE}
 if (!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
-BiocManager::install(c("remotes", "bhagesh-h/cyRAVEN"))
+BiocManager::install("cyRAVEN")
 ```
 
-A container with all optional packages is described in the
-[README](https://github.com/bhagesh-h/cyRAVEN#quick-start).
+Until the package is in Bioconductor, install it from GitHub with
+`BiocManager::install(c("remotes", "bhagesh-h/cyRAVEN"))`.
 
 ```{r library}
 library(cyRAVEN)
@@ -96,25 +97,46 @@ cat(readLines(paths$config), sep = "\n")
 
 # A complete run
 
-`run_cyraven()` does all steps and writes tables, figures and an HTML report. It
-takes the options of the command line, with underscores instead of dashes. They are
-described in [Inputs and options](options.html). To keep this page quick to build,
-the run uses a smaller cohort and 10 instead of 100 resamples per cut.
+`run_cyraven()` does all steps and writes tables, figures and an HTML report. Its
+options are described in [Inputs and options](options.html). To keep this page quick to
+build, the run uses a smaller cohort and 10 instead of 100 resamples per cut.
 
-```{r run, results = "hide", warning = FALSE, eval = requireNamespace("optparse", quietly = TRUE)}
-out <- tempfile("results")
+```{r run, results = "hide", warning = FALSE}
 small <- simulate_cohort(tempfile("cohort"), n_donors = 6, n_cells = 1000)
-run_cyraven(list(dir = small$fcs, samples = small$samples, config = small$config,
-                 outdir = out, group_column = "cohort", reference_group = "control",
-                 uncertainty_boot = 10, threads = 1))
+res <- run_cyraven(small$fcs, samples = small$samples, config = small$config,
+                   group_column = "cohort", reference_group = "control",
+                   outdir = tempfile("results"),
+                   uncertainty_boot = 10, threads = 1)
 ```
 
-The results are sorted into one folder per step. `report.html` shows the main
-figures and tables with an explanation of each.
+The result is a `SummarizedExperiment` with one row per population and one column per
+sample. The assay `percent` holds the percentage of the CD45+ cells, `uncertainty` its
+standard uncertainty in percentage points, and `counts` the number of cells.
 
-```{r run-files, eval = requireNamespace("optparse", quietly = TRUE)}
-list.files(out)
+```{r run-result, message = FALSE}
+library(SummarizedExperiment)
+res
+round(assay(res, "percent"), 1)
 ```
+
+The comparison of the groups, with one value per donor:
+
+```{r run-tests}
+tests <- metadata(res)$group_tests
+tests[, c("population", "median_reference", "median_comparison", "p_value", "p_adj_BH")]
+```
+
+With three donors per group, 0.1 is the smallest p value the test can give.
+
+All tables and figures are in the results folder, sorted into one folder per step.
+`report.html` shows the main ones with an explanation of each.
+
+```{r run-files}
+list.files(metadata(res)$outdir)
+```
+
+A `flowSet` can be used instead of the folder with the files, and a data frame instead
+of the sample sheet file. `read_results()` reads the folder of an earlier run.
 
 The rest of this page does the main steps one at a time.
 

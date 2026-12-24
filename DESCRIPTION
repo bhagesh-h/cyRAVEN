@@ -30,10 +30,13 @@ Imports:
     graphics,
     grid,
     methods,
+    optparse,
     parallel,
     patchwork,
+    S4Vectors,
     scales,
     stats,
+    SummarizedExperiment,
     tools,
     utils,
     uwot (>= 0.1.15),
@@ -41,6 +44,7 @@ Imports:
     withr,
     yaml
 Suggests:
+    BiocStyle,
     edgeR,
     FlowSOM,
     hexbin,
@@ -48,15 +52,13 @@ Suggests:
     limma,
     lme4,
     MASS,
-    optparse,
     PeacoQC,
     readxl,
     rmarkdown,
-    S4Vectors,
     SingleCellExperiment,
-    SummarizedExperiment,
     testthat (>= 3.0.0),
     XML
+BiocType: Software
 biocViews: FlowCytometry, SingleCell, DimensionReduction, Clustering,
     DifferentialExpression, QualityControl, Visualization
 VignetteBuilder: knitr

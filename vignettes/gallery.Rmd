@@ -147,35 +147,22 @@ ratios:
 
 </details>
 
-Put both files into the folder that holds `fcs_train` and `fcs_test`, open a
-terminal there and run one of these:
+Put both files into the folder that holds `fcs_train` and `fcs_test`, make it the
+working directory of R, and run:
 
-```bash
-# Docker
-docker run --rm \
-  -v "$PWD:/data:ro" -v "$PWD/results:/results" \
-  bhagesh/cyraven:0.99.0 \
-  --dir /data --recursive --samples /data/samples.csv --config /data/panel.yaml \
-  --group-column cohort --reference-group Control \
-  --adaptive-gates --auto-fix-gates --cluster \
-  --outdir /results
+```{r command, eval = FALSE, echo = TRUE}
+run_cyraven(".", recursive = TRUE,
+            samples = "samples.csv", config = "panel.yaml",
+            group_column = "cohort", reference_group = "Control",
+            adaptive_gates = TRUE, auto_fix_gates = TRUE, cluster = TRUE,
+            outdir = "results")
 ```
 
-```bash
-# Singularity or Apptainer
-mkdir -p results
-apptainer run --bind "$PWD:/data:ro,$PWD/results:/results" cyraven.sif \
-  --dir /data --recursive --samples /data/samples.csv --config /data/panel.yaml \
-  --group-column cohort --reference-group Control \
-  --adaptive-gates --auto-fix-gates --cluster \
-  --outdir /results
-```
-
-`--auto-fix-gates` matters here: the debris is already gone, so the scatter gate
+`auto_fix_gates` matters here: the debris is already gone, so the scatter gate
 finds no gap, and the option skips that gate instead of cutting into the cells.
 Runs use a fixed seed (42), so the figures can be reproduced.
 
-To try cyRAVEN without a download, use `--demo` as in the
+To try cyRAVEN without a download, use the simulated study of the
 [Quick start](../index.html#quick-start).
 
 ## 1. Gates

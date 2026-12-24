@@ -1,13 +1,16 @@
 ---
 title: "Advanced"
-output: rmarkdown::html_vignette
+output:
+  BiocStyle::html_document:
+    toc: true
+    toc_depth: 2
 vignette: >
   %\VignetteIndexEntry{Advanced}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
+```{r setup, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
@@ -26,23 +29,15 @@ output byte for byte).
 
 Beside the declared analysis:
 
-```bash
-docker run --rm \
-  -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
-  cyraven:0.99.0 \
-  --dir /data/fcs --samples /data/samples.csv --config /data/analysis.yaml \
-  --group-column cohort --reference-group "Healthy controls" \
-  --cluster --explore \
-  --outdir /results
+```{r explore, eval = FALSE}
+run_cyraven("data/fcs", samples = "data/samples.csv", config = "data/analysis.yaml",
+            group_column = "cohort", reference_group = "Healthy controls",
+            cluster = TRUE, explore = TRUE,
+            outdir = "results")
 ```
 
-```bash
-apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
-  --dir /data/fcs --samples /data/samples.csv --config /data/analysis.yaml \
-  --group-column cohort --reference-group "Healthy controls" \
-  --cluster --explore \
-  --outdir /results
-```
+This page gives options in the spelling of the command line. In R, `--maybe-learn` is
+`maybe_learn = TRUE`; see [Inputs and options](options.html#the-call).
 
 | Variant | Add |
 |---|---|
@@ -966,3 +961,9 @@ References: Lee and others, 2018 (DAFi); Weber and Robinson, 2016 (*Cytometry
 A* 89:1084); Becht and others, 2018 (Hypergate, *Bioinformatics* 35:301);
 Spidlen and others, 2015 (Gating-ML 2.0, *Cytometry A* 87:683); Kalina and
 others, 2012 (EuroFlow, *Leukemia* 26:1986).
+
+## Session information
+
+```{r session}
+sessionInfo()
+```

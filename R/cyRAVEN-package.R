@@ -2,8 +2,9 @@
 "_PACKAGE"
 
 #' @section Overview:
-#' [run_cyraven()] analyses a folder of FCS files in the stages below. Each stage
-#' can also be called on its own:
+#' [run_cyraven()] analyses a folder of FCS files or a `flowSet` in the stages below
+#' and returns the population table as a `SummarizedExperiment`. Each stage can also
+#' be called on its own:
 #'
 #' \enumerate{
 #'   \item **Read**: [read_fcs_resolved()] resolves `$PnN`/`$PnS` to marker
@@ -18,7 +19,7 @@
 #'     sample.
 #'   \item **Score**: [score_populations()] counts the populations defined in the
 #'     config (see "Config" in
-#'     `vignette("cyRAVEN", package = "cyRAVEN")`).
+#'     `vignette("options", package = "cyRAVEN")`).
 #'   \item **Embed**: [run_umap()] builds one shared embedding per marker
 #'     panel from a size-balanced subsample.
 #'   \item **Test**: [stats_group_comparison()] for abundance,

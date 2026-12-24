@@ -8,7 +8,7 @@
 #
 # After a merge into source the second job copies the package to main.
 #
-# Vignettes are built by pkgdown.yaml. r-universe checks the package on Windows,
+# Vignettes are built by pkgdown.yaml. r-universe.yaml checks the package on Windows,
 # macOS and Linux.
 #
 # The same check on your own computer, from the package root:

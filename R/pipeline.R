@@ -18,41 +18,92 @@ fill_option_defaults <- function(opt) {
   utils::modifyList(defs, opt %||% list())
 }
 
+#' Number of threads to use
+#' @param threads the option `threads`; `0` or `NULL` means all cores but one.
+#' @return An integer of at least 1.
+#' @keywords internal
+n_cores <- function(threads) {
+  n <- suppressWarnings(as.integer(threads %||% 0L))
+  if (!is.na(n) && n >= 1L) return(n)
+  all <- parallel::detectCores()
+  if (is.na(all)) 1L else max(1L, all - 1L)
+}
+
 #' Run the complete analysis
 #'
 #' Reads the FCS files, gates them, counts the populations, calculates the UMAP,
-#' compares the groups and writes tables, figures and `report.html` to
-#' `opt$outdir`. If a run stops with an error, the report is still written. It then
+#' compares the groups and writes tables, figures and `report.html` to a results
+#' folder. If a run stops with an error, the report is still written. It then
 #' shows the error and the results produced up to that point.
 #'
-#' @param opt Named list of options; anything omitted takes its command-line
-#'   default. See build_option_list() for the full set.
-#' @return invisibly, `TRUE` after a run and `NULL` when a mode that only
-#'   writes a template or checks the input was asked for. The results are the
-#'   files in `opt$outdir`.
-#' @keywords internal
+#' The options are those of the command line, with underscores instead of dashes:
+#' `--group-column` is `group_column`. The article "Inputs and options"
+#' (`vignette("options", package = "cyRAVEN")`) describes all of them. The most
+#' used are:
+#'
+#' * `samples`: the sample sheet, a CSV file or a data frame with one row per file
+#'   and the column `file`; see [samplesheet_columns()]
+#' * `config`: the populations, a YAML file or a list such as
+#'   `list(populations = list("T cells" = list(CD3 = "above")))`
+#' * `outdir`: the results folder. Default: a new folder in [tempdir()]
+#' * `group_column`, `reference_group`: the groups to compare
+#' * `batch_column`: the column with the measurement batches
+#' * `threads`: number of threads, 2 by default; `0` uses all cores but one
+#' * `check`: `TRUE` reads the inputs, reports problems and stops
+#'
+#' An option that takes several values accepts a vector.
+#'
+#' @param x the data: a folder with FCS files, a vector of file names, or a
+#'   [flowCore::flowSet]. A named list of options is accepted too.
+#'
+#'   The values of a `flowSet` must be untransformed
+#'   (`read.flowSet(..., transformation = FALSE, truncate_max_range = FALSE)`) and
+#'   not yet compensated if the files contain a spillover matrix, because cyRAVEN
+#'   does both. Its phenotype data are used as the sample sheet unless `samples`
+#'   is given.
+#' @param ... options by name.
+#' @return Invisibly, a [SummarizedExperiment::SummarizedExperiment] with the cell
+#'   counts and percentages per population and sample, as [read_results()] returns
+#'   it. The other results are files in `metadata(result)$outdir`. `NULL` when the
+#'   run only checked the input, wrote a template, or scored no populations
+#'   (`explore_only`).
+#' @seealso [read_results()], [as_sce()], [simulate_cohort()]
 #' @examples
 #' set.seed(1)
 #' paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
-#' # `check_only` reads the inputs and reports what the run would do; leave it out
-#' # to run the analysis
-#' if (requireNamespace("optparse", quietly = TRUE)) {
-#'   run_cyraven(list(dir = paths$fcs, samples = paths$samples, config = paths$config,
-#'                    outdir = tempfile("results"), check_only = TRUE))
-#' }
+#'
+#' # read the inputs and report problems, without an analysis
+#' run_cyraven(paths$fcs, samples = paths$samples, config = paths$config,
+#'             check = TRUE)
+#'
+#' # the analysis; without the resampling of the cuts, to save time
+#' res <- run_cyraven(paths$fcs, samples = paths$samples, config = paths$config,
+#'                    group_column = "cohort", reference_group = "control",
+#'                    no_uncertainty = TRUE, threads = 1)
+#' res
+#' SummarizedExperiment::assay(res, "counts")
 #' @export
-run_cyraven <- function(opt) {
+run_cyraven <- function(x = NULL, ...) {
+  opt <- prepare_run_input(x, list(...))
   log_reset()
   # The report is written here and not in on.exit(), because an exit handler
   # does not know the condition that ended the call. The error is raised again
   # afterwards.
-  tryCatch(run_cyraven_impl(opt), error = function(e) {
+  done <- tryCatch(run_cyraven_impl(opt), error = function(e) {
     od <- tryCatch(fill_option_defaults(opt)$outdir, error = function(...) NULL)
     if (!is.null(od) && dir.exists(od) &&
         !isTRUE(fill_option_defaults(opt)[["check_only", exact = TRUE]]))
       try(write_run_report(od, opt = opt, failure = e), silent = TRUE)
     stop(e)
   })
+  if (!isTRUE(done) || isTRUE(opt$explore_only)) return(invisible(NULL))
+  # The files are complete at this point, so a problem here is only a warning.
+  invisible(tryCatch(read_results(opt$outdir, samples = opt$samples),
+                     error = function(e) {
+                       warning("the run is complete, but its tables could not be ",
+                               "read into R: ", conditionMessage(e), call. = FALSE)
+                       NULL
+                     }))
 }
 
 #' The pipeline itself
@@ -2224,11 +2275,7 @@ run_cyraven_impl <- function(opt) {
                            seed = opt$seed %||% 42L,
                            max_events = opt$uncertainty_max_events %||% 20000L,
                            lod_events = opt$lod_events %||% 20L,
-                           cores = {
-                             .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
-                             if (is.na(.t) || .t < 1L)
-                               max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
-                           },
+                           cores = n_cores(opt$threads),
                            loq_events = opt$loq_events %||% 50L),
       error = function(e) {
         log_msg("  WARNING uncertainty analysis failed: ", conditionMessage(e),
@@ -3291,11 +3338,7 @@ run_cyraven_impl <- function(opt) {
   # only, under the same switch as the spreading report.
   if (!isTRUE(opt$no_spreading)) {
     .rs <- tryCatch(run_residual_spillover_report(pops, gates, transforms, fpr$assignment,
-                      cores = {
-                        .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
-                        if (is.na(.t) || .t < 1L)
-                          max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
-                      },
+                      cores = n_cores(opt$threads),
                       exclude = c(declared_controls(smap),
                         names(verdicts)[vapply(verdicts, function(v)
                           !identical(v$qc_status %||% "pass", "pass"), logical(1))])),
@@ -3427,10 +3470,7 @@ run_cyraven_impl <- function(opt) {
       reads, gates, pops, transforms, fpr$assignment, cofactors,
       exclude = c(declared_controls(smap), names(verdicts)[vapply(verdicts, function(v)
         !identical(v$qc_status %||% "pass", "pass"), logical(1))]),
-      cores = {
-        .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
-        if (is.na(.t) || .t < 1L) max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
-      })
+      cores = n_cores(opt$threads))
     if (!is.null(.afs)) {
       write.csv(.afs$pairs, out_file(opt$outdir, "autofluorescence_spill.csv"), row.names = FALSE)
       write.csv(.afs$per_sample, out_file(opt$outdir, "autofluorescence_spill_samples.csv"),
@@ -5638,11 +5678,7 @@ run_cyraven_impl <- function(opt) {
         .ld <- label_disagreement(
           .ec, embeddings[[pn]]$features, .ec$.donor,
           max_cells = opt$transfer_max_cells %||% 20000L,
-          cores = {
-            .t <- suppressWarnings(as.integer(opt$threads %||% 0L))
-            if (is.na(.t) || .t < 1L)
-              max(1L, (parallel::detectCores() %||% 2L) - 1L) else .t
-          },
+          cores = n_cores(opt$threads),
           seed = opt$seed %||% 42L)
         if (!is.null(.ld)) {
           write.csv(.ld$summary, out_file(opt$outdir,

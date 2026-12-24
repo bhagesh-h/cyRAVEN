@@ -1,0 +1,23 @@
+# The check of a Bioconductor submission: builds the package with the packages of
+# Bioconductor devel, checks it on Linux, macOS and Windows, and runs BiocCheck.
+# The workflow belongs to R-universe, which builds the packages of Bioconductor:
+# https://contributions.bioconductor.org
+on:
+  pull_request:
+    branches: [source]
+  workflow_dispatch:
+
+name: r-universe
+permissions: read-all
+
+# A new push to a pull request replaces the check of the old one.
+concurrency:
+  group: r-universe-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: r-universe-org/workflows/.github/workflows/build.yml@v3
+    with:
+      universe: bioc
+      organization: bioconductor

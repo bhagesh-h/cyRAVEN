@@ -258,7 +258,7 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
     num <- suppressWarnings(as.numeric(v))
     bad <- !is.na(v) & nzchar(v) & is.na(num)
     if (any(bad)) warning(sum(bad), " unparseable value(s) in ", nc, ": ",
-                          paste(unique(v[bad])[1:min(5, sum(bad))], collapse = ", "))
+                          paste(utils::head(unique(v[bad]), 5), collapse = ", "))
     out[[nc]] <- num
   }
   # ISO dates. Physically impossible values are placeholders. Registries often

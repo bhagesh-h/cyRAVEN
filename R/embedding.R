@@ -77,7 +77,7 @@ scale_features <- function(mat, method = "range") {
 #' @param n_neighbors,min_dist,metric,n_epochs uwot parameters.
 #' @param seed RNG seed for reproducible coordinates. It is handed to uwot, which
 #'   calls `set.seed()` with it, so the session's random stream is reset.
-#' @param n_threads threads for uwot.
+#' @param n_threads threads for uwot, 2 by default.
 #' @return list(coords = 2-column matrix, params = list of settings used)
 #' @param ret_model if TRUE, uwot keeps the trained model, so that later batches
 #'   can be projected into this embedding (see [save_umap_model()] and
@@ -99,7 +99,7 @@ scale_features <- function(mat, method = "range") {
 #' @export
 run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
                      min_dist = 0.3, metric = "euclidean", n_epochs = 200L,
-                     seed = 42L, n_threads = max(1L, parallel::detectCores() - 1L),
+                     seed = 42L, n_threads = 2L,
                      ret_model = FALSE, fast = FALSE) {
   stopifnot(is.matrix(mat), ncol(mat) >= 2L)
   keep_col <- apply(mat, 2, function(x) is.finite(sd(x)) && sd(x) > 0)

@@ -6,15 +6,12 @@
 # is equivalent to
 #
 #   library(cyRAVEN)
-#   run_cyraven(list(dir = "data/", outdir = "results/", ...))
+#   run_cyraven("data/", outdir = "results/", ...)
 #
 # Its path after installation:
 #   system.file("scripts", "cyraven.R", package = "cyRAVEN")
 
 suppressPackageStartupMessages({
-  if (!requireNamespace("optparse", quietly = TRUE))
-    stop("the command-line front end needs the 'optparse' package:\n",
-         "  install.packages(\"optparse\")", call. = FALSE)
   library(cyRAVEN)
   library(optparse)
 })

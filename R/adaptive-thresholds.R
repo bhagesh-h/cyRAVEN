@@ -34,7 +34,7 @@ gate_gap_quality <- function(x, cut, adjust = 2) {
   d <- stats::density(x, n = 1024, adjust = adjust)
   i <- which.min(abs(d$x - cut))
   if (i < 10L || i > (length(d$x) - 10L)) return(-Inf)
-  fl <- min(max(d$y[1:i]), max(d$y[i:length(d$y)]))
+  fl <- min(max(d$y[seq_len(i)]), max(d$y[i:length(d$y)]))
   if (!is.finite(fl) || fl <= 0) return(-Inf)
   p <- mean(x > cut)
   # A gate keeping essentially everything is not separating anything, whatever

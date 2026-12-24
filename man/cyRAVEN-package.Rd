@@ -12,8 +12,9 @@ Automated gating of flow, spectral and mass cytometry data (FCS files). Gates ar
 }
 \section{Overview}{
 
-\code{\link[=run_cyraven]{run_cyraven()}} analyses a folder of FCS files in the stages below. Each stage
-can also be called on its own:
+\code{\link[=run_cyraven]{run_cyraven()}} analyses a folder of FCS files or a \code{flowSet} in the stages below
+and returns the population table as a \code{SummarizedExperiment}. Each stage can also
+be called on its own:
 
 \enumerate{
 \item \strong{Read}: \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} resolves \verb{$PnN}/\verb{$PnS} to marker
@@ -28,7 +29,7 @@ marker threshold in the gap between negative and positive cells of that
 sample.
 \item \strong{Score}: \code{\link[=score_populations]{score_populations()}} counts the populations defined in the
 config (see "Config" in
-\code{vignette("cyRAVEN", package = "cyRAVEN")}).
+\code{vignette("options", package = "cyRAVEN")}).
 \item \strong{Embed}: \code{\link[=run_umap]{run_umap()}} builds one shared embedding per marker
 panel from a size-balanced subsample.
 \item \strong{Test}: \code{\link[=stats_group_comparison]{stats_group_comparison()}} for abundance,

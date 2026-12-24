@@ -33,6 +33,22 @@ of earlier changes is in the git history of this file.
 - **Output**: `report.html`, figures, tables, filtered FCS files, Gating-ML, and
   exports for FlowJo, CATALYST, Spectre and cyCONDOR.
 
+## Use from R
+
+- `run_cyraven()` takes the data as its first argument, as a folder, file names or a
+  `flowSet`, and the options by name:
+  `run_cyraven("data/fcs", samples = "samples.csv", config = "analysis.yaml")`.
+  The sample sheet can be a data frame and the config a list. A list of options
+  still works, and so does the command line. A misspelled option stops the call.
+- It returns a `SummarizedExperiment` with the counts, the percentages and their
+  uncertainty per population and sample. `read_results()` reads the same object from
+  the results folder of an earlier run.
+- A call from R without `outdir` writes to a temporary folder instead of `results/`,
+  and uses two threads instead of all cores. The command line keeps its defaults. The
+  results do not depend on the number of threads.
+- optparse, S4Vectors and SummarizedExperiment are now required packages.
+- The README, the website and the articles describe the use in R first.
+
 ## The acquisition check no longer calls stable files unstable
 
 - **What was wrong.** The check compared the median of each marker over time.

@@ -1140,7 +1140,9 @@ resolve_input_files <- function(opt) {
   pat <- opt$pattern %||% "[.]fcs$"
   fs <- character(0)
   if (!is.null(opt$files)) {
-    parts <- trimws(strsplit(opt$files, ",")[[1]])
+    # From R several names come as a vector, on the command line with commas.
+    parts <- if (length(opt$files) > 1L || file.exists(opt$files)) opt$files
+             else trimws(strsplit(opt$files, ",")[[1]])
     for (p in parts) fs <- c(fs, if (grepl("[*?]", p)) Sys.glob(p) else p)
   }
   if (!is.null(opt$dir)) {

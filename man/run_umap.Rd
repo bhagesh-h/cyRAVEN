@@ -12,7 +12,7 @@ run_umap(
   metric = "euclidean",
   n_epochs = 200L,
   seed = 42L,
-  n_threads = max(1L, parallel::detectCores() - 1L),
+  n_threads = 2L,
   ret_model = FALSE,
   fast = FALSE
 )
@@ -28,7 +28,7 @@ run_umap(
 \item{seed}{RNG seed for reproducible coordinates. It is handed to uwot, which
 calls \code{set.seed()} with it, so the session's random stream is reset.}
 
-\item{n_threads}{threads for uwot.}
+\item{n_threads}{threads for uwot, 2 by default.}
 
 \item{ret_model}{if TRUE, uwot keeps the trained model, so that later batches
 can be projected into this embedding (see \code{\link[=save_umap_model]{save_umap_model()}} and
