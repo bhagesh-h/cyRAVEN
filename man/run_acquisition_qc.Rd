@@ -20,3 +20,11 @@ per-event logical vectors
 \description{
 Run acquisition-time QC across a cohort
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2, n_cells = 4000)
+# make CD3 brighter for a tenth of the measurement of S02
+x$pops$S02$tmat[1601:2000, "CD3"] <- x$pops$S02$tmat[1601:2000, "CD3"] + 1
+qc <- run_acquisition_qc(x$reads, x$pops, n_bins = 20)
+qc$summary
+}
