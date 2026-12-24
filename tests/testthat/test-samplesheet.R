@@ -162,6 +162,18 @@ test_that("the sheet and the three separate tables carry the same facts", {
                  pt[[cn]][order(pt$patient_id)], info = cn)
 })
 
+test_that("a raw ID7000 label names a detector, not a marker", {
+  # "355nm : CH1 - Area" and "355nm : CH2 - Area" both stripped to "355nm", and
+  # all but one detector per laser were dropped as duplicates.
+  nm <- c("FSC.A", "X355CH1.A", "X355CH2.A", "UVCH3.A", "BV421.A")
+  ds <- c("FSC - Area", "355nm : CH1 - Area", "355nm : CH2 - Area", "UV : CH3 - Area",
+          "CD4 : BV421 - Area")
+  expect_equal(marker_symbol(ds, nm), c("FSC - Area", nm[2:4], "CD4"))
+  expect_equal(names(resolve_channels(nm, ds)$markers), c(nm[2:4], "CD4"))
+  # a dye whose name begins with the letters CH is still a dye
+  expect_equal(marker_symbol("CD4 : CH1 dye - Area", "X"), "CD4")
+})
+
 test_that("marker_symbol strips the spectral detector suffix", {
   # Real spectral $PnS from a Cytek/BD panel. read_fcs_resolved() and
   # report_input_check() must agree on this or --check raises a false alarm.

@@ -20,6 +20,11 @@ antibody, the detector, and the pulse statistic in one string. The name a
 population specification has to use is the antibody alone, so everything from
 \code{" : "} onward is stripped. Where \verb{$PnS} is empty the channel name \verb{$PnN}
 stands in.
+
+A raw file of a Sony ID7000 holds the laser and the detector there instead
+(\code{"355nm : CH1 - Area"}, \code{"UV : CH1 - Area"}). That label names no marker, and
+stripped it is the same for every detector of a laser, all but one of which
+would then be dropped as duplicates. \verb{$PnN} stands in for these too.
 }
 \details{
 EXTRACTED SO IT CANNOT DIVERGE. \code{\link[=read_fcs_resolved]{read_fcs_resolved()}} and
