@@ -216,7 +216,7 @@ report_table_note <- function(file) {
     "statistical_methods.csv" = "Common statistical methods, whether this run used each one, and why.",
     # ---- clinical ----
     "clinical_variables_not_tested.csv" = "Clinical variables that were not tested, with the reason and the number of subjects per level.",
-    "clinical_association.csv" = "Per population and clinical variable: the test, the number of samples, the effect size with its bootstrap interval, the p-value and the BH-adjusted p-value. underpowered marks tests with few samples.",
+    "clinical_association.csv" = "Per population and clinical variable: the test, the number of samples, the effect size with its interval, the p-value and the BH-adjusted p-value. underpowered marks tests with few samples.",
     "clinical_association_markers.csv" = "The same tests for the median marker intensity of each population.",
     # ---- diagnostics ----
     "threshold_drift_stats.csv" = "Per marker: whether the cuts differ between the study groups. If they do, a difference in abundance can come from the cut and not from the cells.",

@@ -240,7 +240,7 @@ test_that("a patient-constant variable is tested per patient, not per sample", {
   expect_false(any(a$repeated_measures))
 })
 
-test_that("a variable that moves within a patient stays per sample, and says so", {
+test_that("a variable that moves within a patient is tested within patients", {
   ids <- names(synth_groups())
   pat <- pat_fixture()
   # Differs between the two samples of every patient: a score taken at each draw.
@@ -251,10 +251,71 @@ test_that("a variable that moves within a patient stays per sample, and says so"
                       list(score = score), patient_of = pat)
   expect_identical(unique(a$unit), "sample")
   expect_true(all(a$n == 16L))
-  # Collapsing here would delete the variation being asked about, so the flag is
-  # what warns the reader instead.
+  # Collapsing here would delete the variation being asked about; treating the
+  # samples as independent would count each patient twice.
   expect_true(all(a$n_patients == 8L))
   expect_true(all(a$repeated_measures))
+  expect_identical(unique(a$test), "Spearman within patients")
+  expect_identical(unique(a$effect), "rho within patients")
+})
+
+test_that("differences between patients alone are no association within them", {
+  # 10 patients, 4 visits. Severity and frequency both differ between patients
+  # and follow each other there; within a patient they are unrelated.
+  pat <- rep(sprintf("P%02d", 1:10), each = 4); id <- sprintf("s%02d", 1:40)
+  lev <- rep(1:10, each = 4)
+  wob_x <- rep(c(-.2, .2, .2, -.2), 10); wob_y <- rep(c(-.2, -.2, .2, .2), 10)
+  fq <- data.frame(sample_id = id, population = "T cells", pct = 10 * lev + wob_y,
+                   stringsAsFactors = FALSE)
+  score <- stats::setNames(lev + wob_x, id)
+  pm <- stats::setNames(pat, id)
+  # as if independent: a near-perfect correlation
+  expect_lt(clin_associate(fq, "population", "pct", list(s = score))$p_value, 1e-4)
+  a <- clin_associate(fq, "population", "pct", list(s = score), patient_of = pm)
+  expect_gt(a$p_value, 0.5)
+  # and a real change within patients is found
+  fq$pct <- 100 * (1 - lev / 20) + 3 * wob_x
+  b <- clin_associate(fq, "population", "pct", list(s = score), patient_of = pm)
+  expect_gt(b$estimate, 0.9)
+  expect_lt(b$p_value, 1e-6)
+  expect_gt(b$ci_low, 0.8)
+})
+
+test_that("levels that change between visits are tested within patients", {
+  set.seed(4)
+  pat <- rep(1:8, each = 3); id <- sprintf("s%02d", 1:24)
+  y <- rnorm(8, 0, 3)[pat] + rnorm(24, 0, 0.3) + rep(c(0, 0, 2), 8)
+  fq <- data.frame(sample_id = id, population = "B", pct = y, stringsAsFactors = FALSE)
+  pm <- stats::setNames(paste0("P", pat), id)
+  a <- clin_associate(fq, "population", "pct", patient_of = pm, clin = list(
+    infected = stats::setNames(rep(c("no", "no", "yes"), 8), id),
+    phase = stats::setNames(rep(c("a", "b", "c"), 8), id)))
+  two <- a[a$variable == "infected", ]; three <- a[a$variable == "phase", ]
+  expect_true(two$signed && two$estimate > 0 && two$p_value < 0.01)
+  expect_identical(three$test, "Rank F within patients")
+  expect_identical(three$effect, "partial eta squared")
+  expect_false(three$signed)
+  expect_true(three$estimate > 0 && three$estimate <= 1 && three$p_value < 0.01)
+  # the rank F of two levels is the t of the correlation, squared
+  expect_equal(two$p_value, rank_f_within(y, rep(c("no", "no", "yes"), 8), pat),
+               tolerance = 1e-8)
+})
+
+test_that("too few visits are not tested, and samples without a patient stand alone", {
+  id <- paste0("s", 1:6)
+  fq <- data.frame(sample_id = id, population = "B", pct = c(1, 3, 2, 6, 4, 9),
+                   stringsAsFactors = FALSE)
+  score <- stats::setNames(c(1, 2, 3, 5, 4, 6), id)
+  # 3 patients with 2 visits: 2 residual degrees of freedom
+  expect_message(r <- clin_associate(fq, "population", "pct", list(s = score),
+                                     patient_of = stats::setNames(rep(c("a", "b", "c"), each = 2), id)),
+                 "too little change within patients")
+  expect_null(r)
+  # no patient recorded: six subjects, the ordinary test
+  a <- clin_associate(fq, "population", "pct", list(s = score),
+                      patient_of = stats::setNames(rep(NA_character_, 6), id))
+  expect_identical(a$test, "Spearman")
+  expect_false(a$repeated_measures)
 })
 
 test_that("with no patient map every sample is its own subject", {

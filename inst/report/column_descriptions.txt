@@ -799,9 +799,9 @@ rationale | Why it was used or not used.
 [clinical_association.csv]
 kind | numeric, two-level or multi-level variable.
 n_patients | Number of patients.
-repeated_measures | TRUE if some patients have several samples. The p-value then assumes independence that is not fully given.
+repeated_measures | TRUE if patients have several samples and the variable changes between them. The test then compares the samples within each patient.
 estimate | The effect size.
-effect | Type of the effect size: rho, Cliff's delta or epsilon squared.
+effect | Type of the effect size: rho, Cliff's delta or epsilon squared; within patients, rho within patients or partial eta squared.
 signed | TRUE if the effect has a direction.
 levels_or_range | The levels of the variable, or its range.
 underpowered | TRUE if fewer than 10 values were available.
@@ -809,9 +809,9 @@ underpowered | TRUE if fewer than 10 values were available.
 [clinical_association_markers.csv]
 kind | numeric, two-level or multi-level variable.
 n_patients | Number of patients.
-repeated_measures | TRUE if some patients have several samples. The p-value then assumes independence that is not fully given.
+repeated_measures | TRUE if patients have several samples and the variable changes between them. The test then compares the samples within each patient.
 estimate | The effect size.
-effect | Type of the effect size: rho, Cliff's delta or epsilon squared.
+effect | Type of the effect size: rho, Cliff's delta or epsilon squared; within patients, rho within patients or partial eta squared.
 signed | TRUE if the effect has a direction.
 levels_or_range | The levels of the variable, or its range.
 underpowered | TRUE if fewer than 10 values were available.

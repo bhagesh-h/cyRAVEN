@@ -34,12 +34,8 @@ before testing, which is what this function's verdict triggers.
 VARYING WITHIN A PATIENT -- a severity score recorded at each draw. This is a
 WITHIN-SUBJECT question: as this patient's score moved, did the population
 move with it? Collapsing to a patient median would delete exactly the
-variation being asked about. The per-sample test is kept, and \code{n_patients}
-and \code{repeated_measures} are reported beside it so a reader can see that the
-observations are not independent. The correct dedicated method is a
-repeated-measures correlation (Bland & Altman 1995; Bakdash & Marusich
-2017, \code{rmcorr}), which is named in the statistics vignette rather than
-implemented here, for the same reason the mixed models there are not.
+variation being asked about, so every sample is used and the patient is
+held fixed: see \code{\link[=clin_within_patient]{clin_within_patient()}}.
 
 With no patient mapping every sample is treated as its own subject, which is
 correct for a cross-sectional cohort and is the only thing that can be assumed

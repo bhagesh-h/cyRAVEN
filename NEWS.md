@@ -1,5 +1,16 @@
 # cyRAVEN (development)
 
+## Clinical variables that change between visits
+
+- **They are tested within patients.** A severity score recorded at each visit
+  was tested as if every visit were another person, with a flag beside it. With
+  no true association, 14 to 27% of simulated tests gave p < 0.05 (12 patients
+  with 3 visits, 8 with 6). The visits of a patient are now compared with each
+  other (repeated-measures correlation on ranks), which gives 4 to 6%, and
+  finds a true change within patients more often. `clinical_association.csv`
+  names the test. Variables that are constant within a patient, and studies
+  with one sample per patient, get the same results as before.
+
 ## Repeated samples of a donor, and cuts without a density minimum
 
 - **Between-group tests use one value per donor.** With a `patient_id` that has
