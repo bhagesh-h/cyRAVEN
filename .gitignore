@@ -1,0 +1,73 @@
+# R session and editor state
+.Rproj.user
+*.Rproj
+.Rhistory
+.RData
+.Ruserdata
+.Renviron
+.Rapp.history
+
+# Credentials and local configuration
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+.netrc
+.httr-oauth
+**/settings.local.json
+
+# Build and check artefacts
+inst/doc
+*.tar.gz
+*.Rcheck/
+..Rcheck/
+src/*.o
+src/*.so
+src/*.dll
+
+# The pkgdown site, built by the workflow and published to the gh-pages branch.
+# The folder pkgdown/ is tracked.
+docs/
+
+# Results of runs
+results/
+results_*/
+*_results/
+
+# The demonstration data of the README, written by inst/scripts/demo_data.R
+demo/
+
+# Benchmark data and results
+benchmark/
+
+# Working files of the maintainer
+dev/
+# Task lists and notes, local to a working copy
+ToDo.md
+comparison.md
+todo.md
+todo-archive-*.md
+diff.md
+
+# Patient data do not belong in this repository. Keep FCS files, sample sheets
+# and results outside the checkout; these patterns are a second safeguard.
+*.fcs
+*.fcs\ copy
+data/
+data_*/
+*_cohort*/
+patient_table*.csv
+!inst/examples/patient_table_template.csv
+
+# Files of operating systems and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+*.bak
+*.orig
+*.rej
+.vscode/

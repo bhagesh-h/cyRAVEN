@@ -1,0 +1,23 @@
+citHeader("To cite cyRAVEN in publications, use:")
+
+bibentry(
+  bibtype  = "Manual",
+  title    = "cyRAVEN: Per-Sample Gating and Donor-Level Statistics for Flow and Mass Cytometry",
+  author   = person("Bhagesh", "Hunakunti",
+                    comment = c(ORCID = "0000-0002-5957-8005")),
+  year     = "2026",
+  note     = sprintf("R package version %s", meta$Version),
+  url      = "https://github.com/bhagesh-h/cyRAVEN"
+)
+
+citFooter(
+  "The methods this package implements are due to their original authors. ",
+  "Please cite them as well where relevant: FlowSOM (Van Gassen et al. 2015, ",
+  "Cytometry A 87:636-645) for the unsupervised clustering; diffcyt (Weber et ",
+  "al. 2019, Commun Biol 2:183) for the per-sample aggregation strategy used by ",
+  "the differential-state tests; UMAP (McInnes et al. 2018, arXiv:1802.03426) ",
+  "and its uwot implementation for the embedding; Korsunsky et al. (2019, ",
+  "Nat Methods 16:1289-1296) for the LISI mixing metric; edgeR (Robinson et ",
+  "al. 2010, Bioinformatics 26:139-140) with diffcyt for --edger; and PeacoQC ",
+  "(Emmaneel et al. 2022, Cytometry A 101:325-338) for --peacoqc."
+)

@@ -1,0 +1,1180 @@
+# What each column of the output tables means. Read by report_column_note().
+# One column per line: name | text. A line "[file.csv]" starts columns that mean
+# something else in that file; "[*]" holds for every file. Plain words, one fact
+# per sentence. @@SEP@@ becomes "compensation", "unmixing" or "compensation or
+# unmixing", depending on the data.
+[*]
+sample_id | The sample.
+patient_id | The patient or donor.
+patient_raw | The patient as written in the supplied file.
+donor | The donor.
+panel | The marker panel the sample was stained with.
+file | Name of the FCS file.
+marker | The marker.
+channel | The detector channel in the FCS file.
+population | The cell population.
+population_label | The population, with the most specific label of the cell.
+population_marker | Population and marker together.
+cluster | Number of the cluster.
+group | The study group.
+cohort | The study group.
+timepoint | The timepoint.
+batch | The batch.
+acquisition_date | Day on which the sample was measured.
+is_control | TRUE for a control tube. Controls are never part of a test.
+qc_status | pass: the sample is used in the tests. failed: it is left out.
+n_samples | Number of samples used.
+n_donors | Number of donors used.
+n_groups | Number of groups compared.
+n_batches | Number of batches.
+n_cells | Number of cells.
+cells | Number of cells.
+n | Number of values used.
+note | Remark.
+reason | The reason.
+verdict | The result in words.
+status | The result in words.
+interpretation | The result in words.
+statement | The result in words.
+transform | Transformation of the intensities (the analysis scale).
+test | The statistical test.
+p_value | p-value before adjustment for multiple testing.
+p_adj | p-value adjusted for multiple testing.
+p_adj_BH | p-value adjusted for multiple testing (Benjamini-Hochberg).
+p_adjusted_BH | p-value adjusted for multiple testing (Benjamini-Hochberg).
+p_adj_BB | p-value adjusted in two steps (Benjamini-Bogomolov): first over the populations, then over the markers of the selected populations. Empty if the population was not selected.
+significant_raw | TRUE if the p-value is below 0.05 before adjustment.
+significant_BH | TRUE if the adjusted p-value is below 0.05.
+p_omnibus_kruskal | p-value of one test over all groups together (Kruskal-Wallis).
+p_omnibus_friedman | p-value of one test over all conditions together (Friedman test).
+measure | The value that was compared, for example pct_of_cd45_pos.
+reference_group | The group the other groups are compared with.
+comparison_group | The group compared with the reference group.
+n_reference | Number of values tested in the reference group: one per sample, or one per donor where a donor has several samples in the group.
+n_comparison | Number of values tested in the comparison group, counted the same way.
+n_samples_reference | Samples behind n_reference. Larger than n_reference if repeated samples of a donor were reduced to their median.
+n_samples_comparison | Samples behind n_comparison.
+no_minimum_reference | Samples of the reference group whose value rests on a cut without a density minimum (cuts_without_minimum). If only one group has such cuts, the difference can come from the position of the cut.
+no_minimum_comparison | The same for the comparison group.
+main_peak | For a cut without a density minimum: position of the main peak.
+main_peak_sd | For a cut without a density minimum: distance of the main peak from zero signal, in standard deviations of the peak. Above 3.5 the main peak is probably stained cells, or autofluorescence on conventional flow cytometry.
+median_reference | Median of the reference group.
+median_comparison | Median of the comparison group.
+mean_reference | Mean of the reference group.
+mean_comparison | Mean of the comparison group.
+sd_reference | Standard deviation of the reference group.
+sd_comparison | Standard deviation of the comparison group.
+fold_change | Median of the comparison group divided by the median of the reference group.
+cliffs_delta | Effect size from -1 to 1. 0: the groups overlap fully. 1: every value of the comparison group is higher. -1: every value is lower.
+cliffs_delta_ci_low | Lower end of the 95% bootstrap interval of Cliff's delta.
+cliffs_delta_ci_high | Upper end of the 95% bootstrap interval of Cliff's delta.
+ci_low | Lower end of the 95% interval.
+ci_high | Upper end of the 95% interval.
+df | Degrees of freedom of the test.
+statistic | The value of the test statistic.
+count_basis | Where the cell number comes from. dual-platform: share measured here times a total count from another instrument.
+phenotype | The markers that are positive (+) or negative (-).
+colour | Colour used in the figure.
+event_index | Number of the event among the events that were read.
+file_event | Number of the event in the FCS file.
+umap_1 | Position on the UMAP, first axis.
+umap_2 | Position on the UMAP, second axis.
+source | The dye (marker) whose signal may reach the other channel.
+receiver | The channel (marker) that receives the signal.
+threshold | The cut on the analysis scale. Cells above it are positive.
+needs_review | TRUE if the cut was placed without a valley and should be checked in the gating figure.
+cut_source | How the cut was placed (see source in thresholds_used.csv).
+cut_scope | The cells on which the cut was placed: the population itself, or all CD45+ cells.
+cut_needs_review | TRUE if the cut was placed without a valley and should be checked.
+positive_cut | The cut used for pct_positive, on the analysis scale.
+pct_positive | Percent of the population above positive_cut.
+pct_positive_cd45_cut | Percent of the population above the cut placed on all CD45+ cells.
+median_asinh | Median intensity on the analysis scale. Under --transform logicle the value is on the logicle scale.
+mfi | Median fluorescence intensity in instrument units. In a summary table: the median of the sample medians.
+mfi_q1 | First quartile of the sample medians, in instrument units.
+mfi_q3 | Third quartile of the sample medians, in instrument units.
+median_transformed | Median of the sample medians on the analysis scale.
+q1_transformed | First quartile on the analysis scale.
+q3_transformed | Third quartile on the analysis scale.
+pct_positive_median | Median over the samples of the percent positive.
+cells_median | Median number of cells per sample.
+pct_of_embedded | Percent of all cells in the UMAP.
+pct_median_per_sample | Median of this percentage over the samples.
+pct_q1_per_sample | First quartile of this percentage over the samples.
+pct_q3_per_sample | Third quartile of this percentage over the samples.
+n_samples_present | Number of samples in which at least one cell was found.
+u_counting_pct_points | Uncertainty from the number of events, in percentage points.
+n_parent_events | Number of events in the parent gate.
+lod_pct | Limit of detection: the smallest percentage with enough events to be detected (20 events).
+loq_pct | Limit of quantification: the smallest percentage with enough events to be quantified (50 events).
+detection | below LOD: fewer than 20 events. detected, below LOQ: 20 to 49 events. quantified: 50 or more.
+cuts_without_minimum | Cuts in the population's definition that no density minimum placed (a tail gate or a fixed quantile), with their source. The frequency depends on where that rule puts the cut. Empty if every cut sits in a density minimum or comes from a control.
+cut_above_positive_peak | Cuts without a density minimum that lie above a main peak far from zero signal. Most cells may carry the marker and be counted as negative, so an "above" frequency can be far too low. On conventional flow cytometry autofluorescence can have the same effect. Check the gating figure. Empty if no cut is concerned.
+cut_on_spread_receiver | Cuts listed in cuts_without_minimum whose channel receives substantial spillover spreading (spreading_receivers.csv), with the condition and the channel that spreads into it most. Spread negative cells fall above such a cut, so for an "above" condition the frequency is an upper bound. Empty otherwise.
+overlaps_with | Definitions of other lineages (no common ancestor) that match the same cells, with the share of this population's events they also match. Above a third, the value is not a count of one cell type: a definition probably lacks a condition.
+cut_unstable | Defining cuts found in fewer than 80% of resamples (threshold_uncertainty.csv): the data barely determine them.
+parent_is_all_live | TRUE where the CD45 gate was skipped (or the panel has no CD45): the percentages are of all live cells, not of leukocytes.
+background_sample | The unstimulated well whose 99.9th percentile set this population's functional cuts.
+pct_background | The same population in the unstimulated well, percent of CD45+.
+pct_minus_background | pct_of_cd45_pos minus pct_background. Empty in the unstimulated well itself.
+total_cells | Total cell count from --total-counts.
+cells_absolute | Number of cells: percentage times total cell count.
+batch_group_cramers_v | Association between batch and group, from 0 (none) to 1 (complete).
+batch_group_verdict | What this association means for the comparison.
+batch_column | The column that holds the batch.
+group_column | The column that holds the group or timepoint.
+cramers_v | Association between batch and group, from 0 (none) to 1 (complete).
+marker_x | Marker on the x axis.
+marker_y | Marker on the y axis.
+vertex | Number of the corner point.
+depth | Number of the gate in the sequence. 1 is the first gate.
+within | The parent population whose cells were used.
+required | TRUE if the definition of the population uses this marker.
+n_positive | Number of cells above the cut.
+main_source | The channel that contributes most.
+basis | How the value was obtained.
+precision | Share of the cells in the gate that are correct.
+recall | Share of the correct cells that are in the gate.
+f1 | Agreement from 0 to 1, calculated from precision and recall. 1 is perfect.
+label | The label.
+staining_qc_verdict | Result of the staining quality control of this sample.
+subset_label | The immune subset that fits the markers best.
+subset_markers | The markers used for this decision.
+pct_of_parent | Percent of the events of the parent gate.
+sex | Sex, from the sample sheet.
+age_years | Age in years.
+n_detectors | Number of detectors.
+gate_label | The gated population.
+unit | Whether one value stands for a sample or for a patient.
+variable | The clinical variable.
+control | The control tube.
+source_detector | The detector of the dye that was stained.
+receiver_detector | The detector that receives the signal.
+
+[staining_qc.csv]
+n_events | Number of events in the file.
+pct_cd45_of_live | Percent of live cells that are CD45+.
+pct_live_of_singlets | Percent of single cells that are live.
+pct_live_if_dominant_dead | The same percentage if the largest viability-dye peak were the dead cells. Empty if this question does not arise.
+live_share_outlier | TRUE if the live share is more than 15 points from the median of the samples of the same panel and tissue. Check the viability-dye plot.
+verdict | Result of the staining check, with the reason.
+included | TRUE if the sample is used in the tests.
+pct_margin_removed | Percent of events removed because they were at the maximum of a channel.
+margin_flag | TRUE if more than 1% of the events were removed for this reason.
+
+[thresholds_used.csv]
+source | How the cut was placed. valley_s4 to valley_s32: at the density minimum; the number is the smoothing. valley_low_peak: at the density minimum below a weak bright population (at least 0.2% of events), where the usual search found none. tailgate: at the edge of the main peak. quantile_fallback: at a fixed quantile. otsu: with another rule that separates two groups. fmo, fmm or control_q995: at the 99.5th percentile of a control tube (FMO, a tube without several stains, or unstained). _valley_rejected: the valley lay below the control, so the control was used. peer_median: median cut of the other samples; within a parent, the median of the density minima the other samples found within the same parent. background_q999: at the 99.9th percentile of the same parent in the unstimulated well. cd45_valley_fallback: within a parent with no density minimum, the marker's cut on all CD45+ cells, which has one (needs_review where it leaves more than 99% of the parent on one side). cd45_cut_fallback: within a parent, the tail gate left more than 99% of the parent on one side, so the marker's cut on all CD45+ cells is used. count_background: at 10 ion counts (mass cytometry), where a marker has no minimum and most cells are above that. negative_reference: mass cytometry, no minimum: at the 99.5th percentile of the marker on cells the configuration excludes from every population positive for it, used only where it is higher than the sample's own cut and leaves fewer such cells among the events above it. manual: set by the user.
+cofactor | Divisor of the arcsinh transformation. Smaller values stretch dim signals more.
+derived_threshold | The cut calculated from the sample itself, if another one was used instead.
+derived_source | How that first cut was placed.
+scale_outlier | TRUE if the cut is far from the cuts of the other samples (robust_z above 3.5). Checked only where at least four other samples of the panel passed staining QC.
+peer_median | Median cut of the other samples for this marker.
+robust_z | Distance from the median cut of all samples, in robust standard deviations.
+override_reason | Reason given for a manual cut.
+override_by | Person who set the manual cut.
+
+[thresholds_within_parents.csv]
+within | The parent population whose cells were used to place the cut.
+upper_bound | Second cut above the first one, for markers with a low and a high range.
+source | How the cut was placed (see thresholds_used.csv).
+cd45_threshold | The cut for the same marker on all CD45+ cells.
+derived_threshold | Where the cut was set from outside the parent (source background_q999 or peer_median), the cut the parent's own events gave; empty otherwise.
+derived_source | How that cut had been placed.
+
+[pair_cuts.csv]
+pair | Name of the two-marker cut.
+angle_deg | Direction in which the two markers separate the cells best, in degrees.
+angle_at_limit | TRUE if this direction is at the edge of the range that was tried. One marker then separates the cells better than both together.
+valley_rel_depth | Depth of the valley, from 0 (no valley) to 1 (no cells in the valley).
+angles_with_valley | Number of tried directions that had a valley.
+threshold | Position of the cut along this direction.
+source | How the cut was placed (see thresholds_used.csv).
+line_slope | Slope of the cut line (y = intercept + slope x).
+line_intercept | Intercept of the cut line.
+
+[contour_cuts.csv]
+contour | Name of the contour gate.
+source | How the gate was obtained.
+k_tried | Range of cluster numbers that was tried.
+fitted | TRUE if the model could be fitted.
+n_events | Number of events used for the fit.
+K | Number of clusters chosen (lowest BIC).
+k_at_max | TRUE if K is the largest number that was tried. More clusters might fit better.
+bic | Bayesian information criterion of the chosen fit. Lower is better.
+cluster_weight | Share of the cells in the chosen cluster.
+centre_x | Centre of the cluster, x marker.
+centre_y | Centre of the cluster, y marker.
+scale_xx | Width of the cluster along the x marker (scale matrix).
+scale_xy | Joint spread of both markers (scale matrix).
+scale_yy | Width of the cluster along the y marker (scale matrix).
+nu | Degrees of freedom of the t distribution. Small values mean heavy tails.
+level | Share of the cluster that lies inside the contour.
+d2_cut | Squared distance from the centre at which the contour is drawn.
+target_x | Expected position of the population, x marker. The nearest cluster is chosen.
+target_y | Expected position of the population, y marker.
+pct_of_scope_inside | Percent of the parent cells inside the contour.
+
+[unlabelled_cells.csv]
+pct_unlabelled | Percent of CD45+ cells that match no definition.
+median_log10_ssc_unlabelled | Median side scatter (log10) of these cells.
+median_log10_ssc_labelled | Median side scatter (log10) of the cells with a label.
+ssc_ratio | Side scatter of the unlabelled cells divided by that of the labelled cells.
+
+[definition_overlaps.csv]
+definition_a | First population.
+definition_b | Second population.
+kind | cross_cut: both are subsets of one declared population. competing: two lineages claim the same cells. outside_label: one of the two has label: false.
+common_ancestor | The population that contains both.
+cells_matching_both | Number of cells that match both definitions.
+label_given | The label these cells received.
+
+[overlap_resolution.csv]
+competing_definitions | The definitions that match the same cells.
+rule | The rule used to choose one label (--overlap-label).
+label | The label that was given.
+
+[population_purity.csv]
+marker | Lineage marker of another population.
+claimed_by | The populations that use this marker in their definition.
+pct_above_cut | Percent of the cells above the cut of this marker.
+valley_inside | TRUE if the marker has a valley inside the population, which suggests two cell types.
+valley_at | Position of that valley.
+
+[lineage_staining.csv]
+pct_above_cut | Percent of CD45+ cells above the cut of the sample.
+cut_low_outlier | TRUE if the cut of this sample is far below those of the other samples.
+reference_cut | Typical cut of the panel for this marker.
+pct_above_reference | Percent of CD45+ cells above the reference cut.
+cohort_median_pct | Median of this percentage over all samples.
+suspect_failed_stain | TRUE if the stain may have failed.
+
+[lineage_conflicts.csv]
+n_cd45 | Number of CD45+ events.
+pct_two_plus | Percent of CD45+ events above the cuts of two markers that the configuration keeps apart (one population needs A above and B below, another B above and A below, and no population needs one above and allows the other).
+pct_three_plus | Percent of CD45+ events above the cuts of three or more such markers.
+top_pair | The pair of markers most often both above their cuts.
+pct_top_pair | Percent of CD45+ events above the cuts of both markers of top_pair.
+pct_two_plus_measured | As pct_two_plus, over the pairs whose two cuts lie at a density minimum or come from a control. Only this share is warned about: above a cut placed without a minimum the events can be negatives.
+cuts_not_measured | Markers of these pairs whose cut has no density minimum and no control.
+pct_scatter_saturated | Percent of the pct_two_plus events that are saturated in forward or side scatter. Empty when the files have no scatter.
+
+[scatter_core.csv]
+log10_core_area | log10 area of the smallest ellipse that holds a quarter of the events. Low values mean a tight cluster, as for beads.
+bead_like | TRUE if the file looks like beads.
+fsc_cut_source | How the FSC-A cut was placed: at a density minimum (valley), at the 60th percentile without one (quantile_fallback), or not applied because the events below it are cells (skipped_no_debris).
+debris_test_signal | What the test of the events below the FSC-A cut compared: CD45, CD45+ shares, or the share stained for any lineage marker.
+debris_test_share | For CD45: the share of events below the cut brighter than the median of those above. For stained shares: the share below divided by the share above. Debris gives low values; at 0.8 or more the events below are taken as cells.
+stained_below | Share of events below the FSC-A cut stained for any of the markers named in debris_test_signal.
+stained_above | The same share above the cut.
+
+[detector_settings.csv]
+voltage | Detector voltage ($PnV).
+gain | Detector gain ($PnG).
+cytometer | Instrument name ($CYT).
+serial | Serial number of the instrument ($CYTSN).
+setting | The value used to compare the files.
+
+[mass_events.csv]
+events | Number of events in the file.
+normalised | Whether the file says that it was normalised with beads.
+bead_events | Number of calibration beads found and removed.
+pct_bead | Percent of events that are beads.
+bead_median | Median bead signal.
+bead_drift | Highest divided by lowest bead signal during the acquisition. 1 means a stable signal.
+pct_cells | Percent of events that are cells.
+dna_doublets | Events removed because their DNA signal is too high for one cell.
+removed_by_pulse | Events removed by the pulse parameters (event length and Gaussian parameters).
+singlets | Number of single cells.
+pct_singlets_of_cells | Percent of cells that are single cells.
+pulse_parameters | The pulse parameters that were used.
+
+[mass_cuts.csv]
+gate | The gate.
+measure | The value that was cut.
+lo | Lower limit, in ion counts. Empty: no lower limit.
+hi | Upper limit, in ion counts. Empty: no upper limit.
+rule | How the limit was placed.
+
+[manual_agreement_events.csv]
+manual_population | Population in the manual gating.
+cyraven_population | The same population in cyRAVEN.
+n_manual | Events in the manual gate.
+n_cyraven | Events in the cyRAVEN gate.
+n_both | Events in both gates.
+precision | Share of the cyRAVEN events that are also in the manual gate.
+recall | Share of the manual events that are also in the cyRAVEN gate.
+shared_parent | Nearest parent population that exists in both gatings.
+f1_in_shared_parent | F1 calculated only on events that both methods put in the shared parent.
+first_divergent_gate | First gate from the top with F1 below 0.95. The difference starts here.
+
+[mass_spillover_pairs.csv]
+source | Channel (isotope) that the signal comes from.
+source_marker | Marker of the source channel.
+receiver | Channel (isotope) that receives signal.
+receiver_marker | Marker of the receiving channel.
+route | How metal signal can reach the channel: neighbouring mass, oxide (+16), or an isotope of the same element.
+route_max | Largest share seen for this route on single-stained beads.
+slope | Share of the source signal found in the receiver, in the cells of this run.
+bound | Upper limit of the spillover for this pair.
+samples_read | Number of samples in which the pair could be measured.
+samples | Number of samples.
+
+[mass_spillover_positive.csv]
+n_explained | Positive cells that would fall below the cut without spillover.
+pct_explained | The same as percent of the positive cells.
+basis | upper bound: the largest possible effect. supplied matrix: calculated with the matrix from --spillover.
+
+[margin_composition.csv]
+sample_id | Sample.
+marker | A marker that defines a population as positive.
+n_removed | Events removed at the maximum of a channel (saturated).
+n_removed_examined | Of these, the events examined (at most 50,000).
+pct_removed_positive | Percent of the removed events above the sample's cut for this marker.
+pct_kept_positive | Percent of the kept events above the same cut.
+enrichment | pct_removed_positive / pct_kept_positive. Above 2, the removal took cells of the populations positive for this marker more than other cells, and those populations are under-counted.
+
+[margin_events.csv]
+events_kept | Events used for the analysis.
+margin_events | Events at the maximum of a channel (saturated).
+margin_removed | Saturated events removed: those at the maximum of a fluorescence channel.
+scatter_saturated_kept | Events at the maximum of a scatter channel only. Their fluorescence is on scale, so they are kept: the scatter gate keeps them above its window, and the singlet gate does not judge an event saturated in FSC.
+pct_margin | Percent of events at the maximum.
+margin_channels | Channels in which this happened.
+above_declared_range | Events above the range written in the file. They are kept.
+pct_above_declared_range | The same in percent.
+above_range_channels | Channels in which this happened.
+below_lower_limit | Events below the lower limit of a channel. They are counted, not removed.
+lower_limit_channels | Channels in which this happened.
+linearised_channels | Channels converted from a log to a linear scale ($PnE).
+range_not_used | Channels whose declared range was too low and was not used.
+compensation | What was done with the spillover matrix of the file. unknown: the file has no matrix, so the values were used as stored. This is normal for data that were already unmixed.
+
+[compensation_status.csv]
+method | unmixing: spectral data, separated with reference spectra. compensation: a spillover matrix was applied. not known: the file does not say.
+status | applied: a spillover matrix was applied. no effect: the matrix holds only zeros beside the diagonal. declared unmixed: the file says that it was unmixed. not applied: the matrix could not be used. unknown: the file has no matrix. For spectral instruments this is normal, because their files are already unmixed.
+detail | The status in more detail.
+n_detectors | Number of detectors in the spillover matrix. This and the following columns are empty if there is no matrix.
+max_off_diagonal | Largest spillover coefficient. 0.3 means that 30% of the signal reaches the other detector.
+max_pair | The pair of detectors with the largest coefficient.
+n_negative | Number of negative coefficients. They are physically impossible for a pure spillover matrix.
+n_above_1 | Number of coefficients above 1. The dye is then brighter in the other detector than in its own.
+condition_number | How strongly small errors in the matrix are amplified. 1 is best; high values mean that dyes are hard to separate.
+matrix_id | Files with the same number share one matrix.
+matrix_n_dates | Number of acquisition days on which this matrix was used.
+matrix_span_days | Days between the first and the last use of this matrix.
+max_diff_from_median | Largest difference from the median matrix of the other files.
+max_diff_pair | The pair of detectors with this difference.
+flags | What should be checked.
+
+[spillover_spreading_matrix.csv]
+n_positive | Positive events of the control.
+n_negative | Negative events of the control.
+delta_median | Difference between the medians of the positive and negative events in the stained detector.
+spread_positive | Width of the positive events in the receiving detector.
+spread_negative | Width of the negative events in the receiving detector.
+ss | Spillover spreading value (SS). It shows how much the dye widens the signal in the receiving detector. 0 means no spreading.
+ss_scatter_matched | The same, with negative events that have the same scatter as the positive ones.
+spill | Spillover coefficient: share of the dye signal found in the receiving detector.
+spill_se | Standard error of the spillover coefficient.
+spill_scatter_matched | The spillover coefficient with negative events of the same scatter.
+secondary_spill | Spillover as calculated by AutoSpectral.
+secondary_ssi | Secondary stain index as calculated by AutoSpectral.
+source_marker | Marker of the dye.
+receiver_marker | Marker of the receiving detector.
+
+[single_stain_controls.csv]
+n_positive | Number of positive events.
+n_negative | Number of negative events.
+positive_median | Median signal of the positive events.
+detector_top | Highest value the detector can record.
+fraction_at_top | Share of the positive events at this value. These events are saturated.
+log10_core_area | How tightly the events cluster in scatter. Low values mean beads.
+particle | bead-like or cell-like.
+status | Whether the control was used or refused.
+warnings | Points to check, for example a file name that names another detector.
+
+[spillover_controls.csv]
+detector | Detector the control belongs to.
+detector_from | How it was found: from the file name, or as the brightest detector.
+n_events | Events used.
+n_main_population | Events in the main scatter population.
+n_saturated_removed | Events removed because they were at the maximum of a detector.
+brightness_over_unstained | 99th percentile of the control divided by that of the unstained control, in the control's own detector.
+signal_share | Share of the variation in the control's own detector that is signal and not background. At least 0.95 is needed.
+estimate_used | Events the coefficients come from.
+largest_difference | Largest difference between the three estimates. At most 0.05 is allowed.
+difference_in | The receiving detector with this difference.
+status | used, refused, or not used because another control of the same detector is brighter.
+warnings | Points to check, for example a file name that names another detector.
+
+[spillover_check.csv]
+spillover | Share of the dye signal that the receiving detector records. This value is used.
+main_population | Slope of a robust regression on the main scatter population.
+all_events | The same on all events.
+medians | Difference between the medians of positive and negative events, as a share of that in the dye's own detector.
+largest_difference | Largest difference between the three estimates.
+control_status | Whether the control was used or refused.
+file_value | The value in the first sample's own matrix. Empty if it has none.
+difference_to_file | spillover minus file_value.
+
+[threshold_scale_qc.csv]
+n | Number of samples.
+median | Median cut.
+min | Lowest cut.
+max | Highest cut.
+n_outlier | Number of samples with a cut far from the median (more than 3.5 robust standard deviations).
+n_fallback | Number of samples without a valley for this marker.
+
+[acquisition_qc.csv]
+n_events | Number of events.
+n_bins | Number of time intervals.
+n_bins_flagged | Number of intervals that differ from the rest of the file.
+pct_events_flagged | Percent of events in these intervals.
+worst_channel | Channel that deviates most.
+max_rate_z | Largest deviation of the event rate, in robust standard deviations.
+max_channel_z | Largest deviation of the signal of a channel (mean rank of its values in an interval), in robust standard deviations.
+verdict | stable: no interval flagged. unstable, minor: less than 5% of the events flagged. unstable: 5% or more.
+
+[acquisition_qc_bins.csv]
+bin | Number of the time interval.
+time_from | Start of the interval, in the time unit of the file.
+time_to | End of the interval.
+n_events | Number of events in the interval.
+rate_z | Deviation of the event rate from the rest of the file, in robust standard deviations.
+worst_channel | Channel that deviates most in this interval.
+worst_channel_z | Its deviation, in robust standard deviations.
+flagged | TRUE if the interval differs from the rest of the file.
+
+[acquisition_qc_impact.csv]
+pct_reported | Percentage as reported, with all events.
+pct_if_cleaned | Percentage without the flagged intervals.
+pct_delta_if_cleaned | Difference between the two, in percentage points.
+
+[peacoqc_summary.csv]
+events_before | Events before PeacoQC.
+events_removed | Events that PeacoQC removed.
+pct_removed | Percent of events removed.
+pct_isolation_tree | Percent flagged by the isolation tree.
+pct_mad | Percent flagged by the outlier rule (MAD).
+pct_consecutive | Percent removed because only a short stretch was left between two removed parts.
+
+[fmo_agreement.csv]
+derived_threshold | The cut calculated from the sample.
+derived_source | How it was placed.
+applied_threshold | The cut that was used.
+applied_source | How the used cut was placed.
+fmo_threshold | The cut from the FMO control (99.5th percentile).
+fmo_sample | The control tube.
+fmo_verdict | Whether the control could be used. ok: used as measured. tail trimmed: the control held a separate bright population (a density minimum above its mode), which was left out. A broad tail of spreading is kept, since it is what the control measures. control brighter than the sample, or too few control events: not used.
+distance | Cut of the sample minus cut of the control.
+threshold_u | Uncertainty of the cut.
+distance_in_u | Distance divided by this uncertainty. Values up to about 1 mean agreement.
+verdict | The result in words. If the cut is well above the FMO, dim positive cells may be counted as negative.
+
+[controls_refused.csv]
+control | The control tube that was not used.
+
+[spreading_pairs.csv]
+source | The bright dye (by its marker).
+receiver | The channel in which the negative cells become wider.
+median_spreading | How much wider the negative cells of the receiver are in source-positive cells than in source-negative cells, on the analysis scale. Median over the samples.
+median_ratio | The same as a ratio. 1: no spreading. 2: twice as wide.
+median_ratio_given_source | The ratio after removing the part caused by a shift of the signal. It shows the spreading alone.
+median_trend_rho | Rank correlation between source and receiver signal in source-positive cells, from -1 to 1. 0 is expected if the @@SEP@@ is right. Negative: too much was subtracted. Positive: too little was subtracted, or the cells carry both markers.
+substantial | TRUE if median_ratio is 1.25 or more.
+trend_unresolved | TRUE if the negative trend can be caused by the spreading itself.
+possible_subtraction_error | TRUE if there is a trend (0.3 or more in either direction) that spreading does not explain. Check the @@SEP@@ of this pair.
+expected_hotspot | Spreading expected from library spectra for this pair. High values mean more. Empty if no library spectrum was found.
+
+[spreading_receivers.csv]
+receiver | The channel (marker) whose negative cells become wider.
+n_sources | Number of other dyes that were tested.
+worst_source | The dye that causes most spreading.
+worst_ratio | How much wider the negative cells are when this dye is bright. 1: no spreading. 2: twice as wide.
+total_spreading | Sum of the spreading from all dyes, on the analysis scale.
+n_substantial_sources | Number of dyes that widen the negative cells by 25% or more.
+n_trend_flags | Number of dyes with a possible @@SEP@@ error.
+n_trend_unresolved | Number of dyes with a trend that spreading itself could cause.
+fallback_rate | Share of samples in which the cut of this marker had no valley, from 0 to 1.
+verdict | unresolved and heavily spread: most samples have no valley and spreading is strong. Another dye for this marker would help, another gate would not.
+
+[panel_spectral_complexity.csv]
+marker_a | First marker.
+fluorophore_a | Its dye.
+marker_b | Second marker.
+fluorophore_b | Its dye.
+cosine_similarity | Similarity of the two spectra, from 0 (different) to 1 (identical).
+hotspot | Expected spreading between the two dyes after unmixing. High values mean more.
+complexity_index | Difficulty of unmixing the whole panel (condition number of the spectra). Low is better.
+instrument | Instrument whose library spectra were used.
+
+[panel_unmatched_fluorochromes.csv]
+candidate | Dye name read from the file.
+fluorophore | Dye name in the database, if one was found.
+
+[residual_spillover_pairs.csv]
+source | The dye whose signal may be left in, or taken away too much from, the other channel.
+receiver | The channel that is checked. Only cells negative for this marker are used.
+median_ssi | Secondary Stain Index: how far the negative cells of the receiver move in the cells brightest for the source, in units of their own width. 0: no shift. Below -1: too much may have been subtracted. Above 1: too little, or the cells carry both markers. Median over the samples.
+n_samples_ssi_below_minus1 | Number of samples with an index below -1.
+n_samples_ssi_above_1 | Number of samples with an index above 1.
+median_ssi_first_segment | The same index in the dimmest source-positive cells. If it equals median_ssi, the shift does not grow with the source and is a property of the cell type.
+median_residual_slope | Change of the receiver signal per unit of source signal, in instrument units. 0.01 means that 1% of the source signal is left in the receiver; -0.01 that 1% too much was subtracted.
+median_slope_within_positives | The same slope, only within the source-positive cells.
+median_trend_z | This slope divided by its standard error. Below -1.96 or above 1.96 there is a trend.
+median_coverage | Share of the brightest source-positive cells that are negative for the receiver once the slope is removed. Low values mean that the cells really carry both markers.
+verdict | too much subtracted: the negative cells fall as the source gets brighter. too little subtracted, or co-expression: they rise. not identifiable: most of the cells carry both markers. lower or higher background without a trend: a difference between cell types, not an error. no residual: nothing found. not measurable: too few cells.
+
+[residual_spillover_samples.csv]
+source | The dye whose signal may be left in, or taken away too much from, the other channel.
+receiver | The channel that is checked. Only cells negative for this marker are used.
+band | Zone around the cut that is left out, on the analysis scale.
+ssi_last_segment | Secondary Stain Index in the cells brightest for the source: shift of the negative cells of the receiver, in units of their own width. 0: no shift. Below -1: too much may have been subtracted. Above 1: too little, or the cells carry both markers.
+ssi_first_segment | The same index in the dimmest source-positive cells.
+n_pos_last_segment | Number of cells in the brightest segment.
+n_source_neg | Number of source-negative cells used for the comparison.
+residual_slope | Change of the receiver signal per unit of source signal, in instrument units. -0.01 means that 1% of the source signal was subtracted in excess.
+residual_slope_se | Standard error of this slope.
+coverage | Share of the brightest source-positive cells that are negative for the receiver once the slope is removed.
+slope_within_positives | The same slope, only within the source-positive cells.
+slope_within_positives_se | Standard error of this slope.
+trend_z | slope_within_positives divided by its standard error. Below -1.96 or above 1.96 there is a trend.
+verdict | too much subtracted: the negative cells fall as the source gets brighter. too little subtracted, or co-expression: they rise. without a trend: a difference between cell types, not an error.
+slope_deviation | Distance of this sample's slope from the median of all samples, in robust standard deviations.
+sample_specific | over: too much subtracted in this sample but not in the others. under: too little subtracted in this sample but not in the others. Empty: as in the other samples.
+
+[unmixing_qc.csv]
+n_pairs_measured | Number of marker pairs with enough cells to be checked.
+n_pairs_compared | Number of these pairs that could be compared with the other samples.
+n_over_subtracted | Pairs in which too much signal was subtracted: the negative cells of one marker fall as the other dye gets brighter.
+n_over_sample_specific | Pairs with too much subtracted in this sample but not in the others.
+n_under_sample_specific | Pairs with too little subtracted in this sample but not in the others. Cells that carry both markers look the same.
+worst_over | The strongest pairs with too much subtracted, as dye -> channel that is affected (at most five).
+worst_under | The strongest pairs with too little subtracted (at most five).
+verdict | check: at least three pairs differ from the other samples, and more than usual. Look at the sample's figure, then check the reference controls (unmixing) or the spillover matrix (compensation). no sample-specific residual: the sample behaves like the others. The sample is kept in both cases.
+
+[spread_positive_check.csv]
+n_within_spread | Positive cells so close to the cut that spreading from other dyes could explain them.
+pct_within_spread | The same as percent of the positive cells.
+main_source | The dye that causes most of this spreading.
+
+[unmixing_residual.csv]
+raw_file | The raw file that belongs to the sample.
+status | computed, or the reason why it could not be calculated.
+n_events | Number of events used.
+n_channels | Number of unmixed channels.
+linear_error | How exactly one matrix reproduces the unmixed values. Values near 0 mean that one matrix was used for all events.
+rmse_median | Typical signal per detector that the unmixing does not explain (root mean square), median over the events.
+rmse_p99 | The same for the 1% of events with the largest values.
+residual_pct_median | Unexplained signal in percent of the raw signal, median over the events.
+pc1_share | Share of the unexplained signal that has one common spectrum. High values point to a missing dye or to autofluorescence.
+pc1_detector | The detector where this common spectrum is strongest.
+matrix_id | Samples with the same number were unmixed with the same spectra.
+
+[unmixing_residual_dyes.csv]
+channel | The unmixed channel.
+peak_detector | Detector in which the dye is brightest.
+p99_signal | 99th percentile of the dye signal.
+signal_to_rmse | This signal divided by the typical unexplained signal.
+residual_share | Unexplained spectrum relative to the reference spectrum of the dye. 0: the reference fits.
+residual_share_se | Standard error of residual_share.
+worst_detector | Detector with the largest unexplained signal.
+worst_pct_of_peak | Unexplained signal there, in percent of the peak of the dye.
+readable | FALSE if the dye has too little signal to judge it.
+
+[autofluorescence_qc.csv]
+channel | The autofluorescence channel.
+median_af | Median autofluorescence, in instrument units.
+p95_af | 95th percentile of the autofluorescence, in instrument units.
+
+[autofluorescence_spill.csv]
+af_channel | The autofluorescence channel.
+median_ssi | Shift of the marker's negative cells in cells with high autofluorescence, in units of their own width. 0: no shift.
+median_slope | Change of the marker signal per unit of autofluorescence.
+median_trend_z | This slope divided by its standard error. Below -1.96 or above 1.96 there is a trend.
+median_coverage | Share of the cells with high autofluorescence that are negative for the marker once the slope is removed.
+n_samples_falling | Number of samples in which the marker falls with autofluorescence.
+n_samples_rising | Number of samples in which the marker rises with autofluorescence.
+verdict | falls: too much autofluorescence was subtracted. rises: autofluorescence was left in the marker, or these cells express it. without a trend: a difference between cell types. no shift: nothing found.
+
+[autofluorescence_index.csv]
+af_index | Number of the autofluorescence spectrum that AutoSpectral assigned.
+pct_of_population | Percent of the population with this spectrum.
+
+[calibration.csv]
+n_assigned | Number of bead peaks with a known value.
+n_peaks | Number of bead peaks found.
+slope | Units per unit of signal (fitted line).
+intercept | Intercept of the fitted line.
+r_squared | How well the line fits. 1 is perfect.
+max_residual_pct | Largest difference between bead value and line, in percent.
+
+[gate_counts.csv]
+gate | The gate, in the order in which the gates are applied.
+count | Number of events in the gate.
+pct_of_parent | Percent of the events of the gate before.
+pct_of_all | Percent of all events.
+
+[gate_adjustments.csv]
+gate | The gate or population cut that was changed.
+threshold_source | How the original cut was placed.
+threshold_not_applied | The original cut, which was not used.
+action | What was done instead.
+pct_of_parent_kept | Percent of the parent that the original gate would have kept.
+
+[threshold_uncertainty.csv]
+source | How the cut was placed (see thresholds_used.csv).
+u_sampling | Uncertainty because only a sample of cells was measured. Found by resampling the cells.
+u_method | Uncertainty from the settings of the method. Found by repeating it with other settings.
+u_combined | Both together: the root of the sum of squares.
+valley_rel_depth | Depth of the valley, from 0 (no valley) to 1 (no cells in the valley).
+bootstrap_valley_rate | Share of the resampled data sets in which a valley was found again. 1: always.
+basis | How the uncertainty was calculated, or why it could not be.
+
+[uncertainty_budget.csv]
+term | The marker whose cut contributes to the uncertainty.
+u_pct_points | Its contribution, in percentage points.
+
+[specification_conformance.csv]
+n_samples_baseline | Number of samples in the baseline run.
+median_threshold | Median cut of this run.
+median_threshold_on_baseline_scale | The same, converted to the scale of the baseline run.
+baseline_threshold | Median cut of the baseline run.
+baseline_mad | Robust standard deviation of the cuts in the baseline run.
+robust_z | Difference between the runs divided by baseline_mad.
+fallback_rate | Share of samples without a valley in this run.
+baseline_fallback_rate | The same in the baseline run.
+control_rate | Share of cuts placed with a control tube in this run.
+baseline_control_rate | The same in the baseline run.
+n_manual_overrides | Number of cuts set by hand.
+
+[specification_conformance_populations.csv]
+n_samples_baseline | Number of samples in the baseline run.
+median_pct | Median percentage in this run.
+baseline_pct | Median percentage in the baseline run.
+baseline_mad | Robust standard deviation of the percentages in the baseline run.
+robust_z | Difference between the runs divided by baseline_mad.
+
+[specification_changes.csv]
+change | added, removed or redefined.
+baseline_definition | Definition in the baseline run.
+current_definition | Definition in this run.
+
+[population_frequencies.csv]
+count | Number of events. It depends on how long the sample was measured.
+pct_of_cd45_pos | Percent of all CD45+ cells. This is the main result.
+cells_per_ul | Cells per microlitre of blood, if --absolute-counts was given.
+u_pct_points | Uncertainty from the position of the cuts, in percentage points.
+pct_lo | Percentage minus this uncertainty.
+pct_hi | Percentage plus this uncertainty.
+u_n_terms | Number of cuts whose uncertainty was included.
+u_n_terms_missing | Number of cuts whose uncertainty is not known. If this is not 0, the true uncertainty is larger.
+u_total_pct_points | Uncertainty from the cuts and from the number of events together, in percentage points.
+pct_lo_total | Percentage minus the total uncertainty.
+pct_hi_total | Percentage plus the total uncertainty.
+blood_volume_ml | Volume of blood, if given.
+cells_per_ml | Number of cells per millilitre of blood.
+
+[population_composition.csv]
+phenotype | The markers that define the population.
+
+[population_composition_by_timepoint.csv]
+phenotype | The markers that define the population.
+pct_of_embedded | Percent of the cells of this timepoint in the UMAP.
+
+[functional_markers.csv]
+block | Name of the marker group in the config.
+
+[population_ratios.csv]
+ratio | Name of the ratio.
+population | Name of the ratio.
+numerator | Population above the line.
+denominator | Population below the line.
+numerator_pct | Its percentage of CD45+ cells.
+denominator_pct | Its percentage of CD45+ cells.
+value | The ratio.
+
+[absolute_counts.csv]
+cells_per_ul | Cells per microlitre.
+
+[total_counts.csv]
+total_cells | Total cell count.
+
+[group_comparison_stats.csv]
+gate_u_pct_points | Uncertainty of the percentages from the position of the cuts, in percentage points.
+difference_over_gate_u | Difference between the group medians divided by this uncertainty. Below 1, the position of the cut alone can explain the difference. It measures how repeatable the cut is, not whether it is in the right place.
+total_u_pct_points | Uncertainty from the cuts and from the number of events, in percentage points.
+difference_over_total_u | Difference between the group medians divided by the total uncertainty.
+
+[compositional_clr_stats.csv]
+median_reference | Median of the reference group, as centred log-ratio.
+median_comparison | Median of the comparison group, as centred log-ratio.
+fold_change | Not meaningful for log-ratios.
+
+[compositional_concordance.csv]
+p_raw | p-value for the percentages.
+cliffs_delta_raw | Effect size for the percentages.
+p_clr | p-value for the centred log-ratios.
+cliffs_delta_clr | Effect size for the centred log-ratios.
+verdict | not_significant_either: no difference in both. raw_only: a difference only in the percentages, which can be caused by a change in another population. clr_only: a difference only in the log-ratios. both: a difference in both.
+p_column | Which p-value was used, raw or adjusted.
+alpha | Limit for significance.
+
+[edger_abundance_stats.csv]
+logFC | log2 fold change. 1 means twice as many cells.
+logCPM | Mean abundance, as log2 of cells per million.
+LR | Likelihood-ratio statistic, if this test was used.
+F | F statistic, if the quasi-likelihood test was used.
+
+[edger_nested_stats.csv]
+logFC | log2 fold change within the parent population. 1 means twice as many cells.
+logCPM | Mean abundance, as log2 of cells per million.
+LR | Likelihood-ratio statistic, if this test was used.
+F | F statistic, if the quasi-likelihood test was used.
+
+[marker_state_stats.csv]
+measure | median_asinh: median intensity on the analysis scale. pct_positive: percent of positive cells.
+delta_median | Median of the comparison group minus median of the reference group.
+cells_reference | Number of cells in the reference group.
+cells_comparison | Number of cells in the comparison group.
+
+[marker_state_stats_limma.csv]
+delta | Estimated difference between the groups, on the analysis scale.
+t | Moderated t statistic.
+
+[paired_comparison_stats.csv]
+reference_condition | The condition used as reference.
+comparison_condition | The condition compared with it.
+n_pairs | Number of donors with both conditions.
+n_incomplete_pairs_dropped | Number of donors left out because one condition is missing.
+median_paired_difference | Median change within a donor.
+rank_biserial | Effect size of the change, from -1 (all donors fall) to 1 (all donors rise).
+
+[mixed_abundance_stats.csv]
+row | term: test of a whole factor. coefficient: one level compared with the reference.
+term | The factor or level.
+estimate | Estimated change, as log odds. 0 means no change.
+lrt_chisq | Statistic of the likelihood-ratio test.
+p_lrt | p-value of the likelihood-ratio test.
+p_bootstrap | p-value from a parametric bootstrap, if it was calculated.
+p_adj | p-value adjusted over the populations.
+random | Random effects in the model. donor: differences between donors. obs: differences between samples.
+singular | TRUE if the variation between donors was estimated as zero.
+warnings | Messages from the model fit.
+
+[covariate_adjusted_stats.csv]
+covariates | The variables that were adjusted for.
+residual_df | Degrees of freedom left for the error.
+F_group | F statistic of the group difference after adjustment.
+p_group_adjusted | p-value of the group difference after adjusting for the covariates.
+
+[subcluster_marker_shifts.csv]
+subcluster | The subcluster, named by a letter.
+study | The group compared with the reference group.
+n_reference | Number of cells of the reference group.
+n_study | Number of cells of the other group.
+occupancy_pct_reference | Percent of the reference cells of this population in the subcluster.
+occupancy_pct_study | The same for the other group.
+occupancy_pct_delta | Difference between the two, in percentage points.
+median_study | Median of the other group.
+median_delta | Difference between the medians.
+
+[design_feasibility.csv]
+is_reference | TRUE for the reference group.
+will_be_tested | yes if the group is tested.
+valid_unpaired | no if the same donors appear in several groups, or if a group has too few donors. An unpaired test then assumes independence that is not given; use a paired test. Repeated samples of a donor within one group are tested as one value.
+
+[parametric_tests.csv]
+transform | Transformation of the percentages before the test. logit: log of p / (1 - p).
+mean_reference_pct | Mean percentage of the reference group.
+mean_comparison_pct | Mean percentage of the comparison group.
+primary_test | The test that was used.
+p_student_t | p-value of Student's t-test.
+cohens_d | Effect size: difference of the means in standard deviations.
+shapiro_p | p-value of the test of normality. Small values mean that the data are not normal.
+residuals_normal | TRUE if normality was not rejected.
+brown_forsythe_p | p-value of the test of equal variance. Small values mean unequal variances.
+equal_variance | TRUE if equal variance was not rejected.
+assumptions_met | TRUE if both assumptions hold.
+recommended | The test that suits these data.
+eta_squared | Share of the variation explained by the group, from 0 to 1.
+
+[posthoc_tests.csv]
+group_a | First group.
+group_b | Second group.
+n_a | Number of samples in the first group.
+n_b | Number of samples in the second group.
+difference | Difference between the groups, on the scale of the test.
+p_value_adjusted_over_pairs | TRUE if the p-value is already adjusted for the number of pairs.
+
+[normality_tests.csv]
+median | Median of the values.
+iqr | Interquartile range.
+tested_on | The scale on which the values were tested.
+shapiro_w | Shapiro-Wilk statistic. 1 means normal.
+shapiro_p | p-value. Small values mean that the data are not normal.
+
+[statistical_methods.csv]
+method | The method.
+role | used or not used.
+applied_to | What it was applied to.
+rationale | Why it was used or not used.
+
+[clinical_association.csv]
+kind | numeric, two-level or multi-level variable.
+n_patients | Number of patients.
+repeated_measures | TRUE if patients have several samples and the variable changes between them. The test then compares the samples within each patient.
+estimate | The effect size.
+effect | Type of the effect size: rho, Cliff's delta or epsilon squared; within patients, rho within patients or partial eta squared.
+signed | TRUE if the effect has a direction.
+levels_or_range | The levels of the variable, or its range.
+underpowered | TRUE if fewer than 10 values were available.
+
+[clinical_association_markers.csv]
+kind | numeric, two-level or multi-level variable.
+n_patients | Number of patients.
+repeated_measures | TRUE if patients have several samples and the variable changes between them. The test then compares the samples within each patient.
+estimate | The effect size.
+effect | Type of the effect size: rho, Cliff's delta or epsilon squared; within patients, rho within patients or partial eta squared.
+signed | TRUE if the effect has a direction.
+levels_or_range | The levels of the variable, or its range.
+underpowered | TRUE if fewer than 10 values were available.
+
+[clinical_variables_not_tested.csv]
+levels | Number of subjects per level.
+
+[threshold_drift_stats.csv]
+median_gap_between_groups | Largest difference between the median cuts of two groups.
+typical_within_group_sd | Typical standard deviation of the cuts within a group.
+gap_over_sd | The difference divided by this standard deviation.
+medians_by_group | Median cut per group.
+groups_left_out | Groups with too few samples.
+dominant_source | How most cuts of this marker were placed.
+populations_using_this_marker | Populations whose definition uses this marker.
+drift_flag | FLAGGED: the cuts differ between the groups. watch: only the unadjusted p-value is below 0.05. Empty: no difference found.
+
+[threshold_batch_drift.csv]
+median_gap_between_groups | Largest difference between the median cuts of two batches.
+typical_within_group_sd | Typical standard deviation of the cuts within a batch.
+gap_over_sd | The difference divided by this standard deviation.
+medians_by_group | Median cut per batch.
+groups_left_out | Batches with too few samples.
+dominant_source | How most cuts of this marker were placed.
+populations_using_this_marker | Populations whose definition uses this marker.
+drift_flag | FLAGGED: the cuts differ between the batches. watch: only the unadjusted p-value is below 0.05. Empty: no difference found.
+
+[confounding_diagnostics.csv]
+covariate | The variable that could confound the comparison.
+comparison | covariate vs cohort: does it differ between the groups? covariate vs outcome: is it associated with the population within the groups?
+rho | Correlation, for numeric variables.
+confounder_risk | Filled if both questions are answered with yes.
+
+[acquisition_design.csv]
+fcs_date | The date as written in the file.
+n_samples | Samples measured that day.
+n_controls | Controls measured that day.
+batch_levels | Batches measured that day.
+
+[acquisition_design_checks.csv]
+check | What was checked.
+subject | The group, batch or sample concerned.
+value | The result as a number.
+
+[drift_over_time.csv]
+feature_type | cut, abundance or intensity.
+units | Unit of the value.
+n_dates | Number of acquisition days.
+first_date | First day.
+last_date | Last day.
+span_days | Days between the first and the last day.
+spearman_rho | Rank correlation with the date, from -1 to 1. 0: no trend.
+slope_per_30d | Change per 30 days.
+slope_ci_low | Lower end of the 95% interval of the slope.
+slope_ci_high | Upper end of the 95% interval of the slope.
+interval_excludes_zero | TRUE if the interval does not contain zero.
+sd | Standard deviation of the values.
+change_over_span_sd | Change over the whole time, in standard deviations.
+
+[shared_day_sensitivity.csv]
+comparison | The group compared with the reference group.
+n_days | Number of days on which both groups were measured.
+n_group | Samples of the group on these days.
+n_reference | Reference samples on these days.
+n_group_all | All samples of the group.
+n_reference_all | All reference samples.
+diff_shared_days | Difference between the groups on shared days.
+diff_all_samples | Difference between the groups with all samples.
+p_shared_days | p-value on shared days.
+min_attainable_p | Smallest p-value that is possible with these numbers.
+method | The test.
+
+[batch_mixing_stats.csv]
+n_cells_scored | Number of cells used.
+k | Number of neighbours per cell.
+ilisi_observed_median | Number of different batches among the neighbours of a cell (iLISI, median). 1: no mixing.
+ilisi_null_median | The same after random shuffling of the batches. This is the value expected without a batch effect.
+ilisi_max_possible | Highest possible value: the number of batches.
+mixing_fraction | Observed mixing relative to random mixing. 1: no batch effect. 0: the batches are fully separate.
+n_permutations | Number of random shufflings.
+p_empirical | Share of shufflings that mixed as badly as the data. Small values mean a batch effect.
+
+[batch_group_confounding.csv]
+verdict | What the association means. If it is severe, batch and group cannot be separated and no correction is safe.
+
+[marker_batch_drift.csv]
+n_cells_compared | Number of cells used.
+emd_max | Largest distance between the distributions of two batches (Earth Mover's distance), on the analysis scale. 0: identical.
+worst_pair | The two batches with this distance.
+within_batch_mad | Typical spread of the marker within a batch.
+emd_over_mad | The distance divided by this spread (on mass cytometry at least one ion count). Large values mean a batch effect.
+medians_by_batch | Median per batch.
+
+[anchor_qc.csv]
+role | held out: donor not used for the fit. These rows test the correction. fit: donor used for the fit.
+set | Set of anchor samples.
+batches | The batches compared.
+emd_before | Distance between the batches before correction (Earth Mover's distance).
+emd_after | Distance after correction. It should be smaller.
+emd_before_over_mad | Distance before correction divided by the spread of the marker.
+change_pct | Change of the distance in percent. Negative values mean improvement.
+
+[anchor_frequencies.csv]
+set | Set of anchor samples.
+batches | Number of batches.
+mean_pct | Mean percentage over the batches.
+sd_pct | Standard deviation over the batches.
+cv_pct | Standard deviation in percent of the mean (technical variation).
+min_pct | Lowest percentage.
+max_pct | Highest percentage.
+
+[batch_correction.csv]
+method | Method of the correction.
+fitted_as | How the correction was fitted.
+corrected | TRUE if the correction was applied.
+max_cramers_v | Highest association between batch and group that is accepted.
+forced | TRUE if --force-batch-correction was set.
+n_markers | Number of corrected markers.
+markers | The corrected markers.
+
+[unsupervised_clusters.csv]
+som_node | Number of the small cluster (SOM node) before merging.
+
+[cluster_gate_agreement_clusters.csv]
+pct_of_all_cells | Percent of all cells in this cluster.
+dominant_gate_label | The gated population most cells of the cluster belong to.
+purity_pct | Percent of the cluster in that population.
+second_label | The second most frequent population.
+second_pct | Percent of the cluster in it.
+n_labels_present | Number of populations found in the cluster.
+pct_of_that_label_captured | Percent of the dominant population that is in this cluster.
+
+[cluster_gate_agreement_populations.csv]
+dominant_cluster | The cluster that holds most cells of the population.
+pct_in_dominant_cluster | Percent of the population in it.
+effective_n_clusters | Over how many clusters the population is spread. 1: all cells in one cluster.
+dominant_cluster_total_cells | Number of cells in that cluster.
+pct_of_dominant_cluster_captured | Percent of that cluster that belongs to the population.
+n_nested_populations | Number of populations defined inside this one, counted with it.
+pct_captured_with_siblings | Percent of the dominant cluster that belongs to the population, the populations inside it, or its sibling populations under the same parent.
+interpretation | coherent: the population sits in one cluster. SUSPECT THRESHOLD: most cells of the cluster look alike but fall outside the population and its siblings, so a cut may be wrong. fragmented: the population spans several clusters. not testable: it is told apart by markers the clustering did not use. not a definition: the cells no definition took, or that two definitions claim.
+
+[subcluster_k_selection.csv]
+k | Number of subclusters tried.
+mean_silhouette | How well the subclusters are separated, from -1 to 1. Higher is better.
+chosen | TRUE for the number that was used.
+n_reference_cells | Number of cells used.
+
+[cluster_gate_proposals.csv]
+lambda | Setting that controls how tightly the gate fits. Higher values give a tighter gate.
+holdout_precision | Precision of this gate on cells not used for the fit.
+holdout_recall | Recall of this gate on cells not used for the fit.
+holdout_f1 | F1 of this gate on cells not used for the fit.
+insample_f1 | F1 on the cells used for the fit. If it is much higher, the gate does not generalise.
+hull_holdout_f1 | F1 of a simple outline around the cells, for comparison.
+cumulative_precision | Precision of all gates up to this one.
+cumulative_recall | Recall of all gates up to this one.
+cumulative_f1 | F1 of all gates up to this one.
+cells_in_gate | Number of cells left after this gate.
+targets_in_gate | Number of these cells that belong to the cluster.
+dominant_gate_label | The gated population most cells of the cluster belong to.
+cluster_purity_pct | Percent of the cluster in that population.
+
+[external_label_gates.csv]
+label | The external label.
+lambda | Setting that controls how tightly the gate fits. Higher values give a tighter gate.
+holdout_precision | Precision of this gate on cells not used for the fit.
+holdout_recall | Recall of this gate on cells not used for the fit.
+holdout_f1 | F1 of this gate on cells not used for the fit.
+insample_f1 | F1 on the cells used for the fit. If it is much higher, the gate does not generalise.
+hull_holdout_f1 | F1 of a simple outline around the cells, for comparison.
+cumulative_precision | Precision of all gates up to this one.
+cumulative_recall | Recall of all gates up to this one.
+cumulative_f1 | F1 of all gates up to this one.
+cells_in_gate | Number of cells left after this gate.
+targets_in_gate | Number of these cells that carry the label.
+
+[cluster_gate_polygons.csv]
+x_asinh | x position on the analysis scale.
+y_asinh | y position on the analysis scale.
+
+[external_label_polygons.csv]
+x_asinh | x position on the analysis scale.
+y_asinh | y position on the analysis scale.
+
+[cluster_gate_polygons_linear.csv]
+strategy | The cluster or label the gates are for.
+x_linear | x position in instrument units.
+y_linear | y position in instrument units.
+
+[label_disagreement.csv]
+share_disagree | Share of the cells that the model gives another label with high probability (above 0.8).
+share_disagree_median | Median of this share over the donors.
+share_disagree_worst | Largest share of one donor.
+worst_donor | The donor with the largest share.
+other_label | The label the model gives most often instead.
+sensitivity | Share of the cells with this label that the model also gives this label.
+sensitivity_worst | Lowest sensitivity of one donor.
+ppv | Positive predictive value: share of the cells the model gives this label that carry it.
+
+[label_disagreement_donors.csv]
+n_training_cells | Number of cells with this label used to train the model.
+n_disagree | Number of cells that the model gives another label with high probability.
+share_disagree | The same as a share.
+other_label | The label the model gives most often instead.
+n_other_label | Number of cells given that label.
+n_same | Number of cells given the same label.
+n_predicted | Number of cells the model gives this label.
+sensitivity | Share of the cells with this label that the model also gives this label.
+ppv | Positive predictive value: share of the cells the model gives this label that carry it.
+
+[gate_transferability.csv]
+donor | The donor that was left out of the learning.
+n_cells | Number of cells of this donor.
+n_targets | Number of these cells that carry the label.
+note | The marker pairs that were used, or the reason why no gate was learned.
+
+[gate_transferability_summary.csv]
+n_donors_in_cohort | Number of donors with labels.
+n_donors | Number of donors left out in turn.
+n_scored | Number of donors with a result.
+f1_min | Lowest F1 of a donor.
+f1_median | Median F1 over the donors.
+f1_max | Highest F1 of a donor.
+f1_iqr | Interquartile range of F1.
+seconds | Calculation time.
+
+[explore_cluster_profile.csv]
+pct_of_gated | Percent of the cells kept after quality control.
+phenotype_basis | How positive and negative were decided.
+
+[explore_qc_clusters.csv]
+cluster | Number of the small cluster (SOM node).
+merged_cluster | The larger cluster it belongs to.
+pct | Percent of all events.
+call | keep, or the reason for removal: debris, dead cells or others.
+basis | Why it was removed.
+
+[explore_cluster_abundance.csv]
+population | The cluster.
+count | Number of cells of the sample in the cluster.
+pct_of_gated | Percent of the sample's cells kept after quality control.
+
+[explore_cluster_stats.csv]
+population | The cluster.
+
+[explore_cluster_stats_absolute.csv]
+population | The cluster.
+
+[explore_cluster_subsets.csv]
+n_requirements | Number of markers that were checked.
+margin | Distance to the second-best subset. Small values mean an unclear decision.
+subset_alternatives | Other subsets that fit.
+
+[explore_cluster_count_concordance.csv]
+q_share | Adjusted p-value for the share of the cluster.
+q_absolute | Adjusted p-value for the number of cells.
+verdict | both, absolute only, share only or neither, for an adjusted p-value below 0.05.
+reading | What this means.
+
+[explore_vs_populations.csv]
+pct_of_cluster | Percent of the cluster in this population.
+
+[explore_cluster_identity.csv]
+identity | The declared population that matches best.
+precision | Share of the cluster that belongs to this population.
+recall | Share of the population that is in the cluster.
+runner_up | The second-best match.
+runner_up_f1 | F1 of the second-best match.
+pct_catch_all | Percent of the cluster that matches no definition.
+call | confident: F1 of 0.5 or more. partial: a weaker match. no clear match: none fits. undescribed: 70% or more of the cells match no definition.
+pct_of_cells | Percent of all cells in this cluster.
+subset_margin | Distance to the second-best subset. Small values mean an unclear decision.
+
+[explore_findings.csv]
+pct_unlabelled | Percent of the cluster that matches no definition.
+
+[explore_population_split.csv]
+n_clusters_touched | Number of clusters with cells of this population.
+effective_clusters | Over how many clusters the population is spread. 1: all cells in one cluster.
+pct_in_dominant_cluster | Percent of the population in its largest cluster.
+
+[explore_provenance.csv]
+item | The setting.
+value | Its value.
+basis | Why this value was used.
+
+[explore_cluster_composition.csv]
+name | Name of the cluster in the figure.
+
+[spec_gaps.csv]
+issue | Type of the gap.
+subject | The population or cluster concerned.
+detail | What was found.
+action | What can be done.
+
+[population_codes.csv]
+channel | The FCS channel that holds the code.
+code | The number in the file.
+label | What the number stands for.
+
+[sample_ordination.csv]
+basis | The values the PCA was calculated from: composition or marker medians.
+PC1 | Position on the first component.
+PC2 | Position on the second component.
+pct_var_PC1 | Percent of the variation explained by the first component.
+pct_var_PC2 | Percent of the variation explained by the second component.
+n_features | Number of values per sample that were used.
+
+[populations_unavailable.csv]
+reason | Why the population could not be scored.
+
+[autofluorescence_spill_samples.csv]
+af_channel | The autofluorescence channel.
+
+[manual_agreement.csv]
+manual_population | Population in the manual gating.
+n | Number of samples with both values.
+median_manual | Median frequency in the manual gating, in percent.
+median_cyraven | Median frequency in cyRAVEN, in percent.
+bias | Mean difference, cyRAVEN minus manual, in percentage points. 0: no systematic difference.
+median_abs_error | Median size of the difference, without its sign, in percentage points.
+loa_low | Lower Bland-Altman limit of agreement. About 95% of the differences are expected between the two limits.
+loa_high | Upper Bland-Altman limit of agreement.
+lin_ccc | Lin's concordance: how well the pairs of values lie on the line of equality. 1: the same values. 0: no agreement.
+spearman | Spearman correlation. It shows whether both methods rank the samples in the same order, even when the values differ.
+
+[manual_agreement_samples.csv]
+n_populations | Number of populations compared in this sample.
+median_abs_error | Median size of the difference over the populations, in percentage points.
+largest_abs_error | Largest difference in this sample, in percentage points.
+worst_population | The population with the largest difference.
+
+[filtered_fcs_index.csv]
+step | The filtering step or population, which is also the name of the folder.
+file | The written file. Empty if none was written; note gives the reason.
+parent_file | The original FCS file.
+events_before | Events before this step. For a population: the CD45+ cells.
+events | Events that are left after this step, or in the population.
+pct_of_before | events as percent of events_before.
+values | stored: values as in the original file. compensated: the spillover matrix was applied.
+note | Why no file was written.

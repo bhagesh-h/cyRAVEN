@@ -1,0 +1,368 @@
+---
+title: "A worked example"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{A worked example}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
+                      fig.width = 6, fig.height = 4)
+options(cyRAVEN.verbose = "none", width = 90)
+```
+
+# Introduction
+
+cyRAVEN gates flow, spectral and mass cytometry files, counts the cell
+populations defined in a config file, and compares them between groups of
+samples.
+
+Staining intensity differs between samples, for example with the reagent lot,
+the age of the dyes and the day of the measurement. A gate at a fixed position is
+then too strict in a dim sample and too loose in a bright one. cyRAVEN sets the
+cut of each marker in each sample from that sample's own values. It also estimates
+how precisely each cut is determined, carries this over to the population
+frequencies, and tests groups with one value per donor.
+
+Several Bioconductor packages work on the same data:
+
+* `openCyto` (Finak and others, 2014) and `flowDensity` (Malek and others, 2015)
+  also set gates from the data of each sample. They are toolkits for building a
+  gating pipeline. cyRAVEN runs one fixed order of steps from a config file, and
+  adds the uncertainty of the cuts, detection limits, group tests and a report.
+* `CATALYST` and `diffcyt` (Nowicka and others, 2017; Weber and others, 2019) find
+  populations by clustering and test them with regression models, which allow
+  more complex designs than the rank tests used here. The gated cells can be
+  passed on to them, see [Export](#export).
+* `flowCore` reads the files. `FlowSOM`, `edgeR`, `limma` and `PeacoQC` are used
+  for optional steps.
+
+Use cyRAVEN when the populations are known in advance and the question is how
+often they occur. Use a clustering package when the populations are to be found
+from the data.
+
+# Installation
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install(c("remotes", "bhagesh-h/cyRAVEN"))
+```
+
+A container with all optional packages is described in the
+[README](https://github.com/bhagesh-h/cyRAVEN#quick-start).
+
+```{r library}
+library(cyRAVEN)
+```
+
+# The data
+
+`simulate_cohort()` writes a small simulated study: eight donors, four controls and
+four patients, measured on two days. The differences between the groups are
+put in, so the results can be compared with what is known to be there:
+
+* CD4 T cells are 34% of the CD45+ cells in controls and 20% in patients.
+* 25% of the CD8 T cells carry CD38 in controls, 60% in patients.
+* The second day is 1.25 times brighter than the first.
+
+```{r simulate}
+set.seed(1)
+paths <- simulate_cohort(tempfile("cohort"), n_donors = 8, n_cells = 2000)
+list.files(paths$fcs)
+```
+
+Simulated data show how the package is used. They do not show how well it works on
+real samples. `write_demo_cohort()` writes a real public data set instead.
+
+A run needs three inputs. The FCS files are the first. The second is a **sample
+sheet** with one row per file:
+
+```{r sheet}
+sheet <- read.csv(paths$samples)
+sheet
+```
+
+The third is a **config file** that defines each population by the markers it
+must be above or below the cut of:
+
+```{r config, comment = ""}
+cat(readLines(paths$config), sep = "\n")
+```
+
+# A complete run
+
+`run_cyraven()` does all steps and writes tables, figures and an HTML report. It
+takes the options of the command line, with underscores instead of dashes. They are
+described in [Inputs and options](options.html). To keep this page quick to build,
+the run uses a smaller cohort and 10 instead of 100 resamples per cut.
+
+```{r run, results = "hide", warning = FALSE, eval = requireNamespace("optparse", quietly = TRUE)}
+out <- tempfile("results")
+small <- simulate_cohort(tempfile("cohort"), n_donors = 6, n_cells = 1000)
+run_cyraven(list(dir = small$fcs, samples = small$samples, config = small$config,
+                 outdir = out, group_column = "cohort", reference_group = "control",
+                 uncertainty_boot = 10, threads = 1))
+```
+
+The results are sorted into one folder per step. `report.html` shows the main
+figures and tables with an explanation of each.
+
+```{r run-files, eval = requireNamespace("optparse", quietly = TRUE)}
+list.files(out)
+```
+
+The rest of this page does the main steps one at a time.
+
+# Step by step
+
+## Read the files
+
+`read_fcs_resolved()` reads one file and finds the marker of each channel.
+
+```{r read}
+ids <- setNames(sheet$sample_id, sheet$sample_id)
+reads <- lapply(ids, function(s)
+  read_fcs_resolved(file.path(paths$fcs, paste0(s, ".fcs")), sample_id = s))
+reads$S01$marker_cols
+```
+
+`compensation_status()` reports whether a spillover matrix is stored in each file.
+The simulated files have none, as is the case for files that are already
+unmixed.
+
+```{r compensation}
+compensation_status(reads)[, c("sample_id", "status", "n_detectors")]
+```
+
+## Transform
+
+Intensities are transformed with arcsinh. The cofactor sets the width of the linear
+region around zero. One cofactor is estimated for all samples of a panel, so that
+their values stay comparable.
+
+```{r transform}
+cofactor <- derive_cofactor_pooled(reads, ids)
+as.numeric(cofactor)
+transform <- make_transform("arcsinh", cofactor = cofactor)
+```
+
+## Gate to CD45+ cells
+
+Debris, doublets, dead cells and CD45-negative events are removed in this order.
+Each limit comes from the sample itself.
+
+```{r gate}
+gates <- lapply(reads, apply_gate_hierarchy, cofactor = transform$params$cofactor,
+                transform = transform)
+gates$S01$counts
+```
+
+## Set a cut per marker and count
+
+The cut of a marker is the minimum between the negative and the positive cells
+in the density of that sample.
+
+```{r cuts}
+markers <- c("CD3", "CD4", "CD8", "CD19", "CD14", "CD38")
+values <- lapply(ids, function(s) sapply(markers, function(m)
+  transform$fn(reads[[s]]$exprs[, reads[[s]]$marker_cols[[m]]], m)))
+parent <- lapply(gates, function(g) g$masks$cd45_pos)
+cuts <- lapply(ids, function(s) lapply(setNames(markers, markers), function(m)
+  resolve_threshold(m, values[[s]][parent[[s]], m])))
+
+round(sapply(cuts, function(s) sapply(s, function(m) m$threshold)), 2)
+table(unlist(lapply(cuts, function(s) sapply(s, function(m) m$source))))
+```
+
+`valley` means that a minimum was found. A sample without one gets a cut from
+another rule and is marked for review. This figure shows the cuts of the first
+sample. Hardly any cell lies between the negative and the positive ones here, and
+the cut is at the lower end of this gap:
+
+```{r cut-figure, fig.height = 4.5, fig.alt = "Density of six markers in one sample, with the cut drawn at the minimum between the negative and the positive cells"}
+op <- par(mfrow = c(2, 3), mar = c(3, 3, 2, 1))
+for (m in markers) {
+  plot(density(values$S01[parent$S01, m], bw = 0.15), main = m, xlab = "", ylab = "")
+  abline(v = cuts$S01[[m]]$threshold, col = "red")
+}
+par(op)
+```
+
+`score_populations()` counts the cells that meet each definition.
+
+```{r score}
+spec <- resolve_population_parents(yaml::read_yaml(paths$config)$populations)
+scored <- lapply(ids, function(s) score_populations(
+  values[[s]], sapply(cuts[[s]], function(m) m$threshold), parent[[s]], spec))
+sapply(scored, function(s) sapply(s$masks, sum))
+```
+
+`example_cohort()` does all steps up to this point in one call and also makes the
+tables used below. With the same seed it returns the same cohort. The help pages
+use it, too.
+
+```{r cohort}
+set.seed(1)
+x <- example_cohort()
+head(x$freq[, c("sample_id", "population", "count", "pct_of_cd45_pos")])
+```
+
+## Uncertainty of the frequencies
+
+`run_gate_uncertainty()` repeats the gating on resampled cells and with other
+settings of the density estimate. `B` is the number of resamples; use the default
+of 100 in an analysis.
+
+```{r uncertainty}
+u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+aggregate(cbind(u_pct_points, u_counting_pct_points) ~ population, u$frequencies, max)
+```
+
+The table shows the largest value over the samples, in percentage points.
+`u_pct_points` is the uncertainty from the position of the gates and
+`u_counting_pct_points` the one from the number of cells. Here the gates add very
+little, because the simulated populations are well separated. In real samples they
+often overlap.
+
+## Compare the groups
+
+The test uses one value per donor, not one per cell.
+
+```{r compare}
+s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+s[, c("population", "n_reference", "n_comparison", "median_reference",
+      "median_comparison", "p_value", "p_adj_BH")]
+```
+
+The CD4 T cells are close to the values put in, 34% and 20%. With four donors per
+group, 0.029 is the smallest p value the test can give.
+
+```{r compare-figure, out.width = "100%", fig.alt = "Percentage of CD45+ cells of four populations in controls and patients, one point per donor"}
+png <- knitr::fig_path(".png")
+dir.create(dirname(png), recursive = TRUE, showWarnings = FALSE)
+fig_group_comparison(x$freq, png, x$group_of, stats = s, reference = "control",
+                     ncol = 4, dpi = 100)
+knitr::include_graphics(png)
+```
+
+The percentages of a sample add up to 100, so a population can rise only because
+another one falls. `clr_frequencies()` and `compositional_concordance()` test
+whether a result depends on this.
+
+`stats_marker_state()` compares a marker within a population:
+
+```{r state}
+m <- stats_marker_state(x$mfi, x$group_of, reference = "control",
+                        measures = "pct_positive")
+m[m$population == "CD8 T cells" & m$marker == "CD38",
+  c("population", "marker", "median_reference", "median_comparison", "p_value")]
+```
+
+The values put in were 25% and 60%.
+
+## Check for differences between days
+
+The second day is brighter. Because each sample has its own cuts, this should not
+change the frequencies. `stats_threshold_drift()` tests whether the cuts differ,
+here between the days:
+
+```{r drift}
+d <- stats_threshold_drift(x$thresholds, x$batch_of)
+d[, c("marker", "median_gap_between_groups", "typical_within_group_sd", "p_value")]
+```
+
+The cuts are higher on the second day, by about as much as a 1.25 times brighter
+signal moves on this scale, which is log(1.25) = 0.22. The frequencies have not
+followed the brightness:
+
+```{r day-frequencies}
+cd4 <- x$freq[x$freq$population == "CD4 T cells", ]
+cd4$day <- x$batch_of[cd4$sample_id]
+cd4$cohort <- x$group_of[cd4$sample_id]
+aggregate(pct_of_cd45_pos ~ day + cohort, cd4, median)
+```
+
+`acquisition_design()` shows whether each group was measured on each day. If the
+groups do not share days, a difference between them cannot be told apart from a
+difference between days.
+
+```{r design}
+dates <- vapply(x$reads, function(r) r$keywords[["$DATE"]], "")
+acquisition_design(dates, group_of = x$group_of)$table
+```
+
+## Embed
+
+`run_umap()` calculates a UMAP of the gated cells.
+
+```{r umap, fig.height = 4.5, fig.alt = "UMAP of the gated cells, coloured by population"}
+lineage <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+map <- run_umap(as.matrix(x$cells[, lineage]), n_epochs = 100, n_threads = 1)$coords
+population <- factor(x$cells$population_label)
+colour <- fcs_colors()$population_palette[seq_along(levels(population))]
+plot(map, pch = 16, cex = 0.3, col = colour[population], xlab = "UMAP 1", ylab = "UMAP 2")
+legend("topright", levels(population), col = colour, pch = 16, cex = 0.7, bg = "white")
+```
+
+# Export {#export}
+
+`as_sce()` puts the gated cells into a `SingleCellExperiment`, the class used by
+`CATALYST` and many other Bioconductor packages. `counts` holds the values as
+measured and `exprs` the transformed ones.
+
+```{r sce, eval = requireNamespace("SingleCellExperiment", quietly = TRUE)}
+exprs <- t(as.matrix(x$cells[, markers]))
+counts <- exprs
+for (m in markers) counts[m, ] <- x$transform$inv(exprs[m, ], m)
+sce <- as_sce(counts, exprs,
+              cells = data.frame(sample_id = x$cells$sample_id,
+                                 population = x$cells$population_label,
+                                 file_event = x$cells$event_index),
+              markers = data.frame(fcs_colname = markers, antigen = markers,
+                                   marker_class = ifelse(markers == "CD38", "state", "type"),
+                                   cofactor = as.numeric(x$transform$params$cofactor)),
+              samples = data.frame(sample_id = x$samples$sample_id,
+                                   condition = x$samples$cohort,
+                                   patient_id = x$samples$patient_id))
+sce
+table(sce$population, sce$condition)
+```
+
+The gates can be written as Gating-ML 2.0 with `write_declared_gating_ml()`, and
+the gated cells as FCS files with `export_filtered_fcs()`.
+
+# Further reading
+
+* [Inputs and options](options.html): the columns of the sample sheet, the
+  sections of the config file and every option
+* [About cyRAVEN](about.html): how each step works, and why
+* [Advanced](advanced.html): the output files, and analyses for special designs
+* [Limitations](limitations.html)
+
+# References
+
+* Finak G and others (2014). OpenCyto: an open source infrastructure for scalable,
+  robust, reproducible, and automated, end-to-end flow cytometry data analysis.
+  *PLoS Comput Biol* 10:e1003806.
+  [doi:10.1371/journal.pcbi.1003806](https://doi.org/10.1371/journal.pcbi.1003806)
+* Malek M and others (2015). flowDensity: reproducing manual gating of flow
+  cytometry data by automated density-based cell population identification.
+  *Bioinformatics* 31:606-607.
+  [doi:10.1093/bioinformatics/btu677](https://doi.org/10.1093/bioinformatics/btu677)
+* Nowicka M and others (2017). CyTOF workflow: differential discovery in
+  high-throughput high-dimensional cytometry datasets. *F1000Research* 6:748.
+  [doi:10.12688/f1000research.11622.3](https://doi.org/10.12688/f1000research.11622.3)
+* Weber LM and others (2019). diffcyt: Differential discovery in high-dimensional
+  cytometry via high-resolution clustering. *Commun Biol* 2:183.
+  [doi:10.1038/s42003-019-0415-5](https://doi.org/10.1038/s42003-019-0415-5)
+
+# Session information
+
+```{r session}
+sessionInfo()
+```

@@ -1,0 +1,202 @@
+# =============================================================================
+# cyRAVEN analysis configuration
+# =============================================================================
+#
+# A run is described by two files:
+#
+#   samples.csv    one row per FCS file: sample, patient, group, batch and any
+#                  measured counts. See inst/examples/samples_template.csv.
+#   analysis.yaml  this file: the populations and the settings for all samples.
+#
+#   docker run --rm -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
+#     cyraven:0.99.0 --dir /data/fcs --samples /data/samples.csv \
+#     --config /data/analysis.yaml --outdir /results --check
+#
+# Run with --check first. It compares both files with the FCS headers and lists
+# the problems without analysing anything.
+#
+# Only `populations:` is required. A section left out takes its default, which
+# the run log names.
+
+# -----------------------------------------------------------------------------
+# populations: what to count.
+# -----------------------------------------------------------------------------
+# A population is a list of markers, each with a direction: `above`, `below` or
+# `intermediate`. A cell belongs to it when every condition holds, using the cuts
+# of its own sample. Marker names must be exactly those in $PnS of the FCS files;
+# --check lists them. A population with an unknown marker is reported
+# UNAVAILABLE.
+#
+# Start with the main lineages and add subsets when their frequencies look right.
+#
+# Do not add CD45. Populations are counted inside the CD45+ gate, and a second
+# CD45 cut inside it separates CD45-dim from CD45-bright cells. In whole blood
+# that removes the granulocytes, which are CD45-dim.
+#
+# `parent:` names another population. The markers of the subset are then cut on
+# the cells of that parent, and the conditions of the parent apply too:
+#
+#   Tregs:
+#     parent: CD4 T cells
+#     CD25: above
+#     CD127: below
+#
+# Each cell also gets one label, used for the colours of the UMAP and for the
+# compositional tests. A cell in a population and in its subset takes the
+# subset. A cell in two populations, neither inside the other, takes the one with
+# more conditions if a third population contains both; otherwise it is labelled
+# "Several definitions". Two keys change this for one population:
+#
+#   NKT-like cells:
+#     CD3: above
+#     CD56: above
+#     cuts_across: [CD4 T cells, CD8 T cells]   # shares cells with these
+#   HLA-DR low monocytes:
+#     parent: Monocytes
+#     HLA-DR: below
+#     label: false                              # counted, but never the label
+#
+# Two populations that separate only along the diagonal of two markers take a
+# pair cut, inside the parent that holds both:
+#
+#   Classical monocytes:
+#     parent: Monocytes
+#     pair: {markers: [CD14, CD16], toward: [high, low]}
+#   CD16+ monocytes:
+#     parent: Monocytes
+#     pair: {markers: [CD14, CD16], toward: [low, high]}
+populations:
+  Granulocytes:
+    SSC-A: above
+    CD15: above
+  Monocytes:
+    CD14: above
+    CD15: below
+  Lymphocytes:
+    SSC-A: below
+    CD14: below
+
+# -----------------------------------------------------------------------------
+# samples: the columns of the sample sheet.
+# -----------------------------------------------------------------------------
+# An option on the command line overrides the value given here.
+samples:
+  group_column: cohort        # the comparison; any column of the sheet
+  # batch_column: batch       # acquisition batch. Add the column to the sheet,
+  #                           # then uncomment this line.
+  count_unit: cells/uL        # units of the count.<population> columns
+                              # (cells/mL is accepted and divided by 1000)
+
+# -----------------------------------------------------------------------------
+# clinical_columns: a severity score, a laboratory value, an outcome.
+# -----------------------------------------------------------------------------
+# Each column named here is tested against every population and every marker:
+#
+#   numeric     (SOFA, CRP, lactate, BMI)  Spearman's rho
+#   two levels  (28-day survival yes/no)   Wilcoxon rank-sum and Cliff's delta
+#   3+ levels   (infection focus)          Kruskal-Wallis and epsilon-squared
+#
+# Signed effects have a 95 percent percentile bootstrap interval. With few
+# patients most of these intervals include zero.
+#
+# p-values are adjusted with Benjamini-Hochberg within each variable. Clinical
+# variables are often correlated with each other;
+# clinical_variables_correlation.png shows how much.
+#
+# An outcome after 28 days is tested as a comparison of two groups. No survival
+# model is fitted, because the sheet has no follow-up time.
+#
+# The key belongs in samples:, beside the other columns. The option is
+# --clinical-columns.
+#
+# samples:
+#   clinical_columns: [sofa, survival_28d, crp, lactate]
+
+# -----------------------------------------------------------------------------
+# functional_blocks: markers measured inside a population.
+# -----------------------------------------------------------------------------
+# The populations of a block are, in this order: the list in `populations:`, the
+# populations that have the marker in `require:` as `above`, or all except those
+# in `exclude:`.
+#
+# Do not measure a marker inside a population it defines: CD15 in CD15-positive
+# cells is 100 percent in every sample.
+#
+# This section replaces the default blocks (?default_functional_blocks).
+functional_blocks:
+  CD33 on gated myeloid subsets:
+    markers: [CD33]
+    populations: [Granulocytes, Monocytes]
+
+# -----------------------------------------------------------------------------
+# ratios: the ratio of two populations, tested like a frequency.
+# -----------------------------------------------------------------------------
+# Useful when both are percentages of the same parent. There is no default.
+ratios:
+  gran_lymph:
+    label: "Granulocyte:lymphocyte ratio"
+    numerator: Granulocytes
+    denominator: Lymphocytes
+
+# -----------------------------------------------------------------------------
+# thresholds: settings for one marker in every sample.
+# -----------------------------------------------------------------------------
+# `threshold` sets the same cut in every sample (source `config`). A control is
+# the better reference where there is one. `tail: lower` keeps one cut per sample
+# and is for a marker that most cells of the parent carry: where the density has
+# no minimum, the cut is placed below the main peak and not above it (openCyto
+# has the argument `side` for this).
+#
+# thresholds:
+#   CD127:
+#     tail: lower
+#   CD38:
+#     threshold: 2.1
+
+# -----------------------------------------------------------------------------
+# sample_overrides: a cut set by hand for one sample.
+# -----------------------------------------------------------------------------
+# For a sample whose cut is wrong in the QC figure. `set_by` and `reason` are
+# written to run_manifest.txt. An override for a sample that is not in the run is
+# reported.
+#
+# sample_overrides:
+#   PT-01_v1:
+#     CD14:
+#       threshold: 2.4
+#       set_by: "initials or name"
+#       reason: "bimodal but the minimum fell in the shoulder, see gating_qc.png"
+
+# -----------------------------------------------------------------------------
+# gating: limits for every sample.
+# -----------------------------------------------------------------------------
+# gating:
+#   staining_qc:
+#     min_cd45_pct_of_live: 5     # below this the sample fails the staining check
+#     min_live_pct_of_singlets: 80  # viability minimum of the assay; without it
+#                                   # the live share is reported, not judged
+#   singlet_band:
+#     mad_k: 3                    # width of the FSC-H against FSC-A band
+
+# -----------------------------------------------------------------------------
+# metadata: other names for columns and values.
+# -----------------------------------------------------------------------------
+# English and German names of the standard columns and the common clinical values
+# are known. Add those of your study here. An unknown value is kept as it is and
+# reported.
+#
+# metadata:
+#   column_map:
+#     cohort: [cohort, Kohorte, Gruppe, Genotype, Arm, study_arm]
+#   value_translations:
+#     sex: {m: male, w: female}
+
+# -----------------------------------------------------------------------------
+# colors: the colours of the figures.
+# -----------------------------------------------------------------------------
+# A key left out keeps its default. See ?default_colors, or
+# system.file("examples", "colors_template.yaml", package = "cyRAVEN") for the
+# full list.
+#
+# colors:
+#   reference_group: "#0a7d4a"

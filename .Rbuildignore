@@ -1,0 +1,41 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^\.github$
+^results.*$
+^README\.Rmd$
+# The GPL-3 text, for GitHub. DESCRIPTION declares "GPL (>= 3)" without
+# "+ file LICENSE", so the file stays out of the package.
+^LICENSE$
+^LICENSE\.md$
+^\.Rhistory$
+^cran-comments\.md$
+^CRAN-SUBMISSION$
+^codecov\.yml$
+^\.lintr$
+^benchmark$
+# The logo in full resolution. The package has a copy of 250 px in man/figures.
+^logo$
+# Read by GitHub only. The package has inst/CITATION.
+^CITATION\.cff$
+# Read by `docker build` only.
+^\.dockerignore$
+# The gallery and its figures are on the website. They would add about 5 MB.
+^vignettes/gallery\.Rmd$
+^vignettes/figures$
+# Working files of the maintainer, and the demonstration data, which
+# inst/scripts/demo_data.R writes
+^dev$
+^demo$
+# Task lists and notes, not tracked by git
+^ToDo\.md$
+^comparison\.md$
+^todo\.md$
+^todo-archive-.*\.md$
+^diff\.md$
+# The pipeline diagram, read on GitHub
+^PIPELINE\.md$
+# Folder of the editor
+^\.vscode$

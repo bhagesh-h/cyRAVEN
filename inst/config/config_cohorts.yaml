@@ -1,0 +1,204 @@
+# Example populations for a whole-blood panel of myeloid and lymphoid markers.
+#
+# Used together with a sample sheet, a CSV file with one row per FCS file. See
+# "Sample sheet" and "Config" in the Inputs and options article, and
+# system.file("examples", "analysis_template.yaml", package = "cyRAVEN") for
+# every section this file may contain.
+#
+# The section `samples:` names the columns of the sheet. An option on the command
+# line overrides it.
+#
+# samples:
+#   group_column: cohort
+#   batch_column: acquisition_date
+#   count_unit: cells/uL
+#
+# Each population is a map of channel to direction:
+#   above         value > threshold
+#   below         value < threshold
+#   intermediate  threshold < value < upper bound (derived per sample)
+# `any_of` holds a map of which at least one member must hold. A member is one
+# condition, or a named set of conditions that must all hold.
+#
+# Every population is counted inside the CD45+ gate. A cell that belongs to a
+# population and to its subset is labelled with the subset.
+#
+# The T-cell subsets are Vd1- Vd2-, which separates conventional alpha-beta T
+# cells from gamma-delta T cells.
+
+populations:
+  # ---- myeloid -------------------------------------------------------------
+  # Granulocytes are defined by side scatter. SSC-A is cut on a log10 scale in
+  # the same way as fluorescence.
+  #
+  # CD45 is not required. Granulocytes are CD45-dim, and a second CD45 cut
+  # inside the CD45+ gate would remove them.
+  #
+  # CD14 and CD16 are not required either, because neutrophils lie between the
+  # negative and the bright cells for both: they are dimly CD14+, and their CD16
+  # is above that of lymphocytes but below that of NK cells and CD16+
+  # monocytes. Eosinophils are included.
+  #
+  # HLA-DR below removes monocytes with high side scatter. Granulocytes carry no
+  # HLA-DR.
+  Granulocytes:
+    CD3: below
+    CD19: below
+    HLA-DR: below
+    SSC-A: above
+
+  Classical monocytes:
+    CD3: below
+    CD14: above
+    CD16: below
+
+  # HLA-DR above and SSC-A below on the two CD16+ subsets keep out neutrophils,
+  # which are CD16+ and dimly CD14+ but carry no HLA-DR.
+  Intermediate monocytes:
+    CD3: below
+    CD14: above
+    CD16: above
+    HLA-DR: above
+    SSC-A: below
+
+  # The consensus defines this subset as CD14-dim (Ziegler-Heitbrock et al.
+  # 2010). One cut cannot express "dim"; CD14 below is an approximation, since
+  # the dim cells lie under the minimum that separates the bright classical
+  # monocytes.
+  # SSC-A below keeps out neutrophils. HLA-DR above and CD56 below keep out
+  # CD56-dim NK cells, which are CD3- CD14- CD16+ with low side scatter too.
+  Non-classical monocytes:
+    CD3: below
+    CD14: below
+    CD16: above
+    HLA-DR: above
+    CD56: below
+    SSC-A: below
+
+  # CD56 below keeps out HLA-DR+ NK cells, which expand with IL-2 (Evans et al.
+  # 2011) and are CD3- CD14- CD16- CD19- too.
+  Dendritic cells:
+    CD3: below
+    CD14: below
+    CD16: below
+    CD19: below
+    CD56: below
+    HLA-DR: above
+
+  # ---- T cells -------------------------------------------------------------
+  CD4 T cells:
+    CD3: above
+    CD4: above
+    CD8: below
+    Vd1: below
+    Vd2: below
+
+  CD8 T cells:
+    CD3: above
+    CD4: below
+    CD8: above
+    Vd1: below
+    Vd2: below
+
+  Vd1 T cells:
+    CD3: above
+    CD4: below
+    CD8: below
+    Vd1: above
+    Vd2: below
+
+  Vd2 T cells:
+    CD3: above
+    CD4: below
+    CD8: below
+    Vd1: below
+    Vd2: above
+
+  # T cells carrying CD56. These are NKT-like cells, not invariant NKT cells,
+  # which are defined by a CD1d-restricted Valpha24-Jalpha18 receptor that this
+  # panel does not measure (Peralbo et al. 2007). Most are CD8+ or CD4-CD8-, so
+  # CD4 and CD8 are not used here. cuts_across allows them to share cells with
+  # the CD4 and CD8 T cells: such a cell keeps its CD4 or CD8 T cell label, and
+  # this population counts all of them.
+  NKT-like cells:
+    CD3: above
+    Vd1: below
+    Vd2: below
+    CD56: above
+    cuts_across: [CD4 T cells, CD8 T cells]
+
+  # ---- B and NK ------------------------------------------------------------
+  B cells:
+    CD3: below
+    CD19: above
+
+  # NK cells are CD16+ or CD56+. The two receptors mark overlapping subsets, and
+  # the population is their union.
+  #
+  # SSC-A below keeps out neutrophils, which are CD3- CD19- CD16+ and more
+  # frequent than NK cells in whole blood. CD14 below, and HLA-DR below for
+  # CD16+ cells, keep out CD16+ monocytes. A CD56+ cell counts with or without
+  # HLA-DR, so activated HLA-DR+ NK cells are included.
+  NK cells:
+    CD3: below
+    CD19: below
+    CD14: below
+    SSC-A: below
+    any_of:
+      CD56: above
+      CD16 without HLA-DR:
+        CD16: above
+        HLA-DR: below
+
+# Markers measured inside populations. This panel has no activation, exhaustion
+# or homing markers, so there is one block, HLA-DR and CD11c on myeloid cells.
+functional_blocks:
+  myeloid:
+    markers: [HLA-DR, CD11c]
+    populations:
+      - Classical monocytes
+      - Intermediate monocytes
+      - Non-classical monocytes
+      - Dendritic cells
+      - Granulocytes
+
+# Ratios of two populations declared above, calculated from their frequencies.
+# Written to population_ratios.csv and drawn in population_ratios.png.
+ratios:
+  CD4_CD8:
+    label: "CD4:CD8 ratio"
+    numerator: CD4 T cells
+    denominator: CD8 T cells
+
+# The colours of the figures. A key left out keeps its default (see
+# ?cyRAVEN::default_colors, or system.file("examples", "colors_template.yaml",
+# package = "cyRAVEN") for the full list). The values below are the defaults.
+colors:
+  population_palette:
+    - "#E8112D"
+    - "#FF7A00"
+    - "#FFC800"
+    - "#8FD400"
+    - "#00B34A"
+    - "#00C2D1"
+    - "#0072F0"
+    - "#FF3D9E"
+    - "#00E0A0"
+  other_grey: "#7A5C00"
+  reference_fill: "white"
+  na_fill: "grey85"
+  gate_highlight: "#D62728"
+  threshold_ok: "grey20"
+  threshold_review: "firebrick"
+  bar_outline: "grey20"
+  bracket: "black"
+  tile_border: "white"
+  grid_major: "grey90"
+  axis_ticks: "grey30"
+  subtitle_text: "grey35"
+  caption_text: "grey30"
+  label_text: "grey25"
+  empty_panel_text: "grey40"
+  density_viridis: "mako"
+  intensity_viridis: "magma"
+  count_viridis: "D"

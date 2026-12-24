@@ -1,0 +1,70 @@
+Package: cyRAVEN
+Type: Package
+Title: Per-Sample Gating and Donor-Level Statistics for Flow and Mass Cytometry
+Version: 0.99.0
+Authors@R: c(
+    person(given = "Bhagesh", family = "Hunakunti",
+           email = "bhunakun@uni-bonn.de", role = c("aut", "cre", "cph"),
+           comment = c(ORCID = "0000-0002-5957-8005")))
+Description: Automated gating of flow, spectral and mass cytometry data (FCS
+    files). Gates are set in each sample from its own marker distributions,
+    and their uncertainty is carried over to the population frequencies.
+    Populations are defined in a 'YAML' file. Frequencies and marker
+    expression are compared between groups with one value per sample,
+    following Weber and others (2019) <doi:10.1038/s42003-019-0415-5>. Also
+    provides 'UMAP' embedding, clustering, batch correction, and quality
+    control of staining, acquisition, compensation and unmixing.
+License: GPL (>= 3)
+Encoding: UTF-8
+URL: https://bhagesh-h.github.io/cyRAVEN/, https://github.com/bhagesh-h/cyRAVEN
+BugReports: https://github.com/bhagesh-h/cyRAVEN/issues
+Depends:
+    R (>= 4.1)
+Imports:
+    data.table,
+    flowClust,
+    flowCore,
+    FNN,
+    ggplot2 (>= 3.4.0),
+    grDevices,
+    graphics,
+    grid,
+    methods,
+    parallel,
+    patchwork,
+    scales,
+    stats,
+    tools,
+    utils,
+    uwot (>= 0.1.15),
+    viridisLite,
+    withr,
+    yaml
+Suggests:
+    edgeR,
+    FlowSOM,
+    hexbin,
+    knitr,
+    limma,
+    lme4,
+    MASS,
+    optparse,
+    PeacoQC,
+    readxl,
+    rmarkdown,
+    S4Vectors,
+    SingleCellExperiment,
+    SummarizedExperiment,
+    testthat (>= 3.0.0),
+    XML
+biocViews: FlowCytometry, SingleCell, DimensionReduction, Clustering,
+    DifferentialExpression, QualityControl, Visualization
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/testthat/parallel: true
+Config/testthat/start-first: subsample-calibration, convex-gates, stats,
+    external-labels, peer-cuts-scoped, contour-gates, cluster-identity,
+    write-config-manifest, no-matching-markers
+Roxygen: list(markdown = TRUE)
+LazyData: false
+Config/roxygen2/version: 8.1.1
