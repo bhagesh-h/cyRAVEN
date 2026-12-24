@@ -6,6 +6,8 @@
 # When DESCRIPTION gets a new dependency, push an image that has it as `latest`
 # first, then the commit.
 #
+# After a merge into source the second job copies the package to main.
+#
 # Vignettes are built by pkgdown.yaml. r-universe checks the package on Windows,
 # macOS and Linux.
 #
@@ -37,3 +39,20 @@ jobs:
         run: >
           docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash
           bhagesh/cyraven:latest /src/.github/check.sh
+
+  # After a merge into source, copy the package to main, the branch Bioconductor
+  # reads. The job is in this file so that it waits for the check; a separate
+  # workflow that waits would have to be on main.
+  update-main:
+    needs: R-CMD-check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/source'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Copy the package to main
+        run: .github/update-main.sh "$GITHUB_SHA"
