@@ -201,6 +201,17 @@ run_cyraven_impl <- function(opt) {
       stop("--", gsub("_", "-", .ch[[1]]), " must be one of ",
            paste(.ch[[2]], collapse = ", "), "; got '", .v, "'", call. = FALSE)
   }
+  if (isTRUE(opt$compute_spillover)) {
+    if (is.null(opt[["single_stains", exact = TRUE]]))
+      stop("--compute-spillover needs the single-stain controls: --single-stains <directory>",
+           call. = FALSE)
+    if (!is.null(opt[["spillover", exact = TRUE]]))
+      stop("--compute-spillover and --spillover both say which matrix to use; give one",
+           call. = FALSE)
+    if (!requireNamespace("MASS", quietly = TRUE))
+      stop("--compute-spillover needs the R package MASS (installed in the cyRAVEN image)",
+           call. = FALSE)
+  }
   if (is_mass_run(opt)) {
     check_mass_options(opt)
     # One published scale for the technique, so nothing is estimated here.
@@ -376,10 +387,16 @@ run_cyraven_impl <- function(opt) {
   }
   # A spillover matrix supplied on the command line replaces every file's own.
   # Read once, before any file, so a malformed matrix stops the run here.
+  # --compute-spillover computes one first and hands it on as --spillover, so
+  # everything that reads the files again (--explore, the exports) uses it too.
+  .computed <- isTRUE(opt[["compute_spillover", exact = TRUE]])
+  if (.computed) opt$spillover <- run_compute_spillover(opt, fcs, ignore_ch)
   .ext_spill <- read_spillover_file(opt[["spillover", exact = TRUE]],
                                     opt$platform %||% "fluorescence")
+  if (.computed) attr(.ext_spill, "origin") <- "matrix from single stains (--compute-spillover)"
   if (!is.null(.ext_spill))
-    log_msg("compensating every file with the supplied spillover matrix (",
+    log_msg("compensating every file with the ",
+            if (.computed) "computed" else "supplied", " spillover matrix (",
             ncol(.ext_spill), " detectors) in place of its own $SPILLOVER")
   .named_markers <- unique(c(spec_marker_names(spec),
                              unlist(lapply(blocks, `[[`, "markers"), use.names = FALSE)))

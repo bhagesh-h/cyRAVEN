@@ -46,6 +46,7 @@ Suggests:
     knitr,
     limma,
     lme4,
+    MASS,
     optparse,
     PeacoQC,
     readxl,

@@ -101,6 +101,7 @@ reference:
   - read_reference_spectra
   - panel_spectral_complexity
   - spillover_spreading_matrix
+  - compute_spillover
 
 - title: Calibration
   desc: >

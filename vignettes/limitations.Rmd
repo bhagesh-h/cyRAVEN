@@ -54,6 +54,7 @@ Known limitations, and packages and methods that are not included.
 | The scale-outlier and two-group checks compare all samples of a panel, whatever their tissue | with several tissues in one run, a tissue difference is reported as two groups or as outliers (the spleen's F4/80 cut, at a density minimum, against five other mouse tissues) | read these warnings against the `tissue` column; they are a reason to look, not to exclude |
 | `--peer-cuts` uses other tissues' cuts where a tissue has too few samples | the replacement then carries the other tissues' autofluorescence and negative populations: a single bone marrow's F4/80 tail cut (2.30) took the other tissues' median (0.98), although spleen had its own minimum at 2.34. The `reason` in `gate_adjustments.csv` says so | run at least four samples of each tissue, or give an FMO |
 | The worked examples are small | the [Gallery](gallery.html) has two groups of five donors on conventional flow cytometry, and spectral data for batches and unmixing. Designs with three groups or repeated visits are covered by tests, not by a worked example | |
+| `--compute-spillover` refuses some usable controls | it is meant to refuse rather than guess. On 76 cell controls recorded on spectral instruments, 28 of the 48 refused ones were within 0.03 of the known values, and 2 of 6 on a conventional cell set. It needs one control per stained detector and does not correct for differences between beads and cells | a bead or bright-cell control, or check `spillover_matrix_unconfirmed.csv` and pass it with `--spillover` |
 
 ## Not included
 
@@ -61,7 +62,7 @@ Known limitations, and packages and methods that are not included.
 
 | Package | Why not |
 |---|---|
-| AutoSpill, CytoNorm | GitHub-only, which breaks the image's dated snapshot. CytoNorm is file-based; its method (one map per cell type) is `--batch-method cluster`, and its use of control samples is `--batch-method anchor` with one map per marker: maps per cluster were only 2 to 10% better on public anchors |
+| AutoSpill, CytoNorm | GitHub-only, which breaks the image's dated snapshot. AutoSpill's regression is used by `--compute-spillover`. CytoNorm is file-based; its method (one map per cell type) is `--batch-method cluster`, and its use of control samples is `--batch-method anchor` with one map per marker: maps per cluster were only 2 to 10% better on public anchors |
 | fdaNorm, gaussNorm | unsupported; fdaNorm is gone from recent flowStats |
 | flowTrans | the cofactor is already derived; long-standing biexponential bug |
 | ggcyto, flowViz | one figure system already |
@@ -85,7 +86,6 @@ Known limitations, and packages and methods that are not included.
 | Classifier label transfer | a classifier reproduces its training labels' errors and cannot be read; a gating strategy can be inspected, exported and scored per donor | an externally annotated reference exists. `--external-labels` uses one only to count disagreements |
 | Reading FlowJo gates | needs CytoML and flowWorkspace; export works without them (`--export-gates`, `--flowjo-export`) | manual FlowJo gates are needed as input |
 | Cell-level p-values | degrees of freedom would come from acquisition time; `subcluster_marker_shifts.csv` gives effect sizes only | |
-| Computing a compensation matrix | belongs in acquisition software; `--spillover` applies one, `--single-stains` computes the spreading matrix | |
 | Automatic event removal | impact is reported first; `--drop-unstable-events`, `--peacoqc` | |
 | A graphical interface | cyRAVEN runs from the command line or R, so that every setting of a run is recorded | |
 | Benchmarks on public expert-gated data | third-party FCS is not stored in this repository; needs an external harness | |

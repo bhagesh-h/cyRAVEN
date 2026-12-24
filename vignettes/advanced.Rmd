@@ -248,6 +248,7 @@ layout removes the files the earlier run listed that it does not write again.
 | `autofluorescence_index.csv` | files unmixed by AutoSpectral: cells per autofluorescence spectrum (`AF Index`), per sample and population |
 | `spillover_spreading_matrix.csv` | `--single-stains`: per control and receiver, Nguyen's `ss`, the coefficient `spill` and its `spill_se`, both with scatter-matched negatives (`ss_scatter_matched`, `spill_scatter_matched`), and against an unstained control (a file named `unstain*` or `autofluor*`) AutoSpectral's `secondary_spill` and `secondary_ssi` |
 | `single_stain_controls.csv` | `--single-stains`: per control, `status` `used` or `refused` with the `reason` (fewer than 200 positive or negative events, no signal, saturated), `warnings`, and `particle` (`bead-like` when its scatter core is ten times tighter than the samples') |
+| `spillover_matrix.csv`, `spillover_controls.csv`, `spillover_check.csv` | `--compute-spillover`: the matrix, the check of each control (`signal_share`, `largest_difference`, `status`, `reason`), and per pair the estimates (`main_population`, `all_events`, `medians`) beside the file's own value (`file_value`) |
 | `calibration.csv` | `--calibration-beads`: bead fit per channel |
 
 `source` values: see [Inputs and options](cyRAVEN.html#adjust-the-gating). Control-based
@@ -667,7 +668,7 @@ Read these first:
 
 - **`mass_spillover_positive.csv`**: see below.
 
-Options that describe fluorescence stop the run: `--single-stains`,
+Options that describe fluorescence stop the run: `--single-stains`, `--compute-spillover`,
 `--raw-files`, `--calibration-beads`, `--reference-spectra`,
 `--per-marker-cofactor`, `--peacoqc` and `--transform logicle`. The spreading,
 unmixing and saturation checks are off.

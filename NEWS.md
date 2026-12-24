@@ -1,5 +1,24 @@
 # cyRAVEN (development)
 
+## A spillover matrix from single stains (optional)
+
+- **`--compute-spillover`**, with `--single-stains`, computes the spillover
+  matrix from single-stain controls and uses it for every file. It is off by
+  default, and for conventional flow cytometry only: spectral, unmixed, already
+  compensated and mass cytometry files are refused.
+- Each coefficient is the slope of a robust regression on the main scatter
+  population, the first step of AutoSpill (Roca et al. 2021,
+  [doi:10.1038/s41467-021-23126-8](https://doi.org/10.1038/s41467-021-23126-8)).
+- A control is used only when three ways of estimating its coefficients agree
+  within 0.05 and at least 95% of its variation on its own detector is signal.
+  If a stained detector has no such control the run stops, names the control and
+  writes the matrix as unconfirmed.
+- On 39 controls from two public conventional data sets the 38 accepted ones
+  were within 0.031 of the FACSDiva matrix (median difference 0.0001 to 0.0003).
+  The other one was too dim. On a set of cell controls kept apart until the method was
+  final, 4 of 6 were accepted, within 0.009. The two refused ones were within
+  0.024, so the check refuses some usable controls, mostly on cells.
+
 ## Clinical variables that change between visits
 
 - **They are tested within patients.** A severity score recorded at each visit
