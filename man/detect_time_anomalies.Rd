@@ -23,12 +23,24 @@ channel, same number of rows as \code{time}}
 \item{mad_k}{robust z above which a bin is flagged}
 
 \item{min_events_per_bin}{bins holding fewer events than this are not judged
-on their channel medians, because a median over a handful of events is
-noise; they are still judged on their rate, which is the point}
+on their channels, because a few events say little; they are still judged on
+their rate, which is the point}
 }
 \value{
 list(bins = data.frame, flagged = logical per event, reason)
 }
 \description{
-Flag acquisition intervals whose rate or signal departs from the file
+The signal of a channel in an interval is the mean rank of its values among all
+values of the file, from 0 to 1. Unlike the median, it changes little by chance
+where about half of the events carry the marker.
+}
+\examples{
+set.seed(1)
+time <- sort(runif(20000, 0, 100))
+signal <- cbind(CD3 = rnorm(20000, 2, 0.3))
+bad <- time > 50 & time < 60
+signal[bad, ] <- signal[bad, ] + 1.5
+r <- detect_time_anomalies(time, signal)
+r$reason
+range(time[r$flagged])
 }

@@ -21,9 +21,18 @@
 #     are equal in TIME rather than equal in count, because a bin defined to hold
 #     a fixed number of events cannot show that the rate changed.
 #
-#   channel location -- the median of each marker within the bin, on the analysis
-#     scale. This catches drift and step changes that leave the rate untouched,
-#     which is what a laser or detector problem looks like.
+#   channel location -- the mean rank of each marker's values within the bin,
+#     among all values of the file. This catches drift and step changes that
+#     leave the rate untouched, which is what a laser or detector problem looks
+#     like. WHY NOT THE MEDIAN, used before: where about half of the events carry
+#     a marker, the median lies in the gap between the negative and the positive
+#     cells and jumps from one side to the other by chance. In simulated stable
+#     files with 20 markers, 56-100% had a flagged bin; with the mean rank none
+#     had. The published tools do not rely on the median alone either: flowCut
+#     and flowAI use the mean (Meskas et al. 2023, Monaco et al. 2016), PeacoQC
+#     each density peak, flowClean the cell frequencies. The mean is taken over
+#     ranks because the values judged here are not transformed, and a few bright
+#     events would decide a plain mean.
 #
 # Both are judged by robust z against the across-bin median, so a file whose
 # signal legitimately varies a little is not flagged for it.
@@ -51,6 +60,10 @@
 #'
 #' @param rd a list from [read_fcs_resolved()]
 #' @return the column index, or NA when the file carries no Time channel
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' find_time_column(x$reads$S01)
 #' @export
 find_time_column <- function(rd) {
   nm <- rd$channel_names %||% colnames(rd$exprs)
@@ -62,15 +75,28 @@ find_time_column <- function(rd) {
 
 #' Flag acquisition intervals whose rate or signal departs from the file
 #'
+#' The signal of a channel in an interval is the mean rank of its values among all
+#' values of the file, from 0 to 1. Unlike the median, it changes little by chance
+#' where about half of the events carry the marker.
+#'
 #' @param time numeric acquisition time per event, in the file's own units
 #' @param mat matrix of channel values on the analysis scale, one column per
 #'   channel, same number of rows as `time`
 #' @param n_bins number of equal-width time intervals
 #' @param mad_k robust z above which a bin is flagged
 #' @param min_events_per_bin bins holding fewer events than this are not judged
-#'   on their channel medians, because a median over a handful of events is
-#'   noise; they are still judged on their rate, which is the point
+#'   on their channels, because a few events say little; they are still judged on
+#'   their rate, which is the point
 #' @return list(bins = data.frame, flagged = logical per event, reason)
+#' @examples
+#' set.seed(1)
+#' time <- sort(runif(20000, 0, 100))
+#' signal <- cbind(CD3 = rnorm(20000, 2, 0.3))
+#' bad <- time > 50 & time < 60
+#' signal[bad, ] <- signal[bad, ] + 1.5
+#' r <- detect_time_anomalies(time, signal)
+#' r$reason
+#' range(time[r$flagged])
 #' @export
 detect_time_anomalies <- function(time, mat, n_bins = 40L, mad_k = 5,
                                   min_events_per_bin = 50L) {
@@ -98,27 +124,27 @@ detect_time_anomalies <- function(time, mat, n_bins = 40L, mad_k = 5,
   # channel, so a single misbehaving detector is not diluted by the others.
   chan_z <- matrix(0, nrow = n_bins, ncol = max(1L, ncol(mat)))
   worst <- rep(NA_character_, n_bins)
+  # THE SCALE FLOOR. The natural denominator is the spread of the bins' mean
+  # ranks, but where they agree closely that spread approaches zero and every
+  # trivial difference becomes a large z. A shift by a twentieth of the channel's
+  # own event-level spread (its MAD) is therefore the least that counts as one
+  # unit: for normal values it moves the mean rank by this much.
+  floor_rank <- stats::pnorm(0.05 * stats::qnorm(0.75) / sqrt(2)) - 0.5
   if (!is.null(mat) && ncol(mat) > 0L) {
     for (j in seq_len(ncol(mat))) {
       v <- mat[, j]
-      med_by <- vapply(seq_len(n_bins), function(b) {
-        idx <- which(bin == b & is.finite(v))
-        if (length(idx) < min_events_per_bin) NA_real_ else stats::median(v[idx])
-      }, numeric(1))
-      ref <- stats::median(med_by, na.rm = TRUE)
-      # THE SCALE FLOOR, AND WHY IT IS NOT A SMALL CONSTANT. The natural
-      # denominator is the spread of the bin medians, but for a channel whose
-      # medians happen to agree closely that spread approaches zero and every
-      # trivial difference becomes a large z. Flooring at an absolute epsilon
-      # does not help, because "small" is not comparable between channels or
-      # scales. The floor is therefore a fraction of the channel's OWN
-      # event-level spread: a bin median must move by at least a twentieth of
-      # the variation the channel shows anyway before it counts as a departure.
-      ev_mad <- stats::mad(v, na.rm = TRUE)
-      s <- max(stats::mad(med_by, na.rm = TRUE), 0.05 * ev_mad)
-      # A channel with no event-level spread at all carries no information about
-      # stability, so it contributes nothing rather than everything.
-      z <- if (is.finite(s) && s > 0) abs(med_by - ref) / s else rep(0, n_bins)
+      use <- is.finite(v) & !is.na(bin)
+      if (!any(use)) next
+      k <- tabulate(bin[use], nbins = n_bins)
+      rk <- (data.table::frank(v[use]) - 0.5) / sum(use)
+      sums <- numeric(n_bins)
+      sums[k > 0L] <- rowsum(rk, bin[use])[, 1L]
+      m <- ifelse(k < min_events_per_bin, NA_real_, sums / k)
+      # Under a stable signal the mean of k ranks has the standard error
+      # 1 / sqrt(12 k), as in the Wilcoxon and Kruskal-Wallis tests. A bin with
+      # few events varies more than the others and is judged by its own error.
+      s <- pmax(stats::mad(m, na.rm = TRUE), floor_rank, 1 / sqrt(12 * k), na.rm = TRUE)
+      z <- abs(m - stats::median(m, na.rm = TRUE)) / s
       z[!is.finite(z)] <- 0
       chan_z[, j] <- z
     }
@@ -147,13 +173,7 @@ detect_time_anomalies <- function(time, mat, n_bins = 40L, mad_k = 5,
 #'
 #' Runs before gating, so it judges the marker channels as stored, compensated
 #' and linear, rather than on the fitted analysis transform, which does not
-#' exist yet. The test is a robust z on per-bin medians, each scaled by its own
-#' channel's spread, so a smooth monotone rescaling barely changes it where bin
-#' medians vary little; what matters is that the scale has no kink. log10 of
-#' max(x, 1), used before, pinned every value at or below 1 to 0, and the
-#' median of a mostly negative compensated channel sits on that kink: simulated
-#' with negatives centred on zero it flagged 0.22 stable bins per channel and
-#' found a +80 drift in 1.9 of 3 bins, against 0 and 3.1 on the stored values.
+#' exist yet. The test uses ranks, so a monotone transform would not change it.
 #'
 #' @param rd a list from [read_fcs_resolved()]
 #' @param tmat transformed marker matrix for the same events. When NULL, the
@@ -205,6 +225,13 @@ acquisition_qc_one <- function(rd, tmat = NULL, n_bins = 40L, mad_k = 5) {
 #' @param n_bins,mad_k detector settings
 #' @return list(summary, bins, flagged) where `flagged` is a named list of
 #'   per-event logical vectors
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2, n_cells = 4000)
+#' # make CD3 brighter for a tenth of the measurement of S02
+#' x$pops$S02$tmat[1601:2000, "CD3"] <- x$pops$S02$tmat[1601:2000, "CD3"] + 1
+#' qc <- run_acquisition_qc(x$reads, x$pops, n_bins = 20)
+#' qc$summary
 #' @export
 run_acquisition_qc <- function(reads, pops = NULL, n_bins = 40L, mad_k = 5) {
   if (is.null(reads) || !length(reads)) return(NULL)
@@ -242,6 +269,12 @@ run_acquisition_qc <- function(reads, pops = NULL, n_bins = 40L, mad_k = 5) {
 #' @param keep logical, TRUE for events to retain
 #' @param scoped cuts derived within parent populations, or NULL; held fixed.
 #' @return data.frame with the reported and cleaned percentage per population
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' p <- x$pops$S01
+#' keep <- seq_len(nrow(p$tmat)) > 200  # leave out the first 200 events
+#' frequency_delta_if_cleaned(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, x$spec, keep)
 #' @export
 frequency_delta_if_cleaned <- function(tmat, thr, parent, spec, keep, scoped = NULL) {
   if (is.null(tmat) || !length(keep) || all(keep)) return(NULL)

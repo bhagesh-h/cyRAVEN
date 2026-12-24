@@ -71,6 +71,53 @@ test_that("a shift in one channel is flagged even when the rate is steady", {
   expect_identical(unique(r$bins$worst_channel[r$bins$flagged]), "CD3")
 })
 
+# A marker present on about half of the events has its median in the empty range
+# between the two peaks. There a change of one per cent in the share of positive
+# events moves the median from one peak to the other, so a detector that follows
+# the bin median calls a stable file unstable. The mean rank does not jump.
+bimodal_run <- function(p, n, seed) {
+  withr::with_seed(seed, {
+    time <- sort(stats::runif(n, 0, 1000))
+    mat <- vapply(p, function(q)
+      ifelse(stats::runif(n) < q, stats::rnorm(n, 4, 0.4), stats::rnorm(n, 0.5, 0.4)),
+      numeric(n))
+    colnames(mat) <- paste0("M", seq_along(p))
+    list(time = time, mat = mat)
+  })
+}
+
+test_that("a stable file is not flagged for a marker on half of the events", {
+  for (p in c(0.45, 0.48, 0.5, 0.52)) for (n in c(4000L, 40000L)) {
+    s <- bimodal_run(p, n, seed = round(1000 * p) + n)
+    r <- detect_time_anomalies(s$time, s$mat)
+    expect_false(any(r$bins$flagged), label = sprintf("flagged at p = %.2f, n = %d", p, n))
+  }
+  # twenty markers at once, each with its own share of positive events
+  s <- bimodal_run(withr::with_seed(3, stats::runif(20, 0.02, 0.98)), 40000L, seed = 4)
+  expect_false(any(detect_time_anomalies(s$time, s$mat)$bins$flagged))
+})
+
+test_that("a loss of signal is found in a marker on half of the events", {
+  s <- bimodal_run(0.5, 40000L, seed = 11)
+  w <- s$time > 300 & s$time < 400
+  s$mat[w, 1] <- s$mat[w, 1] - 1
+  r <- detect_time_anomalies(s$time, s$mat)
+  hit <- r$bins[r$bins$flagged, ]
+  expect_gt(nrow(hit), 0)
+  expect_true(all(hit$time_to > 300 & hit$time_from < 400))
+})
+
+test_that("a rise in the share of positive events is found", {
+  s <- bimodal_run(0.2, 40000L, seed = 12)
+  w <- which(s$time > 600 & s$time < 700)
+  up <- w[seq_len(length(w) %/% 2)]
+  s$mat[up, 1] <- withr::with_seed(5, stats::rnorm(length(up), 4, 0.4))
+  hit <- detect_time_anomalies(s$time, s$mat)$bins
+  hit <- hit[hit$flagged, ]
+  expect_gt(nrow(hit), 0)
+  expect_true(all(hit$time_to > 600 & hit$time_from < 700))
+})
+
 test_that("a file with no usable Time channel says so rather than passing", {
   # Silence would be indistinguishable from a clean acquisition.
   expect_match(detect_time_anomalies(rep(1, 5000), NULL)$reason, "does not advance")

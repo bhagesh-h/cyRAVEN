@@ -8,7 +8,7 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 Known limitations, and packages and methods that are not included.
@@ -69,7 +69,7 @@ Known limitations, and packages and methods that are not included.
 | Rtsne | UMAP is the only embedding offered; distances in UMAP and t-SNE maps cannot be compared with each other |
 | diffcyt, CATALYST | they test clusters defined on the subsample. Their edgeR test on the gated populations' counts is available as `--edger`, limma as `--state-test limma`. `--export-catalyst` writes the gated cells for both |
 | FastPG, Rphenograph | FlowSOM is a cross-check here; Phenograph is not on CRAN or Bioconductor |
-| openCyto | applies one template uniformly, the approach per-sample cuts replace |
+| openCyto, flowDensity | they also gate each sample from its own data. Used directly they would replace the config file and its cuts, not add to them; openCyto's tail gate and t-mixture gate are followed here |
 | flowAI, flowClean | they remove events; here removal is reported first. PeacoQC is available with `--peacoqc` |
 | PICAFlow, CytoPipeline, CytoExploreR | whole workflows, not components |
 | CytoML, flowWorkspace | **deferred**: reading FlowJo `.wsp` gates into `--external-labels`. Both already come with PeacoQC |

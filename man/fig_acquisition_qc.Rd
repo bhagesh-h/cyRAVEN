@@ -23,10 +23,14 @@ fig_acquisition_qc(
 
 \item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 One panel per sample. The line is how many events the instrument recorded in
 each equal-width slice of the acquisition, and the marked points are the
-slices whose rate or whose channel medians departed from the rest of that
+slices whose rate or whose channel signal departed from the rest of that
 file.
 }
 \details{
@@ -40,4 +44,14 @@ each point reflects whichever failed, but the rate is the one quantity that is
 on a single comparable axis for every panel and every instrument. The channel
 that drove each flag is named in \code{acquisition_qc.csv} rather than drawn here,
 because one panel per sample per channel is not a figure anyone reads.
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2, n_cells = 4000)
+# make CD3 brighter for a tenth of the measurement of S02
+x$pops$S02$tmat[1601:2000, "CD3"] <- x$pops$S02$tmat[1601:2000, "CD3"] + 1
+qc <- run_acquisition_qc(x$reads, x$pops, n_bins = 20)
+out <- tempfile(fileext = ".png")
+fig_acquisition_qc(qc$bins, out, summary = qc$summary, dpi = 100)
+file.exists(out)
 }
