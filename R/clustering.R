@@ -78,13 +78,7 @@ som_train <- function(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L) {
   grid <- cbind(rep(seq_len(xdim), times = ydim), rep(seq_len(ydim), each = xdim))
   gd2 <- as.matrix(stats::dist(grid))^2
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   # Initialise on a random sample of real cells rather than on noise: the map
   # starts inside the data manifold, which is what lets a modest epoch count
@@ -202,13 +196,7 @@ run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
   #
   # Setting the seed here makes the two branches behave the same way, which is
   # the contract the `seed` argument already advertised.
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   if (requireNamespace("FlowSOM", quietly = TRUE)) {
     res <- try({
@@ -587,13 +575,7 @@ fig_unsupervised_clusters <- function(cells, cluster, outfile, agreement = NULL,
 mean_silhouette <- function(X, k, sample_n = 1500L, seed = 42L, nstart = 5L) {
   n <- nrow(X)
   if (n < k * 10L || k < 2L) return(NA_real_)
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   km <- try(stats::kmeans(X, centers = k, nstart = nstart, iter.max = 50L), silent = TRUE)
   if (inherits(km, "try-error")) return(NA_real_)

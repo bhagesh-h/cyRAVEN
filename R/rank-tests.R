@@ -131,8 +131,7 @@ spearman_p <- function(x, y, max_n = 60L, B = 20000L, seed = 42L) {
     r <- vapply(perms(ry), function(p) stats::cor(rx, p), numeric(1))
     return(list(estimate = rho, p.value = mean(abs(r) >= obs)))
   }
-  r <- without_spending_draws({
-    set.seed(seed)
+  r <- withr::with_seed(seed, {
     vapply(seq_len(B), function(i) stats::cor(rx, ry[sample.int(n)]), numeric(1))
   })
   list(estimate = rho, p.value = (sum(abs(r) >= obs) + 1) / (B + 1))
@@ -181,8 +180,7 @@ kruskal_p <- function(x, g, min_group = 5L, max_n = 60L, B = 20000L, seed = 42L)
   obs <- stat(r)
   # positions of each group, for the permuted rank matrix
   pos <- lapply(lev, function(l) which(g == l))
-  sims <- without_spending_draws({
-    set.seed(seed)
+  sims <- withr::with_seed(seed, {
     R <- vapply(seq_len(B), function(i) r[sample.int(n)], numeric(n))
     Reduce(`+`, lapply(seq_along(lev), function(j)
       colSums(R[pos[[j]], , drop = FALSE])^2 / length(pos[[j]])))
@@ -209,8 +207,7 @@ cliff_delta_ci <- function(a, b, B = 2000L, min_arm = 4L, seed = 42L) {
   a <- a[is.finite(a)]; b <- b[is.finite(b)]
   if (min(length(a), length(b)) < min_arm) return(c(NA_real_, NA_real_))
   na <- length(a); nb <- length(b)
-  v <- without_spending_draws({
-    set.seed(seed)
+  v <- withr::with_seed(seed, {
     vapply(seq_len(as.integer(B)), function(i) {
       aa <- a[sample.int(na, na, replace = TRUE)]
       bb <- b[sample.int(nb, nb, replace = TRUE)]

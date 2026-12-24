@@ -329,13 +329,7 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
   if (sum(y == 1) < 20L || sum(y == 0) < 20L) return(NULL)
   if (is.null(n_target_total)) n_target_total <- sum(y == 1)
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   if (nrow(X) > max_cells) {
     n_before <- sum(y == 1)

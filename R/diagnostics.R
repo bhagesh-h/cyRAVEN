@@ -151,13 +151,7 @@ batch_mixing_report <- function(cells, batch_col, group_col = "cohort",
 
   # RNG hygiene, for the same reason subcluster_by_reference() and fig_gating_qc()
   # do it: this runs mid-pipeline and must not shift which cells later steps draw.
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   idx <- which(ok)
   if (length(idx) > max_cells) idx <- sort(sample(idx, max_cells))

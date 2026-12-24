@@ -121,7 +121,7 @@ plan_subsample <- function(n_per_sample, cap = 20000L, equalise = TRUE,
 #' @return integer vector of selected indices into the per-sample gated index set
 #' @keywords internal
 draw_subsample <- function(gated_idx, n_take, seed = 1L) {
-  set.seed(seed)
+  local_draws(seed)
   if (length(gated_idx) <= n_take) return(gated_idx)
   sort(sample(gated_idx, n_take))
 }
@@ -181,13 +181,7 @@ density_weights <- function(X, k = 20L, n_ref = 2000L, seed = 1L) {
   n <- nrow(X)
   if (n <= k + 1L) return(rep(1, n))
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   # Scale each feature to unit MAD so one wide channel does not define the
   # geometry on its own, which is the same reason the embedding standardises.
@@ -257,13 +251,7 @@ draw_subsample_rare <- function(gated_idx, X, n_take, seed = 1L, k = 20L) {
   if (length(gated_idx) <= n_take)
     return(list(idx = gated_idx, weight = rep(1, length(gated_idx))))
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   w <- density_weights(X, k = k, seed = seed)
   if (!length(w) || all(w <= 0)) {

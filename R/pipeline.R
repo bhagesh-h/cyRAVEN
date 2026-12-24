@@ -61,7 +61,7 @@ run_cyraven <- function(opt) {
 #' @keywords internal
 run_cyraven_impl <- function(opt) {
   opt <- fill_option_defaults(opt)
-  set.seed(opt$seed)
+  local_draws(opt$seed)      # the caller's own stream comes back at the end
 
   # ---- modes that need no input at all --------------------------------------
   # Handled before the FCS directory is resolved, because neither has one: they

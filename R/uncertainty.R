@@ -176,13 +176,7 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
     return(out)
   }
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   n_draw <- min(length(x), as.integer(max_events))
   is_fb  <- identical(source, "quantile_fallback")
@@ -996,8 +990,7 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
     x <- x[is.finite(x)]
     if (length(x) < 500L) return(NA_real_)
     nd <- min(length(x), as.integer(max_events))
-    v <- without_spending_draws({
-      set.seed(seed_for(key))
+    v <- withr::with_seed(seed_for(key), {
       vapply(seq_len(as.integer(B)), function(i)
         stat(x[sample.int(length(x), nd, replace = TRUE)]), numeric(1))
     })

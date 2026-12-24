@@ -183,13 +183,7 @@ stats_mixed_abundance <- function(counts, donor_of, time_of, group_of = NULL,
   d$donor <- factor(d$donor)
   if (!is.null(d$day)) d$day <- factor(d$day)
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   res <- list()
   for (p in sort(unique(d$population))) {

@@ -288,23 +288,21 @@ export_flowjo_fcs <- function(cells, outdir, concat = TRUE, groups = TRUE,
 # sys.nframe() is 0 only under `Rscript this-file.R`; source() runs the file
 # inside a call frame, so this block stays inert when the pipeline imports it.
 if (sys.nframe() == 0L) {
-  suppressPackageStartupMessages(library(optparse))
-
-  opts <- parse_args(OptionParser(option_list = list(
-    make_option("--cells",  type = "character", default = "results/cells_umap.csv",
+  opts <- optparse::parse_args(optparse::OptionParser(option_list = list(
+    optparse::make_option("--cells",  type = "character", default = "results/cells_umap.csv",
                 help = "cells_umap.csv produced by run_cyraven() [%default]"),
-    make_option("--outdir", type = "character", default = "output/flowjo",
+    optparse::make_option("--outdir", type = "character", default = "output/flowjo",
                 help = "directory to write FCS files into [%default]"),
     # dest is set explicitly: optparse's derived name for a flag containing a
     # dash is not worth guessing, and a silently-NULL option would make
     # --no-concat a no-op rather than an error.
-    make_option("--no-concat", action = "store_true", default = FALSE,
+    optparse::make_option("--no-concat", action = "store_true", default = FALSE,
                 dest = "no_concat",
                 help = "skip the concatenated _ALL_SAMPLES.fcs"),
-    make_option("--no-groups", action = "store_true", default = FALSE,
+    optparse::make_option("--no-groups", action = "store_true", default = FALSE,
                 dest = "no_groups",
                 help = "skip the per-group _GROUP_<cohort>.fcs files"),
-    make_option("--group-col", type = "character", default = "cohort",
+    optparse::make_option("--group-col", type = "character", default = "cohort",
                 dest = "group_col",
                 help = "column defining the study group [%default]")
   )))
