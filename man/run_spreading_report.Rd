@@ -49,3 +49,9 @@ receiver's threshold was obtained. A marker that receives a great deal of
 spreading AND falls back to a quantile is the actionable finding: its cut is
 unresolved for a reason the panel can fix.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+r <- run_spreading_report(x$pops, x$gates, x$thresholds, x$panel_of)
+r$receivers
+}

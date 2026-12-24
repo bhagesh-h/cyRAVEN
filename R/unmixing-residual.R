@@ -88,6 +88,20 @@ match_raw_file <- function(path, raw_paths, raw_events, unmixed) {
 #' sets in which dyes absent from the cells stayed below it.
 #' @references Kmet R, Novo D (2026), https://doi.org/10.1002/cytoa.70005, the recovery
 #'   of the matrix from the two files.
+#' @examples
+#' set.seed(1)
+#' # three dyes on twelve detectors; the reference of dye 2 is slightly wrong
+#' spectrum <- function(peak) exp(-(1:12 - peak)^2 / 4)
+#' used <- rbind(spectrum(3), spectrum(6), spectrum(10))
+#' true <- rbind(spectrum(3), spectrum(6.5), spectrum(10))
+#' amount <- matrix(rexp(12000, 1 / 20000) * rbinom(12000, 1, 0.4), ncol = 3)
+#' raw <- amount %*% true + rnorm(4000 * 12, sd = 60)
+#' colnames(raw) <- paste0("CH", 1:12, "-A")
+#' unmixed <- raw %*% t(used) %*% solve(used %*% t(used))
+#' colnames(unmixed) <- c("dye1-A", "dye2-A", "dye3-A")
+#' r <- unmixing_residual(raw, unmixed)
+#' r$status
+#' r$dyes
 #' @export
 unmixing_residual <- function(raw, unmixed, top = NULL, max_events = 50000L, tol = 1e-3) {
   stopifnot(nrow(raw) == nrow(unmixed))
@@ -164,6 +178,24 @@ unmixing_residual <- function(raw, unmixed, top = NULL, max_events = 50000L, tol
 #' @return list(samples, dyes, residual_spectra). `samples` has one row per file
 #'   with the raw file found, the status and `matrix_id`, equal where the
 #'   recovered spectra agree within 1% of the peak in every detector
+#' @examples
+#' set.seed(1)
+#' # a raw file of twelve detectors and the file unmixed from it
+#' spectrum <- function(peak) exp(-(1:12 - peak)^2 / 4)
+#' ref <- rbind(spectrum(3), spectrum(6), spectrum(10))
+#' amount <- matrix(rexp(6000, 1 / 20000) * rbinom(6000, 1, 0.4), ncol = 3)
+#' raw <- amount %*% ref + rnorm(2000 * 12, sd = 60)
+#' colnames(raw) <- paste0("CH", 1:12, "-A")
+#' unmixed <- raw %*% t(ref) %*% solve(ref %*% t(ref))
+#' colnames(unmixed) <- c("dye1-A", "dye2-A", "dye3-A")
+#' dir <- tempfile("raw"); dir.create(dir)
+#' time <- cumsum(rexp(2000))
+#' write_fcs <- function(m, file) suppressWarnings(
+#'   flowCore::write.FCS(flowCore::flowFrame(cbind(m, Time = time)), file))
+#' write_fcs(raw, file.path(dir, "raw_S01.fcs"))
+#' file <- write_fcs(unmixed, tempfile(fileext = ".fcs"))
+#' r <- run_unmixing_residual(c(S01 = file), dir)
+#' r$samples
 #' @export
 run_unmixing_residual <- function(paths, raw_dir, max_events = 50000L) {
   if (!dir.exists(raw_dir)) stop("directory not found: ", raw_dir, call. = FALSE)

@@ -37,3 +37,10 @@ fails to fit, rather than skipping it -- a gap in the middle of a hierarchy
 is not a gating strategy, and returning the levels that did work is the
 honest truncation.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 1500)
+X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19")])
+strategy <- explain_cluster(X, x$cells$population_label == "CD4 T cells")
+strategy$summary
+}

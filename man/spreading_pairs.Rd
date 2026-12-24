@@ -21,3 +21,9 @@ a data.frame with one row per ordered (source, receiver) pair, or NULL
 \description{
 Spreading received by each marker from each other marker
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+p <- x$pops$S01
+head(spreading_pairs(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos))
+}

@@ -360,7 +360,7 @@ build_option_list <- function() list(
               dest = "acquisition_bins",
               help = paste("equal-width Time intervals per file. More bins",
                            "resolve a shorter disturbance and make each bin's",
-                           "median noisier [default %default]")),
+                           "mean noisier [default %default]")),
   optparse::make_option("--acquisition-mad-k", type = "double", default = 5,
               dest = "acquisition_mad_k",
               help = paste("robust z above which an interval is flagged",
@@ -1131,6 +1131,8 @@ build_option_list <- function() list(
 #' Recorded in the run manifest so a results folder can be traced back to the
 #' code that produced it. As a script this resolved the `--file=` argument;
 #' in a package the installed location is both simpler and more truthful.
+#' @return the path of the folder; the working directory when the package is
+#'   not installed.
 #' @keywords internal
 script_dir <- function() {
   p <- tryCatch(find.package("cyRAVEN"), error = function(e) NULL)
@@ -1178,6 +1180,7 @@ is_cyraven_export <- function(files, dir) {
 #' file whose name CONTAINS ".fcs" but did not match the pattern is listed as a
 #' warning with the exact flag needed to include it.
 #' @param opt Named list of options. See build_option_list() for the full set.
+#' @return a character vector of file paths; an error when there are none.
 #' @keywords internal
 resolve_input_files <- function(opt) {
   pat <- opt$pattern %||% "[.]fcs$"

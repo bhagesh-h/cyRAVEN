@@ -37,6 +37,13 @@ markers), or NULL. Used for the debris test where \code{cd45} is NULL.}
 \item{cd45_on_scale}{whether \code{cd45} is on the analysis scale, so that its
 density minimum can be found. Default \code{FALSE}.}
 }
+\value{
+a list with the bounds (\code{fsc_lo}, \code{fsc_hi}, \code{ssc_lo}, \code{ssc_hi}), the
+logical \code{mask} of the events inside, how the lower bound was found
+(\code{fsc_source}), a bound that was found but not applied (\code{fsc_not_applied},
+\code{fsc_not_applied_source}), the events at the detector limit (\code{saturated},
+\code{n_saturated_kept}), the log10 scatter values and \code{debris_test}.
+}
 \description{
 WHAT: lower FSC bound = the lowest qualifying valley in log10 FSC-A; upper
 bound = a high percentile; SSC bounds = robust percentiles within the FSC

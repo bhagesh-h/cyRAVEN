@@ -37,6 +37,14 @@
 #'   `n_within_spread`, `pct_within_spread`, `main_source` (the dye adding most
 #'   of the variance in those cells), `required` (the population's definition
 #'   asks for the marker above its cut); or NULL
+#' @examples
+#' set.seed(1)
+#' # B receives spreading from A: its variance grows by 4 per unit of A
+#' a <- ifelse(runif(5000) < 0.5, 50000, 0) + rnorm(5000, sd = 100)
+#' b <- rnorm(5000, sd = sqrt(100^2 + 4 * pmax(a, 0)))
+#' ssm <- data.frame(source_marker = "A", receiver_marker = "B", ss = 2,
+#'                   ss_scatter_matched = NA)
+#' spread_positive_check(cbind(A = a, B = b), c(A = 10000, B = 300), ssm)
 #' @export
 spread_positive_check <- function(linear, cuts, ssm, parent = NULL, masks = list(),
                                   spec = NULL, kappa = 2, min_positive = 50L) {

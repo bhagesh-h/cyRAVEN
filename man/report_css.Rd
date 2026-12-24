@@ -6,6 +6,9 @@
 \usage{
 report_css()
 }
+\value{
+the stylesheet as one string.
+}
 \description{
 Stylesheet for the run report
 }

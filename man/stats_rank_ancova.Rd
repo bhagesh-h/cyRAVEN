@@ -32,6 +32,12 @@ stats_rank_ancova(
 
 \item{min_n}{Minimum samples per group before a test is attempted. Default \code{3L}.}
 }
+\value{
+a data.frame with one row per population: sample size, residual
+degrees of freedom, F statistic and p-value of the group after adjustment
+for the covariates, and the BH-adjusted p-value. \code{NULL} when no population
+could be tested.
+}
 \description{
 WHAT: fits lm(rank(y) ~ covariates + group) per population and reports the
 partial F test for \code{group}. Ranking the response first is the Conover-Iman
@@ -50,4 +56,11 @@ READ IT ALONGSIDE stats_confounding(): if that table shows no covariate is
 both unbalanced and associated, this adjustment should barely move the
 unadjusted p-value, and agreement between the two is the reassurance. A large
 disagreement is a finding about the DESIGN, not about the biology.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years)
+stats_rank_ancova(x$freq, patients, x$samples, x$group_of, covariates = "age",
+                  min_resid_df = 4)
 }

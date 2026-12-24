@@ -19,3 +19,8 @@ a first run needs no data of your own and no download. This is the same
 script the documentation has always used; the flag only saves typing its path
 inside the image.
 }
+\examples{
+dir <- tempfile("demo")
+write_demo_cohort(dir)
+list.files(dir)
+}

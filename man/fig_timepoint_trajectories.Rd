@@ -31,6 +31,9 @@ ranked by abundance removes the rarest first, which on a PBMC panel is
 exactly the gamma delta and NK compartments. A caller drawing dozens of
 unsupervised clusters passes a finite cap.}
 }
+\value{
+invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 The paired view: each line is one patient followed through their visits, so
 a consistent within-patient direction is visible even when the cohort spread

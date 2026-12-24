@@ -55,3 +55,11 @@ covariate after the cohort term. Where age and cohort barely overlap this has
 little power, which is the honest answer: the design cannot separate them, and
 the balance row already says the covariate is unbalanced.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years,
+                       sex = x$samples$sex)
+s <- stats_confounding(x$freq, patients, x$samples, x$group_of)
+head(s)
+}

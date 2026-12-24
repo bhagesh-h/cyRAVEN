@@ -11,6 +11,9 @@ total_counts_to_csv(path, outdir)
 
 \item{outdir}{Directory to write outputs to.}
 }
+\value{
+the path of the CSV file written.
+}
 \description{
 Mirrors \code{absolute_counts_to_csv()} deliberately: same reasons (one
 irregular-layout scan, written once, into outdir so the user can open

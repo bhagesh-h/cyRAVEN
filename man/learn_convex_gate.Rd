@@ -65,3 +65,11 @@ tighter, usually more precise, and much more prone to memorising the training
 cells, since it is drawn around them. Both are returned with their own
 held-out metrics so the trade is visible instead of being made silently.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 1500)
+X <- as.matrix(x$cells[, c("CD3", "CD4")])
+gate <- learn_convex_gate(X, x$cells$population_label == "CD4 T cells")
+gate$polygon
+gate$metrics
+}

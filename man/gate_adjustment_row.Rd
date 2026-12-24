@@ -35,6 +35,9 @@ gate_adjustment_row(
 
 \item{n_kept}{Events the gate retained.}
 }
+\value{
+a data.frame with one row.
+}
 \description{
 Record one gate adjustment for gate_adjustments.csv
 }

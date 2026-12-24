@@ -98,3 +98,12 @@ instead (7.3), here the marker symbol, prefixed \verb{Comp-} where it would equa
 a detector name, which section 7.2 forbids; a detector carrying no marker of
 the run is \verb{Comp-} and its \verb{$PnN}.
 }
+\examples{
+polygon <- data.frame(label = "CD4 T cells", depth = 1, vertex = 1:4,
+                      marker_x = "CD3", marker_y = "CD4",
+                      x_transformed = c(2, 6, 6, 2), y_transformed = c(2, 2, 6, 6))
+tr <- make_transform("arcsinh", cofactor = 150)
+file <- tempfile(fileext = ".xml")
+write_gating_ml(polygon, file, tr)
+readLines(file)[1:8]
+}

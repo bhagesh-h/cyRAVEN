@@ -9,6 +9,9 @@ mfi_scale(d)
 \arguments{
 \item{d}{Rows of \code{\link[=summarise_mfi]{summarise_mfi()}} output for one panel.}
 }
+\value{
+a numeric vector between 0 and 1, one value per row of \code{d}.
+}
 \description{
 Between the 1st and 99th percentile of the values being drawn, per marker,
 as CATALYST scales its expression heatmaps. Scaling over every group at once

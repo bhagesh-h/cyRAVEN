@@ -6,6 +6,9 @@
 \usage{
 explore_write_spec(pos, prof, ks, ex_dir, tag = "")
 }
+\value{
+the name of the YAML file written.
+}
 \description{
 Closes the loop: discovery becomes a declaration you can curate and re-run
 through the supervised path, where it acquires per-sample thresholds,

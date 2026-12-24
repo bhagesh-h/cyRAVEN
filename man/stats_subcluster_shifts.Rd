@@ -26,6 +26,12 @@ stats_subcluster_shifts(
 
 \item{min_cells}{Minimum cells a sample must contribute before it is used. Default \code{20L}.}
 }
+\value{
+a data.frame with one row per population, subcluster, marker and
+group compared with the reference: the occupancy of the subcluster and the
+median of the marker in both groups, their differences and Cliff's delta,
+sorted by the size of Cliff's delta. \code{NULL} when nothing could be compared.
+}
 \description{
 The figure shows the shift; this makes it sortable. Reports BOTH deviation
 modes named above -- the occupancy of the subcluster and the intensity of the
@@ -36,4 +42,11 @@ column rather than an eyeball over 288 panels.
 Effect size is the median difference in asinh units plus Cliff's delta, which
 is bounded -1 to 1 and rank-based: at these per-subcluster n a difference in
 means is dominated by outliers, and these distributions are not normal.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+markers <- c("CD3", "CD4", "CD8", "CD38")
+sub <- subcluster_by_reference(x$cells, markers, reference = "control", k = 2)
+head(stats_subcluster_shifts(x$cells, markers, sub, reference = "control"))
 }

@@ -20,3 +20,7 @@ The mean absolute difference between the two empirical quantile functions,
 evaluated on a common grid. Equivalent to the area between the two cumulative
 distributions, and to the Wasserstein-1 distance.
 }
+\examples{
+set.seed(1)
+emd_1d(rnorm(1000), rnorm(1000, mean = 0.5))
+}

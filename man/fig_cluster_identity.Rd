@@ -23,6 +23,9 @@ fig_cluster_identity(
 
 \item{colors}{Palette.}
 }
+\value{
+invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 The correspondence matrix of (2) above: clusters as rows, declared
 populations as columns, fill is the share of the cluster. Rows are grouped by

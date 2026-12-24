@@ -51,6 +51,10 @@
 #'   into two adjacent maxima; without a separation rule the split pair occupies
 #'   two of the expected slots and the brightest real population is dropped.
 #' @return numeric vector of peak locations, ascending, or NULL
+#' @examples
+#' set.seed(1)
+#' beads <- unlist(lapply(c(200, 2000, 20000), function(m) rnorm(500, m, m * 0.03)))
+#' bead_peaks(beads, n_expected = 3)
 #' @export
 bead_peaks <- function(x, n_expected, bins = 256L, smooth = 5, min_frac = 0.005,
                        min_sep_log10 = 0.15) {
@@ -106,6 +110,13 @@ bead_peaks <- function(x, n_expected, bins = 256L, smooth = 5, min_frac = 0.005,
 #' @param min_r2 fit quality below which a channel is reported as not calibrated
 #' @param channel_names the bead file's `$PnN` values, as read, or NULL.
 #' @return a data.frame, one row per channel
+#' @examples
+#' set.seed(1)
+#' # five bead populations with known values, on a detector with gain 20
+#' assigned <- c(100, 1000, 5000, 20000, 80000)
+#' beads <- cbind(PE = unlist(lapply(assigned * 20, function(m) rnorm(400, m, m * 0.03))))
+#' known <- data.frame(marker = "CD8", p1 = 100, p2 = 1000, p3 = 5000, p4 = 20000, p5 = 80000)
+#' fit_bead_calibration(beads, c(CD8 = 1L), known)
 #' @export
 fit_bead_calibration <- function(bead_exprs, channel_cols, assigned,
                                  min_r2 = 0.98, channel_names = NULL) {
@@ -191,6 +202,14 @@ fit_bead_calibration <- function(bead_exprs, channel_cols, assigned,
 #'   given and `calib` records the detector each fit came from, the fit is
 #'   applied to the sample's channel of that detector.
 #' @return list(exprs = converted matrix, applied = character vector of markers)
+#' @examples
+#' set.seed(1)
+#' assigned <- c(100, 1000, 5000, 20000, 80000)
+#' beads <- cbind(PE = unlist(lapply(assigned * 20, function(m) rnorm(400, m, m * 0.03))))
+#' known <- data.frame(marker = "CD8", p1 = 100, p2 = 1000, p3 = 5000, p4 = 20000, p5 = 80000)
+#' fit <- fit_bead_calibration(beads, c(CD8 = 1L), known)
+#' cells <- cbind(PE = c(2000, 20000, 200000))
+#' apply_bead_calibration(cells, c(CD8 = 1L), fit)
 #' @export
 apply_bead_calibration <- function(exprs, channel_cols, calib, channel_names = NULL) {
   applied <- character(0)

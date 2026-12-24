@@ -233,6 +233,17 @@ residual_slope_pair <- function(xl, yl, thr_s, thr_r, max_passes = 3L,
 #' @param sources columns of `tmat` to read as sources instead of every marker.
 #'   They are then not receivers, and do not enter the separation band
 #' @return data.frame, one row per ordered (source, receiver) pair, or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' p <- x$pops$S01
+#' # 3% of CD8 is left in the CD38 channel
+#' tmat <- p$tmat
+#' cd38 <- x$transform$inv(tmat[, "CD38"], "CD38") + 0.03 * x$transform$inv(tmat[, "CD8"], "CD8")
+#' tmat[, "CD38"] <- x$transform$fn(cd38, "CD38")
+#' r <- residual_spillover_pairs(tmat, p$thresholds, x$gates$S01$masks$cd45_pos,
+#'                               inv = x$transform$inv)
+#' r[r$source == "CD8", ]
 #' @export
 residual_spillover_pairs <- function(tmat, thr, parent = NULL, inv = NULL,
                                      min_events = 50L, sources = NULL) {
@@ -334,6 +345,11 @@ residual_spillover_verdict <- function(ssi, coverage, trend_z = NA_real_, flag =
 #'   only name a sample that was screened
 #' @param cores samples screened at once, by forking
 #' @return list(pairs, per_sample), or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' r <- run_residual_spillover_report(x$pops, x$gates, list(panel_1 = x$transform), x$panel_of)
+#' head(r$pairs)
 #' @export
 run_residual_spillover_report <- function(pops, gates, transforms = NULL,
                                           panel_of = NULL, exclude = character(0),

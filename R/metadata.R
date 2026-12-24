@@ -2,6 +2,8 @@
 # =============================================================================
 
 #' Default German -> English column mapping (the user's requested seven)
+#' @return a named list: for each canonical column, the header spellings it is
+#'   recognised by.
 #' @keywords internal
 default_column_map <- function() {
   # Each canonical name maps to the header spellings seen in the wild, in BOTH
@@ -47,6 +49,7 @@ default_column_map <- function() {
 }
 
 #' Default value translations; extend in the YAML config without touching code
+#' @return a named list of translations, one entry per column.
 #' @keywords internal
 default_value_map <- function() {
   # Identity entries for the already-English target values are deliberate: the
@@ -187,6 +190,15 @@ parse_dates_column <- function(v, reference_date = Sys.Date(), label = "date") {
 #' @param column_map The column map. Default `default_column_map()`.
 #' @param value_map The value map. Default `default_value_map()`.
 #' @param reference_date The reference date. Default `Sys.Date()`.
+#' @return a data.frame with one row per patient, with canonical column names
+#'   and translated values.
+#' @examples
+#' # headers are renamed and German values translated
+#' file <- tempfile(fileext = ".csv")
+#' write.csv(data.frame(ID = c("D01", "D02"), Alter = c(54, 61), Geschlecht = c("w", "m")),
+#'           file, row.names = FALSE)
+#' load_patient_table(file, column_map = list(patient_id = "ID", age_years = "Alter",
+#'                                            sex = "Geschlecht"))
 #' @export
 load_patient_table <- function(path, column_map = default_column_map(),
                                value_map = default_value_map(),
@@ -409,6 +421,14 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
 #' well->patient assignment from plate order would silently mislabel patients.
 #' @param path File path.
 #' @param fcs_files The fcs files.
+#' @return the sample map as a data.frame, one row per file, with lower-case
+#'   column names, `file` without its folder and, when present, `is_control` as a
+#'   logical.
+#' @examples
+#' set.seed(1)
+#' paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
+#' smap <- load_sample_map(paths$samples, list.files(paths$fcs, full.names = TRUE))
+#' head(smap)
 #' @export
 load_sample_map <- function(path, fcs_files) {
   sm <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE,
@@ -435,6 +455,7 @@ load_sample_map <- function(path, fcs_files) {
 #' @param fcs_files The fcs files.
 #' @param path File path.
 #' @param sample_ids The sample ids.
+#' @return invisibly, the template as a data.frame.
 #' @keywords internal
 write_sample_map_template <- function(fcs_files, path, sample_ids = NULL) {
   tmpl <- data.frame(

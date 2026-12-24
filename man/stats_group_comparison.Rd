@@ -60,3 +60,9 @@ adjusted p hides a real trend in an underpowered study. Both are written, with
 Benjamini-Hochberg FDR (not Bonferroni) because these tests are correlated and
 the goal is a ranked shortlist, not a single confirmatory decision.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+s[, c("population", "median_reference", "median_comparison", "p_value", "p_adj_BH")]
+}

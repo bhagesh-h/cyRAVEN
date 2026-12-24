@@ -432,7 +432,7 @@ n_bins_flagged | Number of intervals that differ from the rest of the file.
 pct_events_flagged | Percent of events in these intervals.
 worst_channel | Channel that deviates most.
 max_rate_z | Largest deviation of the event rate, in robust standard deviations.
-max_channel_z | Largest deviation of a channel median, in robust standard deviations.
+max_channel_z | Largest deviation of the signal of a channel (mean rank of its values in an interval), in robust standard deviations.
 verdict | stable: no interval flagged. unstable, minor: less than 5% of the events flagged. unstable: 5% or more.
 
 [acquisition_qc_bins.csv]

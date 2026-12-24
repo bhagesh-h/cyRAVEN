@@ -9,6 +9,9 @@ json_escape(x)
 \arguments{
 \item{x}{character vector.}
 }
+\value{
+a character vector.
+}
 \description{
 \verb{</script>} anywhere inside the data would end the block early, so the slash
 of any closing tag is escaped. JSON treats \verb{\\/} as \code{/}, so the data is

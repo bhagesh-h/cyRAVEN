@@ -154,7 +154,7 @@ terminal there and run one of these:
 # Docker
 docker run --rm \
   -v "$PWD:/data:ro" -v "$PWD/results:/results" \
-  bhagesh/cyraven:1.0.0 \
+  bhagesh/cyraven:0.99.0 \
   --dir /data --recursive --samples /data/samples.csv --config /data/panel.yaml \
   --group-column cohort --reference-group Control \
   --adaptive-gates --auto-fix-gates --cluster \

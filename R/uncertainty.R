@@ -52,6 +52,8 @@
 #' population is found at all.
 #'
 #' @return a data.frame of setting combinations, one per row
+#' @examples
+#' valley_setting_grid()
 #' @export
 valley_setting_grid <- function() {
   expand.grid(bins = c(160L, 220L, 300L), smooth = c(3, 4, 6),
@@ -111,6 +113,10 @@ valley_setting_grid <- function() {
 #'   scales its depths by `min_rel_depth / 0.30`. Default `0.30`.
 #' @return list(u_sampling, u_method, u_combined, rel_depth, valley_rate,
 #'   n_events, basis)
+#' @examples
+#' set.seed(1)
+#' values <- c(rnorm(3000, 0, 0.6), rnorm(1500, 3, 0.6))
+#' threshold_uncertainty(values, B = 20)
 #' @export
 threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
                                   max_events = 20000L, fallback_q = 0.90,
@@ -176,13 +182,7 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
     return(out)
   }
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   n_draw <- min(length(x), as.integer(max_events))
   is_fb  <- identical(source, "quantile_fallback")
@@ -317,6 +317,8 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
 #' @return a data.frame with one row per element of `k`, carrying the counts, the
 #'   standard uncertainty, both limits expressed as percentages of the parent
 #'   gate, and a verdict
+#' @examples
+#' counting_uncertainty(k = c(5, 30, 400), n = 20000)
 #' @export
 counting_uncertainty <- function(k, n, z = 1, lod_events = 20L,
                                  loq_events = 50L) {
@@ -410,6 +412,14 @@ counting_uncertainty <- function(k, n, z = 1, lod_events = 20L,
 #'   level itself is declared and adds none. An entry with `missing = TRUE` is
 #'   counted missing.
 #' @return list(per_population = data.frame, budget = data.frame)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' p <- x$pops$S01
+#' u <- setNames(rep(0.6, length(p$thresholds)), names(p$thresholds))
+#' r <- population_frequency_uncertainty(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos,
+#'                                       x$spec, u)
+#' r$per_population
 #' @export
 population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
                                              cd45_x = NULL, cd45_live = NULL,
@@ -595,6 +605,12 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
 #' @param cores samples processed at once (forked workers, Unix only). The
 #'   numbers do not depend on it. Default 1L.
 #' @return list(thresholds, frequencies, budget), each a data.frame or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2, n_cells = 1000)
+#' u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+#' names(u)
+#' head(u$frequencies)
 #' @export
 run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
                                  B = 100L, seed = 42L, max_events = 20000L,
@@ -887,6 +903,13 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
 #' @return `gstats` with `gate_u_pct_points`, `difference_over_gate_u`,
 #'   `total_u_pct_points` and `difference_over_total_u` appended, unchanged if
 #'   the uncertainty table is missing
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 6, n_cells = 800)
+#' u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 5)
+#' stats <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+#' a <- annotate_gate_uncertainty(stats, u$frequencies)
+#' a[, c("population", "gate_u_pct_points", "difference_over_gate_u")]
 #' @export
 annotate_gate_uncertainty <- function(gstats, ufreq, freq = NULL) {
   if (is.null(gstats) || !nrow(gstats)) return(gstats)
@@ -996,8 +1019,7 @@ pregate_terms <- function(g, B = 100L, seed_for, max_events = 20000L,
     x <- x[is.finite(x)]
     if (length(x) < 500L) return(NA_real_)
     nd <- min(length(x), as.integer(max_events))
-    v <- without_spending_draws({
-      set.seed(seed_for(key))
+    v <- withr::with_seed(seed_for(key), {
       vapply(seq_len(as.integer(B)), function(i)
         stat(x[sample.int(length(x), nd, replace = TRUE)]), numeric(1))
     })

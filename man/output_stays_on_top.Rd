@@ -9,6 +9,9 @@ output_stays_on_top(name)
 \arguments{
 \item{name}{base name.}
 }
+\value{
+a logical vector, one value per element of \code{name}.
+}
 \description{
 The reports, and the per-cell and binary files a script loads directly.
 }

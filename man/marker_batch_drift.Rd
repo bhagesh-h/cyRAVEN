@@ -60,3 +60,8 @@ group coincide -- which is the question \code{batch_mixing_report()} answers wit
 Cramer's V, and which should be read first. Where the two overlap, this table
 cannot separate a reagent lot from the biology either.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+marker_batch_drift(x$cells, batch_col = "day", markers = c("CD3", "CD4", "CD8", "CD19"))
+}

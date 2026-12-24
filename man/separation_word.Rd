@@ -11,7 +11,7 @@ separation_word(method)
 }
 \value{
 "unmixing" or "compensation" when every file agrees, otherwise
-  "compensation or unmixing"
+"compensation or unmixing"
 }
 \description{
 One word for the whole run

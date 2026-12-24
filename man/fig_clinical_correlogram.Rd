@@ -15,6 +15,10 @@ fig_clinical_correlogram(clin, outfile, dpi = 200, colors = fcs_colors())
 
 \item{colors}{palette.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY THIS IS NOT AN AFTERTHOUGHT. \code{\link[=stats_clinical_association]{stats_clinical_association()}} adjusts
 p-values within each variable, on the grounds that each variable is its own
@@ -32,4 +36,14 @@ sqrt(3pq n^2 / (n^2 - 1)), so two perfectly separated groups of five give
 Variables with three or more unordered levels are excluded and named in the
 caption: there is no ordering to correlate, and coding them 1/2/3 would invent
 one.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+id <- x$samples$sample_id
+clin <- list(age_years = setNames(x$samples$age_years, id),
+             crp = setNames(rnorm(8, 40, 10), id), lactate = setNames(rnorm(8, 2, 0.5), id))
+out <- tempfile(fileext = ".png")
+fig_clinical_correlogram(clin, out, dpi = 100)
+file.exists(out)
 }

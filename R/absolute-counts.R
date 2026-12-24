@@ -36,6 +36,7 @@
 #' or a number looks wrong.
 #' @param path File path.
 #' @param outdir Directory to write outputs to.
+#' @return the path of the CSV file written.
 #' @keywords internal
 absolute_counts_to_csv <- function(path, outdir) {
   ext <- tolower(tools::file_ext(path))
@@ -83,6 +84,7 @@ absolute_counts_to_csv <- function(path, outdir) {
 #' silently guessing a 1000x factor wrong is worse than asking the user to
 #' check.
 #' @param csv_path The csv path.
+#' @return a data.frame with `sample_raw`, `population` and `cells_per_ul`.
 #' @keywords internal
 parse_absolute_counts_csv <- function(csv_path) {
   grid <- as.matrix(read.csv(csv_path, header = FALSE, colClasses = "character",
@@ -144,6 +146,8 @@ parse_absolute_counts_csv <- function(csv_path) {
 #' @param patients Patient metadata table, keyed by patient_id.
 #' @param smap Sample map joining sample_id to patient_id.
 #' @param gcol The gcol.
+#' @return a character vector of group labels named by sample, or `NULL` when
+#'   no sample has one.
 #' @keywords internal
 resolve_group_of <- function(patients, smap, gcol) {
   if (is.null(patients) || !gcol %in% names(patients) ||
@@ -186,6 +190,8 @@ sample_groups <- function(patients, smap, gcol = NULL) {
 #' are dropped with a NOTE naming them, rather than silently guessed at.
 #' @param ac The ac.
 #' @param smap Sample map joining sample_id to patient_id.
+#' @return `ac` with its `sample_id` column filled in, without the rows that
+#'   matched no sample.
 #' @keywords internal
 match_absolute_counts_samples <- function(ac, smap) {
   strip <- function(x) norm_id(sub("\\s+copy$", "", sub("[.](fcs|FCS)$", "", trimws(x))))
@@ -243,6 +249,12 @@ match_absolute_counts_samples <- function(ac, smap) {
 #' @param smap Sample map joining sample_id to patient_id.
 #' @param outdir Directory to write outputs to.
 #' @return data.frame(sample_id, sample_raw, population, cells_per_ul) or NULL
+#' @examples
+#' file <- tempfile(fileext = ".csv")
+#' writeLines(c("in 1 uL blood,CD4 T cells,B cells", "D01,812,240", "D02,455,198"), file)
+#' smap <- data.frame(file = c("S01.fcs", "S02.fcs"), sample_id = c("S01", "S02"), patient_id = c("D01", "D02"))
+#' out <- tempfile("counts"); dir.create(out)
+#' load_absolute_counts(file, smap, out)
 #' @export
 load_absolute_counts <- function(path, smap, outdir) {
   if (is.null(smap)) {

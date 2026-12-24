@@ -23,6 +23,10 @@ fig_frequency_uncertainty(
 
 \item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 One row per population, one point per sample, and a bar through each point
 spanning plus and minus the standard uncertainty of that sample's frequency
@@ -39,4 +43,12 @@ Controls and QC-failed samples are excluded here rather than labelled, unlike
 the QC figures: their percentages are fractions of an arbitrary parent slice,
 so plotting them next to real samples would put two different quantities on
 one axis.
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2, n_cells = 1000)
+u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+out <- tempfile(fileext = ".png")
+fig_frequency_uncertainty(u$frequencies, out, group_of = x$group_of, dpi = 100)
+file.exists(out)
 }

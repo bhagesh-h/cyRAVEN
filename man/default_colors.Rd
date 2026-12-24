@@ -6,6 +6,10 @@
 \usage{
 default_colors()
 }
+\value{
+a named list of colours: single colours for the parts of a figure
+and vectors for the palettes.
+}
 \description{
 WHY A CONFIG-DRIVEN DEFAULTS LIST RATHER THAN LITERALS SCATTERED THROUGH
 EACH FIGURE FUNCTION: re-theming used to mean editing R code at a dozen
@@ -17,4 +21,7 @@ picks up with no other code change) and reads exclusively from this list --
 no hex code or named colour is hardcoded anywhere past this point. Override
 any subset from --config's \verb{colors:} block; unset keys keep these defaults
 (see write_config(), which round-trips the resolved list back out as YAML).
+}
+\examples{
+str(default_colors()[1:3])
 }

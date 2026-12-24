@@ -11,6 +11,9 @@ wrap_to(x, width_in)
 
 \item{width_in}{Figure width in inches.}
 }
+\value{
+the text as one string with line breaks.
+}
 \description{
 A narrow heatmap of five markers is six inches wide, and a one-line subtitle
 that explains the colour scale is longer than that; unwrapped, ggplot2 runs

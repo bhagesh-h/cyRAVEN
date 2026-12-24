@@ -7,7 +7,7 @@
 main_scatter_events(fsc, ssc, n = 100L, share = 0.33)
 }
 \arguments{
-\item{fsc,ssc}{linear scatter values.}
+\item{fsc, ssc}{linear scatter values.}
 
 \item{n}{grid points per axis. Default 100L.}
 

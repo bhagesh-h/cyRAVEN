@@ -27,3 +27,10 @@ The quantity that turns a QC flag into a decision. A file with a visible
 anomaly that moves no population by more than its own gate uncertainty does
 not need re-acquiring.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+p <- x$pops$S01
+keep <- seq_len(nrow(p$tmat)) > 200  # leave out the first 200 events
+frequency_delta_if_cleaned(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, x$spec, keep)
+}

@@ -44,8 +44,7 @@ scatter_core_area <- function(fsc, ssc, h = 0.25, n_max = 20000L, starts = 10L, 
     }
     list(det = best)
   }
-  dets <- without_spending_draws({
-    set.seed(seed)
+  dets <- withr::with_seed(seed, {
     vapply(seq_len(starts), function(i) csteps(sample.int(n, hn))$det, numeric(1))
   })
   d <- min(dets)

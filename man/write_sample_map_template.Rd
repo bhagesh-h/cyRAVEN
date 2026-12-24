@@ -13,6 +13,9 @@ write_sample_map_template(fcs_files, path, sample_ids = NULL)
 
 \item{sample_ids}{The sample ids.}
 }
+\value{
+invisibly, the template as a data.frame.
+}
 \description{
 Write a sample-map template the user can fill in
 }

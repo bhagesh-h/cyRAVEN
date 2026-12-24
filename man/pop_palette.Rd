@@ -11,6 +11,9 @@ pop_palette(n, colors = fcs_colors())
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+a character vector of \code{n} colours.
+}
 \description{
 WHY the specific ordering: the colours are pre-sorted by greedy
 farthest-point traversal in CIE Lab space, so the FIRST n entries are a

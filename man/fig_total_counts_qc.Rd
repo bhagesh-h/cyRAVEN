@@ -28,6 +28,9 @@ the image the two are distinguishable only by filename -- which fails the
 moment either is pasted into a slide or a report. Same convention as
 \code{fig_umap_overview()} and \code{fig_group_comparison()}.}
 }
+\value{
+invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY A LOG SCALE. Yields across a clinical cohort routinely span an order of
 magnitude, and the failure this figure exists to catch -- a value entered in

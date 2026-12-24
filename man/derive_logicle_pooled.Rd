@@ -38,3 +38,9 @@ Pooled across up to \code{max_samples} files so that every sample in a panel is
 transformed on the same scale. See the note at the top of this file for why
 that matters more than fitting each file well.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+p <- derive_logicle_pooled(x$reads, names(x$reads), markers = c("CD3", "CD4"))
+str(p)
+}

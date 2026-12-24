@@ -9,7 +9,11 @@ output_list_dirs(outdir, dir)
 \arguments{
 \item{outdir}{the results folder.}
 
-\item{dir}{a flat subfolder (\code{"gating_qc"}, \code{"by_timepoint/d0"}), or NULL for the top.}
+\item{dir}{a flat subfolder (\code{"gating_qc"}, \code{"by_timepoint/d0"}), or NULL
+for the top.}
+}
+\value{
+a character vector of folder names.
 }
 \description{
 The flat subfolders of a flat folder, as list.dirs(recursive = FALSE)

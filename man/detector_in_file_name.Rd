@@ -18,8 +18,7 @@ index into \code{det}, or NA when the file name holds none of them.
 Names arrive in flowCore's \code{make.names()} form (\code{PE.Cy7.A}, \code{X..RB613...A}),
 so the brackets and the X are dropped and a name is matched as its runs of
 letters and digits with any separator or none between them: \code{PE.Cy7.A} is
-found in \code{PE-Cy7 ctrl.fcs}, \code{APC.Fire810.A} in \code{CD38 APC-Fire 810
-(Cells).fcs} (OMIP-069, where \code{APC} alone had matched). FACSDiva writes a "/"
-of a detector name as \code{,2f,} in the file name. The longest name found wins.
+found in \verb{PE-Cy7 ctrl.fcs}, \code{APC.Fire810.A} in \verb{CD38 APC-Fire 810 (Cells).fcs} (OMIP-069, where \code{APC} alone had matched). FACSDiva writes a "/"
+of a detector name as \verb{,2f,} in the file name. The longest name found wins.
 }
 \keyword{internal}

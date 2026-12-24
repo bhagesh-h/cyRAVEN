@@ -6,6 +6,9 @@
 \usage{
 report_table_max_bytes()
 }
+\value{
+the limit in bytes, one number.
+}
 \description{
 Set with \code{options(cyRAVEN.report_table_max_mb = )}. The default of 8 MB sits
 above every summary table a run writes and below the per-cell exports, whose

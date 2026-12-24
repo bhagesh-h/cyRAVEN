@@ -74,3 +74,10 @@ declared range that is too low are measurements and are kept. See
 \code{\link[=margin_events]{margin_events()}} for how the two are told apart, and \code{margins = "cap"} for
 the earlier behaviour.
 }
+\examples{
+set.seed(1)
+paths <- simulate_cohort(tempfile("cohort"), n_donors = 2, n_cells = 500)
+rd <- read_fcs_resolved(list.files(paths$fcs, full.names = TRUE)[1])
+rd$marker_cols
+rd$n_events
+}

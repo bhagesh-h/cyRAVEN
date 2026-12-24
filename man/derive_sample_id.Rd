@@ -13,6 +13,9 @@ derive_sample_id(fname, kw = NULL)
 
 \item{kw}{The kw.}
 }
+\value{
+the sample label, one string.
+}
 \description{
 Derive a sample label from the FCS keywords or filename
 WHY: wells rarely carry patient IDs; this gives a stable plot label when no

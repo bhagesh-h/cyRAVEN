@@ -15,6 +15,10 @@ derive_intermediate_bounds(tmat, thr, parent, spec)
 
 \item{spec}{Population specification mapping population name to marker directions. See \code{\link[=default_population_spec]{default_population_spec()}}.}
 }
+\value{
+a named list with one upper bound per marker. Markers without a
+second valley above their cut are left out.
+}
 \description{
 WHAT: among the marker-positive cells, find the valley separating the
 intermediate mode from the bright mode; that valley is the upper bound.

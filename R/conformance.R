@@ -38,6 +38,10 @@
 #'
 #' @param spec population specification
 #' @return named character vector, one canonical string per population
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2)
+#' spec_fingerprint(x$spec)
 #' @export
 spec_fingerprint <- function(spec) {
   if (!length(spec)) return(character(0))
@@ -85,6 +89,12 @@ spec_fingerprint <- function(spec) {
 #'   method and parameters are stored so a later run's cuts can be put on this
 #'   run's scale (see [specification_conformance()]).
 #' @return `path`, invisibly
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' file <- tempfile(fileext = ".json")
+#' write_spec_baseline(file, x$thresholds, x$freq, x$spec)
+#' file.exists(file)
 #' @export
 write_spec_baseline <- function(path, thr_all, freq, spec, opt = list(),
                                 cofactors = list(), transforms = list()) {
@@ -133,6 +143,12 @@ write_spec_baseline <- function(path, thr_all, freq, spec, opt = list(),
 #'
 #' @param path path written by [write_spec_baseline()]
 #' @return the baseline list
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' file <- tempfile(fileext = ".json")
+#' write_spec_baseline(file, x$thresholds, x$freq, x$spec)
+#' names(read_spec_baseline(file))
 #' @export
 read_spec_baseline <- function(path) {
   if (!file.exists(path))
@@ -177,6 +193,15 @@ read_spec_baseline <- function(path) {
 #' @param transforms this run's per-panel transforms from [make_transform()],
 #'   or NULL to compare on the analysis scale only when it is unchanged.
 #' @return list(markers, populations, spec_changes, summary)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' file <- tempfile(fileext = ".json")
+#' write_spec_baseline(file, x$thresholds, x$freq, x$spec)
+#' # a second cohort, tested against the first
+#' new <- example_cohort()
+#' r <- specification_conformance(new$thresholds, new$freq, new$spec, read_spec_baseline(file))
+#' r$summary
 #' @export
 specification_conformance <- function(thr_all, freq, spec, baseline,
                                       transform = "arcsinh",

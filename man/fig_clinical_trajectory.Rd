@@ -42,6 +42,10 @@ the lines and to split the mean.}
 
 \item{colors}{palette.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHY LINES AND NOT A BOX PER TIMEPOINT. In a repeated-measures cohort the signal
 is usually the DIRECTION each patient moves, and a box per timepoint averages
@@ -54,4 +58,14 @@ timepoint.
 WHAT IT IS NOT. Descriptive. The test for a repeated-measures design is the
 paired comparison in \code{paired_comparison_stats.csv}; a trajectory figure shows
 the shape of the data that test was run on.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+# read the eight samples as four patients, each sampled on two days
+patient_of <- setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), x$samples$sample_id)
+time_of <- setNames(rep(c("d0", "d7"), 4), x$samples$sample_id)
+out <- tempfile(fileext = ".png")
+fig_clinical_trajectory(x$freq, time_of, patient_of, out, dpi = 100)
+file.exists(out)
 }

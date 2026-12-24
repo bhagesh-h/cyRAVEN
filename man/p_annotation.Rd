@@ -11,6 +11,9 @@ p_annotation(p, style = c("stars_and_trend", "stars", "numeric"))
 
 \item{style}{The style. Default \code{c("stars_and_trend", "stars", "numeric")}.}
 }
+\value{
+one string, or \code{NA} when nothing is to be written.
+}
 \description{
 Format a p-value the way these figures conventionally annotate them
 }

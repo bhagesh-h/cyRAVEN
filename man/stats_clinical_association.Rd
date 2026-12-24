@@ -45,3 +45,12 @@ no set of cells. The pipeline passes functional_markers.csv, whose pairs are
 the ones the gating document scopes as interpretable, and
 population_marker_mfi.csv only where no functional block resolved.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+clin <- list(age_years = setNames(x$samples$age_years, x$samples$sample_id),
+             crp = setNames(rnorm(8, 20 + 60 * (x$samples$cohort == "patient"), 8),
+                            x$samples$sample_id))
+a <- stats_clinical_association(x$freq, x$mfi, clin)
+head(a$populations)
+}

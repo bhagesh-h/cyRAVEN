@@ -1,4 +1,51 @@
-# cyRAVEN (development)
+# cyRAVEN 0.99.0
+
+The version number is 0.99.0, which Bioconductor asks of a new package. The same
+code was numbered 1.0.0 until December 2026. A copy of a container image tagged
+`1.0.0` is older than 0.99.0, although the number is higher.
+
+## The acquisition check no longer calls stable files unstable
+
+- **What was wrong.** The check compared the median of each marker over time.
+  For a marker carried by about half of the events the median lies between the
+  two peaks and jumps from one to the other when the share changes by one per
+  cent. In simulated stable files with one such marker, up to 97% of files of
+  40,000 events were flagged.
+- **What it does now.** It follows the mean rank of the values, which changes
+  in proportion to the share. The limit (`--acquisition-mad-k`) is unchanged. No published
+  method relies on the median alone: flowCut uses the mean first (Meskas et al.
+  2023, [doi:10.1002/cyto.a.24670](https://doi.org/10.1002/cyto.a.24670)),
+  flowAI the mean and variance (Monaco et al. 2016,
+  [doi:10.1093/bioinformatics/btw191](https://doi.org/10.1093/bioinformatics/btw191)),
+  PeacoQC the position of each peak (Emmaneel et al. 2022,
+  [doi:10.1002/cyto.a.24501](https://doi.org/10.1002/cyto.a.24501)).
+- **Test on 81 public files.** With the event times shuffled, so that every file
+  is stable, the old check flagged 16 files and the new one none. With a signal
+  50% higher in a tenth of the measurement, the old check found it in 79 files
+  and the new one in 77.
+- `acquisition_qc.csv` changes, and so do results of runs with
+  `--drop-unstable-events`. Other runs keep their results.
+
+## Smaller changes
+
+- Every help page says what the function returns.
+- Functions with a `seed` argument give the random stream of the R session back
+  when they end, and so does `run_cyraven()`. The exception is `run_umap()`:
+  uwot sets the seed itself. The numbers drawn are the same as before.
+- withr is now a required package. It was already installed with ggplot2.
+
+## Examples and a worked example
+
+- Every exported function has an example that runs.
+- `simulate_cohort()` writes a small simulated study with known differences
+  between its groups; `example_cohort()` also gates it. The examples use them.
+  The data show how the functions are used, not how well they work on real
+  samples.
+- New article **A worked example**, whose code is run when it is built. The
+  options reference, *Inputs and options*, moved to `articles/options.html`.
+- The comparison with other packages is corrected: openCyto and flowDensity also
+  set gates from the data of each sample.
+- `fig_group_volcano()` no longer warns about an unknown parameter.
 
 ## A spillover matrix from single stains (optional)
 
@@ -2681,7 +2728,7 @@ the declared path. Explore's cluster tests are the same test on a different
 partition of the same cells, and are just as unsupportable when the donors run
 out, so the flag now suppresses those too.
 
-# cyRAVEN 1.0.0
+## Explore mode, the statistics catalogue and the input format
 
 Explore mode, the statistics catalogue and the input format, together with
 parametric tests beside the rank tests, a feasibility check before either, the

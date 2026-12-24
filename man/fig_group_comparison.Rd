@@ -66,6 +66,10 @@ abundance within each group. Default \code{"abundance"}.}
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHAT: mean bar, SD whiskers, one point per sample, significance brackets from
 the reference group to each other group. Panels are lettered.
@@ -76,4 +80,12 @@ WHY POINTS AND NOT JUST BARS: at n = 6-11 a bar and a whisker hide whether a
 drawn, so the reader can see the shape of the evidence -- which is also why the
 bar is left unfilled for the reference group: the fill carries group identity,
 not emphasis.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
+out <- tempfile(fileext = ".png")
+fig_group_comparison(x$freq, out, x$group_of, stats = s, reference = "control", dpi = 100)
+file.exists(out)
 }

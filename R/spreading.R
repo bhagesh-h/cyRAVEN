@@ -61,6 +61,11 @@
 #' @param parent logical mask of the cells to use, normally the parent gate
 #' @param min_cells smallest group of cells that can support a spread estimate
 #' @return a data.frame with one row per ordered (source, receiver) pair, or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' p <- x$pops$S01
+#' head(spreading_pairs(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos))
 #' @export
 spreading_pairs <- function(tmat, thr, parent = NULL, min_cells = 200L) {
   if (is.null(tmat) || !ncol(tmat)) return(NULL)
@@ -135,6 +140,11 @@ spreading_pairs <- function(tmat, thr, parent = NULL, min_cells = 200L) {
 #'   level is reported as `trend_unresolved` instead, since truncation at the
 #'   receiver's cut produces one from spreading alone.
 #' @return list(pairs, receivers), each a data.frame, or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' r <- run_spreading_report(x$pops, x$gates, x$thresholds, x$panel_of)
+#' r$receivers
 #' @export
 run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
                                  max_samples = 8L, flag_ratio = 1.25,
@@ -323,6 +333,25 @@ scatter_matched_negatives <- function(fp, sp, fn, sn, k = 5L, max_pos = 2000L,
 #'   `secondary_spill`, `secondary_ssi`; attribute `controls` holds one row per
 #'   control with its status, reason, warnings and particle type. NULL when no
 #'   control was read.
+#' @examples
+#' set.seed(1)
+#' control <- function(dye, file) {
+#'   bright <- ifelse(runif(2000) < 0.5, 20000, 0) * exp(rnorm(2000, 0, 0.3))
+#'   ex <- cbind(rnorm(2000, 9e4, 5e3), rnorm(2000, 3e4, 3e3),
+#'               rnorm(2000, 0, 50), rnorm(2000, 0, 50))
+#'   ex[, 2 + dye] <- ex[, 2 + dye] + bright
+#'   # the other detector receives spreading, but no spillover
+#'   ex[, 5 - dye] <- ex[, 5 - dye] + rnorm(2000, 0, sqrt(bright))
+#'   colnames(ex) <- c("FSC-A", "SSC-A", "FITC-A", "PE-A")
+#'   flowCore::write.FCS(flowCore::flowFrame(ex), file)
+#' }
+#' dir <- tempfile("controls"); dir.create(dir)
+#' files <- file.path(dir, c("FITC.fcs", "PE.fcs"))
+#' for (i in 1:2) suppressWarnings(control(i, files[i]))
+#' stains <- lapply(files, read_fcs_resolved)
+#' names(stains) <- basename(files)
+#' m <- spillover_spreading_matrix(stains)
+#' m[, c("source_detector", "receiver_detector", "ss", "spill")]
 #' @export
 spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NULL,
                                        core_reference = NA_real_, k = 5L) {
@@ -402,7 +431,7 @@ spillover_spreading_matrix <- function(stains, min_events = 200L, unstained = NU
       pos <- which(is.finite(x) & x > thr_u)
       if (length(pos) > 500L) pos <- pos[order(x[pos], decreasing = TRUE)[seq_len(500L)]]
       ui <- seq_len(nrow(un$exprs))
-      if (length(ui) > 500L) ui <- without_spending_draws({ set.seed(42); sample(ui, 500L) })
+      if (length(ui) > 500L) ui <- withr::with_seed(42, sample(ui, 500L))
       if (length(pos) >= 10L)
         sec <- list(pos = pos, ui = ui, own = stats::median(x[pos]) - stats::median(un$exprs[ui, uj]))
       else warn <- c(warn, "fewer than 10 events above the unstained 99th percentile")

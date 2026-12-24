@@ -6,6 +6,10 @@
 \usage{
 script_dir()
 }
+\value{
+the path of the folder; the working directory when the package is
+not installed.
+}
 \description{
 Recorded in the run manifest so a results folder can be traced back to the
 code that produced it. As a script this resolved the \verb{--file=} argument;

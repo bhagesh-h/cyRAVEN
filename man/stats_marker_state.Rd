@@ -67,3 +67,9 @@ population, which at a 12-marker panel and 12 populations is ~144 pairs x the
 number of comparisons. That is a screen, and its multiplicity has to be
 accounted for across the screen, not within each population.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+s <- stats_marker_state(x$mfi, x$group_of, reference = "control")
+s[s$marker == "CD38" & s$population == "CD8 T cells", ]
+}

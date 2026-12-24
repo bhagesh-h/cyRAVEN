@@ -6,6 +6,9 @@
 \usage{
 default_value_map()
 }
+\value{
+a named list of translations, one entry per column.
+}
 \description{
 Default value translations; extend in the YAML config without touching code
 }

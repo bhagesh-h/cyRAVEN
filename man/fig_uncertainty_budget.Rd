@@ -15,6 +15,10 @@ fig_uncertainty_budget(budget, outfile, dpi = 200, colors = fcs_colors())
 
 \item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 Stacked contribution per term, median across samples, in percentage points.
 The terms are the markers the population's definition reads, plus the CD45
@@ -29,4 +33,12 @@ CD45 gate problem that no amount of attention to the downstream markers will
 improve. Operator studies of manual gating find the same concentration at the
 first gate, which is the one place this figure and that literature can be read
 against each other.
+}
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 2, n_cells = 1000)
+u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+out <- tempfile(fileext = ".png")
+fig_uncertainty_budget(u$budget, out, dpi = 100)
+file.exists(out)
 }

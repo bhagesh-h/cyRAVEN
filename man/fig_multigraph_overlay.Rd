@@ -44,6 +44,11 @@ its curve is drawn; below it a KDE is noise shaped like a result.}
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
 \code{"asinh intensity"}.}
 }
+\value{
+invisibly, a list with the two parts of the figure as ggplot
+objects, \code{umap} and \code{peaks}, or \code{NULL} when there was nothing to draw. The
+figure is written to \code{outfile}.
+}
 \description{
 WHAT THIS IS: a port of FlowJo's Layout Editor "Make Multigraph Overlay ->
 Histograms" (docs.flowjo.com/flowjo/graphical-reports/graph-options-and-
@@ -75,4 +80,11 @@ ggplot the raw per-cell values, for exactly the reason documented above
 fig_gating_qc -- a (population x marker x group) grid of raw cells rebuilds the
 multi-million-row frame that OOM-killed this pipeline. Do not "simplify" this
 into geom_density() either.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+fig_multigraph_overlay(x$cells, out, markers = c("CD3", "CD8", "CD38"), dpi = 100)
+file.exists(out)
 }

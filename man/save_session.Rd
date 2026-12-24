@@ -13,6 +13,9 @@ save_session(path, state, keep_exprs = FALSE)
 
 \item{keep_exprs}{The keep exprs. Default \code{FALSE}.}
 }
+\value{
+invisibly, \code{path}.
+}
 \description{
 WHY: reading and gating a multi-hundred-megabyte batch is the expensive part
 of this pipeline. Saving the state means re-plotting, re-thresholding or

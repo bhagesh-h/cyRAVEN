@@ -9,6 +9,9 @@ check_mass_options(opt)
 \arguments{
 \item{opt}{parsed options.}
 }
+\value{
+invisibly, \code{TRUE}; an error when such an option was given.
+}
 \description{
 Stop on options that have no meaning for mass cytometry
 }

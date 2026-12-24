@@ -38,3 +38,7 @@ into sparse specks. The level is now the lower quartile of the counts: no
 sample contributes more than it, so none dominates, and the quarter of samples
 below it contribute every cell they have.
 }
+\examples{
+set.seed(1)
+plan_subsample(c(S01 = 5000, S02 = 800, S03 = 12000), cap = 2000)
+}

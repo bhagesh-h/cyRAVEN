@@ -11,6 +11,9 @@ empty_panel(msg, colors = fcs_colors())
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+a ggplot object showing \code{msg}.
+}
 \description{
 Placeholder panel used when a diagnostic cannot be drawn
 }

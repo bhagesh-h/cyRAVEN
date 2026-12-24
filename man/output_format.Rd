@@ -9,6 +9,9 @@ output_format(name)
 \arguments{
 \item{name}{base name.}
 }
+\value{
+a character vector of folder names.
+}
 \description{
 The format folder of a file: its extension, lower case
 }

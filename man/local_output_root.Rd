@@ -11,6 +11,9 @@ local_output_root(outdir, envir = parent.frame())
 
 \item{envir}{the frame whose exit restores the previous value.}
 }
+\value{
+invisibly, the previous options.
+}
 \description{
 Set the results folder for out_file() for the rest of the calling function
 }

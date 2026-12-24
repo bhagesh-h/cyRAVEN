@@ -9,11 +9,11 @@ separation_method(status, cyt)
 \arguments{
 \item{status}{the category from \code{\link[=compensation_category]{compensation_category()}}}
 
-\item{cyt}{the files' \code{$CYT}}
+\item{cyt}{the files' \verb{$CYT}}
 }
 \value{
 "unmixing", "compensation", "unmixing and compensation" or
-  "not known", one per file
+"not known", one per file
 }
 \description{
 How the dyes of each file were separated

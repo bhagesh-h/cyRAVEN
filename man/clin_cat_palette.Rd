@@ -11,6 +11,9 @@ clin_cat_palette(levels, colors = fcs_colors())
 
 \item{colors}{palette.}
 }
+\value{
+a character vector of colours named by \code{levels}.
+}
 \description{
 WHY NOT \code{population_colours()}. That spreads the population palette by index,
 and the population palette holds two greens: at three levels it returns red,

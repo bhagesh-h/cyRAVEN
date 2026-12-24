@@ -4,14 +4,14 @@
 # or compiled here, and no package mirror can slow the check down or break it.
 #
 # A NEW DEPENDENCY in DESCRIPTION needs an image that has it: push the image
-# first, then the commit.
+# as `latest` first, then the commit.
 #
 # Vignettes are built by pkgdown.yaml. r-universe (see release.yaml) checks the
 # package on Windows, macOS and Linux.
 #
 # The same check on your own computer, from the package root:
 #   docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash \
-#     bhagesh/cyraven:1.0.0 /src/.github/check.sh
+#     bhagesh/cyraven:latest /src/.github/check.sh
 on:
   push:
     branches: [main]
@@ -36,4 +36,4 @@ jobs:
       - name: Check the package
         run: >
           docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash
-          bhagesh/cyraven:1.0.0 /src/.github/check.sh
+          bhagesh/cyraven:latest /src/.github/check.sh

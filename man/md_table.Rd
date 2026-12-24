@@ -9,6 +9,9 @@ md_table(d)
 \arguments{
 \item{d}{a data.frame}
 }
+\value{
+a character vector with one line of the table per element.
+}
 \description{
 Render a data.frame as a GitHub-flavoured markdown table
 }

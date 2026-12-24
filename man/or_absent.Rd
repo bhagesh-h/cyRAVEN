@@ -11,6 +11,9 @@ or_absent(x, absent = "not recorded in the FCS file")
 
 \item{absent}{text to use when \code{x} is missing}
 }
+\value{
+one string.
+}
 \description{
 Format a value for the report, naming absence rather than hiding it
 }

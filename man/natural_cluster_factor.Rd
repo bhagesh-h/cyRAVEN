@@ -18,3 +18,6 @@ k2. In a 30-cluster legend that is not a cosmetic problem: the reader looks
 for k7 between k6 and k8 and finds it near the bottom, and colour-to-cluster
 matching stops being possible at a glance.
 }
+\examples{
+levels(natural_cluster_factor(c("10", "2", "1", "2")))
+}

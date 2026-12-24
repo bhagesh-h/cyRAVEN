@@ -43,3 +43,13 @@ cloud hide the very cells the gate is about.
 The subtitle carries the held-out metrics, not the in-sample ones, because
 a figure is where an optimistic number does the most damage.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 1500)
+X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8")])
+target <- x$cells$population_label == "CD4 T cells"
+strategy <- explain_cluster(X, target)
+out <- tempfile(fileext = ".png")
+fig_gate_strategy(X, target, strategy, out, label = "CD4 T cells", dpi = 100)
+file.exists(out)
+}

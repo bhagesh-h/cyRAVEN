@@ -20,3 +20,10 @@ numeric vector of per-cell iLISI
 \description{
 Local Inverse Simpson's Index of a label over a neighbourhood graph
 }
+\examples{
+set.seed(1)
+coords <- cbind(rnorm(400), rnorm(400))
+mixed <- sample(c("day1", "day2"), 400, TRUE)
+split <- ifelse(coords[, 1] > 0, "day1", "day2")
+c(mixed = median(lisi_score(coords, mixed)), split = median(lisi_score(coords, split)))
+}

@@ -27,3 +27,9 @@ than columns are accepted there, as \code{CATALYST::computeSpillmat()} gives the
 a channel without a row received signal but was no single stain, and is taken
 to spill nothing.
 }
+\examples{
+file <- tempfile(fileext = ".csv")
+write.csv(data.frame("FITC-A" = c(1, 0.02), "PE-A" = c(0.15, 1), check.names = FALSE),
+          file, row.names = FALSE)
+read_spillover_file(file)
+}

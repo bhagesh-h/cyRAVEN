@@ -32,6 +32,11 @@ fig_cohort_confusion(
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+invisibly, the data.frame behind the tiles (one row per population
+and cohort), or \code{NULL} when there was nothing to draw. The figure is written
+to \code{outfile}.
+}
 \description{
 WHAT: for each population, the share of its cells contributed by each cohort
 AFTER equalising every cohort to the same notional cell count.
@@ -49,4 +54,11 @@ WHY IT IS NOT A SUBSTITUTE FOR group_comparison.png: this pools cells across
 donors, so it shows a pattern, not a tested effect. A population that looks
 skewed here is a lead to check against the sample-level abundance test, which
 is the figure that carries statistics.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+fig_cohort_confusion(x$cells, out, dpi = 100)
+file.exists(out)
 }

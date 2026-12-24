@@ -8,7 +8,7 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 Known limitations, and packages and methods that are not included.
@@ -28,7 +28,7 @@ Known limitations, and packages and methods that are not included.
 
 | Limitation | Consequence | What to do |
 |---|---|---|
-| Up to an early 1.0.0 image, a sample failing staining QC on a sheet without `is_control` could become the unstained reference | every cut in its panel became its 99.5th percentile; populations collapsed with no warning. Two pulls of `bhagesh/cyraven:1.0.0` can differ | If most `source` values in `thresholds_used.csv` are `control_q995`, find which sample supplied the reference. Fixed; `--discover-controls` restores the old behaviour |
+| Up to an early image tagged 1.0.0 (the number used before 0.99.0), a sample failing staining QC on a sheet without `is_control` could become the unstained reference | every cut in its panel became its 99.5th percentile; populations collapsed with no warning. Two copies of an image tagged `1.0.0` can differ | If most `source` values in `thresholds_used.csv` are `control_q995`, find which sample supplied the reference. Fixed; `--discover-controls` restores the old behaviour |
 | Automated gates are validated on held-out cells and held-out donors, never against an independent expert gating of the same cells | the defaults (`min_rel_depth` in `density_valley()`, among others) may suit some cohorts better than others; a learned gate is not evidence a population is real | read `f1_min`, not the median: on a 21-donor cohort three clusters had median F1 0.987, 0.731, 0.189 and worst-donor F1 0.953, 0.111, 0.008 |
 | The mixed-effects abundance model is opt-in and abundance only | without `--mixed-model` the paired tests drop donors with missing visits; marker expression has no mixed model | add `--mixed-model` (with `--mixed-random acquisition_date` for day as a crossed random effect). Its bootstrap p bottoms out at 1/(n+1), so raise `--mixed-bootstrap` when many populations are corrected together. CytoGLMM (Seiler et al. 2021) models marker expression within one cell type |
 | One convex polygon per learned population | a label made of two separate clusters gets one large, imprecise polygon | check `spec_gaps.csv` (`--explore --maybe-learn`) |
@@ -69,7 +69,7 @@ Known limitations, and packages and methods that are not included.
 | Rtsne | UMAP is the only embedding offered; distances in UMAP and t-SNE maps cannot be compared with each other |
 | diffcyt, CATALYST | they test clusters defined on the subsample. Their edgeR test on the gated populations' counts is available as `--edger`, limma as `--state-test limma`. `--export-catalyst` writes the gated cells for both |
 | FastPG, Rphenograph | FlowSOM is a cross-check here; Phenograph is not on CRAN or Bioconductor |
-| openCyto | applies one template uniformly, the approach per-sample cuts replace |
+| openCyto, flowDensity | they also gate each sample from its own data. Used directly they would replace the config file and its cuts, not add to them; openCyto's tail gate and t-mixture gate are followed here |
 | flowAI, flowClean | they remove events; here removal is reported first. PeacoQC is available with `--peacoqc` |
 | PICAFlow, CytoPipeline, CytoExploreR | whole workflows, not components |
 | CytoML, flowWorkspace | **deferred**: reading FlowJo `.wsp` gates into `--external-labels`. Both already come with PeacoQC |

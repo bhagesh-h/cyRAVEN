@@ -312,6 +312,13 @@ gate_metrics <- function(inside, y, n_target_total = sum(y == 1)) {
 #' @return list with `polygon`, `hull`, `metrics`, `metrics_hull`,
 #'   `metrics_insample`, `lambda`, `W`, `b`, `markers`, or NULL if no gate could
 #'   be fitted
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 1500)
+#' X <- as.matrix(x$cells[, c("CD3", "CD4")])
+#' gate <- learn_convex_gate(X, x$cells$population_label == "CD4 T cells")
+#' gate$polygon
+#' gate$metrics
 #' @export
 learn_convex_gate <- function(X, y, n_planes = 8L,
                               s_schedule = 800,
@@ -329,13 +336,7 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
   if (sum(y == 1) < 20L || sum(y == 0) < 20L) return(NULL)
   if (is.null(n_target_total)) n_target_total <- sum(y == 1)
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   if (nrow(X) > max_cells) {
     n_before <- sum(y == 1)
@@ -550,6 +551,11 @@ learn_convex_gate <- function(X, y, n_planes = 8L,
 #' @param X n x m matrix of marker values
 #' @param y 0/1 target indicator
 #' @return data.frame of marker and score, best first
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])
+#' rank_gate_markers(X, x$cells$population_label == "B cells")
 #' @export
 rank_gate_markers <- function(X, y) {
   X <- as.matrix(X); y <- as.integer(as.logical(y))
@@ -591,6 +597,12 @@ rank_gate_markers <- function(X, y) {
 #' @param markers optional restriction of the marker set
 #' @param ... passed to [learn_convex_gate()]
 #' @return list(levels = list of gates, summary = data.frame, best_depth), or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 1500)
+#' X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19")])
+#' strategy <- explain_cluster(X, x$cells$population_label == "CD4 T cells")
+#' strategy$summary
 #' @export
 explain_cluster <- function(X, y, max_depth = 4L, min_gain = 0.02,
                             markers = NULL, ...) {
@@ -690,6 +702,15 @@ explain_cluster <- function(X, y, max_depth = 4L, min_gain = 0.02,
 #' @param purity_max only explain clusters no cleaner than this (percent)
 #' @param ... passed to [explain_cluster()]
 #' @return list(summary, polygons, strategies), or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 1500)
+#' features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+#' cluster <- kmeans(x$cells[, features], 4)$cluster
+#' a <- cluster_gate_agreement(x$cells, cluster)
+#' e <- explain_unmatched_clusters(x$cells, cluster, features, a, max_clusters = 1,
+#'                                 purity_max = 100)
+#' e$summary
 #' @export
 explain_unmatched_clusters <- function(cells, cluster, features, agreement,
                                        max_clusters = 4L, min_cells = 200L,
@@ -776,6 +797,15 @@ explain_unmatched_clusters <- function(cells, cluster, features, agreement,
 #' @param colors Named list of colours; defaults to the package palette. Default `fcs_colors()`.
 #' @param dpi Raster resolution. Default `300`.
 #' @return the assembled plot, invisibly
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 1500)
+#' X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8")])
+#' target <- x$cells$population_label == "CD4 T cells"
+#' strategy <- explain_cluster(X, target)
+#' out <- tempfile(fileext = ".png")
+#' fig_gate_strategy(X, target, strategy, out, label = "CD4 T cells", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_gate_strategy <- function(X, y, strategy, outfile, label = "cluster",
                               colors = fcs_colors(), dpi = 300) {

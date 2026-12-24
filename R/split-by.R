@@ -293,5 +293,6 @@ split_figures_by_timepoint <- function(ctx, outdir) {
 
 #' A filesystem-safe directory name for a split level
 #' @param x Character.
+#' @return a character vector.
 #' @keywords internal
 split_dir_name <- function(x) gsub("[^A-Za-z0-9._-]+", "_", as.character(x))

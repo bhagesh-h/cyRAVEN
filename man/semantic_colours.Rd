@@ -13,6 +13,10 @@ semantic_colours(levels, reference = reference_group(), colors = fcs_colors())
 
 \item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
+\value{
+a character vector of colours named by level, or \code{NULL} when the
+labels are not of a known kind.
+}
 \description{
 WHY: "Other CD45+" is not a population -- it is everything the gating strategy
 failed to classify. Colouring it like a lineage invites reading it as one, and

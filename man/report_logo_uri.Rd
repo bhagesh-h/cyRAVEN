@@ -6,6 +6,9 @@
 \usage{
 report_logo_uri()
 }
+\value{
+the data URI as one string, or \code{NA}.
+}
 \description{
 An installed package keeps \verb{man/figures/} at \verb{help/figures/}, while a source
 tree loaded with pkgload keeps the original path, so both are tried rather

@@ -40,3 +40,10 @@ list(summary = data.frame, per_cell = numeric, confounding = data.frame)
 \description{
 Batch-mixing diagnostic with a permutation null and a confounding check
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+r <- batch_mixing_report(x$cells, batch_col = "day", max_cells = 1000, n_perm = 5)
+r$summary
+r$confounding
+}

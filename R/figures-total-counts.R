@@ -28,6 +28,7 @@
 #' Restoring the stream is what makes that true. Same idiom as
 #' `clin_boot_ci()` and `run_flowsom()`.
 #' @param expr Expression to evaluate.
+#' @return the value of `expr`.
 #' @keywords internal
 without_spending_draws <- function(expr) {
   had <- exists(".Random.seed", .GlobalEnv)
@@ -37,6 +38,22 @@ without_spending_draws <- function(expr) {
     else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
   }, add = TRUE)
   force(expr)
+}
+
+#' Seed the random stream for the rest of the calling function
+#'
+#' The caller's stream comes back when that function ends, so a seeded step
+#' cannot change which random numbers a later step draws. Both withr calls are
+#' needed: `local_seed()` of withr 3.0.2 sets the seed but does not restore the
+#' stream, `local_preserve_seed()` does.
+#' @param seed the seed.
+#' @param envir frame of the calling function.
+#' @return invisibly, `seed`.
+#' @keywords internal
+local_draws <- function(seed, envir = parent.frame()) {
+  withr::local_preserve_seed(.local_envir = envir)
+  withr::local_seed(seed, .local_envir = envir)
+  invisible(seed)
 }
 
 #' Sanity figure for externally supplied total cell counts
@@ -56,6 +73,7 @@ without_spending_draws <- function(expr) {
 #'   the image the two are distinguishable only by filename -- which fails the
 #'   moment either is pasted into a slide or a report. Same convention as
 #'   `fig_umap_overview()` and `fig_group_comparison()`.
+#' @return invisibly, `outfile`, or `NULL` when there was nothing to draw.
 #' @keywords internal
 fig_total_counts_qc <- function(tc, outfile, group_of = NULL,
                                 all_samples = NULL, panel_label = "") {
@@ -118,6 +136,7 @@ fig_total_counts_qc <- function(tc, outfile, group_of = NULL,
 #'   declared run writes `pct_of_cd45_pos`; resolved rather than hard-coded so
 #'   one figure serves both, and so a table carrying neither is skipped rather
 #'   than drawn against a column of NULL.
+#' @return invisibly, `outfile`, or `NULL` when there was nothing to draw.
 #' @keywords internal
 fig_absolute_vs_share <- function(ab, outfile, group_of = NULL, max_clusters = Inf,
                                   share_col = NULL, panel_label = "") {

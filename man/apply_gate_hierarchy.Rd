@@ -77,3 +77,9 @@ Each step degrades gracefully: a missing viability dye or missing CD45 skips
 that step with a warning rather than aborting, because a panel that lacks one
 is still analysable.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+g <- apply_gate_hierarchy(x$reads$S01, cofactor = x$transform$params$cofactor)
+g$counts
+}

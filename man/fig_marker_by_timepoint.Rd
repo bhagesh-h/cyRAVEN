@@ -26,6 +26,9 @@ reason given in \code{\link[=fig_timepoint_trajectories]{fig_timepoint_trajector
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
 \code{"asinh intensity"}.}
 }
+\value{
+invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 The state heatmap asks what a population expresses; this asks whether that
 changed over the admission. Split rather than pooled, because pooling the

@@ -9,6 +9,9 @@ without_spending_draws(expr)
 \arguments{
 \item{expr}{Expression to evaluate.}
 }
+\value{
+the value of \code{expr}.
+}
 \description{
 WHY THIS EXISTS. \code{run_cyraven()} seeds once and every later draw comes from
 that one stream: the embedding's cell selection, the clustering, the

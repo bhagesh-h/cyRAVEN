@@ -37,6 +37,9 @@ write_config(
 \item{transform_method}{The transform the cuts are on (\code{"arcsinh"},
 \code{"logicle"}).}
 }
+\value{
+invisibly, the configuration as a list.
+}
 \description{
 The config is an OVERRIDE mechanism: the script derives everything at
 runtime and runs without it. Values under \code{derived_from_batch} document what

@@ -16,6 +16,17 @@ marker feeds into}
 
 \item{min_n}{Minimum samples per group before a test is attempted. Default \code{3L}.}
 }
+\value{
+a data.frame with one row per marker: the group medians of the cut,
+the gap between them relative to the spread within a group, the
+Kruskal-Wallis p-value, its BH-adjusted value and \code{drift_flag}. \code{NULL} when
+no marker could be tested.
+}
 \description{
 Test whether thresholds differ between groups
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+stats_threshold_drift(x$thresholds, x$group_of, spec = x$spec)
 }

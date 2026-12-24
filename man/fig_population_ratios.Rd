@@ -42,6 +42,20 @@ fig_population_ratios(
 \item{group_noun}{what the groups are, completing the title; see
 \code{\link[=fig_group_comparison]{fig_group_comparison()}}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 Population ratios per group
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+ratios <- list(cd4_cd8 = list(label = "CD4:CD8 ratio", numerator = "CD4 T cells",
+                              denominator = "CD8 T cells"))
+out <- tempfile(fileext = ".png")
+fig_population_ratios(compute_population_ratios(x$freq, ratios), out,
+                      group_of = x$group_of, dpi = 100)
+file.exists(out)
 }

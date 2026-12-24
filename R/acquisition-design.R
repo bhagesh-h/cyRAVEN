@@ -89,6 +89,13 @@ acquisition_dates <- function(reads) {
 #' @param batch_name Name of the declared batch column, for the statements.
 #' @param reference Reference group, or NULL.
 #' @return list(table, checks), or NULL when no file carries a date.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' dates <- vapply(x$reads, function(r) r$keywords[["$DATE"]], "")
+#' d <- acquisition_design(dates, group_of = x$group_of)
+#' d$table
+#' d$checks
 #' @export
 acquisition_design <- function(date_raw, is_control = NULL, group_of = NULL,
                                timepoint_of = NULL, batch_of = NULL,

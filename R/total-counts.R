@@ -62,6 +62,7 @@
 #' input to this pipeline already uses.
 #' @param path File path.
 #' @param outdir Directory to write outputs to.
+#' @return the path of the CSV file written.
 #' @keywords internal
 total_counts_to_csv <- function(path, outdir) {
   ext <- tolower(tools::file_ext(path))
@@ -130,6 +131,8 @@ total_counts_scale <- function(txt) {
 #' offset, because the spacer columns between blocks are a formatting choice
 #' that varies between two exports of the same sheet.
 #' @param csv_path The csv path.
+#' @return a data.frame with `patient_raw`, `timepoint` and `total_cells`; the
+#'   attribute `scale_label` holds the unit that was read.
 #' @keywords internal
 parse_total_counts_csv <- function(csv_path) {
   grid <- as.matrix(utils::read.csv(csv_path, header = FALSE, colClasses = "character",
@@ -248,6 +251,8 @@ parse_total_counts_csv <- function(csv_path) {
 #' timepoint's yield.
 #' @param tc Parsed total counts.
 #' @param smap Sample map joining sample_id to patient_id.
+#' @return `tc` with its `sample_id` column filled in, without the rows that
+#'   matched no single acquisition.
 #' @keywords internal
 match_total_counts_samples <- function(tc, smap) {
   if (!"patient_id" %in% names(smap))
@@ -292,6 +297,12 @@ match_total_counts_samples <- function(tc, smap) {
 #' @param smap Sample map joining sample_id to patient_id.
 #' @param outdir Directory to write outputs to.
 #' @return data.frame(sample_id, patient_raw, timepoint, total_cells), or NULL
+#' @examples
+#' file <- tempfile(fileext = ".csv")
+#' writeLines(c("Patient,PBMC count x 10^6", "D01,15", "D02,9.5"), file)
+#' smap <- data.frame(sample_id = c("S01", "S02"), patient_id = c("D01", "D02"))
+#' out <- tempfile("counts"); dir.create(out)
+#' load_total_counts(file, smap, out)
 #' @export
 load_total_counts <- function(path, smap, outdir) {
   if (is.null(smap)) {
@@ -331,6 +342,12 @@ load_total_counts <- function(path, smap, outdir) {
 #' @param tc Matched total counts from `load_total_counts()`.
 #' @param share_col Column holding the share, in percent.
 #' @return `ab` with total_cells, cells_absolute and count_basis added.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' counts <- data.frame(sample_id = x$samples$sample_id, total_cells = 5e6)
+#' ab <- transform(x$freq, pct_of_gated = pct_of_cd45_pos)
+#' head(attach_absolute_cells(ab, counts))
 #' @export
 attach_absolute_cells <- function(ab, tc, share_col = "pct_of_gated") {
   if (is.null(tc) || !nrow(tc) || is.null(ab) || !nrow(ab)) return(ab)

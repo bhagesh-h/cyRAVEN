@@ -87,7 +87,8 @@ scale_features <- function(mat, method = "range") {
 #' @param scale_method "range" (percentile range), "robust" (median/MAD),
 #'   "zscore", or "none". See [scale_features()].
 #' @param n_neighbors,min_dist,metric,n_epochs uwot parameters.
-#' @param seed RNG seed for reproducible coordinates.
+#' @param seed RNG seed for reproducible coordinates. It is handed to uwot, which
+#'   calls `set.seed()` with it, so the session's random stream is reset.
 #' @param n_threads threads for uwot.
 #' @return list(coords = 2-column matrix, params = list of settings used)
 #' @param ret_model if TRUE, ask uwot to keep the trained model so later batches
@@ -112,6 +113,12 @@ scale_features <- function(mat, method = "range") {
 #'   after the figures have been circulated.
 #' @param fast run the SGD on `n_threads` with `batch = TRUE`: faster and
 #'   reproducible with a seed, but not the default layout (`--umap-fast`).
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 500)
+#' m <- as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])
+#' u <- run_umap(m, n_neighbors = 15, n_epochs = 50, n_threads = 1)
+#' head(u$coords)
 #' @export
 run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
                      min_dist = 0.3, metric = "euclidean", n_epochs = 200L,
@@ -134,7 +141,6 @@ run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
   scale_params <- sf$params
   mat[!is.finite(mat)] <- 0
   n_neighbors <- min(n_neighbors, max(2L, nrow(mat) - 1L))
-  set.seed(seed)
   # FAST: the SGD on every thread. uwot runs it on one thread by default
   # because several are not reproducible, unless batch = TRUE, which updates
   # the coordinates once per epoch and is reproducible with a seed. On 304,094
@@ -145,15 +151,18 @@ run_umap <- function(mat, scale_method = "range", n_neighbors = 30L,
                metric = metric, n_epochs = n_epochs, n_components = 2L,
                verbose = FALSE, n_threads = n_threads, batch = TRUE,
                n_sgd_threads = if (is.null(n_threads)) "auto" else n_threads,
-               ret_model = isTRUE(ret_model))
+               ret_model = isTRUE(ret_model), seed = seed)
   else uwot::umap(mat, n_neighbors = n_neighbors, min_dist = min_dist,
                   metric = metric, n_epochs = n_epochs, n_components = 2L,
                   verbose = FALSE, n_threads = n_threads,
-                  ret_model = isTRUE(ret_model))
+                  ret_model = isTRUE(ret_model), seed = seed)
   # With ret_model the return is a list whose $embedding holds the coordinates;
   # without it, it is the coordinate matrix itself. Unwrap so every caller sees
   # the same `coords` it always did.
   emb <- if (isTRUE(ret_model)) res$embedding else res
+  # uwot keeps the seed in the model and would reset the random stream with it
+  # at every later projection. project_umap() draws from the current stream.
+  if (isTRUE(ret_model)) res$seed <- NULL
   colnames(emb) <- c("umap_1", "umap_2")
   list(coords = emb,
        model = if (isTRUE(ret_model)) res else NULL,

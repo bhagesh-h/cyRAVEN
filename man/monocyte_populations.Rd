@@ -9,6 +9,9 @@ same list and it must stay consistent if the spec is edited.}
 \usage{
 monocyte_populations()
 }
+\value{
+a character vector of population names.
+}
 \description{
 The three monocyte subsets, named exactly as in the population spec.
 WHY a named helper: the document scopes functional blocks as "every subset

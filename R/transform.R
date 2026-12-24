@@ -44,6 +44,14 @@
 #' @param rows Logical or integer index of the events to estimate from, or
 #'   NULL for every event. The pipeline passes the scatter- and singlet-gated
 #'   cells, so debris does not set the background.
+#' @return one number, the pooled cofactor, with two attributes: `per_marker`
+#'   (the cofactor of each marker) and `per_marker_negative` (the cofactor from
+#'   the negative values of each marker, `NA` below 100 of them).
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' rd <- x$reads$S01
+#' derive_cofactor(rd$exprs, rd$marker_cols)
 #' @export
 derive_cofactor <- function(ex, marker_cols, target_iqr = 0.5,
                             lo = 1, hi = 5000, max_markers = 40L, rows = NULL) {
@@ -218,11 +226,15 @@ declared_controls <- function(smap = NULL) {
 #' @param warn_ratio Ratio of per-sample values above which a warning is emitted. Default `2`.
 #' @param cells When `TRUE` (default) each sample's cofactor is estimated on its
 #'   scatter-gated single cells (see [cofactor_rows()]); `FALSE` uses every
-#'   event, as versions before 1.0.0's audit did.
+#'   event, as earlier versions did.
 #' @param ... Passed to derive_cofactor().
 #' @return single numeric cofactor, with attributes recording what it came from:
 #'   `per_marker_negative`, the median over samples of each marker's
 #'   negative-population cofactor (see [derive_cofactor()]), among them.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' as.numeric(derive_cofactor_pooled(x$reads, names(x$reads)))
 #' @export
 derive_cofactor_pooled <- function(reads, sids, max_samples = 8L,
                                    warn_ratio = 2.0, cells = TRUE, ...) {
@@ -307,6 +319,14 @@ declared_unmixed <- function(keywords) {
 #' @return `ff_exprs`, compensated where a matrix applied, with attribute
 #'   `compensation` stating what was done and, where a usable matrix was found,
 #'   attribute `spillover` holding it for the detectors present.
+#' @examples
+#' true <- cbind("FITC-A" = c(1000, 0, 5000), "PE-A" = c(0, 3000, 200))
+#' spill <- matrix(c(1, 0.02, 0.15, 1), 2, dimnames = list(NULL, colnames(true)))
+#' measured <- true %*% spill
+#' colnames(measured) <- colnames(true)
+#' result <- maybe_compensate(measured, keywords = list(), external = spill)
+#' round(result[, 1:2])
+#' attr(result, "compensation")
 #' @export
 maybe_compensate <- function(ff_exprs, keywords, external = NULL,
                              platform = "fluorescence") {
@@ -431,6 +451,11 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL,
 #' @param platform `"fluorescence"` or `"mass"`.
 #' @return numeric matrix with detector column names, or NULL when `path` is
 #'   NULL or empty.
+#' @examples
+#' file <- tempfile(fileext = ".csv")
+#' write.csv(data.frame("FITC-A" = c(1, 0.02), "PE-A" = c(0.15, 1), check.names = FALSE),
+#'           file, row.names = FALSE)
+#' read_spillover_file(file)
 #' @export
 read_spillover_file <- function(path, platform = "fluorescence") {
   if (is.null(path) || !nzchar(path)) return(NULL)

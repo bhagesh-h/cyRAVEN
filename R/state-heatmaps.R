@@ -71,6 +71,7 @@
 #' Mirrors fx_panel_key() in the baseline, which solved the same problem for
 #' functional blocks.
 #' @param mfi Per-sample x population x marker summary table.
+#' @return `mfi` with the key in its `population` column.
 #' @keywords internal
 mfi_panel_key <- function(mfi) {
   mfi$population <- paste0(mfi$population, ", ", mfi$marker)
@@ -120,6 +121,11 @@ mfi_panel_key <- function(mfi) {
 #'   construction, and its median is truncated at the cut.
 #' @return data.frame, one row per population x marker x comparison x measure,
 #'   or NULL when nothing is testable
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' s <- stats_marker_state(x$mfi, x$group_of, reference = "control")
+#' s[s$marker == "CD38" & s$population == "CD8 T cells", ]
 #' @export
 stats_marker_state <- function(mfi, group_of, reference = NULL,
                                measures = c("median_asinh", "pct_positive"),
@@ -287,6 +293,16 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
 #' @param scale_label Name of the scale the intensities are on, the run's
 #'   `transform$label` ("asinh intensity", "logicle intensity"). Default
 #'   `"asinh intensity"`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' s <- stats_marker_state(x$mfi, x$group_of, reference = "control")
+#' out <- tempfile(fileext = ".png")
+#' fig_marker_state(x$mfi[x$mfi$marker == "CD38", ], out, group_of = x$group_of,
+#'                  stats = s, reference = "control", dpi = 100)
+#' file.exists(out)
 #' @export
 fig_marker_state <- function(mfi, outfile, group_of = NULL, stats = NULL,
                              reference = NULL, p_source = c("raw", "BH"),
@@ -437,6 +453,7 @@ fig_marker_state <- function(mfi, outfile, group_of = NULL, stats = NULL,
 #' @param width_in the figure width being passed to ggsave
 #' @param pt point size the text will be rendered at
 #' @param margin_in Margin to reserve, in inches. Default `0.35`.
+#' @return the text as one string with line breaks.
 #' @keywords internal
 wrap_plot_text <- function(txt, width_in, pt = 9.5, margin_in = 0.35) {
   if (!length(txt) || !nzchar(txt)) return(txt)
@@ -470,6 +487,7 @@ wrap_plot_text <- function(txt, width_in, pt = 9.5, margin_in = 0.35) {
 #'   computed here is the colour ggplot draws
 #' @param option viridis option name
 #' @param dark the dark ink to use when the fill is light
+#' @return a character vector of colours, one per value.
 #' @keywords internal
 contrast_text_colour <- function(values, limits, option = "D", dark = "grey10") {
   n <- length(values)
@@ -509,6 +527,16 @@ contrast_text_colour <- function(values, limits, option = "D", dark = "grey10") 
 #' @param scale_label Name of the scale the intensities are on, the run's
 #'   `transform$label` ("asinh intensity", "logicle intensity"). Default
 #'   `"asinh intensity"`.
+#' @return invisibly, the data.frame behind the tiles (one row per population
+#'   and marker), or `NULL` when there was nothing to draw. The figure is written
+#'   to `outfile`.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_population_marker_heatmap(x$mfi, out, dpi = 100,
+#'                               annotate_expected = expected_positive_markers(x$spec))
+#' file.exists(out)
 #' @export
 fig_population_marker_heatmap <- function(mfi, outfile, scale_by = c("marker", "none"),
                                           min_cells = 20L, annotate_expected = NULL,
@@ -656,6 +684,15 @@ fig_population_marker_heatmap <- function(mfi, outfile, scale_by = c("marker", "
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `300`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the data.frame behind the tiles (one row per population
+#'   and cohort), or `NULL` when there was nothing to draw. The figure is written
+#'   to `outfile`.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' out <- tempfile(fileext = ".png")
+#' fig_cohort_confusion(x$cells, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_cohort_confusion <- function(cells, outfile, group_col = "cohort",
                                  pop_col = "population_label", norm_to = 1000,
@@ -759,6 +796,13 @@ fig_cohort_confusion <- function(cells, outfile, group_col = "cohort",
 #' `any_of` members are included: any one of them being bright satisfies the gate,
 #' so all are legitimate places to look.
 #' @param spec Population specification mapping population name to marker directions. See [default_population_spec()].
+#' @return a named list with one character vector per population: the markers
+#'   it is required to be positive for. Populations without one are left out;
+#'   `NULL` for an empty `spec`.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' expected_positive_markers(x$spec)
 #' @export
 expected_positive_markers <- function(spec) {
   if (!length(spec)) return(NULL)

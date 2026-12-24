@@ -346,6 +346,18 @@ align_quantiles_by_cluster <- function(tmat, batch, markers, k = 10L,
 #' @param cluster_k number of cell-type clusters when `method = "cluster"`
 #' @param seed RNG seed for the clustering, so a run reproduces
 #' @return list(tmat, cramers_v, corrected, markers, reason, method)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' markers <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+#' r <- correct_batch(as.matrix(x$cells[, markers]), batch = x$cells$day,
+#'                    group = x$cells$cohort)
+#' r$corrected
+#' r$cramers_v
+#' # median of the CD3-positive cells per day, before and after
+#' cd3 <- x$cells$CD3 > 2
+#' tapply(x$cells$CD3[cd3], x$cells$day[cd3], median)
+#' tapply(r$tmat[cd3, "CD3"], x$cells$day[cd3], median)
 #' @export
 correct_batch <- function(tmat, batch, group = NULL, markers = NULL,
                           max_cramers_v = NULL, force = FALSE,

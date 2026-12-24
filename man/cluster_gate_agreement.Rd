@@ -39,3 +39,11 @@ told apart by a marker the clustering did not use cannot form a cluster of
 its own and is reported as not testable; its nearest ancestor is judged
 instead, in that ancestor's own row.
 }
+\examples{
+set.seed(1)
+x <- example_cohort()
+cluster <- kmeans(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")], 6)$cluster
+a <- cluster_gate_agreement(x$cells, cluster)
+a$per_cluster
+a$per_population
+}

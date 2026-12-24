@@ -26,6 +26,10 @@ fig_clinical_forest(
 
 \item{colors}{palette.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 WHAT IS ON IT. One row per population (or marker), ordered by effect: the
 point is Spearman's rho or Cliff's delta, the bar is its 95\% percentile
@@ -41,4 +45,13 @@ WHY IT IS ORDERED BY EFFECT AND NOT BY p. At these sample sizes the p-value
 ordering is close to the effect ordering but not identical, and where they
 disagree the effect is the one worth reading: p carries how many samples there
 were as much as how large the difference is.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+clin <- list(age_years = setNames(x$samples$age_years, x$samples$sample_id))
+a <- stats_clinical_association(x$freq, clin = clin)
+out <- tempfile(fileext = ".png")
+fig_clinical_forest(a$populations, "population", "age_years", out, dpi = 100)
+file.exists(out)
 }

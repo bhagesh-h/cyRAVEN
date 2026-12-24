@@ -41,6 +41,19 @@ those cells, turning the figure into an explicit gate audit.}
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
 \code{"asinh intensity"}.}
 }
+\value{
+invisibly, the data.frame behind the tiles (one row per population
+and marker), or \code{NULL} when there was nothing to draw. The figure is written
+to \code{outfile}.
+}
 \description{
 Population x marker phenotype heatmap
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+out <- tempfile(fileext = ".png")
+fig_population_marker_heatmap(x$mfi, out, dpi = 100,
+                              annotate_expected = expected_positive_markers(x$spec))
+file.exists(out)
 }

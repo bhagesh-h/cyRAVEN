@@ -6,6 +6,9 @@
 \usage{
 SPILL_KEYWORDS
 }
+\value{
+a character vector.
+}
 \description{
 The keywords an FCS file may keep its spillover matrix under
 }

@@ -85,3 +85,8 @@ of the other samples (see \code{peer_cut_replacements()}), so it was not
 placed on \code{x} and there is nothing in \code{x} to resample. NA with a reason.
 }
 }
+\examples{
+set.seed(1)
+values <- c(rnorm(3000, 0, 0.6), rnorm(1500, 3, 0.6))
+threshold_uncertainty(values, B = 20)
+}

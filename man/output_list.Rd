@@ -11,7 +11,8 @@ output_list(outdir, pattern = NULL, dir = NULL, recursive = FALSE)
 
 \item{pattern}{regex on the base name, or NULL.}
 
-\item{dir}{a flat subfolder (\code{"gating_qc"}, \code{"by_timepoint/d0"}), or NULL for the top.}
+\item{dir}{a flat subfolder (\code{"gating_qc"}, \code{"by_timepoint/d0"}), or NULL
+for the top.}
 
 \item{recursive}{include files in deeper flat folders.}
 }
@@ -19,6 +20,9 @@ output_list(outdir, pattern = NULL, dir = NULL, recursive = FALSE)
 flat relative paths below \code{dir}, sorted.
 }
 \description{
-Same arguments as \code{\link[=list.files]{list.files()}} for the parts used here, on the flat paths, so a caller asking for \code{list.files(outdir, "^umap_.*[.]png$")} or for the files of \code{gating_qc/} gets the same answer before and after \code{\link[=organise_outputs]{organise_outputs()}}.
+Same arguments as \code{\link[=list.files]{list.files()}} for the parts used here, on the flat
+paths, so a caller asking for \code{list.files(outdir, "^umap_.*[.]png$")} or
+for the files of \verb{gating_qc/} gets the same answer before and after
+\code{\link[=organise_outputs]{organise_outputs()}}.
 }
 \keyword{internal}

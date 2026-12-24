@@ -24,6 +24,12 @@
 #' lineage put it, and above it sit activated conventional T cells as well as
 #' regulatory ones; the consensus gate is CD25+ CD127lo within CD4+ T cells
 #' (Santegoets et al. 2015; Liu et al. 2006; Seddiki et al. 2006).
+#' @return a named list with one entry per population: the state required of
+#'   each marker (`"above"`, `"below"`, `"intermediate"`), with the conditions of
+#'   a parent population filled in.
+#' @examples
+#' names(default_population_spec())
+#' default_population_spec()[[1]]
 #' @export
 default_population_spec <- function() {
   resolve_population_parents(list(
@@ -55,6 +61,7 @@ default_population_spec <- function() {
 #' WHY a named helper: the document scopes functional blocks as "every subset
 #' EXCEPT the monocytes" and "the monocyte subsets only", so both blocks need the
 #' same list and it must stay consistent if the spec is edited.
+#' @return a character vector of population names.
 #' @keywords internal
 monocyte_populations <- function() c("CD14 pos", "CD16 pos", "CD14 int CD16 int")
 
@@ -70,6 +77,8 @@ monocyte_populations <- function() c("CD14 pos", "CD16 pos", "CD14 int CD16 int"
 #' @param thr The thr.
 #' @param parent The parent.
 #' @param spec Population specification mapping population name to marker directions. See [default_population_spec()].
+#' @return a named list with one upper bound per marker. Markers without a
+#'   second valley above their cut are left out.
 #' @keywords internal
 derive_intermediate_bounds <- function(tmat, thr, parent, spec) {
   want <- unique(unlist(lapply(spec, function(d)
@@ -101,6 +110,11 @@ derive_intermediate_bounds <- function(tmat, thr, parent, spec) {
 #'   activation (CD69/HLA-DR/CD25/CD57/CD38) -- "in CD3 pos subsets"
 #'   monocyte (HLA-DR/BTN2A2/BTN3A1/2/3) -- "in CD14 pos, CD16 pos, and
 #'     CD14 int CD16 int subsets"
+#' @return a named list of blocks. Each is a list with `markers` and the
+#'   populations they are read in, given by `require`, `populations` or
+#'   `exclude`.
+#' @examples
+#' str(default_functional_blocks())
 #' @export
 default_functional_blocks <- function() {
   list(
@@ -128,6 +142,7 @@ default_functional_blocks <- function() {
 #' @param block The block.
 #' @param spec Population specification mapping population name to marker directions. See [default_population_spec()].
 #' @param available The available.
+#' @return a character vector of population names.
 #' @keywords internal
 resolve_block_populations <- function(block, spec, available) {
   if (!is.null(block$populations)) return(intersect(block$populations, available))
@@ -163,6 +178,13 @@ any_of_markers <- function(a) {
 #'   Derived by derive_intermediate_bounds(); a marker requested as
 #'   "intermediate" without an upper bound makes its population UNAVAILABLE
 #'   rather than silently collapsing to "above".
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' p <- x$pops$S01
+#' s <- score_populations(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, x$spec)
+#' vapply(s$masks, sum, integer(1))
+#' table(s$labels)
 #' @export
 #' @param scoped Cuts derived within parent populations, from
 #'   [derive_scoped_cuts()], or NULL. Used for every marker the specification's
@@ -587,6 +609,12 @@ ambiguous_label <- function() "Several definitions"
 #' @return the specification with every `parent:` resolved, carrying
 #'   attributes `cut_scope` and `parents` (absent when no population names a
 #'   parent) and `no_label`.
+#' @examples
+#' spec <- list("T cells" = list(CD3 = "above"),
+#'              "CD4 T cells" = list(parent = "T cells", CD4 = "above"))
+#' resolved <- resolve_population_parents(spec)
+#' resolved[["CD4 T cells"]]
+#' attr(resolved, "parents")
 #' @export
 resolve_population_parents <- function(spec) {
   if (!length(spec)) return(spec)
@@ -737,6 +765,16 @@ resolve_parent_chains <- function(spec) {
 #'   caller writes into its marker matrix before scoring. Attribute
 #'   `contour_columns`: for each contour channel fitted within a parent, its
 #'   [contour_fit()] with the contour level of every cell in `values`.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # CD38 is cut within the CD8 T cells, not on all CD45+ cells
+#' spec <- resolve_population_parents(c(x$spec, list(
+#'   "CD38+ CD8 T cells" = list(parent = "CD8 T cells", CD38 = "above"))))
+#' p <- x$pops$S01
+#' cuts <- derive_scoped_cuts(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, spec,
+#'                            min_events = 100)
+#' cuts[["CD8 T cells"]]$thr
 #' @export
 derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
                                resolve = NULL, min_events = 200L, small_parent = NULL) {

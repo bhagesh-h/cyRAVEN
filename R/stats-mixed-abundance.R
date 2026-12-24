@@ -147,6 +147,20 @@ mixed_abundance_one <- function(d, terms, random = "donor", n_boot = 0L) {
 #'   chi-squared p only, which is anti-conservative at a dozen donors
 #' @param seed RNG seed for the bootstrap; the global stream is restored
 #' @return data frame, or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # read the eight samples as four donors, each sampled on two days
+#' ids <- x$samples$sample_id
+#' counts <- x$freq[x$freq$population == "CD4 T cells", c("sample_id", "population", "count")]
+#' counts$n_parent_events <- vapply(x$gates[counts$sample_id],
+#'                                  function(g) sum(g$masks$cd45_pos), 1)
+#' if (requireNamespace("lme4", quietly = TRUE)) {
+#'   stats_mixed_abundance(counts,
+#'                         donor_of = setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), ids),
+#'                         time_of = setNames(rep(c("d0", "d7"), 4), ids),
+#'                         reference_time = "d0", n_boot = 19)
+#' }
 #' @export
 stats_mixed_abundance <- function(counts, donor_of, time_of, group_of = NULL,
                                   day_of = NULL, reference_time = NULL,
@@ -183,13 +197,7 @@ stats_mixed_abundance <- function(counts, donor_of, time_of, group_of = NULL,
   d$donor <- factor(d$donor)
   if (!is.null(d$day)) d$day <- factor(d$day)
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   res <- list()
   for (p in sort(unique(d$population))) {

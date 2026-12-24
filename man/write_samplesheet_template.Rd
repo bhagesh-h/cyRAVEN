@@ -20,6 +20,9 @@ write_samplesheet_template(
 
 \item{populations}{Optional population names; one \code{count.} column each.}
 }
+\value{
+invisibly, the template as a data.frame.
+}
 \description{
 Emits EVERY reserved column, with the filename-derived identifiers filled in
 and the rest blank, so the user edits a sheet that already accounts for every

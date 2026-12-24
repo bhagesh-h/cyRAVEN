@@ -918,6 +918,7 @@ run_explore <- function(reads, fpr, opt, outdir, transforms = NULL, gates = NULL
 #' through the supervised path, where it acquires per-sample thresholds,
 #' uncertainty and the concordance checks. Never adopted automatically.
 #'
+#' @return the name of the YAML file written.
 #' @keywords internal
 explore_write_spec <- function(pos, prof, ks, ex_dir, tag = "") {
   lines <- c(

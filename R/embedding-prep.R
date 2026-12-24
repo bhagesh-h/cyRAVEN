@@ -20,6 +20,9 @@
 #'   (e.g. the detected viability marker).
 #' @param lineage_only logical; if FALSE, every eligible marker is used.
 #' @return character vector of marker symbols, in stable sorted order.
+#' @examples
+#' select_umap_features(c(CD3 = 1, CD4 = 2, CD8 = 3, Viability = 4),
+#'                      prefer = c("CD3", "CD4", "CD8"), exclude = "Viability")
 #' @export
 select_umap_features <- function(marker_cols, prefer = NULL, exclude = NULL,
                                  lineage_only = TRUE) {
@@ -75,6 +78,9 @@ select_umap_features <- function(marker_cols, prefer = NULL, exclude = NULL,
 #' @param total_cap optional overall ceiling on embedded cells; the per-sample
 #'   allowance is reduced proportionally if the total would exceed it.
 #' @return named integer vector: sample_id -> number of cells to draw.
+#' @examples
+#' set.seed(1)
+#' plan_subsample(c(S01 = 5000, S02 = 800, S03 = 12000), cap = 2000)
 #' @export
 plan_subsample <- function(n_per_sample, cap = 20000L, equalise = TRUE,
                            total_cap = NULL) {
@@ -121,7 +127,7 @@ plan_subsample <- function(n_per_sample, cap = 20000L, equalise = TRUE,
 #' @return integer vector of selected indices into the per-sample gated index set
 #' @keywords internal
 draw_subsample <- function(gated_idx, n_take, seed = 1L) {
-  set.seed(seed)
+  local_draws(seed)
   if (length(gated_idx) <= n_take) return(gated_idx)
   sort(sample(gated_idx, n_take))
 }
@@ -175,19 +181,19 @@ draw_subsample <- function(gated_idx, n_take, seed = 1L) {
 #' @param n_ref reference cells the distances are measured against
 #' @param seed seed for the local RNG stream, which is restored on exit
 #' @return numeric vector of non-negative weights, one per row of `X`
+#' @examples
+#' set.seed(1)
+#' # 1000 common and 20 rare cells: the rare ones get larger weights
+#' X <- rbind(matrix(rnorm(2000), ncol = 2), matrix(rnorm(40, 8), ncol = 2))
+#' w <- density_weights(X)
+#' tapply(w, rep(c("common", "rare"), c(1000, 20)), median)
 #' @export
 density_weights <- function(X, k = 20L, n_ref = 2000L, seed = 1L) {
   if (is.null(X) || !nrow(X)) return(numeric(0))
   n <- nrow(X)
   if (n <= k + 1L) return(rep(1, n))
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   # Scale each feature to unit MAD so one wide channel does not define the
   # geometry on its own, which is the same reason the embedding standardises.
@@ -252,18 +258,17 @@ pps_inclusion <- function(w, n) {
 #' @param seed Random seed. The stream is restored afterwards.
 #' @param k neighbour rank for [density_weights()]
 #' @return list(idx = drawn indices, weight = sampling weight per drawn cell)
+#' @examples
+#' set.seed(1)
+#' X <- rbind(matrix(rnorm(2000), ncol = 2), matrix(rnorm(40, 8), ncol = 2))
+#' d <- draw_subsample_rare(seq_len(nrow(X)), X, n_take = 200)
+#' sum(d$idx > 1000)  # rare cells among the 200 drawn, of 20
 #' @export
 draw_subsample_rare <- function(gated_idx, X, n_take, seed = 1L, k = 20L) {
   if (length(gated_idx) <= n_take)
     return(list(idx = gated_idx, weight = rep(1, length(gated_idx))))
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   w <- density_weights(X, k = k, seed = seed)
   if (!length(w) || all(w <= 0)) {

@@ -19,3 +19,8 @@ is declared
 \description{
 Parse the \code{fmo_for} column into a marker-to-file map
 }
+\examples{
+sheet <- data.frame(sample_id = c("S01", "S02", "FMO_CD38", "FMO_PD1"),
+                    fmo_for = c(NA, NA, "CD38", "PD-1"))
+parse_fmo_map(sheet)
+}

@@ -37,6 +37,19 @@
 #' @return list(samples, per_sample), or NULL. `samples` has one row per
 #'   sample; `per_sample` is the input with `trend_z`, `verdict`,
 #'   `slope_deviation` and `sample_specific` added
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # in S03, 3% of CD8 is left in the CD19 and CD14 channels and 3% of CD4 in CD38
+#' p <- x$pops$S03$tmat
+#' linear <- function(m) x$transform$inv(p[, m], m)
+#' for (pair in list(c("CD8", "CD19"), c("CD8", "CD14"), c("CD4", "CD38"))) {
+#'   y <- linear(pair[2]) + 0.03 * linear(pair[1])
+#'   x$pops$S03$tmat[, pair[2]] <- x$transform$fn(y, pair[2])
+#' }
+#' r <- run_residual_spillover_report(x$pops, x$gates, list(panel_1 = x$transform), x$panel_of)
+#' v <- sample_unmixing_verdict(r$per_sample)
+#' v$samples
 #' @export
 sample_unmixing_verdict <- function(per_sample, min_samples = 5L, z = 3.5,
                                     min_pairs = 3L, dates = NULL) {
@@ -107,6 +120,20 @@ sample_unmixing_verdict <- function(per_sample, min_samples = 5L, z = 3.5,
 #' @param sep the word for what was done to the data: "unmixing",
 #'   "compensation" or "compensation or unmixing"
 #' @return the plot, invisibly, or NULL when no pair is sample-specific
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # in S03, 3% of CD8 is left in the CD19 and CD14 channels and 3% of CD4 in CD38
+#' p <- x$pops$S03$tmat
+#' linear <- function(m) x$transform$inv(p[, m], m)
+#' for (pair in list(c("CD8", "CD19"), c("CD8", "CD14"), c("CD4", "CD38"))) {
+#'   y <- linear(pair[2]) + 0.03 * linear(pair[1])
+#'   x$pops$S03$tmat[, pair[2]] <- x$transform$fn(y, pair[2])
+#' }
+#' r <- run_residual_spillover_report(x$pops, x$gates, list(panel_1 = x$transform), x$panel_of)
+#' out <- tempfile(fileext = ".png")
+#' fig_unmixing_qc(sample_unmixing_verdict(r$per_sample), out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
                             colors = fcs_colors(), sep = separation_word(NULL)) {
@@ -197,6 +224,21 @@ fig_unmixing_qc <- function(v, outfile, max_pairs = 45L, dpi = 200,
 #' @param sep the word for what was done to the data: "unmixing",
 #'   "compensation" or "compensation or unmixing"
 #' @return the plot, invisibly, or NULL when no pair can be compared
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # in S03, 3% of CD8 is left in the CD19 and CD14 channels and 3% of CD4 in CD38
+#' p <- x$pops$S03$tmat
+#' linear <- function(m) x$transform$inv(p[, m], m)
+#' for (pair in list(c("CD8", "CD19"), c("CD8", "CD14"), c("CD4", "CD38"))) {
+#'   y <- linear(pair[2]) + 0.03 * linear(pair[1])
+#'   x$pops$S03$tmat[, pair[2]] <- x$transform$fn(y, pair[2])
+#' }
+#' r <- run_residual_spillover_report(x$pops, x$gates, list(panel_1 = x$transform), x$panel_of)
+#' out <- tempfile(fileext = ".png")
+#' fig_unmixing_sample(sample_unmixing_verdict(r$per_sample), "S03", x$pops, x$gates, out,
+#'                     dpi = 100)
+#' file.exists(out)
 #' @export
 fig_unmixing_sample <- function(v, sample, pops, gates, outfile, max_pairs = 8L,
                                 max_detail = 3L, reason = NULL, dpi = 200,

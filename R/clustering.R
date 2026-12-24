@@ -78,13 +78,7 @@ som_train <- function(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L) {
   grid <- cbind(rep(seq_len(xdim), times = ydim), rep(seq_len(ydim), each = xdim))
   gd2 <- as.matrix(stats::dist(grid))^2
 
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   # Initialise on a random sample of real cells rather than on noise: the map
   # starts inside the data manifold, which is what lets a modest epoch count
@@ -159,6 +153,14 @@ som_train <- function(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L) {
 #' @param seed Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default `42L`.
 #' @param max_cells Ceiling on the number of cells used. Default `200000L`.
 #' @return list(cluster = integer per cell, method, codes, node)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' if (requireNamespace("FlowSOM", quietly = TRUE)) {
+#'   cl <- run_unsupervised_clusters(x$cells, c("CD3", "CD4", "CD8", "CD19", "CD14"),
+#'                                   n_clusters = 6, grid = 5)
+#'   table(x$cells$population_label, cl$cluster)
+#' }
 #' @export
 run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
                                       grid = 10L, epochs = 10L,
@@ -202,13 +204,7 @@ run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
   #
   # Setting the seed here makes the two branches behave the same way, which is
   # the contract the `seed` argument already advertised.
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   if (requireNamespace("FlowSOM", quietly = TRUE)) {
     res <- try({
@@ -306,6 +302,13 @@ run_unsupervised_clusters <- function(cells, markers, n_clusters = 12L,
 #'   from it: B is nested in A when B carries every condition of A.
 #' @param cluster_markers the markers the clustering used, or NULL.
 #' @return list(per_cluster, per_population)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' cluster <- kmeans(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")], 6)$cluster
+#' a <- cluster_gate_agreement(x$cells, cluster)
+#' a$per_cluster
+#' a$per_population
 #' @export
 cluster_gate_agreement <- function(cells, cluster,
                                    other_pattern = "^Other|unclassified",
@@ -466,6 +469,15 @@ agreement_nesting <- function(labs, spec = NULL, cluster_markers = NULL) {
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `200`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
+#' @return invisibly, the figure (a ggplot or patchwork object) that was
+#'   written to `outfile`, or `NULL` when there was nothing to draw.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' cluster <- kmeans(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")], 6)$cluster
+#' out <- tempfile(fileext = ".png")
+#' fig_unsupervised_clusters(x$cells, cluster, out, dpi = 100)
+#' file.exists(out)
 #' @export
 fig_unsupervised_clusters <- function(cells, cluster, outfile, agreement = NULL,
                                       panel_label = "", dpi = 200,
@@ -583,17 +595,13 @@ fig_unsupervised_clusters <- function(cells, cluster, outfile, agreement = NULL,
 #' @param sample_n Number of cells to subsample. Default `1500L`.
 #' @param seed Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default `42L`.
 #' @param nstart Number of k-means restarts. Default `5L`.
+#' @return one number, or `NA` when there are too few cells or the partition
+#'   failed.
 #' @keywords internal
 mean_silhouette <- function(X, k, sample_n = 1500L, seed = 42L, nstart = 5L) {
   n <- nrow(X)
   if (n < k * 10L || k < 2L) return(NA_real_)
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   km <- try(stats::kmeans(X, centers = k, nstart = nstart, iter.max = 50L), silent = TRUE)
   if (inherits(km, "try-error")) return(NA_real_)
@@ -623,6 +631,11 @@ mean_silhouette <- function(X, k, sample_n = 1500L, seed = 42L, nstart = 5L) {
 #' @param min_ref Minimum reference-group cells required to fit. Default `150L`.
 #' @param seed Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default `42L`.
 #' @return list(k = named integer population -> k, curve = data.frame of scores)
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' choose_subcluster_k(x$cells, c("CD3", "CD4", "CD8", "CD38"), reference = "control",
+#'                     k_range = 2:3)
 #' @export
 choose_subcluster_k <- function(cells, markers, group_col = "cohort",
                                 reference = NULL, k_range = 2:5,
@@ -697,6 +710,16 @@ choose_subcluster_k <- function(cells, markers, group_col = "cohort",
 #' @param meta Named list of metadata stored alongside the model. Default `list()`.
 #' @param transform the run's transform from [make_transform()], whose method
 #'   and parameters are stored so a projection can carry a later run onto it.
+#' @return invisibly, `path`, or `NULL` when `model` is `NULL`.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 500)
+#' features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+#' m <- as.matrix(x$cells[, features])
+#' u <- run_umap(m, n_neighbors = 15, n_epochs = 50, n_threads = 1, ret_model = TRUE)
+#' file <- tempfile(fileext = ".uwot")
+#' save_umap_model(u$model, file, u$scale_params, features)
+#' file.exists(file)
 #' @export
 save_umap_model <- function(model, path, scale_params, features, meta = list(),
                             transform = NULL) {
@@ -725,6 +748,18 @@ save_umap_model <- function(model, path, scale_params, features, meta = list(),
 
 #' Load a saved UMAP model
 #' @param path File path.
+#' @return a list with `model` (the uwot model), `scale_params`, `features`,
+#'   `meta` and `transform`, or `NULL` when the model or the `.meta.rds` file
+#'   beside it cannot be read.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 500)
+#' features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+#' m <- as.matrix(x$cells[, features])
+#' u <- run_umap(m, n_neighbors = 15, n_epochs = 50, n_threads = 1, ret_model = TRUE)
+#' file <- tempfile(fileext = ".uwot")
+#' save_umap_model(u$model, file, u$scale_params, features)
+#' load_umap_model(file)$features
 #' @export
 load_umap_model <- function(path) {
   side <- paste0(path, ".meta.rds")
@@ -757,6 +792,19 @@ load_umap_model <- function(path) {
 #' @param n_threads Number of threads. Default `1L`.
 #' @param transform this run's transform; where it differs from the one the
 #'   model stored, each feature is carried onto the stored one first.
+#' @return a matrix with the columns `umap_1` and `umap_2`, one row per row of
+#'   `mat`, or `NULL` when the projection was refused; the reason is logged.
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 4, n_cells = 500)
+#' features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
+#' m <- as.matrix(x$cells[, features])
+#' old <- x$cells$sample_id != "S04"
+#' u <- run_umap(m[old, ], n_neighbors = 15, n_epochs = 50, n_threads = 1, ret_model = TRUE)
+#' file <- tempfile(fileext = ".uwot")
+#' save_umap_model(u$model, file, u$scale_params, features)
+#' # place the cells of S04 on the map of the other samples
+#' head(project_umap(load_umap_model(file), m[!old, ]))
 #' @export
 project_umap <- function(saved, mat, n_threads = 1L, transform = NULL) {
   if (is.null(saved)) return(NULL)

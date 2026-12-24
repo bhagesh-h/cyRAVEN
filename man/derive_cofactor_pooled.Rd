@@ -24,7 +24,7 @@ derive_cofactor_pooled(
 
 \item{cells}{When \code{TRUE} (default) each sample's cofactor is estimated on its
 scatter-gated single cells (see \code{\link[=cofactor_rows]{cofactor_rows()}}); \code{FALSE} uses every
-event, as versions before 1.0.0's audit did.}
+event, as earlier versions did.}
 
 \item{...}{Passed to derive_cofactor().}
 }
@@ -59,4 +59,9 @@ other end.
 BEHAVIOUR CHANGE, stated plainly: this alters derived numbers relative to the
 baseline whenever samples disagree. Pass --cofactor-from-first-sample to
 restore the previous single-sample behaviour exactly.
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+as.numeric(derive_cofactor_pooled(x$reads, names(x$reads)))
 }

@@ -106,19 +106,18 @@ logicle_params_one <- function(x, m = 4.5, a = 0, neg_q = 0.05, t_range = NA_rea
 #' @param max_events events drawn per file
 #' @param seed RNG seed; the stream is restored on exit
 #' @return named list of per-marker logicle parameters
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' p <- derive_logicle_pooled(x$reads, names(x$reads), markers = c("CD3", "CD4"))
+#' str(p)
 #' @export
 derive_logicle_pooled <- function(reads, sids, markers = NULL, m = 4.5, a = 0,
                                   max_samples = 8L, max_events = 50000L,
                                   seed = 42L) {
   sids <- intersect(sids, names(reads))
   if (!length(sids)) return(NULL)
-  had <- exists(".Random.seed", .GlobalEnv)
-  old <- if (had) get(".Random.seed", .GlobalEnv) else NULL
-  on.exit({
-    if (had) assign(".Random.seed", old, .GlobalEnv)
-    else if (exists(".Random.seed", .GlobalEnv)) rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  set.seed(seed)
+  local_draws(seed)
 
   pick <- function(x) if (length(x) > max_samples)
     x[round(seq(1, length(x), length.out = max_samples))] else x
@@ -177,6 +176,12 @@ derive_logicle_pooled <- function(reads, sids, markers = NULL, m = 4.5, a = 0,
 #'   NULL. A marker named here is transformed with its own cofactor; any other,
 #'   and scatter, with `cofactor`. See [derive_cofactor()].
 #' @return list(method, fn, params, label)
+#' @examples
+#' tr <- make_transform("arcsinh", cofactor = 150)
+#' tr$label
+#' y <- tr$fn(c(0, 150, 10000), "CD3")
+#' y
+#' tr$inv(y, "CD3")
 #' @export
 make_transform <- function(method = c("arcsinh", "logicle", "none"),
                            cofactor = NULL, logicle = NULL, per_marker = NULL) {

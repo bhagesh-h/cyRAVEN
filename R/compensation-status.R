@@ -102,6 +102,17 @@ spillover_matrix_ids <- function(mats, tol = 1e-4) {
 #' @param reads per-sample reads, each carrying `compensation`, the matrix
 #'   `spillover` ([maybe_compensate()]) and `keywords`
 #' @return data.frame, or NULL without reads
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # the simulated files hold no spillover matrix; give each one a matrix
+#' detectors <- c("FITC-A", "PE-A")
+#' for (s in names(x$reads)) {
+#'   x$reads[[s]]$spillover <- matrix(c(1, 0.01, 0.15, 1), 2, dimnames = list(NULL, detectors))
+#' }
+#' x$reads$S04$spillover[1, 2] <- 0.35
+#' status <- compensation_status(x$reads)
+#' status[, c("sample_id", "max_off_diagonal", "max_pair", "matrix_id", "max_diff_from_median")]
 #' @export
 compensation_status <- function(reads) {
   if (!length(reads)) return(NULL)

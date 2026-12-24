@@ -58,3 +58,11 @@ stratified by label; the held-out donor is always scored in full. Both caps are
 logged when they bind, so a summary over eight donors is never mistaken for one
 over twenty.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 1500)
+X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8")])
+g <- gate_transferability(X, x$cells$population_label == "CD4 T cells",
+                          donor = x$cells$patient_id, max_donors = 3)
+g$summary
+}

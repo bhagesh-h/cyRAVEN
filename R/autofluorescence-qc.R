@@ -27,6 +27,7 @@
 
 #' Is an autofluorescence channel an index rather than an intensity
 #' @param x channel names
+#' @return a logical vector, one value per element of `x`.
 #' @keywords internal
 is_af_index <- function(x) grepl("index", x, ignore.case = TRUE)
 
@@ -38,6 +39,14 @@ is_af_index <- function(x) grepl("index", x, ignore.case = TRUE)
 #' @param dates optional named `Date` vector
 #' @return data.frame: `sample_id`, `channel`, `population` ("CD45+" first),
 #'   `n_cells`, `median_af`, `p95_af`, and `acquisition_date`; or NULL
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # a spectral file has its autofluorescence channel in `af`
+#' reads <- lapply(x$reads, function(r) {
+#'   r$af <- cbind("AF color 1" = rnorm(nrow(r$exprs), 500, 100)); r
+#' })
+#' head(autofluorescence_levels(reads, x$gates, x$pops))
 #' @export
 autofluorescence_levels <- function(reads, gates, pops, dates = NULL) {
   rows <- list()
@@ -70,6 +79,20 @@ autofluorescence_levels <- function(reads, gates, pops, dates = NULL) {
 #' @param cores samples screened at once, by forking
 #' @return list(pairs, per_sample), or NULL. `pairs` has one row per AF channel
 #'   and marker with the medians over samples and a verdict
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort(n_donors = 2, n_cells = 8000)
+#' # a spectral file has its autofluorescence channel in `af`; here CD38 keeps
+#' # 1% of it
+#' for (s in names(x$reads)) {
+#'   af <- rlnorm(nrow(x$reads[[s]]$exprs), log(3000), 0.9)
+#'   x$reads[[s]]$af <- cbind("AF color 1" = af)
+#'   cd38 <- x$transform$inv(x$pops[[s]]$tmat[, "CD38"], "CD38")
+#'   x$pops[[s]]$tmat[, "CD38"] <- x$transform$fn(cd38 + 0.01 * af, "CD38")
+#' }
+#' s <- autofluorescence_spill(x$reads, x$gates, x$pops, list(panel_1 = x$transform),
+#'                             x$panel_of, list(panel_1 = x$transform$params$cofactor))
+#' s$pairs[, c("marker", "median_ssi", "median_trend_z", "verdict")]
 #' @export
 autofluorescence_spill <- function(reads, gates, pops, transforms, panel_of, cofactors,
                                    exclude = character(0), cores = 1L) {
@@ -134,6 +157,14 @@ autofluorescence_spill <- function(reads, gates, pops, transforms, panel_of, cof
 #' @param reads,gates,pops see [autofluorescence_levels()]
 #' @return data.frame: `sample_id`, `population`, `af_index`, `n_cells`,
 #'   `pct_of_population`; or NULL when no file has an index channel
+#' @examples
+#' set.seed(1)
+#' x <- example_cohort()
+#' # AutoSpectral writes the number of the spectrum it used for each cell
+#' reads <- lapply(x$reads, function(r) {
+#'   r$af <- cbind("AF Index" = sample(1:3, nrow(r$exprs), TRUE)); r
+#' })
+#' head(autofluorescence_index(reads, x$gates, x$pops))
 #' @export
 autofluorescence_index <- function(reads, gates, pops) {
   rows <- list()

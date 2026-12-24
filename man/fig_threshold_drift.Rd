@@ -36,6 +36,18 @@ fig_threshold_drift(
 \item{y_label}{Axis label naming the scale the cuts are on, e.g. the run's
 \code{transform$label}. Default \code{"derived threshold (asinh intensity)"}.}
 }
+\value{
+invisibly, the figure (a ggplot or patchwork object) that was
+written to \code{outfile}, or \code{NULL} when there was nothing to draw.
+}
 \description{
 Threshold-drift figure: per-sample cut for every marker, coloured by cohort
+}
+\examples{
+set.seed(1)
+x <- example_cohort()
+s <- stats_threshold_drift(x$thresholds, x$group_of, spec = x$spec)
+out <- tempfile(fileext = ".png")
+fig_threshold_drift(x$thresholds, out, x$group_of, stats = s, dpi = 100)
+file.exists(out)
 }

@@ -21,3 +21,12 @@ Runs the polygons in order, each on the cells the previous one kept. This is
 what makes a proposal executable: the same function scores the cells the gate
 was fitted on, a held-out donor, and next year's cohort.
 }
+\examples{
+set.seed(1)
+x <- example_cohort(n_donors = 4, n_cells = 1500)
+X <- as.matrix(x$cells[, c("CD3", "CD4", "CD8")])
+target <- x$cells$population_label == "CD4 T cells"
+strategy <- explain_cluster(X, target)
+inside <- apply_gate_strategy(X, strategy)
+table(target, inside)
+}
