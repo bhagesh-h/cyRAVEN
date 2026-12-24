@@ -802,6 +802,11 @@ fingerprint_panels <- function(reads, labels = NULL, optional = character(0)) {
 #' `" : "` onward is stripped. Where `$PnS` is empty the channel name `$PnN`
 #' stands in.
 #'
+#' A raw file of a Sony ID7000 holds the laser and the detector there instead
+#' (`"355nm : CH1 - Area"`, `"UV : CH1 - Area"`). That label names no marker, and
+#' stripped it is the same for every detector of a laser, all but one of which
+#' would then be dropped as duplicates. `$PnN` stands in for these too.
+#'
 #' EXTRACTED SO IT CANNOT DIVERGE. [read_fcs_resolved()] and
 #' [report_input_check()] both need it, and for a while only the first had it:
 #' `--check` then reported markers as the full `$PnS` string and told the user
@@ -816,7 +821,7 @@ fingerprint_panels <- function(reads, labels = NULL, optional = character(0)) {
 marker_symbol <- function(desc, nm = NULL) {
   s <- trimws(sub(" : .*$", "", as.character(desc)))
   if (!is.null(nm)) {
-    bad <- is.na(s) | !nzchar(s)
+    bad <- is.na(s) | !nzchar(s) | grepl(" : CH[0-9]+( - (Area|Height|Width))?$", desc)
     s[bad] <- as.character(nm)[bad]
   }
   s

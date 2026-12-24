@@ -19,6 +19,15 @@
   final, 4 of 6 were accepted, within 0.009. The two refused ones were within
   0.024, so the check refuses some usable controls, mostly on cells.
 
+## Raw files of a Sony ID7000
+
+- Every detector is read. Their labels (`355nm : CH1 - Area`) name the laser
+  and the detector, but were read as marker and dye, so all detectors of a laser
+  got the same name and all but the first were dropped without a message. The
+  channel name (`355CH1-A`) is used now. Unmixed files are read as before.
+  On two public data sets 147 detectors are read per file. In the one where both
+  versions were run, the earlier version read 5.
+
 ## Clinical variables that change between visits
 
 - **They are tested within patients.** A severity score recorded at each visit
