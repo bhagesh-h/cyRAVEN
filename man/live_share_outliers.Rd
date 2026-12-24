@@ -27,7 +27,7 @@ logical per sample; NA where there is no value or the group has
 fewer than three samples with one.
 }
 \description{
-WHY. A live gate can resolve a valid minimum and still be in the wrong
+A live gate can resolve a valid minimum and still be in the wrong
 place: where a viability dye shows a dim mode of damaged cells between the
 live and the dead ones, a cut above the dim mode calls the damaged cells
 live, and nothing about that sample alone says so. Its live share then

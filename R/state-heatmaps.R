@@ -1,75 +1,34 @@
-# =============================================================================
-# Differential state, and the phenotype / composition heatmaps
-# =============================================================================
+# Differential state, and the phenotype and composition heatmaps
 #
-# WHAT THIS FILE IS: the analyses that read the scored populations back and ask
-# what is INSIDE them -- whether a marker sits at a different level between
-# cohorts, whether each population carries the phenotype its label claims, and
-# which cohorts each population is actually drawn from. Nothing here gates,
-# scores or embeds; every function below consumes tables the earlier stages
-# produced and is therefore safe to run, re-run or omit without changing them.
+# These functions read the tables of the scored populations: whether the level
+# of a marker differs between cohorts, whether a population has the phenotype of
+# its name, and which cohorts its cells come from. They change no gate, score or
+# embedding.
 #
-# WHAT DRIVES THE CONTENTS: a function-by-function comparison against the
-# established general-purpose cytometry analysis toolboxes this package is
-# closest in scope to. Their algorithm chain is
-#   read -> PCA -> UMAP -> Phenograph/FlowSOM -> metaclustering
-#   -> batch harmonisation -> per-sample aggregation -> diffcyt DA/DS
-# and the gaps identified are implemented below in order of scientific impact.
-#
-# HOUSE RULES FOLLOWED HERE, because they are what the package is built on:
-#   - every function carries WHAT it does and WHY it is done that way
-#   - a statistic that cannot be computed honestly returns NULL, never a
-#     plausible-looking number
-#   - replicates are SAMPLES, never cells; anything cell-level is labelled
-#     descriptive and carries no p-value
-#   - figures reuse the package's theme/colour/layout machinery so a reader
-#     does not have to learn a second visual language
-# =============================================================================
+# Rules: a statistic that cannot be computed returns NULL. The replicates are
+# samples and not cells; results at the level of cells are descriptive and have
+# no p-value.
 
 
-# =============================================================================
-# DIFFERENTIAL STATE: does a marker sit at a different level inside the
-# same population, between cohorts?
-# =============================================================================
+# Differential state: is the level of a marker within a population different
+# between cohorts?
 #
-# THE GAP THIS CLOSES. Abundance testing can tell you a population changed SIZE
-# (group_comparison.png, Wilcoxon on per-sample abundance -- correct, sample-level
-# statistics). The overlay figures can SHOW you a marker shifted inside a
-# population (umap_multigraph_overlay.png) and RANK those shifts
-# (subcluster_marker_shifts.csv). What none of that can do is TEST one, because
-# the ranking is computed over pooled cells: n is the number of cells, so one
-# donor contributing 4,000 cells can produce a large Cliff's delta on their own.
-# That is pseudoreplication. It is a common enough mistake that the widely used
-# cell-level Wilcoxon helpers in this field ship with a warning telling you not
-# to interpret their p-values.
+# subcluster_marker_shifts.csv ranks shifts over pooled cells, where one donor
+# with 4,000 cells can produce a large effect alone. For a test, each marker is
+# first reduced to one value per sample and population, as in diffcyt (Weber et
+# al. 2019, Commun Biol 2:183, calcMedians). population_marker_mfi.csv holds
+# these medians, so n is the number of samples.
 #
-# THE FIX IS THE ESTABLISHED ONE. diffcyt's differential-state pathway
-# (Weber et al. 2019, Commun Biol 2:183) aggregates each marker to ONE VALUE PER
-# SAMPLE PER POPULATION first (calcMedians), then models those sample-level
-# values. n becomes the number of donors, which is what the design actually
-# provides. This pipeline already computes that table -- population_marker_mfi.csv
-# is exactly per sample x population x marker medians -- so the aggregation step
-# is already done and only the testing was missing.
-#
-# WHY NOT limma/LMM AS diffcyt USES: limma's moderated t assumes approximate
-# normality of the per-sample values and borrows variance across markers via an
-# empirical-Bayes prior. That is a good trade at the marker counts of a mass
-# cytometry panel (30-40) and the sample counts of a designed experiment. At the
-# sizes here -- a dozen markers, single-digit donors per cohort -- the prior is
-# estimated from too few markers to help, and the normality assumption is doing
-# real work rather than being a formality. The baseline already made this call
-# for abundance (see stats_group_comparison) and settled on Wilcoxon rank-sum
-# plus Kruskal-Wallis, which assume only independence and ordinal comparability.
-# Using the SAME tests here means an abundance result and a state result are
-# directly comparable and a reader learns one set of caveats, not two.
+# diffcyt then uses limma, which assumes approximately normal values and shares
+# the variance across markers. With a dozen markers and few donors per cohort
+# this gains little. The Wilcoxon rank-sum and Kruskal-Wallis tests are used, as
+# for the abundances (stats_group_comparison()).
 
 #' Composite panel key for population x marker tables
 #'
-#' WHY: fig_group_comparison() panels on `population`. A marker only means
-#' something inside the population it was measured in -- CD16 in monocytes and
-#' CD16 in NK cells are different biology -- so the panel unit is the PAIR.
-#' Mirrors fx_panel_key() in the baseline, which solved the same problem for
-#' functional blocks.
+#' fig_group_comparison() draws one panel per `population`. The intensity of a
+#' marker is read within one population, so the panel here is the pair of
+#' population and marker. fx_panel_key() does the same for the functional blocks.
 #' @param mfi Per-sample x population x marker summary table.
 #' @return `mfi` with the key in its `population` column.
 #' @keywords internal
@@ -80,35 +39,29 @@ mfi_panel_key <- function(mfi) {
 
 #' Sample-level differential-state test: population x marker x group
 #'
-#' WHAT: for every (population, marker) pair, compares each non-reference cohort
-#' against the reference using the per-sample values already in
-#' population_marker_mfi.csv. One row per pair per comparison.
+#' For every pair of population and marker, compares each group with the
+#' reference group on the per-sample values of population_marker_mfi.csv. One row
+#' per pair and comparison.
 #'
-#' WHY BOTH MEASURES ARE TESTED AND REPORTED SEPARATELY:
-#'   `median_asinh`  the population's median intensity for that marker. Moves
-#'                   when the whole population shifts up or down -- the classic
-#'                   "activation marker is brighter in patients" result.
-#'   `pct_positive`  the fraction of that population above the sample's own
-#'                   gating threshold. Moves when a SUBSET of the population
-#'                   turns positive while the rest does not.
-#' A bimodal shift (30% of cells go bright, 70% unchanged) moves pct_positive
-#' sharply and the median barely at all; a uniform shift does the opposite.
-#' Reporting only one measure makes the other kind of change invisible, so both
-#' are computed and the measure is a column, not an assumption.
+#' Two measures are tested and reported separately:
 #'
-#' WHY min_cells: the per-sample median of a marker over 12 cells is noise
-#' shaped like a measurement. Rows below the floor are dropped BEFORE testing
-#' rather than down-weighted, because a rank test has no weighting mechanism and
-#' silently treats a 12-cell median as equal evidence to a 4,000-cell one.
+#' * `median_asinh`, the median intensity of the population. It changes when the
+#'   whole population becomes brighter or dimmer.
+#' * `pct_positive`, the share of the population above the sample's own
+#'   threshold. It changes when a part of the population becomes positive.
 #'
-#' WHY THE FDR FAMILY IS THE WHOLE TABLE: this tests every marker in every
-#' population, which at a 12-marker panel and 12 populations is ~144 pairs x the
-#' number of comparisons. That is a screen, and its multiplicity has to be
-#' accounted for across the screen, not within each population.
+#' If 30% of the cells become bright and the rest do not change, `pct_positive`
+#' rises clearly and the median hardly at all.
+#'
+#' Values from fewer than `min_cells` cells are removed before testing, because a
+#' rank test would give a median of 12 cells the same weight as one of 4,000.
+#'
+#' The false discovery rate is controlled over the whole table, since every
+#' marker is tested in every population.
 #'
 #' @param mfi population_marker_mfi table (sample_id, population, marker,
-#'   n_cells, median_asinh, pct_positive, and -- after the deliverable change
-#'   documented in the README -- is_control and qc_status)
+#'   n_cells, median_asinh, pct_positive, and, after the deliverable change
+#'   documented in the README, is_control and qc_status)
 #' @param group_of named character vector sample_id -> group label
 #' @param reference group every other group is compared against
 #' @param measures which per-sample quantities to test
@@ -145,10 +98,9 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
   # tube that was not stained, or was stained and failed.
   d0 <- qc_pass_rows(mfi)
   dropped <- nrow(mfi) - nrow(d0)
-  # DEFINITIONAL PAIRS OUT. A population's own markers describe the gate, not
-  # the cells: `pct_positive` of CD3 in T cells is 100% in every sample, its
-  # rank test returns p = 1, and every such row enlarges the BH family of the
-  # real tests. Their medians are truncated at the cut. Neither is a state.
+  # Markers that define the population are left out. `pct_positive` of CD3 in T
+  # cells is 100% in every sample, its test gives p = 1 and enlarges the family
+  # of the correction, and the median is truncated at the cut.
   if (!is.null(spec) && length(spec)) {
     defm <- lapply(spec, function(dd) expand_pair_markers(unique(c(setdiff(names(dd), c("any_of", "parent")),
                                                any_of_markers(dd[["any_of"]]))), spec))
@@ -196,8 +148,8 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
       vals <- split(dp[[meas]], dp$group)
       n_by <- vapply(groups, function(g) length(vals[[g]] %||% numeric(0)), integer(1))
 
-      # Omnibus first with 3+ groups, so a reader sees whether ANY cohort differs
-      # before reading pairwise columns -- same order of presentation the
+      # Omnibus first with 3+ groups, so a reader sees whether any cohort differs
+      # before reading pairwise columns, same order of presentation the
       # abundance table uses.
       p_omni <- NA_real_
       if (length(groups) > 2L && all(n_by >= min_n)) {
@@ -238,10 +190,8 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
     return(NULL)
   }
   out <- do.call(rbind, rows)
-  # FDR WITHIN each measure, not across both: median_asinh and pct_positive are
-  # two views of the same cells and are strongly correlated, so pooling them
-  # would inflate the family size with tests that are not independent questions
-  # and over-penalise every hit.
+  # The false discovery rate is controlled within each measure. median_asinh and
+  # pct_positive describe the same cells and are strongly correlated.
   out$p_adj_BH <- NA_real_
   for (meas in unique(out$measure)) {
     i <- out$measure == meas
@@ -257,22 +207,13 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
 
 #' Marker expression per population and group
 #'
-#' WHY IT DELEGATES RATHER THAN DRAWING: fig_group_comparison() already renders
-#' exactly this shape -- one panel per unit, bar = mean, rule = median, whiskers =
-#' SD, points = samples, Wilcoxon brackets. Reusing it means the DS figure cannot
-#' drift from the abundance figure's layout, and a reader who has learned to read
-#' one has learned to read the other. Exactly the pattern
-#' fig_functional_markers() already uses.
+#' Drawn with fig_group_comparison(): one panel per pair of population and
+#' marker, with the mean as a bar, the median as a line, the SD as whiskers, one
+#' point per sample and brackets for the Wilcoxon tests.
 #'
-#' WHY pct_positive AND NOT median_asinh IS PLOTTED: fig_group_comparison() fixes
-#' the y axis at c(0, headroom) -- deliberately, since every quantity it was built
-#' for (percentages, concentrations, ratios) is non-negative. Arcsinh medians run
-#' negative for dim markers, and handing them to that scale would silently clip
-#' the bar to zero and draw a confident-looking panel of a value that is not
-#' there. pct_positive is bounded 0 to 100, is a genuine differential-state
-#' measure, and is what a bimodal shift moves most. The median_asinh results are
-#' not discarded -- they carry the full test in the CSV and are the quantity the
-#' state heatmap in fig_population_marker_heatmap() draws, where a diverging scale handles sign correctly.
+#' The figure shows `pct_positive`. The axis of fig_group_comparison() starts at
+#' zero, and transformed medians can be negative. The results for `median_asinh`
+#' are in the CSV and in fig_population_marker_heatmap().
 #' @param mfi Per-sample x population x marker summary table.
 #' @param outfile Path to write the figure to.
 #' @param group_of Named character vector mapping sample_id to group label.
@@ -283,8 +224,8 @@ stats_marker_state <- function(mfi, group_of, reference = NULL,
 #' @param ncol Number of panel columns; NULL computes one that keeps the canvas roughly square.
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
 #' @param max_panels Ceiling on the population x marker panel count. Populations
-#'   over it are dropped rarest-first -- on abundance alone, before any test is
-#'   consulted, and whole populations rather than individual pairs -- and named
+#'   over it are dropped rarest-first, on abundance alone, before any test is
+#'   consulted, and whole populations rather than individual pairs, and named
 #'   in the log. Without a bound this figure grows as the product of two
 #'   independently growing numbers and can exceed what the renderer can build.
 #'   Default `400L`.
@@ -316,23 +257,12 @@ fig_marker_state <- function(mfi, outfile, group_of = NULL, stats = NULL,
   d <- mfi[is.finite(mfi$n_cells) & mfi$n_cells >= min_cells, , drop = FALSE]
   if (!nrow(d)) return(invisible(NULL))
 
-  # A STATED CEILING ON THE PANEL COUNT.
+  # Upper limit for the number of panels. The figure has one panel per pair of
+  # population and marker, and more than a thousand panels cannot be rendered.
   #
-  # This figure draws one panel per population x marker pair, so its size is the
-  # PRODUCT of two things a user can grow independently. At 11 populations and
-  # 25 markers it is 275 panels and already a 12,500-pixel square; with the
-  # subset layer added (--add-subsets) it became 51 populations, 1,275 panels,
-  # and a canvas the renderer was killed building -- one run wrote a 30 MB PNG
-  # nobody could open, the next died with a zero-byte file. A figure that cannot
-  # be built is worth less than one that is bounded and says so.
-  #
-  # This is NOT the selection the note below rules out. Populations are dropped
-  # rarest-first, on abundance alone, before any test is consulted; what is
-  # dropped never depends on a p-value or an effect size, so the figure's
-  # contents cannot be shaped by the result. Whole populations go, not
-  # individual pairs, so every population drawn keeps all of its markers and the
-  # cell-type grouping stays intact. What was dropped is named in the log, and
-  # marker_state_stats.csv carries every pair either way.
+  # Whole populations are left out, the rarest first, before any test is read,
+  # so the content does not depend on the results. The log names them, and
+  # marker_state_stats.csv holds every pair.
   npop_all <- length(unique(d$population))
   max_pop <- max(1L, floor(max_panels / max(1L, length(unique(d$marker)))))
   if (npop_all > max_pop) {
@@ -351,24 +281,12 @@ fig_marker_state <- function(mfi, outfile, group_of = NULL, stats = NULL,
   }
   d <- mfi_panel_key(d)
 
-  # COLUMN COUNT IS COMPUTED, NOT FIXED. This figure has one panel per
-  # population x marker pair, so a 12-population 14-marker panel asks for ~168 of
-  # them -- an order of magnitude more than the abundance figure this delegates
-  # to, which was tuned for about a dozen. At a fixed 4 columns that came out 65
-  # INCHES TALL and 12 wide: a ribbon nobody can read, print or place in a
-  # document, and one that wastes most of its own canvas.
+  # The number of columns is chosen so that the canvas is about square: panels
+  # are 2.75in wide and 2.15in high, so it is sqrt(n * 2.15/2.75). With four
+  # columns 168 panels would be 65 inches high.
   #
-  # Solving for a roughly square canvas instead: panels are 2.75in wide by 2.15in
-  # tall, so the column count that squares the figure is sqrt(n * 2.15/2.75).
-  # The 168-panel case becomes ~33 x 31in -- still a large figure, because 168
-  # panels IS large, but a balanced one that scales down to a page.
-  #
-  # NO SELECTION BY RESULT: within whatever populations survived the abundance
-  # ceiling above, every marker is drawn. Truncating to the top-N by p-value
-  # would make the figure's contents depend on the test result, which is exactly
-  # the kind of selection this pipeline avoids elsewhere. The ceiling is a size
-  # bound applied before any test is read, and what it dropped is named in the
-  # log; marker_state_stats.csv carries every pair regardless.
+  # Every marker of the populations that remain is drawn. Pairs are not selected
+  # by their p-value.
   if (is.null(ncol)) {
     npair <- length(unique(d$population))
     ncol <- max(4L, as.integer(ceiling(sqrt(npair * 2.15 / 2.75))))
@@ -395,58 +313,31 @@ fig_marker_state <- function(mfi, outfile, group_of = NULL, stats = NULL,
     # Panels grouped by cell type. This figure's panel name is
     # "<population>, <marker>", and ordering it by positivity alone put every
     # population's near-saturated markers in the first rows and scattered each
-    # cell type's remaining markers across the rest of the grid -- so reading
+    # cell type's remaining markers across the rest of the grid, so reading
     # one population's phenotype meant hunting it through two hundred panels.
     title_noun = "Marker state", panel_order = "name", colors = colors)
 }
 
 
-# =============================================================================
-# PHENOTYPE HEATMAPS: are the populations what their labels claim, and
-# which cohort fills each one?
-# =============================================================================
+# Phenotype heatmaps
 #
-# THE GAP THIS CLOSES. A marker-by-population heatmap -- markers in rows,
-# populations in columns, z-scored across populations -- is the standard
-# annotation figure in this field. The gating stage already produces the data for
-# it (population_marker_mfi.csv); what was missing was the figure.
+# Markers in rows, populations in columns, z-scored across the populations. The
+# populations come from thresholds, so the heatmap checks them: if the column
+# "CD4 T cells" does not show high CD4 and low CD8, the gate is wrong.
 #
-# WHY IT MATTERS MORE HERE THAN IN A CLUSTERING-FIRST WORKFLOW. There, populations
-# come from unsupervised clustering and the heatmap's job is to NAME them. Here
-# they come
-# from Boolean threshold gates that were written down in advance, so the heatmap's
-# job is to CHECK them: if the column labelled "CD4 T cells" does not show high
-# CD4 and low CD8, the gate is wrong, and that is visible in one glance instead
-# of being inferred from a frequency that looks surprising. A pipeline that
-# assigns labels from thresholds needs a figure that can contradict the labels.
-#
-# WHY z-SCORE ACROSS POPULATIONS (each marker row centred and scaled over the
-# population columns): markers differ by orders of magnitude in raw brightness,
-# so an unscaled heatmap is a picture of which fluorophore is brightest. Scaling
-# within the row asks the only question worth asking -- for THIS marker, which
-# populations are high and which are low -- which is what makes the gate check
-# work. The unscaled medians are written alongside in the CSV.
+# The z-score is taken within each marker, because markers differ widely in
+# brightness. The medians without scaling are in the CSV.
 
 #' Hard-wrap a title/subtitle/caption to the figure's actual width
 #'
-#' WHY THIS IS NEEDED AT ALL: ggplot2 does not wrap plot titles, subtitles or
-#' captions. A long one is drawn as a single line and CLIPPED at the device edge,
-#' silently -- the text is simply gone, with no warning and no visual cue that
-#' anything is missing. On these heatmaps that lost the last third of both
-#' subtitles, including the sentence explaining what an even split is.
+#' ggplot2 does not wrap titles, subtitles or captions and cuts off a line that
+#' is too long.
 #'
-#' It is worse than an ordinary layout bug because the truncation lands
-#' mid-sentence and reads as if the sentence ended there. A reader has no way to
-#' tell a clipped subtitle from a badly written one.
-#'
-#' HOW THE WIDTH IS ESTIMATED: at a given point size the mean advance width of
-#' the default sans face is close to 0.52 * size, so characters-per-inch is
-#' 72 / (0.52 * pt). `margin_in` covers the plot margins and any inset. This is
-#' an estimate, not a measurement -- strwrap is given a deliberately conservative
-#' character count so a slightly wider-than-average string still fits rather than
-#' spilling. Callers pair it with plot.title.position = "plot", which starts the
-#' text at the figure edge instead of the panel edge and so makes the full width
-#' available.
+#' The mean width of a character of the default sans font is close to 0.52 times
+#' the point size, so 72 / (0.52 * pt) characters fit in one inch. `margin_in` is
+#' the space taken by the margins. The number is an estimate and set slightly low.
+#' Use it with plot.title.position = "plot", which starts the text at the edge of
+#' the figure.
 #'
 #' @param txt the string; any newlines already in it are preserved and each
 #'   resulting line is wrapped independently (captions rely on this)
@@ -465,25 +356,14 @@ wrap_plot_text <- function(txt, width_in, pt = 9.5, margin_in = 0.35) {
     collapse = "\n")
 }
 
-#' Pick black or white text per tile, whichever the fill can actually be read
-#' against
+#' Pick black or white text per tile, whichever can be read against its fill
 #'
-#' WHY: a single fixed text colour cannot work on a sequential fill. The
-#' composition heatmap used one grey for every label, so numbers sitting on the
-#' dark end of viridis were effectively invisible -- grey on near-black -- while
-#' the same grey was fine on the bright end. Which cells become unreadable
-#' depends on the data, so it is not something a fixed colour can be chosen
-#' around.
-#'
-#' HOW: compute the fill each value will actually receive, take its WCAG relative
-#' luminance, and return whichever of white / near-black has the higher contrast
-#' ratio against it. Comparing the two ratios rather than thresholding on
-#' luminance means the answer stays correct if the palette is re-themed -- the
-#' viridis option is configurable, and "cividis" or "magma" put their dark end in
-#' a different place than "D" does.
+#' Computes the fill of each value, takes its WCAG relative luminance and returns
+#' white or near-black, whichever has the higher contrast ratio. This works for
+#' every palette.
 #'
 #' @param values numeric vector
-#' @param limits the fill scale's limits; MUST match the scale, so the colour
+#' @param limits the fill scale's limits; must match the scale, so the colour
 #'   computed here is the colour ggplot draws
 #' @param option viridis option name
 #' @param dark the dark ink to use when the fill is light
@@ -589,9 +469,8 @@ fig_population_marker_heatmap <- function(mfi, outfile, scale_by = c("marker", "
   fig <- ggplot(agg, aes(population, marker, fill = value)) +
     geom_tile(colour = colors$tile_border, linewidth = 0.3)
 
-  # Gate audit: outline the cells the population's definition requires to be
-  # positive. A required cell that is NOT bright is a gate that did not do what
-  # the config says it does.
+  # Gate check: outline the cells that the definition requires to be positive.
+  # If such a cell is not bright, the gate did not work as declared.
   if (!is.null(annotate_expected) && length(annotate_expected)) {
     exp_df <- do.call(rbind, lapply(names(annotate_expected), function(p) {
       mk <- intersect(annotate_expected[[p]], levels(agg$marker))
@@ -661,21 +540,13 @@ fig_population_marker_heatmap <- function(mfi, outfile, scale_by = c("marker", "
 
 #' Cohort composition heatmap ("confusion matrix")
 #'
-#' WHAT: for each population, the share of its cells contributed by each cohort
-#' AFTER equalising every cohort to the same notional cell count.
+#' For each population, the share of its cells that comes from each cohort, after
+#' scaling every cohort to the same number of cells. Without the scaling the
+#' cohort with the most cells would dominate every population. With it, a row
+#' that is not close to uniform shows a population that differs between cohorts.
 #'
-#' WHY THE EQUALISATION IS THE WHOLE POINT: cohorts differ in sample count and in
-#' acquisition depth, so raw contributions are dominated by whichever cohort has
-#' the most cells and every population looks like it belongs to that cohort. The
-#' normalisation -- the same device used by the cohort-confusion heatmaps
-#' elsewhere in the field, which equalise to a fixed cell count per group --
-#' removes that, so a row that is not near-uniform means a population is
-#' genuinely cohort-skewed.
-#'
-#' WHY IT IS NOT A SUBSTITUTE FOR group_comparison.png: this pools cells across
-#' donors, so it shows a pattern, not a tested effect. A population that looks
-#' skewed here is a lead to check against the sample-level abundance test, which
-#' is the figure that carries statistics.
+#' The cells of all donors in a cohort are combined, so this figure is not a
+#' test. The test per sample is shown in group_comparison.png.
 #' @param cells Embedded cell table: one row per cell, carrying `umap_1`/`umap_2`, `sample_id`, `population_label` and one column per marker.
 #' @param outfile Path to write the figure to.
 #' @param group_col Name of the column holding the biological grouping (cohort). Default `"cohort"`.
@@ -734,17 +605,14 @@ fig_cohort_confusion <- function(cells, outfile, group_col = "cohort",
   skew <- stats::aggregate(pct ~ population, d, function(v) max(abs(v - even)))
   d$population <- factor(d$population, levels = skew$population[order(skew$pct)])
 
-  # Canvas size is decided BEFORE the plot is built, because the text has to be
+  # Canvas size is decided before the plot is built, because the text has to be
   # wrapped to a width that is already known. Building first and sizing after is
   # what let the subtitle run off the edge.
   w <- max(5.0, 1.05 * length(glev) + 3.6)
   h <- max(3.6, 0.30 * length(levels(d$population)) + 2.4)
 
-  # Fill limits pinned to the full 0-100%, not left to the data range. Two
-  # reasons: a percentage scale that silently rescales to "0-87%" invites the
-  # brightest tile to be read as 100, and -- the operative one here -- the text
-  # colour below has to reproduce EXACTLY the fill ggplot will draw, which is
-  # only possible if the limits are stated rather than inferred.
+  # The scale is fixed to 0-100%. The brightest tile is then not read as 100%,
+  # and the text colour below can be computed from the fill that ggplot draws.
   vopt <- colors$count_viridis %||% "D"
   d$.txt_col <- contrast_text_colour(d$pct, limits = c(0, 100), option = vopt)
 
@@ -828,7 +696,7 @@ expected_positive_markers <- function(spec) {
 
 #' Differential state by a moderated linear model (limma), beside the rank test
 #'
-#' WHY. At three samples per group the smallest exact rank-sum p is 0.10, so
+#' At three samples per group the smallest exact rank-sum p is 0.10, so
 #' no marker-state row can be significant whatever the effect. diffcyt-DS-limma
 #' (Weber et al. 2019) instead fits one linear model per population x marker on
 #' the per-sample values and moderates each variance towards the others

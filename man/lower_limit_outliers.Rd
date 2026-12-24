@@ -19,19 +19,16 @@ below the limit in several channels, as flowAI's total_UNIQUE counts).
 }
 \description{
 flowAI removes "outliers in the lower limit" of the dynamic range (Monaco et
-al. 2016): among a channel's negative values, those at or below their median
-minus 3.5 * \code{mad()} / 0.6745, which with R's \code{mad()}, already scaled by
-1.4826, is 5.2 robust SDs. PeacoQC's \code{RemoveMargins()} removes events at the
-channel's minimum instead (Emmaneel et al. 2022).
+al. 2016): among the negative values of a channel, those at or below their
+median minus 3.5 * \code{mad()} / 0.6745, which is 5.2 robust SDs. PeacoQC's
+\code{RemoveMargins()} removes events at the minimum of the channel instead
+(Emmaneel et al. 2022).
 }
 \details{
-COUNTED, NOT REMOVED. In compensated data a channel's most negative values
-are mostly spreading: cells bright in a channel that spills into this one,
-correctly centred and widely spread. Simulated with 10\% of cells bright in a
-source that widens the receiver five-fold, the rule removed 2\% of events, every
-one of them bright in the source, and took that population from 10.0\% to
-8.1\%. Removing them would bias the frequencies this package reports; the
-count shows a lower tail the analyst should look at, an electronic baseline
-fault for instance, without deciding for them.
+The events are counted here and not removed. In compensated data the most
+negative values are mostly spreading from cells that are bright in another
+channel. In a simulation with 10\% of such cells, removing the events took that
+population from 10.0\% to 8.1\%. A high count can also come from a fault of the
+electronic baseline and should be looked at.
 }
 \keyword{internal}

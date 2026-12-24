@@ -24,7 +24,7 @@ population, and a projection across two markers has none: on monocytes
 alone, the tail of the projection lies beyond every cell, and every
 classical monocyte lands on the CD16+ side. Where the projection shows no
 valley, the cut is instead the line at the chosen angle through the corner
-where the two markers' CD45+ cuts meet -- the corner of the quadrant gate
+where the two markers' CD45+ cuts meet, the corner of the quadrant gate
 the two single-marker cuts would draw, turned to the declared diagonal. It
 is still flagged for review: no density minimum placed it.
 }

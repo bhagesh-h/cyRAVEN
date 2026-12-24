@@ -1,31 +1,18 @@
-# SECTION 9 -- SPECIFICATION CONFORMANCE ACROSS RUNS
-# =============================================================================
+# Conformance with a baseline across runs
 #
-# WHAT THIS ADDS THAT threshold_scale_qc.csv DOES NOT. That check compares each
-# threshold against the other samples in the same run. It catches one bad tube
-# among twenty good ones. It cannot catch the case where the whole run has moved:
-# if every sample drifts together, the leave-one-out peer median drifts with it
-# and every sample looks fine relative to its peers. A cohort acquired six months
-# later, after a laser service or a reagent lot change, is exactly that case.
+# threshold_scale_qc.csv compares each threshold with the other samples of the
+# same run. It finds a single deviating tube, but not a shift of the whole run,
+# for example after a laser service or with a new reagent lot.
 #
-# So this file adds a second reference, and keeps the first one. A baseline
-# written from an accepted run records where each marker's threshold sat, how
-# variable it was, how often it needed the quantile fallback, and what the
-# populations came out at. Later runs are then measured against that fixed point
-# as well as against themselves.
+# A baseline written from an accepted run records for each marker the position
+# and spread of the threshold and how often a fallback was needed, and the
+# frequencies of the populations. Later runs are compared with it. The result
+# has its own file, so the meaning of threshold_scale_qc.csv does not change.
 #
-# WHY IT IS A SEPARATE FILE AND NOT A NEW REFERENCE INSIDE THE OLD ONE.
-# threshold_scale_qc.csv keeps its within-run meaning unchanged. Repointing that
-# file at a baseline would have kept the filename and the column names while
-# silently changing what the numbers mean, which is worse than a rename: anyone
-# comparing an old copy against a new one would be comparing two different
-# quantities without being told.
-#
-# WHAT A FAILURE MEANS. Not that the run is bad. It means the gating
-# specification no longer places its cuts where it did when the baseline was
-# accepted, so the frequencies from the two runs are not the same measurement and
-# should not be pooled or compared until someone has looked. The verdict is
-# advisory by default; --fail-on-drift makes it an exit code for scheduled runs.
+# A failure means that the cuts are no longer where they were when the baseline
+# was accepted. The frequencies of the two runs should then not be compared
+# before this is explained. The verdict is a note by default; --fail-on-drift
+# turns it into an exit code.
 
 #' Canonical text form of a population specification
 #'
@@ -161,27 +148,18 @@ read_spec_baseline <- function(path) {
 
 #' Test this run against a baseline
 #'
-#' Compares each marker's threshold location against where the baseline put it,
-#' scaled by the baseline's own spread for that marker, so the tolerance adapts to
-#' how variable the marker legitimately is. The same comparison is made for
-#' population frequencies.
+#' Compares the threshold of each marker with the baseline, relative to the
+#' spread of that marker in the baseline, and does the same for the population
+#' frequencies. The spread has a lower limit, so that a marker whose baseline
+#' samples agreed closely does not fail on a small difference.
 #'
-#' THE SCALE IS FLOORED, for the reason it is floored in the within-run check: a
-#' marker whose baseline samples happened to agree closely would otherwise divide
-#' by near zero and fail on a difference of no consequence.
-#'
-#' THE CUTS ARE COMPARED IN INSTRUMENT UNITS, on the baseline's scale.
-#' Thresholds are expressed on the analysis scale, and that scale is re-derived
-#' from each run's data: the arcsinh cofactor of the same 30 files moved from
-#' 261 to 403 between two versions of this package, which moves every cut on
-#' the transformed axis without moving it on the instrument's. Comparing the
-#' transformed values across runs therefore measured the change of ruler. Each
-#' marker's median cut is carried back to instrument units by this run's
-#' transform and forward by the baseline's, then compared there against the
-#' baseline's spread. A baseline written before transforms were stored is
-#' rebuilt from its arcsinh cofactor; where either transform cannot be
-#' rebuilt, a changed transform makes the comparison "not comparable", as
-#' before.
+#' The cuts are compared in instrument units on the baseline's scale. The
+#' analysis scale is derived from each run's data, so the same cut can have a
+#' different value in another run: the arcsinh cofactor of the same 30 files was
+#' 261 in one version and 403 in another. Each median cut is therefore carried
+#' back to instrument units with this run's transform and forward with the
+#' baseline's. Where a transform cannot be rebuilt the result is "not
+#' comparable".
 #'
 #' @param thr_all this run's thresholds table
 #' @param freq this run's frequency table
@@ -277,13 +255,12 @@ specification_conformance <- function(thr_all, freq, spec, baseline,
     cur_on_base <- ifelse(is.finite(mapped), mapped, m$median_threshold)
     z <- abs(cur_on_base - m$median_threshold_baseline) / s
     z[!comparable] <- NA_real_
-    # THE CUTS MUST HAVE BEEN PLACED THE SAME WAY. Where the baseline's cuts for
-    # a marker came from a control tube and this run's from the samples' own
-    # densities (or the reverse), the two medians are two methods, not one
-    # method drifting. It matters most exactly where it hides best: one control
-    # sets every sample's cut, so the baseline's spread is zero, the floor above
-    # decides the tolerance, and a large move can read as "pass". A baseline
-    # written before control_rate was stored cannot be checked and is not.
+    # The cuts must have been placed in the same way. If the cuts of the
+    # baseline came from a control tube and those of this run from the densities
+    # of the samples, or the reverse, the difference is one of method. With one
+    # control for all samples the spread of the baseline is zero, and a large
+    # change could pass. A baseline without control_rate cannot be checked for
+    # this.
     ctl_base <- if ("control_rate_baseline" %in% names(m)) m$control_rate_baseline
                 else rep(NA_real_, nrow(m))
     method_changed <- is.finite(ctl_base) & is.finite(m$control_rate) &
@@ -317,8 +294,7 @@ specification_conformance <- function(thr_all, freq, spec, baseline,
                     "more samples fell back to a quantile than in the baseline",
                     NA_character_))))),
       row.names = NULL, stringsAsFactors = FALSE)
-    # The override column earns its place only when there is an override to
-    # report. A run that set nothing by hand writes the table it always wrote.
+    # The column is written only when the run has an override.
     if (all((mk$n_manual_overrides %||% 0L) == 0L))
       mk$n_manual_overrides <- NULL
     mk <- mk[order(-ifelse(is.finite(mk$robust_z), mk$robust_z, -1)), ]

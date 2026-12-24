@@ -1,25 +1,18 @@
-# SECTION 10d -- ACQUISITION-DAY DESIGN
-# =============================================================================
+# Acquisition-day design
 #
-# WHY A TABLE BY DAY. Cramer's V says how strongly batch and group overlap. It
-# does not say which comparison the overlap breaks, and a reader needs exactly
-# that: on one conventional cohort V was 0.9, and the fact behind it was that no
-# sample of one patient group shared an acquisition day with any control, all having been
-# acquired after the last control. No correction and no stratified test can
-# separate that group from the instrument's state at the time. That is a property of
-# the design, so it is reported from the design, with no cells involved.
+# Cramer's V says how strongly batch and group overlap, but not which comparison
+# is affected. The table by day shows it, for example when no sample of one
+# patient group shares an acquisition day with a control. No correction can
+# separate such a group from the state of the instrument at that time.
 #
-# WHY THE DATE IS ALWAYS READ. A declared batch column is not always an
-# acquisition batch. On one spectral cohort's sheet `batch` was the well prefix of the file
-# name, one well spanning nearly every acquisition day. Every batch diagnostic then
-# describes wells. Every acquisition writes $DATE, so the declared column can be
-# checked against it at no cost.
+# The date is always read from $DATE, because a declared batch column is not
+# always an acquisition batch (it can be the well, for example).
 #
-# WHY THE CONTROLS' DATES. A cut anchored to an FMO or unstained tube assumes
-# the tube saw the instrument the sample saw. FMO controls acquired
-# once can set cuts for samples acquired weeks away.
+# The dates of the controls are listed because a cut taken from an FMO or
+# unstained tube assumes that the tube was acquired under the same conditions as
+# the sample.
 #
-# REPORT ONLY. Nothing here changes a cut, a test or a correction.
+# This is a report only. No cut, test or correction changes.
 
 #' Parse an FCS `$DATE` value
 #'

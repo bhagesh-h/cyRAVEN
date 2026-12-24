@@ -1,12 +1,8 @@
-# =============================================================================
 # --list-channels
 #
-# The flag answers one question: what do I write in the config. On a spectral
-# panel the answer is not what the instrument recorded, because $PnS carries the
-# detector and the pulse statistic alongside the marker. Naming the raw string
-# produces a full set of tables containing zeros, so the resolution shown here
-# has to be the same one the run applies.
-# =============================================================================
+# It prints the names to write in the config. On spectral panels $PnS also
+# holds the detector and the pulse feature, so the printed names must be those
+# that the run uses.
 
 #' Write a small FCS file with a chosen parameter block.
 #' @noRd
@@ -38,8 +34,7 @@ test_that("a spectral $PnS resolves to the short marker symbol", {
   expect_true("CD19" %in% out$symbol)
   expect_false(any(grepl(" : ", out$symbol)))
 
-  # A parameter with no description falls back to the channel name rather than
-  # resolving to an empty string.
+  # a parameter without a description gets the channel name
   expect_true(any(grepl("^Time", out$symbol)))
 })
 
@@ -53,9 +48,8 @@ test_that("roles separate markers from scatter and time", {
 
   invisible(capture.output(out <- cyRAVEN:::list_channels(f)))
 
-  # Keyed on $PnN, because a scatter channel resolves its SYMBOL from $PnS and
-  # so is called "FSC - Area" rather than "FSC-A". That is the same name the
-  # run uses and the same one --check reports.
+  # Compared by $PnN, because a scatter channel takes its name from $PnS ("FSC -
+  # Area" and not "FSC-A"), here and in the run.
   role <- setNames(out$role, out$name)
 
   expect_match(role[["SparkUV-387-A"]], "^marker")

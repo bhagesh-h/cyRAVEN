@@ -2,10 +2,7 @@
 % Please edit documentation in R/populations.R
 \name{monocyte_populations}
 \alias{monocyte_populations}
-\title{The three monocyte subsets, named exactly as in the population spec.
-WHY a named helper: the document scopes functional blocks as "every subset
-EXCEPT the monocytes" and "the monocyte subsets only", so both blocks need the
-same list and it must stay consistent if the spec is edited.}
+\title{The three monocyte subsets, named as in the population spec}
 \usage{
 monocyte_populations()
 }
@@ -13,9 +10,7 @@ monocyte_populations()
 a character vector of population names.
 }
 \description{
-The three monocyte subsets, named exactly as in the population spec.
-WHY a named helper: the document scopes functional blocks as "every subset
-EXCEPT the monocytes" and "the monocyte subsets only", so both blocks need the
-same list and it must stay consistent if the spec is edited.
+Used by the functional blocks that apply to the monocyte subsets only, or to
+every other population.
 }
 \keyword{internal}

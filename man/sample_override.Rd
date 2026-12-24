@@ -29,11 +29,10 @@ identifier and then on marker:
       set_by: "initials or name"
 }\if{html}{\out{</div>}}
 
-Sample and marker names are matched exactly, as they appear in
-\code{thresholds_used.csv}. A block naming a sample or marker that does not exist
-is inert rather than an error, because a config is routinely reused across
-cohorts that do not all contain the same tubes; unmatched entries are reported
-once by \code{\link[=report_unused_overrides]{report_unused_overrides()}} rather than failing the run.
+Sample and marker names must match \code{thresholds_used.csv} exactly. Entries for
+samples or markers that are not in the run have no effect, so that a config can
+be used for several cohorts. They are listed once by
+\code{\link[=report_unused_overrides]{report_unused_overrides()}}.
 }
 \examples{
 overrides <- list(S01 = list(CCR7 = list(threshold = 2.1, reason = "shoulder, not a valley",

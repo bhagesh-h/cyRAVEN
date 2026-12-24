@@ -26,7 +26,7 @@ fig_batch_diagnostic(
 \item{batch_col}{Column naming the acquisition batch.}
 
 \item{facet_col}{Column of \code{cells} splitting the embedding panel into one
-UMAP per level -- the timepoint, typically. NULL, or a column with fewer
+UMAP per level, the timepoint, typically. NULL, or a column with fewer
 than two levels, draws the single pooled embedding. Default \code{NULL}.}
 
 \item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
@@ -40,11 +40,8 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY BOTH PANELS: the scatter is what a reader will look at anyway and it shows
-WHERE any batch structure sits; the LISI distribution is what says whether the
-pattern the eye finds is more than chance. Neither alone is enough -- a
-scattered-looking plot can still be significantly structured at these n, and a
-significant score with no visible pattern is usually one small batch.
+The scatter shows where batches separate. The LISI distribution shows whether
+the separation is larger than expected by chance.
 }
 \examples{
 set.seed(1)

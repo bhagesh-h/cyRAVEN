@@ -3,52 +3,31 @@
 
 #' Default colours of the figures
 #'
-#' WHY A CONFIG-DRIVEN DEFAULTS LIST RATHER THAN LITERALS SCATTERED THROUGH
-#' EACH FIGURE FUNCTION: re-theming used to mean editing R code at a dozen
-#' call sites, with no guarantee of catching every one. Every figure function
-#' below takes a `colors = fcs_colors()` parameter (default arguments are resolved
-#' at CALL time in R, so a run that overrides COLORS via --config, see
-#' apply_color_config() in main(), changes what every later figure call
-#' picks up with no other code change) and reads exclusively from this list --
-#' no hex code or named colour is hardcoded anywhere past this point. Override
-#' any subset from --config's `colors:` block; unset keys keep these defaults
-#' (see write_config(), which round-trips the resolved list back out as YAML).
+#' All figure functions take their colours from this list through `colors =
+#' fcs_colors()`. The `colors:` block of a config replaces any of them; the
+#' others keep these defaults.
 #' @return a named list of colours: single colours for the parts of a figure
 #'   and vectors for the palettes.
 #' @examples
 #' str(default_colors()[1:3])
 #' @export
 default_colors <- function() list(
-  # Discrete: populations, samples, groups. See pop_palette()'s own docstring
-  # for how this specific list was derived and verified.
-  # Bright, saturated, one clear hue each, walking the wheel red -> orange ->
-  # yellow -> lime -> green -> cyan -> blue -> pink. No black, no violet, no
-  # grey. Verified min pairwise CIE Lab distance 28.2 at full opacity, which is
-  # well clear of the 12-18 band where colours start being confused; the closest
-  # pair is the two greens (#00B34A / #00E0A0), so if a palette entry ever has
-  # to be dropped, drop one of those. Violet is deliberately absent even though
-  # it would open the blue->pink gap, which is why 9 is the practical ceiling
-  # here rather than 12 -- beyond this pop_palette() falls back to hcl.colors().
+  # Discrete colours for populations, samples and groups; see pop_palette() for
+  # how they were chosen. Bright, saturated, one hue each, in the order of the
+  # colour wheel from red to pink, without black, violet and grey. The smallest
+  # pairwise distance in CIE Lab is 28.2 at full opacity; the closest pair is
+  # the two greens (#00B34A / #00E0A0). Beyond nine colours pop_palette() uses
+  # hcl.colors().
   population_palette = c("#E8112D","#FF7A00","#FFC800","#8FD400","#00B34A",
                          "#00C2D1","#0072F0","#FF3D9E","#00E0A0"),
-  # "Other CD45+" catch-all -- deliberately excluded from population_palette
-  # (see population_colours()) so a real population can never be issued it.
-  # Not grey any more: it is now hidden from the UMAPs unless --other is passed,
-  # and when it IS shown it should read as a real, bright category.
+  # Colour of "Other CD45+". It is not part of population_palette (see
+  # population_colours()), so no declared population can have it.
   other_grey       = "#7A5C00",
-  # Study/cohort curves in the multigraph overlay: reference first (green), then
-  # the patient studies. Fixed so a colour means the same study in every panel.
-  # WHY THESE SIX AND IN THIS ORDER. Study/cohort/timepoint groups are almost
-  # always few, and with few categories the eye needs SEPARATED hues, not
-  # neighbouring ones: red, orange and yellow sit next to each other on the
-  # wheel, are the hardest triple to tell apart at bar-chart size, and collapse
-  # almost completely under red-green colour vision deficiency. Green anchors
-  # the reference group, then red, purple, amber, blue, pink -- each roughly a
-  # sixth of the wheel from the last.
-  #
-  # Six rather than three because the list used to be three and was recycled
-  # with rep_len(), so a fourth group was drawn in the SAME green as the
-  # reference. Two different groups, one colour, no warning.
+  # Colours of the study groups in the multigraph overlay: the reference first
+  # (green), then the other groups. They are fixed, so a colour means the same
+  # group in every panel. The hues are far apart on the colour wheel (green,
+  # red, purple, amber, blue, pink), because red, orange and yellow are hard to
+  # tell apart with red-green colour blindness.
   study_palette    = c("#00A651", "#E8112D", "#8E44E8",
                        "#FFC800", "#0072F0", "#FF3D9E"),
   # Sex, fixed everywhere it is drawn.
@@ -57,17 +36,15 @@ default_colors <- function() list(
   na_fill          = "grey85",  # tile with no value (fig_absolute_counts_qc)
 
   # Gating diagnostics (recon_diagnostics.png): leukocyte gate box outline and
-  # the CD45 threshold's dashed line -- same colour, they're the same kind of
+  # the CD45 threshold's dashed line, same colour, they're the same kind of
   # "here is the derived cut" annotation. Also the polygon outline in
   # fig_gate_strategy(), which is the same annotation again: a derived boundary
   # drawn over the cells it was derived from.
   gate_highlight   = "#D62728",
 
-  # Learned gate proposals (fig_gate_strategy). Two categories only -- the
-  # population being explained, and everything it is being separated from -- so
-  # this is deliberately NOT a palette. The non-targets are grey because they
-  # are context: colouring both sides equally lets a dense background cloud hide
-  # the few hundred cells the gate is actually about.
+  # Colours of the learned gates (fig_gate_strategy): the population that is
+  # explained, and grey for all other cells. In two strong colours a dense
+  # background would hide the target cells.
   gate_target      = "#E8112D",
   gate_nontarget   = "grey75",
 
@@ -89,25 +66,23 @@ default_colors <- function() list(
   label_text       = "grey25",
   empty_panel_text = "grey40",
 
-  # Continuous scales (viridis option names -- see ?viridisLite::viridis).
+  # Continuous scales (viridis option names, see ?viridisLite::viridis).
   density_viridis   = "mako",    # hexbin/density figures: recon scatter, UMAP density
   intensity_viridis = "magma",   # marker-intensity / covariate continuous UMAP colouring
   count_viridis     = "D",       # fig_absolute_counts_qc heatmap (viridis default option)
 
-  # DIVERGING scale, for quantities with a meaningful zero that run both ways:
-  # the phenotype heatmap's within-marker z-score, and the batch/threshold-drift
-  # diagnostics. Deliberately NOT taken from study_palette -- a colour that means
-  # "subject 1" in one figure must not mean "above average" in another. Blue/red
-  # about white is the convention for signed heatmaps and keeps the zero point
-  # readable as an absence of colour rather than as a hue the eye has to decode.
+  # Diverging scale for values with a meaningful zero: the z-score per marker in
+  # the phenotype heatmap, and the batch and threshold drift. Blue and red
+  # around white. Not taken from study_palette, so that a colour does not have
+  # two meanings.
   heatmap_low      = "#0072F0",
   heatmap_mid      = "#FFFFFF",
   heatmap_high     = "#E8112D"
 )
 
 #' Merge a --config `colors:` block over the defaults
-#' WHY modifyList() and not replacing wholesale: a config that overrides only
-#' `gate_highlight` should not silently blank out every other colour to NULL.
+#'
+#' Colours that the config does not name keep their default.
 #' @param cfg_colors The cfg colors.
 #' @return the list of [default_colors()] with the colours of the config in
 #'   place of the defaults.
@@ -119,63 +94,22 @@ apply_color_config <- function(cfg_colors) {
 
 #' Discrete palette that stays distinguishable for many populations
 #'
-#' WHY the specific ordering: the colours are pre-sorted by greedy
-#' farthest-point traversal in CIE Lab space, so the FIRST n entries are a
-#' near-maximally separated subset for every n -- a palette that is only
-#' well-separated at its full length degrades exactly when a batch happens to
-#' yield few populations.
-#'
-#' WHY THIS LIST REPLACED AN EARLIER 18-COLOUR ONE: that palette was checked
-#' for separation only at full opacity, but every UMAP figure draws points at
-#' alpha 0.35-0.85 (auto_point_aes) -- 0.35 at the >150k-cell end, which a
-#' default-settings embedding of a full cohort routinely reaches -- so points
-#' are seen through each other in a dense cluster, and alpha-blending toward
-#' the white background compresses colour differences hard. Checked THAT way
-#' (each colour rendered at alpha=0.35 over white, then compared in Lab
-#' space), the old 18-colour list had five reds/pinks/maroons within 12-18 Lab
-#' units of each other (#C81E28/#7F0000/#B03060/#FF6EC7/#D42C88) and two
-#' ochre/browns at 12.9 (#8C6218/#A0522D) -- exactly the "these all look the
-#' same when they overlap" failure, and brown in particular is the shade a
-#' semi-transparent render fades fastest, which is what made it collide with
-#' OTHER_GREY too.
-#'
-#' This list holds exactly ONE colour per hue family with no muddy/low-chroma
-#' colour at all. That discipline is deliberate, not automatic: repeatedly
-#' adding a "farthest available" next colour to a same-length set kept
-#' rebuilding the same failure one family at a time (an added crimson reads
-#' fine against everything else individually while still sitting close to a
-#' magenta already in the list).
-#'
-#' WARM-LED, NO DARK SHADES: a pure warm set (red/orange/gold/pink family
-#' only, matching how populations read most vividly against a white plot
-#' background) tops out at 5-6 mutually distinct colours before pairs start
-#' blending on overlap -- warm hues occupy too narrow a slice of colour space
-#' for more than that, verified the same way (checked at alpha=0.35, the
-#' densest UMAPs actually render at). The first 6 entries below are that warm
-#' set; entries 7-9 are BRIGHT cool accents (no navy/black/dark anything, all
-#' l >= 55) added only once the warm hues ran out of room, so a study with
-#' <=6 populations gets an all-warm palette and larger ones extend into
-#' clearly-still-bright, not dark, territory rather than repeating a warm hue
-#' that's already taken. Every pair clears 9.2 Lab units at alpha=0.35 (most
-#' clear 13+) and every colour stays >= 16.4 units from OTHER_GREY. Beyond 9
-#' populations this hands off to hcl.colors(), which spaces hues evenly
-#' rather than piling several into one family.
+#' The colours are ordered so that the first n are well separated for every n.
+#' They were compared in CIE Lab space at an opacity of 0.35 over white, as
+#' points are drawn in a large UMAP: every pair is at least 9.2 units apart, and
+#' every colour at least 16.4 from the grey of the remaining cells. The first six
+#' are warm and the next three are bright cool colours. From the tenth population
+#' on, colours come from hcl.colors().
 #' @param n Number of items.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
 #' @return a character vector of `n` colours.
 #' @keywords internal
 pop_palette <- function(n, colors = fcs_colors()) {
   base <- colors$population_palette
-  # SPREAD, DON'T TAKE THE FIRST n. The palette is ordered by hue, so the first
-  # three entries are red, orange and yellow -- neighbours on the wheel, the
-  # hardest triple to separate at bar-chart size, and nearly identical under
-  # red-green colour vision deficiency. Taking every k-th entry instead gives a
-  # handful of categories the full width of the wheel, which is what a figure
-  # with two or three groups needs.
-  #
-  # Above about six categories the spread stops mattering (there is no room to
-  # separate them further) and the ordered palette reads better in a legend, so
-  # the original behaviour resumes.
+  # Spread over the palette for few categories. It is ordered by hue, so the
+  # first three entries (red, orange, yellow) are hard to tell apart. Every k-th
+  # entry is taken instead. Above about six categories the ordered palette is
+  # used.
   if (n <= 0L) return(character(0))
   if (n <= length(base)) {
     if (n <= 6L) {
@@ -189,28 +123,12 @@ pop_palette <- function(n, colors = fcs_colors()) {
   c(base, grDevices::hcl.colors(n - length(base), "Dark 3"))
 }
 
-#' Assign colours to population labels, reserving grey for the catch-all
+#' Fixed colours for sex and study group
 #'
-#' WHY: "Other CD45+" is not a population -- it is everything the gating strategy
-#' failed to classify. Colouring it like a lineage invites reading it as one, and
-#' when it is large (which is itself the signal to check the thresholds) it
-#' dominates the figure in a saturated hue. Grey recedes; that is the point.
-#' Fixed meaning-carrying colours, consulted before any palette is issued
-#'
-#' WHY: a colour that means one group in one figure and a different group in the
-#' next is worse than no colour at all -- the reader carries the association
-#' across the page whether or not it holds. Sex and study are the two variables
-#' drawn repeatedly across these outputs, so both get a fixed assignment
-#' (male/healthy green, female/study-1 red, study-2 purple) that every discrete
-#' scale checks first. Everything else still falls through to pop_palette().
-#'
-#' Returns NULL when the levels are not a variable we pin, which is the signal
-#' to use the ordinary palette.
-#' The study that anchors green is package state, not an argument: it is set once
-#' by run_cyraven() from --reference-group (see set_reference_group()) and read
-#' here as a DEFAULT ARGUMENT, evaluated at call time. That is what lets every
-#' discrete scale colour the cohorts consistently without threading `reference`
-#' through a dozen wrapper functions -- the same mechanism fcs_colors() uses.
+#' Sex and study group appear in many figures, so each keeps the same colours in
+#' all of them. The reference group is green; it is set by run_cyraven() from
+#' `--reference-group` (see set_reference_group()). Returns NULL for other
+#' variables, which use pop_palette().
 #' @param levels Character vector of factor levels.
 #' @param reference The group every other group is compared against. Default `reference_group()`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
@@ -233,10 +151,8 @@ semantic_colours <- function(levels, reference = reference_group(), colors = fcs
     stp <- colors$study_palette %||% c("#00A651", "#E8112D", "#8E44E8",
                                        "#FFC800", "#0072F0", "#FF3D9E")
     ord <- c(reference, sort(setdiff(lv, reference)))
-    # NEVER rep_len() HERE. Recycling gives two groups the same colour, which
-    # reads as one group split across two bars. Past the palette, generate more
-    # hues instead, which is honest about being an extension while staying
-    # distinguishable.
+    # Do not recycle colours: two groups would have the same one. Beyond the
+    # palette further hues are generated.
     if (length(ord) > length(stp))
       stp <- c(stp, grDevices::hcl.colors(length(ord) - length(stp), "Dark 3"))
     return(setNames(stp[seq_along(ord)], ord)[lv])
@@ -248,7 +164,7 @@ population_colours <- function(levels, other_pattern = "^Other|unclassified",
                                reference = reference_group(),
                                colors = fcs_colors()) {
   levels <- as.character(levels)
-  # Pinned variables (sex, study) win over the palette -- see semantic_colours().
+  # Pinned variables (sex, study) win over the palette, see semantic_colours().
   sem <- semantic_colours(levels, reference = reference, colors = colors)
   if (!is.null(sem)) return(sem)
   is_other <- grepl(other_pattern, levels, ignore.case = TRUE)
@@ -259,9 +175,9 @@ population_colours <- function(levels, other_pattern = "^Other|unclassified",
   setNames(cols, levels)
 }
 
-#' Point size / alpha that stay legible across two orders of magnitude of N
-#' WHY: a size that reads well at 200k cells is invisible at 3k, and vice versa.
-#' Fixed values are the most common cause of unreadable UMAP panels.
+#' Point size and opacity for a given number of cells
+#'
+#' A size that suits 200,000 cells cannot be seen at 3,000, and the reverse.
 #' @param n Number of items.
 #' @return a list with `size` and `alpha`.
 #' @keywords internal
@@ -338,21 +254,16 @@ umap_continuous <- function(df, colour_by, title = NULL, subtitle = NULL,
   if (is.null(point_size)) point_size <- .a$size
   if (is.null(alpha))      alpha      <- .a$alpha
   if (is.null(limits)) limits <- quantile(d[[colour_by]], c(0.01, 0.99), na.rm = TRUE)
-  # A DEGENERATE COLOUR RANGE. When the marker is effectively constant over the
-  # cells being drawn -- a single sample, a panel where one population holds
-  # almost every cell, a channel that resolved no signal -- the 1st and 99th
-  # percentile come back equal. The scale is then zero width, ggplot collapses
-  # its two identical breaks into one while both labels remain, and the plot
-  # fails with "`breaks` and `labels` have different lengths" partway through a
-  # run that had already produced most of its output. Widening by half a unit
-  # keeps the panel drawable and truthful: a flat colour is what a constant
-  # marker should look like.
+  # A colour range of zero width. When a marker is almost constant over the
+  # cells drawn, its 1st and 99th percentile are equal, and ggplot stops because
+  # `breaks` and `labels` have different lengths. The range is widened by half a
+  # unit.
   limits <- as.numeric(limits)
   if (length(limits) != 2L || !all(is.finite(limits))) limits <- c(0, 1)
   if (limits[1L] == limits[2L]) limits <- limits + c(-0.5, 0.5)
   # compact_bar: a short horizontal bar labelled only with its two end values,
   # for use inside a small multi-panel grid where a full legend would not fit.
-  # Built here rather than layered on afterwards, so only ONE colour scale is
+  # Built here rather than layered on afterwards, so only one colour scale is
   # ever added to the plot.
   sc <- if (compact_bar) {
     scale_colour_viridis_c(
@@ -376,11 +287,8 @@ umap_continuous <- function(df, colour_by, title = NULL, subtitle = NULL,
 
 #' Population + sample + covariate colouring panel set
 #'
-#' WHAT: writes the main UMAP figure (population identity, sample, and any
-#'       patient covariates present) for one panel group.
-#' WHY:  one shared embedding viewed many ways is what makes populations
-#'       comparable across patients; separate embeddings per sample would give
-#'       coordinates that cannot be compared.
+#' The main UMAP figure of one panel group: one embedding of all samples,
+#' coloured by population, by sample and by each patient covariate.
 #' @param cells data.frame with umap_1, umap_2, population_label, sample_id and
 #'   optionally covariate columns.
 #' @param covariates character vector of covariate column names to render if
@@ -393,17 +301,12 @@ umap_continuous <- function(df, colour_by, title = NULL, subtitle = NULL,
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `300`.
 #' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()]. Default `fcs_colors()`.
 #' @return the composed patchwork object (also written to `outfile`).
-#' @param covariates NULL (default) to DISCOVER plottable covariates from the
-#'   joined table, or an explicit character vector to fix the set.
+#' @param covariates NULL (default) to find the covariates in the joined table,
+#'   or a character vector that names them.
 #'
-#'   WHY discovery is the default: a fixed list can only plot the covariates
-#'   someone anticipated. The single most important variable in a case-control
-#'   study is the group column -- cohort, genotype, treatment arm -- and its name
-#'   is study-specific, so a hardcoded list silently omits exactly the panel the
-#'   experiment was designed to produce. Anything that arrives from the sample map
-#'   or patient table and varies across cells is plottable; the exclusion list
-#'   below is structural (coordinates, gate bookkeeping, marker intensities),
-#'   because those are plotted by other figures or are not covariates at all.
+#'   By default every column of the sample sheet or patient table that varies
+#'   between cells is drawn. Coordinates, gate columns and marker intensities are
+#'   excluded.
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
@@ -450,32 +353,15 @@ fig_umap_overview <- function(cells, outfile, panel_label = "",
   # common, so skip rather than render it.
   if ("sample_id" %in% names(cells) && length(unique(cells$sample_id)) > 1L) {
     nsmp <- length(unique(cells$sample_id))
-    # A COLOUR KEY WITH ONE ENTRY PER SAMPLE STOPS BEING A KEY.
-    #
-    # patchwork gives every panel an equal share of the canvas, and the share is
-    # spent on whatever the panel contains -- including its legend. On a
-    # 107-sample cohort the key listed 107 names in seven columns and took most
-    # of the figure: the UMAP panels collapsed into a few hundred pixels at the
-    # left with their titles, axis labels and points printed on top of each
-    # other, and nothing in the figure was readable.
-    #
-    # Past this many samples the key is dropped and the count is stated in its
-    # place. The panel still answers the question it exists for -- whether
-    # samples mix through the embedding or separate into per-sample islands --
-    # and that is read from the colours, not from matching 107 names to 107
-    # shades. cells_umap.csv carries the exact per-cell mapping for anyone who
-    # needs a specific sample.
-    #
-    # The cap sits above the cohorts this package is routinely run on (24 and 12
-    # samples), so their figures take the same path as before and do not change.
+    # No key for many samples. patchwork gives every panel an equal share of the
+    # canvas including its legend, and a key with a hundred names would leave
+    # almost no room for the UMAP. Above this number of samples the key is
+    # replaced by the number of samples. The panel still shows whether the
+    # samples mix. cells_umap.csv holds the sample of each cell.
     .smp_cap <- 40L
-    # AND BELOW THE CAP THE KEY STILL HAS TO FIT THE PANEL. Left to grow down a
-    # single column, twenty sample IDs made a legend taller than the UMAP beside
-    # it; patchwork centres a legend against its panel, so the surplus went off
-    # BOTH edges of the canvas and the outermost IDs were clipped away entirely.
-    # Capping the rows spends the surplus sideways instead -- ten samples make
-    # one column, twenty make two, forty make four -- and every key stays inside
-    # the image.
+    # Below that number the key has a limited number of rows and grows in
+    # columns (ten samples in one, twenty in two), because a key taller than its
+    # panel is cut off at the edges of the canvas.
     .cnt <- table(cells$sample_id)
     .per <- if (length(unique(as.integer(.cnt))) == 1L) "equal cells per sample"
             else sprintf("%s to %s cells per sample", format(min(.cnt), big.mark = ","),
@@ -498,13 +384,8 @@ fig_umap_overview <- function(cells, outfile, panel_label = "",
       umap_continuous(cells, cv, title = pretty_label(cv), legend_name = pretty_label(cv),
                       colors = colors)
     } else {
-      # THE LEGEND IS CAPPED AT TEN ROWS, so anything longer wraps into further
-      # columns instead of growing past the panel it belongs to. A cohort with
-      # twenty acquisitions gave the Sample panel a twenty-key legend, taller
-      # than the panel beside it; patchwork centres it, so it overflowed both
-      # the top and the bottom of the figure and the first keys were clipped
-      # off the canvas entirely. Ten is the most that fits a panel of this
-      # height at this font size.
+      # The legend has at most ten rows and continues in further columns, so
+      # that it fits the height of the panel.
       umap_discrete(cells, cv, title = pretty_label(cv), colors = colors,
                     legend_rows = min(10L,
                       length(unique(stats::na.omit(cells[[cv]])))))
@@ -523,15 +404,9 @@ fig_umap_overview <- function(cells, outfile, panel_label = "",
 
 #' One large UMAP coloured by population, with the names on the map
 #'
-#' WHAT: a single panel, every population in its own colour, its name printed at
-#' its median position, and a key beside the panel giving each population's
-#' share of the embedded cells.
-#'
-#' WHY: umap_overview.png answers several questions at once, sample mixing, sex,
-#' age, cohort, and to fit six panels in one image each is small, the points are
-#' specks and nothing is labelled. The first question anyone asks of a UMAP is
-#' which island is which population, and that needs one panel large enough to
-#' read, with the answer written on it rather than matched by eye against a key.
+#' A single panel. Every population has its own colour and its name at its median
+#' position. The key beside the panel gives the share of the embedded cells in
+#' each population.
 #'
 #' @param cells Embedded cell table with `umap_1`, `umap_2`, `population_label`.
 #' @param outfile Path to write the figure to.
@@ -603,44 +478,19 @@ fig_umap_populations <- function(cells, outfile, panel_label = "", width = 11,
 
 #' Combined + per-group UMAP small multiples
 #'
-#' WHAT: for each colouring fig_umap_overview() already draws (gated
-#' population, sample, and discovered covariates -- excluding the group column
-#' itself), one FACETED ROW: "All samples" first (every group pooled -- the
-#' same view fig_umap_overview() shows), then one facet per resolved group,
-#' each restricted to that group's cells on the same shared axes.
+#' For each colouring of fig_umap_overview() (gated population, sample and the
+#' covariates found, without the group column itself), one row of facets: "All
+#' samples" first, then one facet per group with the cells of that group.
 #'
-#' WHY A SEPARATE FIGURE, NOT A CHANGE TO fig_umap_overview(): that figure
-#' answers "what does the pooled embedding look like"; this one answers "does
-#' any group's embedding look different from the others" -- the same split
-#' section 8.1 draws between population_frequencies.png and group_comparison.png,
-#' applied to the embedding itself instead of to abundance.
-#'
-#' WHY facet_wrap() PER ROW, NOT ONE PANEL PER (colouring x group) HAND-BUILT
-#' WITH patchwork: an earlier version built every small panel as its own
-#' ggplot object with its own manually-sized title and legend, then tiled
-#' them with patchwork::wrap_plots(). It looked fine on short synthetic group
-#' names but collapsed into an unreadable mess on this study's real group
-#' names (a long cohort label, say) -- long strip text has nowhere
-#' fixed-size manual titles can absorb it. facet_wrap() is the same
-#' mechanism umap_density_by_group.png already uses successfully: ONE ggplot
-#' object per row, ONE colour scale, ONE legend, and ggplot's own (far more
-#' battle-tested) strip-label layout instead of a hand-rolled one.
-#'
-#' WHY the "All samples" facet is a literal duplicate of every group's rows,
-#' not a separate panel bolted on: a single shared scale_colour_*() only
-#' exists once you give ggplot one data frame and one aesthetic mapping to
-#' compute it from. Duplicating the pooled rows under a synthetic group level
-#' means population_colours()/scale_colour_viridis_c() sees every level that
-#' exists ANYWHERE, so a population missing from one group keeps its colour
-#' rather than shifting every alphabetically-later population in that facet.
-#' facet_wrap()'s default `scales = "fixed"` gives every facet the same x/y
-#' range for the same reason -- coordinates only mean the same thing across
-#' panels if the axes are literally the same.
+#' Each row is one ggplot object with one colour scale and one legend. The cells
+#' are repeated under the level "All samples", so a population keeps its colour
+#' in every facet, also where it is missing from one group. All facets share the
+#' same axes.
 #'
 #' @param cells data.frame with umap_1, umap_2, population_label, sample_id,
 #'   and the resolved group column.
 #' @param group_col column in `cells` defining the groups (e.g. "cohort").
-#'   Returns NULL (writes nothing) when it resolves to fewer than 2 groups --
+#'   Returns NULL (writes nothing) when it resolves to fewer than 2 groups,
 #'   there is nothing to compare side by side.
 #' @param outfile Path to write the figure to.
 #' @param panel_label Marker-panel name added to the figure title; empty for none. Default `""`.
@@ -691,7 +541,7 @@ fig_umap_overview_by_group <- function(cells, outfile, group_col,
 
   # Long group names wrap onto 2-3 lines
   # inside the facet strip instead of overflowing into neighbouring panels.
-  # Appended to whatever umap_discrete()/umap_continuous() already builds --
+  # Appended to whatever umap_discrete()/umap_continuous() already builds,
   # facet is orthogonal to coord/scale/geom, so `+`-ing it on top is safe.
   facet_row <- list(
     facet_wrap(vars(.data[[group_col]]), nrow = 1,
@@ -702,24 +552,20 @@ fig_umap_overview_by_group <- function(cells, outfile, group_col,
   row_plots <- list()
   add_row <- function(key, g) row_plots[[key]] <<- g
 
-  # umap_discrete()/umap_continuous() are reused rather than reimplemented so
-  # this row gets everything they already do correctly for a single panel --
-  # NA filtering, point size/alpha for the actual N, and (population_label
-  # specifically) drawing "Other CD45+" underneath the real populations and
-  # listing it last in the legend, not sorted in wherever "O" falls
-  # alphabetically. Passing them the FULL `dd` (every facet's rows at once,
-  # "All samples" included) is what makes the colour scale -- computed once,
-  # inside them, from dd's complete level set -- identical in every facet.
+  # umap_discrete() and umap_continuous() are used here as well: they remove NA,
+  # set the size and opacity of the points for the number of cells, and draw
+  # "Other CD45+" below the populations and last in the legend. They receive the
+  # rows of all facets, so the colour scale is the same in every facet.
   if ("population_label" %in% names(dd))
     add_row("Gated population",
       umap_discrete(dd, "population_label", title = "Gated population", colors = colors) + facet_row)
 
   if ("sample_id" %in% names(dd) && length(unique(d0$sample_id)) > 1L)
     # No legend on this row: sample identity is local to whichever group a
-    # sample belongs to (colours are assigned once across ALL samples so
+    # sample belongs to (colours are assigned once across all samples so
     # they don't collide, but a 20+ entry legend for "which sample is which"
     # is not the question this row answers). It answers "does one sample
-    # dominate a cluster inside its own group" -- visible without one.
+    # dominate a cluster inside its own group", visible without one.
     add_row("Sample",
       umap_discrete(dd, "sample_id", title = "Sample", colors = colors) + facet_row +
         theme(legend.position = "none"))
@@ -767,11 +613,9 @@ pretty_label <- function(x) {
 
 #' Marker-expression grid over the shared embedding
 #'
-#' WHAT: one small UMAP per marker, coloured by that marker's asinh intensity.
-#' WHY:  this is the check that the embedding is biologically structured -- each
-#'       lineage marker should light up a coherent region. If markers are
-#'       smeared uniformly, the embedding is driven by noise (which is exactly
-#'       what the ungated template produced).
+#' One small UMAP per marker, coloured by the transformed intensity. A lineage
+#' marker should be bright in one coherent region. Markers that are spread evenly
+#' over the map mean that the embedding is driven by noise.
 #' @param cells data.frame with umap_1/umap_2 plus one column per marker.
 #' @param markers character vector of marker column names to render.
 #' @param outfile Path to write the figure to.
@@ -801,16 +645,9 @@ fig_marker_grid <- function(cells, markers, outfile, panel_label = "",
   nrow <- ceiling(length(markers) / ncol)
   # grid panels are small, so shrink one notch below the standalone size
   ps <- auto_point_aes(nrow(cells))$size * 0.7
-  # Each panel carries its OWN colourbar, labelled with that marker's actual
-  # low/high asinh values.
-  #
-  # WHY per-panel rather than one shared bar: the panels do NOT share a colour
-  # scale -- each is independently clipped to its own 1st-99th percentile, because
-  # markers differ by orders of magnitude in brightness and a common scale would
-  # flatten every dim marker to uniform black. A single figure-level colourbar
-  # would therefore be actively wrong: it would imply comparability of colour
-  # across panels that does not exist. Numeric end labels make the per-panel
-  # range explicit, so "bright yellow" is read as bright *for this marker*.
+  # Each panel has its own colour bar with the lowest and highest value of the
+  # marker. The panels do not share a scale: each is clipped to its own 1st to
+  # 99th percentile, because markers differ widely in brightness.
   plots <- lapply(markers, function(m) {
     umap_continuous(cells, m, title = m, point_size = ps, compact_bar = TRUE,
                     colors = colors) +
@@ -836,25 +673,18 @@ fig_marker_grid <- function(cells, markers, outfile, panel_label = "",
 
 #' Categorical columns worth splitting a per-marker UMAP by
 #'
-#' WHY IT AUTO-DETECTS RATHER THAN TAKING ONLY `--group-column`. A cohort
-#' usually carries several categories that all deserve looking at -- timepoint,
-#' infection focus, phenotype, sex -- and naming one of them as the statistical
-#' group column says nothing about which are worth SEEING. A run grouped by
-#' timepoint would otherwise draw a single pooled panel for infection focus, and
-#' the category would be invisible in the figures even though it is in the sheet
-#' and on the UMAP overview.
+#' A cohort usually has several categories of interest, such as timepoint,
+#' phenotype and sex, so all of them are used and not only `--group-column`.
 #'
-#' WHAT IS EXCLUDED, AND WHY. Numeric columns: faceting an age in years gives one
-#' facet per distinct age. Identifiers (`sample_id`, `patient_id`, `file`): they
-#' are not categories, and `patient_id` alone would multiply the folder by the
-#' donor count. Anything above `max_levels`: past that the facets are too narrow
-#' to read, and the figure stops being a comparison.
+#' Left out are numeric columns (an age would give one facet per value),
+#' identifiers (`sample_id`, `patient_id`, `file`), and columns with more than
+#' `max_levels` levels, whose facets would be too narrow to read.
 #'
 #' @param cells Embedded cell table.
 #' @param feature_cols Marker columns, excluded from consideration.
 #' @param max_levels Most distinct values a column may have and still be split by.
-#' @param max_cols Most categories to draw, so the folder cannot explode. What
-#'   is dropped is returned in the `skipped` attribute rather than silently lost.
+#' @param max_cols The largest number of categories to draw. The ones left out
+#'   are returned in the `skipped` attribute.
 #' @return Character vector of column names, with a `skipped` attribute.
 #' @keywords internal
 marker_facet_cols <- function(cells, feature_cols = character(0),
@@ -875,39 +705,16 @@ marker_facet_cols <- function(cells, feature_cols = character(0),
 
 #' One UMAP per marker, pooled and split by every category present
 #'
-#' WHY: the two existing by-group figures answer different questions.
-#'      `umap_markers.png` colours by marker intensity but pools the groups, so
-#'      a shift that happens in one group only is averaged away.
-#'      `umap_overview_by_group.png` splits by group but colours by population
-#'      or covariate, never by intensity. Neither answers "is this marker
-#'      brighter, or somewhere else, in one group", which is the comparison a
-#'      case-control or longitudinal design is usually about.
+#' Shows whether a marker is brighter, or located elsewhere, in one group.
+#' `umap_<marker>.png` pools every sample, and `umap_<marker>_by_<category>.png`
+#' splits it by one category. Every category in the table is drawn, not only the
+#' group column; see [marker_facet_cols()].
 #'
-#'      ONE FILE PER MARKER rather than one markers x groups grid. A grid is
-#'      unreadable past a handful of each, and a single marker's comparison is
-#'      the unit that goes into a slide or a figure panel.
-#'
-#'      The colour scale is SHARED across the facets within a file, and clipped
-#'      to the 1st-99th percentile of the cells drawn, so a colour difference
-#'      between two panels of one file is a real intensity difference. It is not
-#'      shared between files, for the reason given in [fig_marker_grid()].
-#'
-#'      Panel density is comparable only because the embedding draws the same
-#'      number of cells from every sample; see [plan_subsample()].
-#'
-#'      ONE POOLED FILE PLUS ONE PER CATEGORY. `umap_<marker>.png` pools every
-#'      sample; `umap_<marker>_by_<category>.png` splits it. They answer
-#'      different questions -- where the marker is at all, against whether it
-#'      sits differently between categories -- and the pooled one has no other
-#'      home, because each facet of a split figure holds only a subset of the
-#'      cells and `umap_markers.png` shrinks every marker into one cell of a
-#'      grid.
-#'
-#'      EVERY category present is drawn, not only the statistical group column.
-#'      A cohort usually carries several -- timepoint, infection focus,
-#'      phenotype -- and naming one of them as `--group-column` says nothing
-#'      about which are worth seeing. See [marker_facet_cols()] for what counts
-#'      as a category and what is excluded.
+#' Within a file all facets share one colour scale, clipped to the 1st to 99th
+#' percentile of the cells drawn, so a difference in colour is a difference in
+#' intensity. The scale is not shared between files. The density of points can be
+#' compared between facets because the embedding draws the same number of cells
+#' from every sample where enough are available; see [plan_subsample()].
 #' @param cells Data frame of embedded cells with `umap_1`, `umap_2`, the marker
 #'   columns and any category columns.
 #' @param markers Character vector of marker columns to draw.
@@ -936,11 +743,9 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
   markers <- markers[markers %in% names(cells)]
   if (!length(markers) || !nrow(cells)) return(invisible(character(0)))
 
-  # EVERY CATEGORY, NOT JUST --group-column. The run's group column goes first
-  # when it resolves to more than one level; the rest are detected. A column
-  # that is absent, all NA, or single-level is dropped here, because faceting
-  # into one panel adds a strip label saying nothing and makes the file look
-  # like a comparison it is not.
+  # Every category, not only --group-column. The group column comes first if it
+  # has more than one level; the others are detected. A column that is absent,
+  # all NA or has one level is left out.
   .cap <- 4L
   auto <- marker_facet_cols(cells, feature_cols = markers, max_cols = .cap)
   cats <- unique(c(
@@ -948,7 +753,7 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
     as.character(auto), attr(auto, "skipped")))
   cats <- cats[vapply(cats, function(cv)
     length(unique(stats::na.omit(cells[[cv]]))) > 1L, logical(1))]
-  # Cap AFTER the group column is prepended, not before, or a run naming a
+  # Cap after the group column is prepended, not before, or a run naming a
   # category that detection ranked fifth would draw five and quietly exceed it.
   # The group column keeps its place at the front either way.
   dropped <- if (length(cats) > .cap) cats[-seq_len(.cap)] else character(0)
@@ -961,32 +766,18 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
             "move it to the front.")
 
   dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
-  # ONE PANEL LOOK FOR THE WHOLE SECTION. The pooled figure is a single panel and
-  # the split ones are facets, which used to mean the pooled figure had no strip
-  # and no border while its neighbours in the same section had both -- the same
-  # embedding, drawn two different ways, on facing pages. Faceting the pooled
-  # figure by a constant gives it the identical furniture from the identical code
-  # path. Added AFTER `cats` is resolved so it cannot be mistaken for a category;
-  # marker_facet_cols() would reject a single-level column anyway.
+  # The pooled figure is faceted by a constant, so it has the same strip and
+  # border as the split ones. Added after `cats` is resolved, so it is not taken
+  # for a category.
   cells$.pooled <- "All samples"
   ps <- auto_point_aes(nrow(cells))$size * 0.8
   written <- character(0)
-  # KEEP SUBTITLES SHORT. The subtitle is drawn at the panel's full width with no
-  # wrapping, so a long one is silently clipped at the right edge -- the plot
-  # still writes, it just loses the end of the sentence. Measured: 96 characters
-  # ran off a 6.2-inch canvas.
-  # THE LAYOUT AND THE CANVAS HAVE TO AGREE, so both are computed here and the
-  # column count is passed to facet_wrap() rather than left to its default.
+  # Keep subtitles short: they are not wrapped and are cut off at the edge (96
+  # characters did not fit 6.2 inches).
   #
-  # They did not agree before. The width was sized as though every level sat in
-  # one row while facet_wrap chose its own grid: on a seven-level split it drew
-  # three columns over three rows inside a canvas 23 inches wide and 4.2 high,
-  # so the panels were squeezed into the left third and the rest of the figure
-  # was blank.
-  #
-  # Up to five levels stay in a single row, which is the layout the comparison
-  # wants -- the same embedding read left to right. Past five, rows are added
-  # instead of making the figure wider than a screen.
+  # The number of columns is computed here and passed to facet_wrap(), so that
+  # the layout and the size of the canvas agree. Up to five levels are drawn in
+  # one row; beyond that rows are added.
   .grid <- function(nlev) {
     nc <- if (nlev <= 5L) nlev else ceiling(nlev / 2L)
     list(ncol = nc, nrow = ceiling(nlev / nc))
@@ -1002,19 +793,9 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
       paste0("colour is ", scale_label, ", clipped to the 1st-99th percentile")
     p <- umap_continuous(cells, m, title = ttl, subtitle = sub,
                          point_size = ps, legend_name = m, colors = colors)
-    # A RULE BETWEEN THE PANELS, AND A TITLE BAR ON EVERY ONE. Every facet is the
-    # same embedding on the same axes with the same colour scale, so panels side
-    # by side with nothing between them read as one wide scatter: the eye has to
-    # find each boundary from a gap in the point density, and where a category's
-    # cells happen to reach the edge of their panel there is no gap to find. A
-    # thin border and a wider gutter make the division explicit at a glance.
-    #
-    # The pooled figure gets the same border and the same strip through the same
-    # code, faceted by a single constant level. It has nothing to divide, but it
-    # sits in the same report section as the split figures, and a section where
-    # one figure is framed and the next is not reads as two kinds of figure
-    # rather than one kind drawn two ways. The border stays out of theme_cyto():
-    # putting it there would box every panel of every other figure.
+    # A border between the panels and a title on each. All facets show the same
+    # embedding, and without a border they can look like one plot. The border is
+    # not part of theme_cyto(), because it would then apply to every figure.
     fby  <- if (is.null(by)) ".pooled" else by
     nlev <- if (is.null(by)) 1L
             else length(unique(stats::na.omit(cells[[by]])))
@@ -1029,11 +810,9 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
   written <- c(written, unlist(figure_lapply(markers, function(m) {
     written <- character(0)
     msafe <- gsub("[^A-Za-z0-9]+", "_", m)
-    # THE POOLED PANEL IS ALWAYS WRITTEN. Splitting answers "does this marker sit
-    # differently between categories"; pooling answers "where is this marker at
-    # all". Each facet of a split figure holds only a subset of the cells, so
-    # without this file no figure shows the marker over the whole cohort at full
-    # size -- umap_markers.png shrinks every marker into one cell of a grid.
+    # The pooled panel is always written. Each facet of a split figure holds a
+    # part of the cells, and umap_markers.png shows every marker at a small
+    # size.
     f1 <- out_file(outdir, sprintf("umap_%s.png", msafe))
     safe_ggsave(f1, plot = .draw(m, NULL), width = 7, height = 4.2,
                 dpi = dpi, limitsize = FALSE)
@@ -1044,8 +823,8 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
                                       gsub("[^A-Za-z0-9]+", "_", cv)))
       .g <- .grid(nlev)
       # The single-row height is pinned to the value it has always had, so every
-      # split that fits in one row -- which is every cohort this package has been
-      # run on -- keeps exactly the geometry it had before the grid was made to
+      # split that fits in one row, which is every cohort this package has been
+      # run on, keeps exactly the geometry it had before the grid was made to
       # agree with the canvas. Only a split that needs a second row gets a taller
       # figure, and before this change those were the ones being drawn wrong.
       safe_ggsave(f2, plot = .draw(m, cv),
@@ -1070,12 +849,11 @@ fig_marker_umaps_by_group <- function(cells, markers, outdir, group_col = NULL,
 
 #' Per-sample (or per-group) density comparison over the shared embedding
 #'
-#' WHY: side-by-side 2D density of the SAME embedding shows where each sample
-#'      or group gains or loses cells -- the comparison the shared embedding
-#'      exists for. Called with `facet_by = "sample_id"` (the default) for
-#'      per-sample QC, and again with the resolved group column when 2+ groups
-#'      exist, so cohorts can be compared the same way sample_id already is.
-#' @param facet_by any column present in `cells` -- sample_id, cohort, or any
+#' The two-dimensional density of the same embedding, side by side, shows where a
+#' sample or group has more or fewer cells. `facet_by = "sample_id"` (the
+#' default) gives the QC figure per sample; the group column gives the comparison
+#' of the groups.
+#' @param facet_by any column present in `cells`, sample_id, cohort, or any
 #'   other covariate the patient table carried through.
 #' @param cells Embedded cell table: one row per cell, carrying `umap_1`/`umap_2`, `sample_id`, `population_label` and one column per marker.
 #' @param outfile Path to write the figure to.
@@ -1102,12 +880,8 @@ fig_density_by_sample <- function(cells, outfile, panel_label = "",
             drop = FALSE]
   n <- length(unique(d[[facet_by]]))
   if (!n) return(invisible(NULL))
-  # One row reads best for a HANDFUL of facets -- a few groups, a modest
-  # sample count -- which is the common case this was written for. Beyond
-  # max_row it would run off the page long before it ran out of readable
-  # width, so wrap into a roughly square grid instead: width and height both
-  # grow with sqrt(n) rather than one of them growing linearly without bound
-  # (a 300-sample cohort in one row would be a ~1000-inch-wide image).
+  # One row for a few facets. Beyond max_row they are arranged in a grid close
+  # to square, so the width does not grow with the number of samples.
   max_row <- 12L
   ncol <- if (n <= max_row) n else ceiling(sqrt(n))
   nrow <- ceiling(n / ncol)
@@ -1134,16 +908,16 @@ fig_density_by_sample <- function(cells, outfile, panel_label = "",
 
 #' Scatter gate and main marker densities of every sample
 #'
-#' WHAT: a three-row diagnostic across all input files:
-#'   row 1  log10 FSC-A vs log10 SSC-A occupancy with the derived leukocyte gate
-#'   row 2  CD45 (asinh) vs log10 SSC-A with the derived CD45 cutoff
-#'   row 3  overlaid density of the lineage markers within the CD45+ parent
-#' WHY:  this is the figure that catches the three failure modes that silently
-#'       ruin a run: (a) gating debris instead of leukocytes -- visible as a
-#'       dense low-FSC blob sitting at CD45 background, (b) a mis-placed CD45
-#'       cutoff, and (c) unstained or failed-staining files, visible as marker
-#'       densities collapsed into a single background peak. It must be inspected
-#'       before any downstream result is trusted.
+#' Three rows across all input files:
+#'
+#' * log10 FSC-A against log10 SSC-A with the leukocyte gate;
+#' * CD45 (transformed) against log10 SSC-A with the CD45 cut;
+#' * the densities of the lineage markers within the CD45+ parent.
+#'
+#' Check this figure before using any result. It shows three common faults:
+#' debris gated as leukocytes (a dense group at low FSC with background CD45), a
+#' CD45 cut in the wrong place, and files that are unstained or whose staining
+#' failed (marker densities with a single background peak).
 #'
 #' @param recon list of per-file diagnostic records, each a list with:
 #'   sample_id, panel, fsc_log10, ssc_log10 (numeric vectors, may be subsampled),
@@ -1236,9 +1010,9 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
     md <- r$marker_densities
     if (!is.null(dens_markers)) md <- md[intersect(dens_markers, names(md))]
     # The guard is on the ASSEMBLED frame, not on md. md can hold an entry per
-    # lineage marker and still yield nothing to draw -- every entry drops out
+    # lineage marker and still yield nothing to draw, every entry drops out
     # when the parent gate selected no cells, or when a marker is present but
-    # all-NA -- and rbind over a list of NULLs returns NULL, not a zero-row
+    # all-NA, and rbind over a list of NULLs returns NULL, not a zero-row
     # frame. Testing length(md) alone then hands ggplot a NULL data argument and
     # the run dies several frames later with "object 'value' not found", which
     # names an aesthetic and points nowhere near the empty gate that caused it.
@@ -1276,7 +1050,7 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
   # max_col samples, wrap into BANDS instead: each band is its own 3-row x
   # max_col grid, stacked vertically. patchwork's byrow fill is sequential
   # and has no notion of "band", so a short final band is padded with blank
-  # panels up to max_col -- otherwise its few real panels would bleed into
+  # panels up to max_col, otherwise its few real panels would bleed into
   # what should be the next row's cells.
   n <- length(recon)
   # Without CD45 in any sample the middle row holds nothing, so it is left out.
@@ -1286,10 +1060,8 @@ fig_recon_diagnostics <- function(recon, outfile, max_points = 40000L,
   max_col <- 20L
   n_bands <- ceiling(n / max_col)
   if (n_bands <= 1L) {
-    # Single band, no padding needed: the grid is exactly n columns wide, not
-    # max_col -- padding to max_col here while declaring only n columns is
-    # exactly the mismatch that used to crash wrap_plots() below whenever a
-    # run had fewer than max_col samples.
+    # A single row needs no padding: the grid has n columns. Padding to max_col
+    # would not match the number of columns given to wrap_plots().
     ncol_grid <- n
     panels_ordered <- c(row1, row2, row3)
   } else {
@@ -1352,38 +1124,15 @@ empty_panel <- function(msg, colors = fcs_colors()) {
 
 #' Per-gate QC figure: every applied gate shown per sample with its threshold
 #'
-#' WHY THIS IS A DELIVERABLE: a gated analysis is only as trustworthy as its
-#' gates, and a threshold that is numerically plausible can still sit in the
-#' wrong place. Showing every cut on the distribution it was derived from is the
-#' only way a reviewer can check the gating without re-running anything.
-#' DO NOT "SIMPLIFY" THIS BACK TO geom_density() ON RAW CELLS. It was written
-#' that way and it OOM-killed the container mid-run.
+#' Draws every cut on the distribution it was derived from, so that the gating
+#' can be checked without running anything again.
 #'
-#' The obvious implementation hands every CD45+ cell to geom_density() and lets
-#' ggplot compute the curve. That builds one row per CELL per MARKER: with 25
-#' samples x 13 markers x ~813k CD45+ cells (--max-events-per-file 300000) it is
-#' 10,572,757 rows through do.call(rbind, ...), on top of the ~1.9 GB of
-#' reads$exprs + pops$tmat that main() is still holding at this point. Measured
-#' under --memory=6g: SIGKILL, exit 137. The failure is SILENT -- the OOM killer
-#' leaves no R error, no traceback, nothing in the log. The run simply stops
-#' after STEP 4 with recon_diagnostics.png written and gating_qc.png missing.
-#' It survived at --max-events-per-file 120000 purely by luck of scale.
-#'
-#' The cure is NOT to subsample the cells. Measured on this study's own data,
-#' thinning to 5,000 cells per panel distorts the drawn curve by up to 21% of
-#' its peak height and makes a 2%-of-CD45+ population -- a perfectly ordinary
-#' size for Vd1/Vd2, NKT or dendritic cells here -- invisible in 19 of 20 draws.
-#' A gating-QC figure that silently drops the rare populations whose gates most
-#' need checking is worse than no figure.
-#'
-#' So the curve is computed here, from EVERY cell, and only the curve is passed
-#' to ggplot: stats::density() reduces each (sample, marker) to 512 points, which
-#' is what geom_density would have drawn anyway (same default bw.nrd0 bandwidth,
-#' same 512-point grid). 10.6M rows become 325 x 512 = 166k, a ~64x reduction,
-#' with NO loss of fidelity and no subsampling. It is also RNG-free, so unlike a
-#' sampling-based fix it cannot shift the .Random.seed stream that STEP 6's UMAP
-#' cell selection (sample(), line ~3559) draws from -- the embedding is
-#' bit-identical to before this change.
+#' The density curves are computed here from every cell with stats::density() (512
+#' points, bandwidth `bw.nrd0`, as geom_density() uses), and only the curves are
+#' passed to ggplot. Passing the cells instead needs about ten million rows for
+#' 25 samples and 13 markers and exhausts the memory. Drawing a subsample of
+#' 5,000 cells changes the height of the curve by up to 21% of its peak and
+#' usually hides a population of 2%. No random numbers are used.
 #' @param recon The recon.
 #' @param outfile Path to write the figure to.
 #' @param dpi Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see [safe_ggsave()]. Default `200`.
@@ -1415,12 +1164,10 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
       # from/to are pinned to the data range on purpose, and n = 512 matches
       # stat_density's default, so the curve is the one geom_density drew.
       dk <- stats::density(x, n = 512, from = min(x), to = max(x))
-      # EACH CURVE SCALED TO ITS OWN PANEL. facet_grid() shares the y axis along
-      # a row, so the tallest of a sample's markers set the scale for all of
-      # them and the rest were drawn as flat lines along the bottom: the figure
-      # was sharp at full size and unreadable at any size it is looked at. The
-      # height of a density says nothing about where a cut belongs; its shape
-      # does, and that is what this keeps.
+      # Each curve is scaled to its own panel. facet_grid() shares the y axis
+      # along a row, and the tallest marker would flatten the others. The
+      # position of a cut depends on the shape of the density and not on its
+      # height.
       curves[[length(curves) + 1L]] <- data.frame(
         sample_id = r$sample_id, marker = mk,
         value = dk$x, density = dk$y / max(dk$y), stringsAsFactors = FALSE)
@@ -1439,10 +1186,9 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
   fills <- stats::setNames(pop_palette(length(unique(d$sample_id)), colors = colors),
                            sort(unique(d$sample_id)))
 
-  # WHICH SIDE OF ITS LINE A LABEL GOES. To the right, unless the cut sits in the
-  # right half of its panel: there a label to the right ran past the panel edge
-  # and was clipped to "p" or "peer_median (REVI". The panel's x range is the
-  # marker's values plus its cuts, as facet scales = "free_x" draws it.
+  # The label is placed right of its line, and left of it when the cut lies in
+  # the right half of the panel, where it would be cut off. The x range of a
+  # panel covers the values of the marker and its cuts (scales = "free_x").
   label_side <- function(ll, dd) {
     ll$hj <- vapply(seq_len(nrow(ll)), function(i) {
       v <- c(dd$value[dd$marker == ll$marker[i]], ll$threshold[ll$marker == ll$marker[i]])
@@ -1486,9 +1232,7 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
              dpi = dpi, limitsize = FALSE)
   log_msg("[fig] wrote ", outfile)
 
-  # ONE PAGE PER SAMPLE, every marker in its own panel with its own axis, at a
-  # size that reads on a screen without zooming. This is where a misplaced cut
-  # is actually found.
+  # One page per sample, with one panel and one axis per marker.
   if (isTRUE(per_sample)) {
     page_dir <- file.path(dirname(outfile), sub("\\.png$", "", basename(outfile)))
     dir.create(page_dir, showWarnings = FALSE, recursive = TRUE)
@@ -1515,24 +1259,18 @@ fig_gating_qc <- function(recon, outfile, dpi = 200, colors = fcs_colors(),
 
 #' Split clusters into subclusters defined on the reference group
 #'
-#' WHY THE REFERENCE DEFINES THE SUBCLUSTERS, AND NOT ALL CELLS POOLED: the
-#' question is "what inside this cluster differs from healthy". Clustering the
-#' pooled cells would let the patient cells help draw the very boundaries they
-#' are then tested against -- a disease-specific subset would carve out its own
-#' subcluster and come back looking like a normal compartment that simply
-#' contains patient cells. Fitting k-means on the HEALTHY cells alone makes each
-#' subcluster a piece of normal biology, and assigning every study's cells to the
-#' nearest healthy centroid asks the honest question: given the compartments a
-#' healthy immune system has, where do patient cells fall, and do they look the
-#' same once they get there?
+#' k-means is fitted to the cells of the reference group only, and the cells of
+#' all groups are assigned to the nearest centroid. If all cells were clustered
+#' together, the other groups would influence the boundaries they are then
+#' compared on.
 #'
-#' That yields the two ways a study can deviate, and the figure and table
-#' downstream report both:
-#'   OCCUPANCY  a subcluster holds a different share of the cluster's cells
-#'   INTENSITY  the cells that are there express a marker differently
+#' A group can then differ from the reference in two ways, and the figure and the
+#' table report both:
 #'
-#' A cluster whose reference has too few cells to subcluster safely is left whole
-#' (subcluster 1), which is the honest answer rather than splitting noise.
+#' * occupancy: a subcluster holds a different share of the cells of the cluster;
+#' * intensity: the cells in a subcluster express a marker differently.
+#'
+#' A cluster with too few reference cells is not divided (subcluster 1).
 #'
 #' @param reference the group whose cells define the subclusters (e.g. controls)
 #' @param k maximum subclusters per cluster; reduced when the reference is small
@@ -1563,7 +1301,7 @@ subcluster_by_reference <- function(cells, markers, group_col = "cohort",
 
   # RNG hygiene, for the reason documented above fig_gating_qc: kmeans() draws
   # from the global stream, and STEP 6 picks UMAP cells with sample() for every
-  # LATER panel. Consuming draws here would silently change which cells get
+  # later panel. Consuming draws here would silently change which cells get
   # embedded in a multi-panel run. Save the stream and put it back.
   local_draws(seed)
 
@@ -1593,13 +1331,8 @@ subcluster_by_reference <- function(cells, markers, group_col = "cohort",
       rowSums((X - matrix(cen[j, ], nrow(X), ncol(X), byrow = TRUE))^2), numeric(nrow(X)))
     a <- max.col(-dm, ties.method = "first")
     a[!stats::complete.cases(X)] <- 1L
-    # Letter the subclusters by their POSITION ON THE EMBEDDING (left to right)
-    # rather than by a marker coordinate. k-means centroid order is arbitrary
-    # with respect to the UMAP, so without this "4a, 4b, 4c" bear no relation to
-    # where those compartments actually sit -- and the reader is comparing peak
-    # rows against a map. Ordering on median UMAP-1 makes the letters trace the
-    # cluster left to right, so adjacent letters are adjacent in space and a
-    # densely packed pair like 4a/4c ends up lettered in the order it is seen.
+    # The subclusters are lettered from left to right by their median UMAP-1.
+    # The order of k-means centroids is arbitrary.
     if (all(c("umap_1", "umap_2") %in% names(cells))) {
       lv_a <- sort(unique(a))
       pos  <- vapply(lv_a, function(s)
@@ -1630,14 +1363,12 @@ weighted_cliff <- function(a, b, wa, wb) {
 
 #' Marker shifts of each group against the reference, per subcluster
 #'
-#' The figure shows the shift; this makes it sortable. Reports BOTH deviation
-#' modes named above -- the occupancy of the subcluster and the intensity of the
-#' marker within it -- so "which markers and which cells differ" is a sort on a
-#' column rather than an eyeball over 288 panels.
+#' The table behind the figure, with the occupancy of each subcluster and the
+#' intensity of each marker in it.
 #'
-#' Effect size is the median difference in asinh units plus Cliff's delta, which
-#' is bounded -1 to 1 and rank-based: at these per-subcluster n a difference in
-#' means is dominated by outliers, and these distributions are not normal.
+#' The effect size is the difference of the medians in transformed units and
+#' Cliff's delta, which is rank-based and lies between -1 and 1, so single
+#' outliers have little influence.
 #' @param cells Embedded cell table: one row per cell, carrying `umap_1`/`umap_2`, `sample_id`, `population_label` and one column per marker.
 #' @param markers Character vector of marker names to use.
 #' @param subcluster Integer vector of subcluster assignments, one per cell.
@@ -1690,7 +1421,7 @@ stats_subcluster_shifts <- function(cells, markers, subcluster, group_col = "coh
         if (g == reference) next
         a <- sel & grp == reference; b <- sel & grp == g
         if (sum(a) < min_cells || sum(b) < min_cells) next
-        # occupancy: share of THIS study's cells in the cluster that land here
+        # occupancy: share of this study's cells in the cluster that land here
         tot <- function(m) if (is.null(w)) sum(m) else sum(w[m])
         occ_r <- tot(a) / max(1e-12, tot(inp & grp == reference)) * 100
         occ_g <- tot(b) / max(1e-12, tot(inp & grp == g)) * 100
@@ -1725,35 +1456,18 @@ stats_subcluster_shifts <- function(cells, markers, subcluster, group_col = "coh
 
 #' FlowJo-style Multigraph Overlay: every cluster x every marker, one peak per group
 #'
-#' WHAT THIS IS: a port of FlowJo's Layout Editor "Make Multigraph Overlay ->
-#' Histograms" (docs.flowjo.com/flowjo/graphical-reports/graph-options-and-
-#' annotation/le-mgo/), which draws a histogram of every parameter with each
-#' overlaid subset kept in its own colour. Here the grid is CLUSTER (row) x
-#' MARKER (column) and the overlaid subsets are the STUDY GROUPS, so every panel
-#' asks one question: inside this population, does this marker sit at the same
-#' intensity in every cohort?
+#' One row per cluster, one column per marker, and one density curve per study
+#' group, like the "Make Multigraph Overlay" histograms of the FlowJo Layout
+#' Editor (docs.flowjo.com/flowjo/graphical-reports/graph-options-and-
+#' annotation/le-mgo/). A panel shows whether a marker has the same intensity in
+#' every group within one cluster, which figures of abundance cannot show.
 #'
-#' WHY IT IS WORTH A FIGURE OF ITS OWN: umap_overview_by_group.png shows WHERE a
-#' population sits and how big it is; this shows WHAT it expresses. A cohort can
-#' carry a normal-sized cluster in a normal position whose marker intensity has
-#' shifted, and no abundance figure in this pipeline can surface that -- they all
-#' count cells rather than reading them.
+#' Each curve is scaled to a maximum of 100, so the shapes and positions can be
+#' compared between groups of different size. Abundance is shown in
+#' population_frequencies.png and group_comparison.png.
 #'
-#' WHY THE PEAKS ARE MODE-NORMALISED (each curve scaled so its own maximum is
-#' 100, which is FlowJo's "Count (%)" convention): the groups differ several-fold
-#' in size, and within a rare population they differ far more. Plotted on a
-#' shared density axis the largest cohort's curve simply towers over the others
-#' and the figure silently becomes a cell-count comparison -- which
-#' population_frequencies.png and group_comparison.png already do properly, with
-#' statistics. Normalising to the mode puts every group on the same footing so
-#' the eye compares SHAPE and POSITION, the only thing this figure is for.
-#' Abundance is deliberately somebody else's job.
-#'
-#' MEMORY: the curves are precomputed with stats::density() rather than handing
-#' ggplot the raw per-cell values, for exactly the reason documented above
-#' fig_gating_qc -- a (population x marker x group) grid of raw cells rebuilds the
-#' multi-million-row frame that OOM-killed this pipeline. Do not "simplify" this
-#' into geom_density() either.
+#' The curves are computed with stats::density() before plotting, for the reason
+#' given in fig_gating_qc().
 #'
 #' @param cells embedding cell table (population_label, group_col, marker cols)
 #' @param markers marker columns to draw, normally the UMAP feature set
@@ -1806,7 +1520,7 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
     in_pop <- in_pop0 & sub_of == sb
     if (sum(in_pop) < min_cells) next
     for (mk in markers) {
-      # ONE shared grid per panel, spanning every group's cells: curves drawn on
+      # one shared grid per panel, spanning every group's cells: curves drawn on
       # per-group ranges would each be stretched to the panel width and a real
       # shift between cohorts would vanish into the axis.
       xs <- as.numeric(cells[[mk]][in_pop]); xs <- xs[is.finite(xs)]
@@ -1840,10 +1554,10 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
             "+ cells in 2 groups, skipped"); return(invisible(NULL)) }
   d <- do.call(rbind, curves)
 
-  # Cluster NUMBERS over the sorted population names. Deliberately the SAME
+  # Cluster numbers over the sorted population names. Deliberately the same
   # scheme export_flowjo_fcs.R's code_of() uses for its Population channel, so
   # cluster 4 in this figure is code 4 in population_codes.csv and code 4 inside
-  # the exported FCS files -- one numbering across figures, tables and the GUI.
+  # the exported FCS files, one numbering across figures, tables and the GUI.
   lv   <- sort(unique(as.character(cells$population_label)))
   num  <- setNames(seq_along(lv), lv)
   cells$.num <- unname(num[as.character(cells$population_label)])
@@ -1856,16 +1570,15 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
   # taller than the row, and then it is clipped. About 14 entries fit one column.
   lg_ncol <- max(1L, ceiling(length(lv) / 14L))
 
-  # --- UMAP row: pooled, then one panel per STUDY GROUP ----------------------
-  # All panels are the SAME shared embedding restricted to different cells, so a
-  # cluster keeps its position everywhere and the numbers can be read across.
+  # UMAP row: pooled, then one panel per study group. All panels show the same
+  # embedding with different cells.
   cells$.sub   <- sub_of
   cells$.panel <- "All samples"
   gsub_cells <- cells[ok, , drop = FALSE]; gsub_cells$.panel <- grp[ok]
   dd <- rbind(cells, gsub_cells)
   dd$.panel <- factor(dd$.panel, levels = c("All samples", groups))
 
-  # One label per (cluster, SUBCLUSTER) -- "4a", "4b" -- so the compartments the
+  # One label per (cluster, subcluster), "4a", "4b", so the compartments the
   # peaks below are keyed to are locatable on the map, not just their parent.
   centroids <- do.call(rbind, lapply(
     split(dd, list(dd$.panel, dd$population_label, dd$.sub), drop = TRUE), function(s) {
@@ -1876,32 +1589,17 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
 
   if (!is.null(centroids) && nrow(centroids)) {
     centroids$lab <- sprintf("%d%s", centroids$num, letters[pmin(centroids$sub, 26L)])
-    # Subclusters of one cluster share a neighbourhood by construction, so their
-    # median positions land almost on top of each other and the labels overprint
-    # into an unreadable smear. Rather than hiding or jittering them at random,
-    # collapse each colliding set onto its own centre and lay its members out
-    # ADJACENT on a row: the group still marks one spot, and every member stays
-    # legible and in a predictable order.
-    # Iterative pairwise repulsion, not a single grouping pass: separating one
-    # colliding pair routinely pushes a member into a THIRD label, and a
-    # one-shot pass never revisits it -- which is what left "4a7a" and
-    # "12c12b13c" overprinted. Each pass nudges every still-too-close pair
-    # apart along the line between them and repeats until nothing moves, so
-    # labels settle ADJACENT to their true position rather than being thrown
-    # away from it.
+    # Labels of subclusters. Their median positions are close together and the
+    # labels would overlap. Pairs that are too close are moved apart along the
+    # line between them, repeatedly until none is left, because separating one
+    # pair can move a label onto a third.
     #
-    # The threshold is elliptical because the text is far wider than it is
-    # tall: two labels can sit 0.6 units apart vertically and read cleanly,
-    # but need ~1.6 horizontally. A circular radius large enough to fix the
-    # horizontal case would scatter vertically-stacked labels for no reason.
+    # The distance is elliptical, since text is wider than it is high: about 0.6
+    # units vertically and 1.6 horizontally.
     #
-    # Deliberately RNG-free (fixed trig offset for exact ties) -- this runs
-    # inside a figure and must not touch the stream STEP 6 samples from.
-    # The 2px gap the caller asks for is in PIXELS, but the separation below
-    # works in UMAP data units, so convert once: the UMAP row is drawn
-    # (W - legend) inches wide across (n groups + 1) panels at `dpi`, spanning
-    # the x-range of the embedding. Anything that changes the figure width or
-    # dpi therefore keeps the same visual gap instead of drifting.
+    # No random numbers are used (a fixed offset for ties). The gap of the
+    # caller is in pixels and is converted to UMAP units here from the width of
+    # the figure, the number of panels and `dpi`.
     .W_est   <- max(15, 1.95 * length(markers) + 2.4)
     .pan_in  <- max(1, (.W_est - 2.6) / (length(groups) + 1L))
     .px_unit <- (.pan_in * dpi) / max(1e-6, diff(range(cells$umap_1, na.rm = TRUE)))
@@ -1952,8 +1650,8 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
           strip.text = element_text(size = 8))
   # Plain text, no box. The boxes were opaque enough to hide the very points they
   # sat on, and with one label per subcluster there are three times as many of
-  # them. A short halo -- the same string drawn in the background colour at four
-  # small offsets underneath -- keeps the text readable over dense points without
+  # them. A short halo, the same string drawn in the background colour at four
+  # small offsets underneath, keeps the text readable over dense points without
   # occluding anything.
   if (!is.null(centroids) && nrow(centroids)) {
     halo <- 0.055
@@ -1983,13 +1681,9 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
                   levels = unlist(lapply(seq_len(nrow(key)), function(i)
                     sprintf("%d-%s-%s", key$num[i], sub_ltr(key$sub[i]), mk_lv))))
   d$lab <- droplevels(d$lab)
-  # Fixed, meaningful study colours rather than palette positions: the REFERENCE
-  # group is always green (the baseline every other curve is read against) and
-  # the patient studies take red then purple, in sorted order, so a colour means
-  # the same study in every one of the ~300 panels and across reruns. Purple is
-  # used here deliberately even though the population palette excludes violet --
-  # three thick overlaid lines are a different discrimination problem from a
-  # dozen point clouds, and green/red/purple are maximally separated for it.
+  # Fixed colours for the study groups: the reference is green, the others red
+  # and then purple in sorted order, so a colour means the same group in every
+  # panel and every run.
   sp  <- colors$study_palette %||% c("#00A651", "#E8112D", "#8E44E8",
                                      "#FFC800", "#0072F0", "#FF3D9E")
   ord <- c(intersect(reference, groups), setdiff(groups, reference))
@@ -2000,7 +1694,7 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
     sp <- c(sp, grDevices::hcl.colors(length(ord) - length(sp), "Dark 3"))
   pal <- setNames(sp[seq_along(ord)], ord)
 
-  # npp counts cluster-SUBCLUSTER rows, not clusters: with subclustering on, the
+  # npp counts cluster-subcluster rows, not clusters: with subclustering on, the
   # grid has one row per compartment (37 here, not 12), and sizing off the
   # cluster count alone collapses the peak panels to nothing.
   nmk <- length(mk_lv); npp <- nrow(key)
@@ -2019,15 +1713,9 @@ fig_multigraph_overlay <- function(cells, outfile, markers, group_col = "cohort"
           strip.text = element_text(size = 6.5),
           axis.text = element_text(size = 5.5))
 
-  # ---- compose with grid, NOT patchwork ------------------------------------
-  # DO NOT put these two back under patchwork's `/`. Once subclustering is on
-  # the peaks plot carries one facet per (cluster, subcluster, marker) -- 288
-  # here -- and patchwork composes that to a BLANK region: the UMAP row draws,
-  # the peaks pane comes out empty at every dpi from 100 to 200, with no error
-  # and no warning. The same peaks plot saved on its own renders correctly
-  # (verified), so it is the composition step, not the plot. Laying the two
-  # gtables into an explicit grid layout sidesteps patchwork's panel-alignment
-  # logic entirely and is deterministic at any panel count.
+  # Composed with grid and not with patchwork's `/`. With subclusters the peaks
+  # plot has several hundred facets, and patchwork then leaves its region blank
+  # without an error. Two gtables in a grid layout are drawn correctly.
   h_umap <- 4.8; h_pk <- max(4, 1.30 * npp)
   W <- max(15, 1.95 * nmk + 2.4) + 1.6 * lg_ncol; H <- h_umap + h_pk + 1.15
   # Same raster ceiling safe_ggsave enforces, applied here since we drive the

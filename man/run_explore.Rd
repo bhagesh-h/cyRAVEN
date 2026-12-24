@@ -33,10 +33,9 @@ run_explore(
 
 \item{gates}{Per-sample gate objects, for thresholds and the viability marker.}
 
-\item{verdicts}{Per-sample staining QC verdicts. Recorded, NOT used to
-exclude: explore does not depend on the CD45 gate, so a sample the declared
-path had to drop still contributes here. That is a capability rather than an
-oversight, which is why it becomes a column instead of a filter.}
+\item{verdicts}{Per-sample staining QC verdicts. They are recorded in a column
+and do not exclude a sample: explore mode does not depend on the CD45 gate,
+so a sample that failed in the declared analysis can still be used.}
 
 \item{pops}{Per-sample scored populations, for the bridge tables.}
 
@@ -53,7 +52,7 @@ when the declared pipeline has already freed the event matrices, because
 }
 \value{
 Invisibly, \code{list(dir, files, gaps)}. \code{gaps} is what explore has to say
-about the declared specification -- populations spanning several clusters,
+about the declared specification, populations spanning several clusters,
 and clusters no population covers. The caller writes it to \code{spec_gaps.csv}
 only under \code{--maybe-learn}; this function never writes outside \verb{explore/}.
 }

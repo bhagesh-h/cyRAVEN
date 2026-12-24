@@ -33,15 +33,8 @@ fig_gate_strategy(
 the assembled plot, invisibly
 }
 \description{
-WHY TARGETS ARE DRAWN LAST AND NON-TARGETS IN GREY: the question the reader
-has is "does this polygon contain the population and exclude the rest", and
-that is answered by seeing the population against the background it was
-separated from. Colouring both categories equally makes a dense non-target
-cloud hide the very cells the gate is about.
-}
-\details{
-The subtitle carries the held-out metrics, not the in-sample ones, because
-a figure is where an optimistic number does the most damage.
+The target cells are drawn last, on top of the other cells in grey. The
+subtitle gives the metrics on held-out cells.
 }
 \examples{
 set.seed(1)

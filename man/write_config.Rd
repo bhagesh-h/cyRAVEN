@@ -41,20 +41,14 @@ write_config(
 invisibly, the configuration as a list.
 }
 \description{
-The config is an OVERRIDE mechanism: the script derives everything at
-runtime and runs without it. Values under \code{derived_from_batch} document what
-THIS batch produced -- editing them changes future runs; deleting the file
-changes nothing.
+A run does not need this file; it derives every value itself. Values in it
+override the derived ones.
 }
 \details{
-THE DERIVED CUTS ARE DOCUMENTED, NOT DECLARED. A value under \verb{thresholds:}
-is a fixed cut applied to every sample of the next run. The cuts this run
-derived are per sample, and this used to write each marker's cut from the
-first sample that had one there, so running with the written config
-replaced every sample's own cut by one sample's. They are now summarised
-under \verb{thresholds_derived:} (median, range, sources, how many need review),
-which no run reads; copying a value into \verb{thresholds:} is how an analyst
-fixes a cut. The transform is recorded as the one used, since every cut is
-on its scale.
+The cuts of this run are summarised under \verb{thresholds_derived:} (median,
+range, sources, number that need review), which no run reads, because they
+differ between samples. To fix a cut for every sample, copy a value to
+\verb{thresholds:}. The transform is recorded as well, since every cut is on its
+scale.
 }
 \keyword{internal}

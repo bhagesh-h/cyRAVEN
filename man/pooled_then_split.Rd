@@ -18,16 +18,8 @@ pooled_then_split(outdir, stem, suffix = "_[A-Za-z0-9]+")
 filenames present in \code{outdir}: pooled first, then the split ones.
 }
 \description{
-WHY THIS EXISTS RATHER THAN ONE list.files() PATTERN. Sorting cannot be left
-to the locale here. R collates through the platform's collation order, which
-on the usual locales ignores punctuation when comparing -- so
-"umap_markers_d0.png" and "umap_markers.png" compare as "umapmarkersd0png"
-against "umapmarkerspng", and the day figure sorts FIRST. The section
-descriptions tell the reader to take the pooled view before the split ones,
-and a tab strip that opens on d0 contradicts that on the first click.
-}
-\details{
-The split figures are then ordered by the number inside the suffix rather
-than as text, so a d10 visit follows d7 instead of landing between d0 and d3.
+The order does not depend on the locale: many locales ignore punctuation when
+sorting and would put "umap_markers_d0.png" before "umap_markers.png". The
+split figures are ordered by the number in their suffix, so d10 follows d7.
 }
 \keyword{internal}

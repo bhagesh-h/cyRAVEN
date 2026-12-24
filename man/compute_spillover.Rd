@@ -15,7 +15,7 @@ compute_spillover(
 )
 }
 \arguments{
-\item{stains}{named list of reads from \code{\link[=read_fcs_resolved]{read_fcs_resolved()}}, NOT
+\item{stains}{named list of reads from \code{\link[=read_fcs_resolved]{read_fcs_resolved()}}, not
 compensated, named by file.}
 
 \item{required}{detectors that need a control; NULL for every detector of the

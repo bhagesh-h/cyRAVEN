@@ -24,17 +24,12 @@ optionally covariate columns.}
 
 \item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
 
-\item{covariates}{NULL (default) to DISCOVER plottable covariates from the
-joined table, or an explicit character vector to fix the set.
+\item{covariates}{NULL (default) to find the covariates in the joined table,
+or a character vector that names them.
 
-WHY discovery is the default: a fixed list can only plot the covariates
-someone anticipated. The single most important variable in a case-control
-study is the group column -- cohort, genotype, treatment arm -- and its name
-is study-specific, so a hardcoded list silently omits exactly the panel the
-experiment was designed to produce. Anything that arrives from the sample map
-or patient table and varies across cells is plottable; the exclusion list
-below is structural (coordinates, gate bookkeeping, marker intensities),
-because those are plotted by other figures or are not covariates at all.}
+By default every column of the sample sheet or patient table that varies
+between cells is drawn. Coordinates, gate columns and marker intensities are
+excluded.}
 
 \item{feature_cols}{The feature cols. Default \code{character(0)}.}
 
@@ -50,11 +45,8 @@ because those are plotted by other figures or are not covariates at all.}
 the composed patchwork object (also written to \code{outfile}).
 }
 \description{
-WHAT: writes the main UMAP figure (population identity, sample, and any
-patient covariates present) for one panel group.
-WHY:  one shared embedding viewed many ways is what makes populations
-comparable across patients; separate embeddings per sample would give
-coordinates that cannot be compared.
+The main UMAP figure of one panel group: one embedding of all samples,
+coloured by population, by sample and by each patient covariate.
 }
 \examples{
 set.seed(1)

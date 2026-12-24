@@ -23,19 +23,14 @@ explain_cluster(X, y, max_depth = 4L, min_gain = 0.02, markers = NULL, ...)
 list(levels = list of gates, summary = data.frame, best_depth), or NULL
 }
 \description{
-WHAT: repeatedly picks the two most discriminating markers among the cells
-that survive so far, fits a convex gate in that plane, keeps the cells inside
-it, and goes again -- which is exactly the shape of a manual gating strategy,
-and is why the output can be executed by hand.
+Picks the two most discriminating markers among the remaining cells, fits a
+convex gate in their plane, keeps the cells inside, and repeats. The result
+has the form of a manual gating strategy and can be drawn by hand.
 }
 \details{
-WHY IT STOPS EARLY. Each additional level can only remove cells, so recall
-falls monotonically while precision usually rises. The strategy is worth
-extending only while F1 improves; \code{min_gain} sets how much improvement counts
-as worth another gate for whoever has to draw it. It also stops when a level
-fails to fit, rather than skipping it -- a gap in the middle of a hierarchy
-is not a gating strategy, and returning the levels that did work is the
-honest truncation.
+Each level can only lower recall, so the strategy stops when F1 improves by
+less than \code{min_gain}. It also stops when a level cannot be fitted, and returns
+the levels before it.
 }
 \examples{
 set.seed(1)

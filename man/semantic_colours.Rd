@@ -2,7 +2,7 @@
 % Please edit documentation in R/figures.R
 \name{semantic_colours}
 \alias{semantic_colours}
-\title{Assign colours to population labels, reserving grey for the catch-all}
+\title{Fixed colours for sex and study group}
 \usage{
 semantic_colours(levels, reference = reference_group(), colors = fcs_colors())
 }
@@ -18,26 +18,9 @@ a character vector of colours named by level, or \code{NULL} when the
 labels are not of a known kind.
 }
 \description{
-WHY: "Other CD45+" is not a population -- it is everything the gating strategy
-failed to classify. Colouring it like a lineage invites reading it as one, and
-when it is large (which is itself the signal to check the thresholds) it
-dominates the figure in a saturated hue. Grey recedes; that is the point.
-Fixed meaning-carrying colours, consulted before any palette is issued
-}
-\details{
-WHY: a colour that means one group in one figure and a different group in the
-next is worse than no colour at all -- the reader carries the association
-across the page whether or not it holds. Sex and study are the two variables
-drawn repeatedly across these outputs, so both get a fixed assignment
-(male/healthy green, female/study-1 red, study-2 purple) that every discrete
-scale checks first. Everything else still falls through to pop_palette().
-
-Returns NULL when the levels are not a variable we pin, which is the signal
-to use the ordinary palette.
-The study that anchors green is package state, not an argument: it is set once
-by run_cyraven() from --reference-group (see set_reference_group()) and read
-here as a DEFAULT ARGUMENT, evaluated at call time. That is what lets every
-discrete scale colour the cohorts consistently without threading \code{reference}
-through a dozen wrapper functions -- the same mechanism fcs_colors() uses.
+Sex and study group appear in many figures, so each keeps the same colours in
+all of them. The reference group is green; it is set by run_cyraven() from
+\code{--reference-group} (see set_reference_group()). Returns NULL for other
+variables, which use pop_palette().
 }
 \keyword{internal}

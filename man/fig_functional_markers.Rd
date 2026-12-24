@@ -51,12 +51,8 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-Delegates to fig_group_comparison(), exactly as fig_population_frequencies()
-does, so a monocyte HLA-DR shift gets the same bar/median/whisker/points
-treatment and the same Wilcoxon brackets as a population-abundance shift --
-before this figure existed, functional_markers.csv was written but never
-plotted, so a functional difference between cohorts was visible only as
-rows in a CSV.
+Draws functional_markers.csv with fig_group_comparison(), with the same bars,
+points and Wilcoxon brackets as the abundance of the populations.
 }
 \examples{
 set.seed(1)

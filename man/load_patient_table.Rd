@@ -25,11 +25,9 @@ a data.frame with one row per patient, with canonical column names
 and translated values.
 }
 \description{
-Detects the delimiter and the encoding (German exports are often
-latin1), trims whitespace, tolerates umlaut spelling variants, converts
-decimal commas, and PASSES THROUGH any value not in the dictionary while
-reporting it -- silently mangling an unmapped clinical value would be worse
-than leaving it in German for the user to map.
+Detects the delimiter and the encoding (German exports are often latin1),
+trims spaces, accepts variants of umlauts and converts decimal commas. A value
+that is not in the dictionary is kept as it is and reported.
 }
 \examples{
 # headers are renamed and German values translated

@@ -26,8 +26,8 @@ test_that("normality_report refuses to call a small non-significant test 'normal
   expect_true(is.data.frame(nt))
   expect_true(all(c("shapiro_p", "interpretation") %in% names(nt)))
 
-  # The trap this column exists to close: n = 4 cannot demonstrate normality,
-  # so a non-significant Shapiro-Wilk must NOT read as licence for a t-test.
+  # Four values cannot show that data are normal, so a Shapiro-Wilk test that is
+  # not significant does not justify a t-test.
   small <- nt[nt$group != "(across groups)" & nt$n_donors < 15 &
                 is.finite(nt$shapiro_p) & nt$shapiro_p >= 0.05, ]
   if (nrow(small))
@@ -75,8 +75,8 @@ test_that("the catalogue adapts to the design", {
 })
 
 test_that("the CLR composition is the exclusive labels, which partition CD45+", {
-  # Nested declared populations: "T" contains "CD4 T". Their gate counts sum
-  # past 100%; the labels sum to exactly 100% with the remainder included.
+  # "T" contains "CD4 T", so their gate counts add up to more than 100%. The
+  # labels add up to 100% with the unassigned cells.
   tm <- cbind(CD3 = c(rep(3, 60), rep(0, 40)), CD4 = c(rep(3, 40), rep(0, 60)))
   spec <- list(T = list(CD3 = "above"), `CD4 T` = list(CD3 = "above", CD4 = "above"))
   sp <- suppressMessages(score_populations(tm, c(CD3 = 1, CD4 = 1), rep(TRUE, 100), spec))

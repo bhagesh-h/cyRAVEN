@@ -11,18 +11,17 @@ fingerprint_panels(reads, labels = NULL, optional = character(0))
 
 \item{labels}{Vector of labels, one per row of coords.}
 
-\item{optional}{Marker names that do NOT take part in the fingerprint, so a
-reagent present in only some files does not split the cohort into two
-panels. Scored where present, UNAVAILABLE where absent. Default none.}
+\item{optional}{Marker names that are left out of the comparison, so that a
+reagent present in only some files does not divide the cohort into two
+panels. They are scored where present and unavailable elsewhere. Default
+none.}
 }
 \value{
 list(assignment = named character (sample_id -> panel), panels = list)
 }
 \description{
-WHY: markers define the feature space. Two files with different marker sets
-have no common space, so binding them and embedding gives meaningless
-coordinates -- the original template's blind row-bind produced NA columns for
-every non-shared channel and then aborted on its own finiteness check.
+The markers define the feature space. Files with different markers have no
+common space, so they are not embedded together.
 }
 \examples{
 set.seed(1)

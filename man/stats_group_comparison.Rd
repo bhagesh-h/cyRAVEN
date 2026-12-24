@@ -37,28 +37,20 @@ data.frame, one row per population x comparison. \code{n_reference} and
 samples of a donor were reduced to one value.
 }
 \description{
-WHAT: for every population, compares each non-reference group against the
-reference group, and (with 3+ groups) also reports an omnibus test.
+For every population, compares each group with the reference group. With three
+or more groups an omnibus test is reported as well.
 }
 \details{
-WHY THESE TESTS: group sizes in this design are single-digit to low-double-digit
-and cell-abundance distributions are right-skewed with outliers, so normality is
-not a safe assumption and a t-test's nominal p-value would be unreliable.
-Wilcoxon rank-sum (Mann-Whitney) assumes only independence and ordinal
-comparability. Its p-value is computed exactly, ties included (see
-\code{\link[=rank_sum_p]{rank_sum_p()}}), so it behaves sensibly at n = 6. Kruskal-Wallis is its
-multi-group extension; its p-value comes from rank permutations when any
-group has fewer than five donors, where the chi-squared approximation is
-conservative, and from the chi-squared otherwise (\code{kruskal_p()}). It is read
-as an omnibus screen before the pairwise columns.
+Rank tests are used because the groups are small and cell abundances are
+skewed, with outliers. The p-value of the Wilcoxon rank-sum test is exact,
+also with ties (see \code{\link[=rank_sum_p]{rank_sum_p()}}). The Kruskal-Wallis p-value comes from
+rank permutations when a group has fewer than five donors, and from the
+chi-squared distribution otherwise (\code{kruskal_p()}).
 
-WHY BOTH RAW AND ADJUSTED p: testing 12 populations x 2 groups is 24 tests, at
-which, under the null and taking the tests as independent, about one
-p < 0.05 (1.2) is expected and the chance of at least one is
-1 - 0.95^24 = 71\%. Reporting only raw p invites reading noise as signal; reporting only
-adjusted p hides a real trend in an underpowered study. Both are written, with
-Benjamini-Hochberg FDR (not Bonferroni) because these tests are correlated and
-the goal is a ranked shortlist, not a single confirmatory decision.
+Raw p-values and p-values adjusted by the method of Benjamini and Hochberg are
+both written. With 24 tests and no true difference, 1.2 raw p-values below
+0.05 are expected, and the chance of at least one is 71\% if the tests are
+independent.
 }
 \examples{
 set.seed(1)

@@ -34,22 +34,15 @@ p-value over all conditions and the BH-adjusted p-value. \code{NULL} when no
 comparison has \code{min_pairs} pairs.
 }
 \description{
-WHAT: when samples pair up (pre/post, longitudinal, matched donors), compares
-WITHIN pair instead of between groups.
+For paired samples (before and after treatment, several timepoints, matched
+donors), compares the conditions within each pair.
 }
 \details{
-WHY IT CANNOT BE INFERRED AND MUST BE DECLARED: nothing in an FCS file or a
-filename says two tubes came from the same donor at two timepoints. Treating
-paired samples as independent -- which is what the baseline necessarily does,
-having no notion of pairing -- discards the pairing's variance reduction AND
-violates the independence assumption the rank test rests on. So this runs only
-when --paired-column names a column, and it counts incomplete pairs rather
-than silently dropping them, because a pairing that quietly halves n is
-exactly the failure this function exists to prevent.
+The pairing cannot be read from an FCS file, so the test runs only when
+--paired-column names a column. Incomplete pairs are counted and reported.
 
-WHY WILCOXON SIGNED-RANK / FRIEDMAN: the paired counterparts of the rank tests
-used everywhere else here. Friedman generalises to 3+ conditions and is the
-conventional choice for repeated-measures frequency data at this scale.
+Two conditions are compared with the Wilcoxon signed-rank test, three or more
+with the Friedman test.
 }
 \examples{
 set.seed(1)

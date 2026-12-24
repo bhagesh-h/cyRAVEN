@@ -1,70 +1,39 @@
-# =============================================================================
-# cyRAVEN -- choosing the intensity transform
-# =============================================================================
+# The intensity transform
 #
-# WHY THERE IS A CHOICE AT ALL. Every downstream number in this package -- the
-# density valley a threshold sits in, the median a differential-state test
-# compares, the distance UMAP embeds -- is computed on TRANSFORMED intensity.
-# The transform is therefore not a display convenience; it decides where the
-# modes of a distribution fall and how far apart they are, and a threshold is
-# placed between modes.
+# Thresholds, medians and the distances of the embedding are computed on
+# transformed intensities, so the transform affects every result.
 #
-# arcsinh with a derived cofactor is the mass-cytometry convention and is what
-# this package did exclusively. It is defensible on flow data and it has one
-# concrete virtue here: the cofactor is derived from the data rather than
-# assumed, so it adapts to instrument gain. But the convention in FLOW cytometry
-# is the logicle (biexponential) family, because it was designed for exactly the
-# problem flow data has and mass cytometry does not: compensated fluorescence
-# spreads into NEGATIVE values, and a log axis cannot show them while a linear
-# axis compresses the positive decades into nothing. Logicle is linear near zero
-# and logarithmic away from it, so the negative population stays visible and
-# on-scale instead of piling against an axis limit.
+# arcsinh with a cofactor derived from the data is the convention of mass
+# cytometry and is also used for flow data. In flow cytometry the logicle
+# (biexponential) is common. Compensated fluorescence has negative values, which
+# a log axis cannot show. The logicle is linear near zero and logarithmic above.
 #
-# Both are offered because neither is right for every panel, and a package that
-# silently picks one is making a decision that belongs to whoever knows what
-# instrument produced the file.
-#
-# WHY THE PARAMETERS ARE POOLED PER PANEL AND NOT FITTED PER FILE. Automatic
-# logicle estimation is normally run per file, which gives each sample its own
-# axis. Every cross-sample quantity this package computes -- a median compared
-# between cohorts, a threshold checked for drift, a shared embedding -- then
-# compares numbers measured on different rulers, and a difference in staining
-# becomes indistinguishable from a difference in the transform fitted to it.
-# Deriving one set of parameters per PANEL, from a pooled subsample, keeps every
-# sample on the same ruler. It is the same reason derive_cofactor_pooled()
-# exists for the arcsinh path.
+# The parameters are derived once per panel from pooled files. Fitted per file,
+# every sample would have its own scale, and medians, thresholds and the shared
+# embedding could not be compared. derive_cofactor_pooled() does the same for
+# arcsinh.
 
 
 #' Estimate logicle parameters for one marker
 #'
-#' WHAT: the standard automatic-logicle rule (Parks, Roederer & Moore 2006;
-#' Moore & Parks 2012). `t` is the top of scale, `m` the number of decades, and
-#' `w` the width of the linear region, chosen so that the linear region just
-#' covers the spread of the NEGATIVE population:
+#' The automatic logicle rule (Parks, Roederer & Moore 2006; Moore & Parks 2012).
+#' `t` is the top of the scale, `m` the number of decades and `w` the width of
+#' the linear region, chosen so that it covers the spread of the negative
+#' population:
 #'
 #'     w = (m - log10(t / |r|)) / 2
 #'
-#' where `r` is a low quantile of the values below zero.
+#' where `r` is a low quantile of the values below zero, by default their 5th
+#' percentile. The minimum is not used because it is a single event.
 #'
-#' WHY A QUANTILE OF THE NEGATIVES AND NOT THE MINIMUM: the minimum is one event.
-#' On a few hundred thousand events it is whatever the noisiest cell in the tube
-#' did, and `w` derived from it stretches the linear region until the positive
-#' decades are squashed. The 5th percentile of the negative values describes the
-#' bulk of that population instead of its worst member.
+#' Returns `w = 0` when a channel has no negative values; the logicle is then
+#' close to a logarithm.
 #'
-#' Returns `w = 0` when a channel has no negative values at all -- with nothing
-#' below zero there is nothing for a linear region to rescue, and logicle
-#' degenerates to a log transform, which is the right answer rather than a
-#' failure.
-#'
-#' WHY T IS THE CHANNEL'S RANGE AND NOT ITS MAXIMUM. T is "the top of scale"
-#' (Moore & Parks 2012): a property of the instrument, the same for every file
-#' acquired on it. The largest event in a sample is a property of that sample,
-#' so a scale topped by it moves whenever one bright cell is or is not sampled,
-#' and with it the width `w` and every cut on the channel. `t_range` is the
-#' channel's `$PnR`, linearised where the channel was log-amplified (see
-#' [linearise_channels()]); the data maximum is used only where no trustworthy
-#' range was declared.
+#' `t` is the declared range of the channel (`t_range`, from `$PnR`, linearised
+#' where the channel was log-amplified, see [linearise_channels()]). It is a
+#' property of the instrument and the same for every file. The maximum of the
+#' data depends on single bright cells and is used only where no usable range was
+#' declared.
 #'
 #' @param x numeric vector of raw intensities for one marker
 #' @param m decades on the display scale
@@ -122,13 +91,9 @@ derive_logicle_pooled <- function(reads, sids, markers = NULL, m = 4.5, a = 0,
   pick <- function(x) if (length(x) > max_samples)
     x[round(seq(1, length(x), length.out = max_samples))] else x
   use <- pick(sids)
-  # EVERY MARKER OF THE PANEL, POOLED FROM THE FILES THAT CARRY IT. The list used
-  # to come from the first file alone, and marker_cols is a named integer vector,
-  # where [[ on an absent name is an error rather than NULL. Under
-  # --panel-optional-markers some files lack a marker, so a run with logicle
-  # stopped with "subscript out of bounds", and a marker absent from the first
-  # file got no parameters at all. For a marker every file carries the files
-  # pooled are exactly those pooled before.
+  # Every marker of the panel, pooled from the files that carry it. With
+  # --panel-optional-markers some files lack a marker. marker_cols is a named
+  # integer vector, for which [[ stops when a name is absent.
   has_mk <- function(s, mk) mk %in% names(reads[[s]]$marker_cols)
   if (is.null(markers))
     markers <- unique(unlist(lapply(sids, function(s) names(reads[[s]]$marker_cols))))
@@ -163,10 +128,8 @@ derive_logicle_pooled <- function(reads, sids, markers = NULL, m = 4.5, a = 0,
 
 #' Build the intensity transform of a run
 #'
-#' WHAT IT RETURNS: an object with `fn(x, marker)`, so every call site applies
-#' the transform the same way and none of them needs to know which method is in
-#' force. Adding a method here reaches the gating, scoring, embedding and
-#' figure code without touching any of them.
+#' Returns an object with `fn(x, marker)`. All steps apply the transform through
+#' this function, so they do not depend on the method.
 #'
 #' @param method "arcsinh", "logicle" or "none"
 #' @param cofactor arcsinh cofactor (required for method = "arcsinh")
@@ -219,12 +182,9 @@ make_transform <- function(method = c("arcsinh", "logicle", "none"),
   # call would dominate the runtime of every gating step.
   fns <- lapply(logicle, function(p)
     flowCore::logicleTransform(w = p$w, t = p$t, m = p$m, a = p$a))
-  # Inverses, built by monotone interpolation rather than by calling back into
-  # flowCore. The logicle is strictly increasing, so a dense grid inverts it to
-  # far better precision than the only consumer needs (polygon vertices on their
-  # way into a gate file). Doing it this way keeps the inverse working whatever
-  # flowCore names its inverse constructor in a given release, and costs one
-  # 4001-point evaluation per marker at construction rather than per call.
+  # Inverse transforms by monotone interpolation. The logicle is strictly
+  # increasing, so a grid of 4001 points inverts it with sufficient precision
+  # for the vertices of a gate file, without depending on flowCore's inverse.
   invs <- lapply(names(logicle), function(mk) {
     p <- logicle[[mk]]; f <- fns[[mk]]
     hi <- max(p$t, 1)
@@ -239,9 +199,8 @@ make_transform <- function(method = c("arcsinh", "logicle", "none"),
   list(method = "logicle", params = logicle, label = "logicle intensity",
        fn = function(x, marker = NULL) {
          f <- if (!is.null(marker)) fns[[marker]] else NULL
-         # A marker with no fitted parameters is a caller error, not something
-         # to paper over with a default scale: a silently different transform on
-         # one channel is exactly the failure this file exists to prevent.
+         # A marker without fitted parameters is an error. A default scale would
+         # give one channel another transform.
          if (is.null(f))
            stop("no logicle parameters for marker '",
                 marker %||% "<unnamed>", "'", call. = FALSE)

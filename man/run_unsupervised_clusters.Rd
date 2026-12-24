@@ -37,12 +37,9 @@ embedding see the same geometry}
 list(cluster = integer per cell, method, codes, node)
 }
 \description{
-WHY IT CLUSTERS THE MARKER MATRIX AND NOT THE UMAP COORDINATES: UMAP is a
-visualisation. Its distances are not metric, it does not preserve density, and
-the gaps between its islands are partly an artefact of min_dist. Clustering it
-would give clusters of the PICTURE. Every established tool -- FlowSOM and
-Phenograph among them -- clusters the high-dimensional space and uses the
-embedding only to display the result, which is what this does.
+Clusters the marker matrix and not the UMAP coordinates, as FlowSOM and
+Phenograph do. UMAP does not preserve distances or density, and part of the
+gaps between its islands comes from \code{min_dist}.
 }
 \examples{
 set.seed(1)

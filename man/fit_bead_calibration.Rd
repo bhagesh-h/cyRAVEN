@@ -28,14 +28,11 @@ population, or a long form carrying \code{marker}, \code{peak} and \code{value}}
 a data.frame, one row per channel
 }
 \description{
-A BEAD FILE IS NAMED BY DETECTOR. Beads carry no antibody, so a bead file
-usually has no \verb{$PnS} and its channels resolve to detector names (\code{FITC-A})
-where the samples resolve to markers (\code{CD3}). The assigned-value table may
-therefore name either: a marker symbol, or a detector as \verb{$PnN} writes it.
-With \code{channel_names} supplied, a detector name is looked up there, and the
-detector each row was fitted on is returned in \code{channel}, so the fit is
-applied to the samples by detector (\verb{$PnN} names the detector, Spidlen et al.
-2010) rather than by a stain name the bead file does not have.
+Beads carry no antibody, so the channels of a bead file have detector names
+(\code{FITC-A}) and not marker names (\code{CD3}). The table of assigned values may use
+either. With \code{channel_names} supplied, a detector name is looked up there, and
+the detector of each row is returned in \code{channel}, so that the fit is applied
+to the samples by detector (\verb{$PnN}, Spidlen et al. 2010).
 }
 \examples{
 set.seed(1)

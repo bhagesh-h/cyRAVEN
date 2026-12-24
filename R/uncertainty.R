@@ -1,47 +1,29 @@
-# SECTION 3b -- GATE PLACEMENT UNCERTAINTY
-# =============================================================================
+# Uncertainty of the gate placement
 #
-# WHY THIS FILE EXISTS. Every frequency this package reports is a count of the
-# cells on one side of a cut, and that cut was estimated from the same cells it
-# divides. Reported on its own, the frequency claims a precision it does not
-# have. A population separated by a deep, clean valley barely moves when the cut
-# is displaced; one sitting on a shallow shoulder moves a great deal. Both are
-# printed to the same number of decimal places, and nothing downstream can tell
-# them apart.
+# A frequency counts the cells on one side of a cut that was estimated from the
+# same cells. Behind a deep valley it hardly changes when the cut is moved, on a
+# shoulder it changes a lot.
 #
-# The consequence is not academic. Operator studies that follow the GUM
-# convention found a median expanded uncertainty of a few percent (3.6% in Grant
-# et al. 2021, PDA J Pharm Sci Technol 75:33; 2.1 to 2.2% in Grant et al. 2021,
-# Methods Protoc 4:24, https://doi.org/10.3390/mps4020024), but in the second
-# study it ranged between participants by about 12 and 16 percentage points on
-# its two gating strategies, with most of it entering at the first gate. Those
-# figures describe humans placing gates. This file measures the same quantity for
-# the placement rule the package uses instead, which is the only version of the
-# number a reader of these outputs can act on.
+# Studies of operators that follow the GUM found a median expanded uncertainty
+# of a few percent (3.6% in Grant et al. 2021, PDA J Pharm Sci Technol 75:33;
+# 2.1 to 2.2% in Grant et al. 2021, Methods Protoc 4:24,
+# https://doi.org/10.3390/mps4020024). In the second study it ranged between
+# participants by about 12 and 16 percentage points for its two gating
+# strategies, most of it from the first gate. This file estimates the same
+# quantity for the rule used here.
 #
-# TWO COMPONENTS, COMBINED IN QUADRATURE.
+# Two components are added in quadrature:
+# * sampling: the events of the parent gate are resampled with replacement and
+#   the cut is derived again. It becomes smaller with more events.
+# * method: the cut is derived over a grid of the settings of density_valley():
+#   resolution of the histogram, width of the smoothing, and the required depth
+#   of the valley.
 #
-#   sampling -- resample the parent-gate events with replacement and re-derive
-#     the cut. This is the uncertainty from having counted a finite number of
-#     cells, and it shrinks as events accumulate.
+# The reported threshold does not change. A run with or without this step gives
+# the same frequencies, MFIs and p-values.
 #
-#   method -- re-derive the cut over a grid of the settings density_valley()
-#     itself takes: histogram resolution, smoothing width, and how completely two
-#     modes must separate before the gap between them counts. These are analyst
-#     choices that this package makes on the analyst's behalf. Publishing the
-#     spread they produce is the honest form of the claim that automation removed
-#     the subjectivity; it did not, it fixed it, and this is how much was fixed.
-#
-# WHAT IT DELIBERATELY DOES NOT DO. It never changes the reported threshold. The
-# cut written to thresholds_used.csv is still density_valley() at its defaults on
-# the real events. Everything here perturbs a copy. A run with uncertainty
-# enabled and a run without produce identical frequencies, MFIs and p-values.
-#
-# RNG. Every entry point saves and restores .Random.seed, for the reason spelled
-# out at run_unsupervised_clusters(): run_cyraven() seeds once and the UMAP cell
-# selection draws from that one stream, so a step that consumes draws without
-# putting the stream back changes which cells are embedded and silently redraws
-# every UMAP figure in the run.
+# Every entry point saves and restores .Random.seed, because the selection of
+# the cells for the UMAP uses the same stream.
 
 #' Gating settings used to estimate the method uncertainty
 #'
@@ -63,34 +45,24 @@ valley_setting_grid <- function() {
 
 #' Uncertainty in one per-sample threshold
 #'
-#' Returns the standard uncertainty of the cut, in the units of `x`, split into
-#' the component from finite sampling and the component from the placement
-#' settings, plus their quadrature sum.
+#' Returns the standard uncertainty of the cut in the units of `x`: the component
+#' from finite sampling, the component from the settings of the placement, and
+#' their quadrature sum.
 #'
-#' HOW EACH SOURCE IS TREATED. `source` is the string
-#' [resolve_threshold()] recorded for this threshold, and it determines what
-#' "uncertain" even means:
+#' `source` is the string that [resolve_threshold()] recorded for the threshold:
 #'
-#'   - `config`: the value was declared, not estimated. Uncertainty is zero by
-#'     construction, and saying so is different from saying it is small.
-#'   - `valley`: both components are computed as described at the top of this
-#'     file.
-#'   - `quantile_fallback`: no valley was found, so there is no valley to
-#'     resample. Sampling uncertainty is the bootstrap spread of the quantile.
-#'     The method component sweeps which quantile, because the choice of 0.90 is
-#'     arbitrary and the spread it produces is normally large. That is the
-#'     correct answer: a fallback threshold is barely determined by the data, and
-#'     this is the number that says so.
-#'   - `control_q995` and `control_q995_valley_rejected`: the cut came from a
-#'     separate control tube not passed here, so neither component can be
-#'     computed from `x`. Both are NA with a reason, rather than a small number
-#'     that would read as confidence.
-#'   - `tailgate`: no valley, so the tail rule placed the cut. Sampling
-#'     uncertainty is the bootstrap spread of the tail cut; the method component
-#'     sweeps the multiple of the robust SD it is placed at.
-#'   - `peer_median`: `--auto-fix-gates` took the cut from the density minima
-#'     of the other samples (see `peer_cut_replacements()`), so it was not
-#'     placed on `x` and there is nothing in `x` to resample. NA with a reason.
+#' * `config`: the value was declared and not estimated, so its uncertainty is
+#'   zero.
+#' * `valley`: both components are computed.
+#' * `quantile_fallback`: the sampling uncertainty is the bootstrap spread of the
+#'   quantile. The method component varies the quantile itself and is usually
+#'   large, because the choice of 0.90 is arbitrary.
+#' * `control_q995` and `control_q995_valley_rejected`: the cut comes from a
+#'   control tube that is not passed here. Both components are NA, with a reason.
+#' * `tailgate`: the sampling uncertainty is the bootstrap spread of the tail
+#'   cut. The method component varies the multiple of the robust SD.
+#' * `peer_median`: `--auto-fix-gates` took the cut from the other samples (see
+#'   `peer_cut_replacements()`). NA, with a reason.
 #'
 #' @param x parent-gate values for one marker in one sample, on the analysis
 #'   scale
@@ -209,17 +181,15 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
   # it is an unstable threshold, and an SD over the minority that did find one
   # would understate it by conditioning on success.
   out$u_sampling <- if (sum(ok) >= max(10L, 0.33 * B)) stats::sd(boot[ok]) else NA_real_
-  # M-OUT-OF-N, RESCALED TO THE PARENT. Replicates of n_draw < n events measure
-  # how far the cut moves in a sample of n_draw events, not in the n events that
-  # were gated, so their SD overstates u_sampling for every parent above
-  # max_events. The cut's spread does not shrink as 1/sqrt(n) for every rule: a
-  # density minimum, and the mode a tail cut is anchored to, are located at the
-  # cube-root rate of mode estimators (Chernoff 1964; Kim and Pollard 1990), a
-  # quantile at the square-root rate. Measured on one PBMC file (fresh
-  # subsamples of 10k to 160k events): valley exponent 0.37, tail 0.33,
-  # 90th percentile 0.59. A full-n bootstrap is no remedy: the naive bootstrap
-  # of an argmin is inconsistent and gave 27% too small an SD on a two-mode
-  # simulation, where this rescaling was within 8% of the SD over fresh samples.
+  # m-out-of-n bootstrap, rescaled to the parent. Replicates of n_draw < n
+  # events show how far the cut moves in n_draw events, so their SD is too large
+  # for a larger parent. The spread does not always shrink as 1/sqrt(n): a
+  # density minimum, and the mode to which a tail cut is anchored, are located
+  # at the cube-root rate (Chernoff 1964; Kim and Pollard 1990), a quantile at
+  # the square-root rate. On one PBMC file with 10k to 160k events the exponents
+  # were 0.37 (valley), 0.33 (tail) and 0.59 (90th percentile). A bootstrap with
+  # all n events is not consistent for a minimum: in a simulation with two modes
+  # its SD was 27% too small, while the rescaled one was within 8%.
   rescaled <- NA_character_
   if (is.finite(out$u_sampling) && length(x) > n_draw) {
     rate <- if (is_fb) 1 / 2 else 1 / 3
@@ -261,44 +231,23 @@ threshold_uncertainty <- function(x, source = "valley", B = 100L, seed = 42L,
   out
 }
 
-# =============================================================================
-# SECTION 3c -- COUNTING UNCERTAINTY AND DETECTION LIMITS
-# =============================================================================
+# Counting uncertainty and detection limits
 #
-# WHY THIS IS SEPARATE FROM EVERYTHING ABOVE. The section above answers how far a
-# frequency moves when the cut behind it moves. It does not answer how many cells
-# there were to count, and only one of those two quantities was being reported. A
-# population of twelve events and a population of twelve thousand, both sitting
-# behind a deep clean valley, came out with the same small uncertainty, because
-# displacing a well-separated cut moves neither of them much. One of those
-# numbers is worth acting on and the other is not, and nothing in the output
-# distinguished them.
+# The section above describes how far a frequency changes with its cut, not how
+# many cells were counted. Counts are Poisson, so the coefficient of variation
+# of a frequency is 1/sqrt(n) for n events (Hedley & Keeney 2013): 2% for 2,500
+# events and 20% for 25. About 20 events are needed for a detection and about 50
+# for a measurement (Sommer et al. 2021, Cytometry B 100:42; the GIMEMA AML1310
+# post-hoc analysis, Haematologica 2022, 107:2823).
 #
-# This is the oldest quantified source of imprecision in cytometry and the reason
-# rare-event protocols specify event targets at all: counts are Poisson, so the
-# coefficient of variation of a population's frequency is 1/sqrt(n) for n events
-# of it (Hedley & Keeney 2013). 2,500 events gives 2%, and 25 events gives 20%.
-# Clinical practice fixes the two limits that follow. Roughly 20 events is the
-# fewest that can be called a detection and roughly 50 the fewest that can be
-# called a measurement, against a stated denominator (Sommer et al. 2021,
-# Cytometry B 100:42; the GIMEMA AML1310 post-hoc analysis, Haematologica 2022,
-# 107:2823).
+# The Wilson score interval is used. The binomial standard error sqrt(p(1-p)/n)
+# is zero for zero events and too small for a few. The half-width of the Wilson
+# interval at z = 1 is taken as the standard uncertainty. For a few hundred
+# events the two agree.
 #
-# WHY WILSON RATHER THAN THE TEXTBOOK FORMULA. The binomial standard error
-# sqrt(p(1-p)/n) tends to zero as p does. At k = 0 it reports perfect certainty
-# about a population nobody observed, which is the reverse of the truth, and at
-# single-digit k it is still badly optimistic -- exactly the regime where the
-# number is being consulted. The Wilson score interval has no such failure at the
-# boundary. Its half-width at z = 1 is taken here as the standard uncertainty,
-# and it agrees with the textbook value to three figures once a population has a
-# few hundred events, so nothing is lost in the common case.
-#
-# THE DENOMINATOR IS THIS RUN'S, NOT THE ACQUISITION'S. n is the number of
-# parent-gate events this analysis saw, so --max-events-per-file lowers it and
-# raises every limit reported here in proportion. That is the honest reading: a
-# population under the limit of detection of a subsample may be perfectly well
-# resolved in the whole file, and the answer is to raise the cap rather than to
-# believe the limit.
+# n is the number of parent events in this analysis, so --max-events-per-file
+# raises the limits. A population below the limit of detection may be measurable
+# in the whole file.
 
 #' Counting uncertainty and detection limits for a population frequency
 #'
@@ -347,33 +296,20 @@ counting_uncertainty <- function(k, n, z = 1, lod_events = 20L,
 
 #' Propagate threshold uncertainty into one sample's population frequencies
 #'
-#' For every marker a population's definition reads, the frequency is re-scored
-#' with that marker's threshold displaced by plus and minus its standard
-#' uncertainty, and half the resulting spread is taken as that marker's
-#' contribution. Contributions are summed in quadrature across markers, which is
-#' the GUM treatment of independent terms and is the same arithmetic the operator
-#' studies apply to manual gates.
+#' For every marker in the definition of a population, the frequency is scored
+#' again with the threshold moved up and down by its standard uncertainty. Half
+#' the difference is the contribution of that marker. The contributions are added
+#' in quadrature, as the GUM does for independent terms.
 #'
-#' THE PARENT TERM IS INCLUDED AND MATTERS MOST. Displacing the CD45 cut moves
-#' cells into and out of the denominator every population is expressed against,
-#' so it perturbs every population at once. The operator work finds the first
-#' gate dominates the budget; reporting the per-marker terms without it would
-#' leave out the largest one.
+#' The CD45 parent gate is included. Moving its cut changes the denominator of
+#' every population, and it is often the largest term.
 #'
 #' Markers whose uncertainty is NA contribute nothing and are counted in
-#' `n_terms_missing`, so a small total that is small only because most terms
-#' could not be computed is distinguishable from a genuinely tight one.
+#' `n_terms_missing`.
 #'
-#' THE COUNTING TERM IS REPORTED BESIDE THE GATE TERMS, NOT MIXED INTO THEM.
-#' `u_pct_points` keeps its meaning: gate placement only. `u_counting_pct_points`
-#' is what the frequency carries from the number of events behind it, and
-#' `u_total_pct_points` is their quadrature sum. Keeping the first column fixed
-#' means every number this table published before is still the same number.
-#'
-#' The two are not strictly independent, since displacing a cut also changes the
-#' count. Quadrature treats them as though they were, which is the same
-#' approximation the GUM makes for the marker terms and is stated here rather
-#' than left for the reader to find.
+#' `u_pct_points` covers the placement of the gates, `u_counting_pct_points` the
+#' number of events, and `u_total_pct_points` is their quadrature sum. The two are
+#' not fully independent, because moving a cut also changes the count.
 #'
 #' @param tmat transformed marker matrix for one sample
 #' @param thr named threshold vector for that sample
@@ -474,12 +410,10 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
         abs(pct_at(thr, phi) - pct_at(thr, plo))[pops] / 2
   }
 
-  # THE PRE-GATES. Scatter, singlet and viability cuts move the CD45+ parent the
-  # way the CD45 cut does, so each gets a term by the same arithmetic: its cut
-  # displaced by plus and minus its standard uncertainty, the other gates held,
-  # half the spread of every population's share. Grant et al. (2021) find the
-  # first gates dominate an operator's budget; leaving them out understated it
-  # most where the hierarchy fell back.
+  # The pre-gates. The scatter, singlet and viability cuts also change the CD45+
+  # parent, so each has a term: its cut is moved up and down by its standard
+  # uncertainty with the other gates unchanged, and half the difference of each
+  # share is taken. In Grant et al. (2021) the first gates contribute most.
   gate_names <- character(0); gate_missing <- character(0)
   for (gt in gate_terms %||% list()) {
     gate_names <- c(gate_names, gt$name)
@@ -491,8 +425,9 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
     if (sum(plo) > 0L && sum(phi) > 0L)
       terms[[gt$name]] <- abs(pct_at(thr, phi) - pct_at(thr, plo))[pops] / 2
   }
-  # WITHIN-PARENT CUTS. A `parent:` population's own markers are cut on the
-  # parent's events; each such cut is displaced in turn, the CD45+ cuts held.
+  # Cuts within a parent. The markers of a `parent:` population are cut on the
+  # events of the parent. Each such cut is moved in turn, with the CD45+ cuts
+  # unchanged.
   cs <- attr(spec, "cut_scope")
   scoped_names <- list(); scoped_zero <- character(0)
   for (P in names(scoped_u %||% list())) for (k in names(scoped_u[[P]])) {
@@ -508,10 +443,9 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
     terms[[nm]] <- abs(pct_at(thr, parent, hi2) - pct_at(thr, parent, lo))[pops] / 2
   }
 
-  # THE DIRECTION OF A PAIR CUT. Its offset is a cut like any other (above);
-  # the direction it was chosen at is a second estimated quantity, varied the
-  # same way: the line turned by minus and plus its standard uncertainty about
-  # its anchor, everything else held.
+  # The direction of a pair cut. Its offset is treated like any other cut above.
+  # The direction is a second estimated value: the line is turned by its
+  # standard uncertainty in both directions about its anchor.
   pair_names <- list(); pair_zero <- character(0)
   for (pt in pair_terms %||% list()) {
     users <- names(spec)[vapply(spec, function(d) pt$key %in% names(d), logical(1))]
@@ -522,8 +456,8 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
                               pct_at(pt$thr_lo, parent, pt$scoped_lo, pt$tmat_lo))[pops] / 2
   }
 
-  # THE FIT OF A CONTOUR. Its level is declared; what is estimated is the
-  # cluster, whose spread over refitted replicates is the term.
+  # The fit of a contour. Its level is declared, and the cluster is estimated.
+  # The spread over refitted replicates is the term.
   contour_names <- list(); contour_keys <- character(0)
   for (ct in contour_terms %||% list()) {
     contour_keys <- c(contour_keys, ct$key)
@@ -563,8 +497,8 @@ population_frequency_uncertainty <- function(tmat, thr, parent, spec, u,
   }
 
   # Quadrature over the finite components, matching how threshold_uncertainty()
-  # forms u_combined. Where neither term could be computed the total is NA rather
-  # than zero: an uncertainty nobody could estimate is not a small one.
+  # forms u_combined. Where neither term could be computed the total is NA and
+  # not zero.
   cu <- counting_uncertainty(k0, n_parent, lod_events = lod_events,
                              loq_events = loq_events)
   u_tot <- vapply(seq_along(pops), function(i) {
@@ -636,9 +570,9 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
   .contours <- attr(spec, "contours") %||% list()
   .cscope <- lapply(stats::setNames(names(.contours), names(.contours)), contour_scope, spec = spec)
 
-  # ONE SAMPLE AT A TIME, ON AS MANY CORES AS ALLOWED. Every draw comes from a
-  # stream seeded by its sample and marker (seed_for()), so neither the order
-  # nor the number of workers can change a number.
+  # One sample at a time, on the allowed number of cores. Every random draw uses
+  # a stream seeded by its sample and marker (seed_for()), so the result does
+  # not depend on the order or number of workers.
   one_sample <- function(s) {
     trows <- list(); frows <- list(); brows <- list()
     done <- function() list(t = trows, f = frows, b = brows)
@@ -862,39 +796,30 @@ run_gate_uncertainty <- function(pops, gates, verdicts, panel_of, spec,
 
 #' Compare a between-group difference against the gate uncertainty behind it
 #'
-#' Adds two columns to a group comparison table: the typical within-sample
-#' uncertainty on the quantity being compared, and the ratio of the observed
-#' difference to it.
+#' Adds to a group comparison table the typical uncertainty within a sample, and
+#' the ratio of the observed difference to it.
 #'
-#' READ IT AS A SCREEN, NOT A TEST. The gate uncertainty is partly common to
-#' every sample in a run, since they share a panel, a transform and a placement
-#' rule, so it cancels to some degree in a difference and the ratio is
-#' conservative. A ratio below 1 says the groups differ by less than the typical
-#' distance the cut itself can move, which is a reason to look at
-#' threshold_uncertainty.csv before interpreting the result, not a p-value.
+#' Use the ratio as a screen and not as a test. Part of the uncertainty is common
+#' to all samples of a run and cancels in a difference, so the ratio is
+#' conservative. Below 1, the groups differ by less than the cut itself can move;
+#' look at threshold_uncertainty.csv before interpreting the result.
 #'
-#' TWO RATIOS, NOT ONE. `difference_over_gate_u` compares the difference against
-#' gate placement alone and keeps exactly the value it has always had.
-#' `difference_over_total_u` compares it against placement and counting together,
-#' and is the stricter of the two. They separate for a rare population, where the
-#' cut can be well placed and the frequency still be built on too few events: the
-#' first ratio passes and the second does not, and the second is the one to
-#' believe.
+#' `difference_over_gate_u` uses the uncertainty of the gates only,
+#' `difference_over_total_u` the gates and the counting together. They differ for
+#' rare populations, where the number of events is small; the second is then the
+#' one to use.
 #'
-#' THE RATIO IS TAKEN IN THE UNITS THE TEST COMPARED. The uncertainty is
-#' computed in percentage points of CD45+; when the comparison was made on
-#' cells/uL (`measure` is `cells_per_ul`), a difference in cells/uL divided by
-#' an uncertainty in percentage points is no ratio at all. Each sample's
-#' uncertainty is then carried into cells/uL by that sample's own factor,
-#' cells_per_ul / pct_of_cd45_pos (its WBC / 100), before the median is taken.
-#' The `*_pct_points` columns stay in percentage points. Without `freq`, or for
-#' a measure with no such factor, the ratios are left NA.
+#' The ratio is taken in the units of the test. The uncertainty is computed in
+#' percentage points of CD45+. For a comparison in cells/uL (`measure` is
+#' `cells_per_ul`) it is converted with each sample's own factor, cells_per_ul /
+#' pct_of_cd45_pos, before the median is taken. The `*_pct_points` columns remain
+#' in percentage points. Without `freq`, or for a measure without such a factor,
+#' the ratios are NA.
 #'
-#' The uncertainty says how repeatable the cut is, not whether it is in the
-#' right place. A tail gate above a marker's positive cells is repeatable: in a
-#' synthetic run it reported a marker carried by 90% of cells at 0.02%, with a
-#' cut uncertainty of 0.05 points. `cuts_without_minimum` and
-#' `cut_above_positive_peak` in the frequency table point at such cuts.
+#' The uncertainty describes how repeatable a cut is and not whether it is in the
+#' right place. A tail gate above the positive cells of a marker is repeatable
+#' and wrong. `cuts_without_minimum` and `cut_above_positive_peak` in the
+#' frequency table point to such cuts.
 #'
 #' @param gstats a table from [stats_group_comparison()]
 #' @param ufreq the `frequencies` element of [run_gate_uncertainty()]
@@ -970,19 +895,19 @@ annotate_gate_uncertainty <- function(gstats, ufreq, freq = NULL) {
 
 #' Uncertainty terms for the scatter, singlet and viability gates
 #'
-#' Each pre-gate's cut is re-derived on bootstrap replicates of the events it
-#' was derived from, by the rule that placed it:
+#' The cut of each pre-gate is derived again on bootstrap replicates of the events
+#' it was derived from, with the same rule:
 #'
-#' * scatter: the lowest qualifying valley of log10 FSC-A, with the settings
-#'   [derive_scatter_gate()] uses (cube-root rescaling above `max_events`);
+#' * scatter: the lowest qualifying valley of log10 FSC-A, with the settings of
+#'   [derive_scatter_gate()] (cube-root rescaling above `max_events`);
 #' * singlets: the median minus 3 MADs of FSC-H/FSC-A on the scatter-gated
 #'   events (square-root rescaling);
-#' * viability: [threshold_uncertainty()] on the dye values of the singlets,
-#'   under the floor the live cut was placed with.
+#' * viability: [threshold_uncertainty()] on the dye values of the singlets, with
+#'   the floor of the live cut.
 #'
-#' For each, `parent_at(delta)` rebuilds the CD45+ parent with that cut moved
-#' by `delta` and every other gate where it was. Gates that were skipped carry
-#' no term; a gate whose cut could not be resampled carries `u = NA`.
+#' For each, `parent_at(delta)` rebuilds the CD45+ parent with that cut moved by
+#' `delta` and the other gates unchanged. Gates that were skipped have no term. A
+#' gate whose cut could not be resampled has `u = NA`.
 #'
 #' @param g one sample's gate object from [apply_gate_hierarchy()].
 #' @param B,max_events,grid as [threshold_uncertainty()].

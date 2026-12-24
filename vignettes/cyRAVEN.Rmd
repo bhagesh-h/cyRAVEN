@@ -243,7 +243,8 @@ The CD4 T cells are close to the values put in, 34% and 20%. With four donors pe
 group, 0.029 is the smallest p value the test can give.
 
 ```{r compare-figure, out.width = "100%", fig.alt = "Percentage of CD45+ cells of four populations in controls and patients, one point per donor"}
-png <- tempfile(fileext = ".png")
+png <- knitr::fig_path(".png")
+dir.create(dirname(png), recursive = TRUE, showWarnings = FALSE)
 fig_group_comparison(x$freq, png, x$group_of, stats = s, reference = "control",
                      ncol = 4, dpi = 100)
 knitr::include_graphics(png)

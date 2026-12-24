@@ -1,27 +1,14 @@
-# THE NEXT SPECIFICATION, ASSEMBLED FROM WHAT EXPLORE FOUND
-# =============================================================================
+# A draft of the next specification
 #
-# WHAT THIS IS FOR. --maybe-learn already tells you two things: which declared
-# populations span several clusters, and which clusters nothing in the
-# specification covers. Both land in spec_gaps.csv as prose. Acting on them
-# meant opening that file, finding each named cluster in
-# explore_suggested_spec_<panel>.yaml, and pasting its marker list into the
-# config by hand -- and until the vocabulary was fixed the suggested spec was
-# written in "pos"/"neg", which no parser in this package reads, so the paste
-# produced a population that silently scored nothing.
+# --maybe-learn reports which declared populations span several clusters and
+# which clusters the specification does not cover (spec_gaps.csv). This file
+# writes the declared specification with one draft entry per uncovered cluster,
+# in the format that --config reads.
 #
-# This assembles the obvious next config instead: the declared specification
-# exactly as given, plus one draft entry per uncovered cluster, in the format
-# --config actually takes.
-#
-# WHAT IT IS NOT. It is not a validated specification and nothing in the run
-# that writes it uses it. A cluster is not a population: the entries are
-# unnamed, they may be two populations or half of one, and several of them are
-# usually debris or doublets. The package's position is that a specification is
-# a hypothesis declared before the data are examined -- a draft derived FROM the
-# data is a weaker thing, and calling it a specification without curating it
-# would be the exact circularity explore exists to avoid. Hence the header the
-# file carries, and hence "suggested" in its name.
+# The draft is not validated, and the run that writes it does not use it. An
+# entry can be two populations, half of one, debris or doublets, and has no
+# name. It needs to be checked and named before it is used, because a
+# specification should be declared before the data are examined.
 
 #' Render one population's marker requirements as config YAML lines
 #' @param name Population name.

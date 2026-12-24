@@ -1,10 +1,7 @@
-# =============================================================================
-# Fluorescence-minus-one reference controls
+# Fluorescence-minus-one controls
 #
-# The claim: a per-marker control can be declared, it is used in preference to an
-# unstained tube for the markers it covers, and the run reports how far the
-# derived cut sits from it in units the reader can act on.
-# =============================================================================
+# A control declared for a marker is used for that marker before an unstained
+# tube, and the run reports the distance between its cut and the derived one.
 
 SM <- data.frame(
   file = c("s1.fcs", "s2.fcs", "fmo_ccr7.fcs", "fmo_cd45ra.fcs", "unst.fcs"),
@@ -18,8 +15,7 @@ test_that("the fmo_for column is parsed into one row per controlled marker", {
   expect_s3_class(m, "data.frame")
   expect_identical(nrow(m), 3L)
   expect_setequal(m$marker, c("CCR7", "CD45RA", "CD27"))
-  # One file may control several channels, and whitespace after the comma is
-  # what a person actually types.
+  # One file can control several channels, with a space after the comma.
   expect_identical(sort(m$sample_id[m$marker %in% c("CD45RA", "CD27")]),
                    c("FMO_CD45RA", "FMO_CD45RA"))
 })
@@ -37,8 +33,7 @@ test_that("a control is selected for the markers it covers and no others", {
   m <- parse_fmo_map(SM)
   expect_identical(fmo_for_sample(m, "S1", "CCR7"), "FMO_CCR7")
   expect_identical(fmo_for_sample(m, "S1", "CD27"), "FMO_CD45RA")
-  # A marker nobody controls falls through, which is what keeps every other
-  # marker on the derived path.
+  # A marker without a control keeps its derived cut.
   expect_true(is.na(fmo_for_sample(m, "S1", "CD3")))
   expect_true(is.na(fmo_for_sample(NULL, "S1", "CCR7")))
 })
@@ -59,8 +54,7 @@ test_that("control_group confines a control to the batch it was acquired in", {
   grp <- c(S1 = "b1", S2 = "b2", FMO_CCR7 = "b1")
 
   expect_identical(fmo_for_sample(m, "S1", "CCR7", grp), "FMO_CCR7")
-  # S2 is in b2 and the only CCR7 control is b1, so it gets none rather than a
-  # control from the wrong batch.
+  # S2 is in b2 and the only CCR7 control is in b1, so it gets none.
   expect_true(is.na(fmo_for_sample(m, "S2", "CCR7", grp)))
   # A control with no group still applies everywhere.
   expect_identical(fmo_for_sample(m, "S2", "CD45RA", grp), "FMO_CD45RA")
@@ -95,8 +89,7 @@ test_that("an FMO-derived threshold reports NA uncertainty with an FMO reason", 
 })
 
 test_that("agreement is reported in units of the threshold's own uncertainty", {
-  # THE POINT OF THE FEATURE. A gap of 0.3 units means nothing until you know
-  # whether the cut moves by 0.05 or by 0.5 under resampling.
+  # The distance is also given relative to the uncertainty of the cut.
   thr <- data.frame(sample_id = c("S1", "S2", "S3"), panel = "P1",
                     marker = "CCR7", threshold = c(2.0, 3.5, 2.05),
                     source = "valley", stringsAsFactors = FALSE)
@@ -123,7 +116,7 @@ test_that("agreement is reported in units of the threshold's own uncertainty", {
   expect_identical(out$sample_id[1], "S2")
 })
 
-test_that("agreement without an uncertainty table says so rather than guessing", {
+test_that("agreement without an uncertainty table says so", {
   thr <- data.frame(sample_id = "S1", panel = "P1", marker = "CCR7",
                     threshold = 2.0, source = "valley", stringsAsFactors = FALSE)
   fmo <- data.frame(sample_id = "S1", marker = "CCR7", fmo_threshold = 1.5,
@@ -146,9 +139,9 @@ test_that("a clean control keeps its quantile, a tailed one is trimmed", {
   expect_equal(clean$threshold, clean$quantile_cut)
   expect_gt(clean$robust_cut, clean$quantile_cut)
 
-  # The same negative with one percent of bright events in it. The 99.5th
-  # percentile is now inside that tail rather than at the negative's edge, and
-  # a cut there would call almost nothing positive in a real sample.
+  # The same negative cells with one percent of bright events. The 99.5th
+  # percentile then lies in these bright events, and a cut there would call
+  # almost nothing positive.
   tailed <- control_cut(c(rnorm(19800), rnorm(200, 8, 0.5)), rnorm(20000))
   expect_match(tailed$verdict, "^tail trimmed")
   expect_gt(tailed$quantile_cut, 6)
@@ -179,8 +172,7 @@ test_that("a control brighter than the sample is refused", {
 })
 
 test_that("a control beats a blind quantile but cannot argue a cut downwards", {
-  # Deterministic and perfectly smooth, so there is no sampling noise for the
-  # kernel to mistake for a valley. Nothing in this parent indicates a cut.
+  # Evenly spaced values without noise, so the density has no minimum.
   flat <- qnorm(ppoints(5000))
   blind <- resolve_threshold("M", flat, NULL)
   # No minimum and no control: the tail gate, still flagged for review.
@@ -232,7 +224,7 @@ test_that("agreement compares the derived cut, not the control against itself", 
   expect_equal(out$derived_threshold, 2.4)
   expect_equal(out$applied_threshold, 1.5)
 
-  # A refused control is reported as refused rather than compared to nothing.
+  # a refused control is reported as refused
   ref <- data.frame(sample_id = "S1", marker = "CCR7",
                     fmo_threshold = NA_real_, fmo_sample = "F",
                     fmo_verdict = "control brighter than the sample",

@@ -22,10 +22,8 @@ test_that("unsupervised clustering is deterministic and size-ordered", {
 })
 
 test_that("the SOM's rowsum node update matches an explicit per-node loop", {
-  # This is the optimisation guard. The node update was a loop of
-  # colSums(X[mapping == j, ]); it is now one rowsum() pass. Empty nodes must
-  # stay zero rows, rowsum() only returns groups that occur, and shifting rows
-  # up would silently corrupt the codebook.
+  # The nodes are updated with one rowsum(). It returns only the groups that
+  # occur, so empty nodes must be filled with zero rows to keep the order.
   withr::local_seed(5)
   X <- matrix(stats::rnorm(600 * 4), ncol = 4)
   mapping <- sample(c(1L, 2L, 5L, 6L), 600, TRUE)   # nodes 3 and 4 deliberately empty
@@ -44,10 +42,9 @@ test_that("the SOM's rowsum node update matches an explicit per-node loop", {
   expect_true(all(fast[3:4, ] == 0))
 })
 
-test_that("clustering leaves the RNG stream exactly as it found it", {
-  # These functions run mid-pipeline. Consuming draws would silently change which
-  # cells later stages subsample, which is the kind of bug that only shows up as
-  # an irreproducible figure months later.
+test_that("clustering leaves the random stream unchanged", {
+  # These functions run in the middle of the pipeline. If they used the random
+  # stream, later steps would draw other cells.
   cells <- synth_cells()
   set.seed(99); before <- stats::runif(3)
   set.seed(99)
@@ -158,7 +155,7 @@ test_that("run_umap keeps its default return shape and honours ret_model", {
   expect_true(all(c("center", "scale") %in% names(b1$scale_params)))
 })
 
-test_that("projection is refused rather than improvised when markers are missing", {
+test_that("projection is refused when markers are missing", {
   withr::local_seed(6)
   M <- matrix(stats::rnorm(600 * 5), ncol = 5,
               dimnames = list(NULL, paste0("m", 1:5)))

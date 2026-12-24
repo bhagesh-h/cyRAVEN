@@ -1,25 +1,13 @@
 #!/usr/bin/env Rscript
-# =============================================================================
-# Install everything cyRAVEN declares, from the declaration itself
-# =============================================================================
+# Install the packages that DESCRIPTION declares.
 #
-# WHY IT PARSES DESCRIPTION INSTEAD OF CARRYING ITS OWN LIST: a second list is a
-# second thing to forget. If this file named the packages directly, adding an
-# Import would build an image that installs one set and loads another, and the
-# failure would surface at run time, inside the container, in the middle of an
-# analysis. Reading Imports/Suggests out of DESCRIPTION makes that impossible by
-# construction: there is one declaration and this script obeys it.
-#
-# WHY BiocManager AND NOT install.packages(): flowCore (and FlowSOM, if the
-# clustering cross-check is wanted) live on Bioconductor, which install.packages()
-# cannot see. BiocManager::install() resolves CRAN and Bioconductor together and
-# honours the pinned BIOC_VERSION the image sets, so a rebuild months from now
-# gets the same release rather than whatever is current.
+# The list is read from DESCRIPTION, so there is no second list to keep up to
+# date. BiocManager is used because flowCore and FlowSOM come from Bioconductor;
+# it follows the BIOC_VERSION that the image sets.
 #
 # Usage:
 #   Rscript install_deps.R              # DESCRIPTION in the working directory
 #   Rscript install_deps.R path/to/DESCRIPTION
-# =============================================================================
 
 args <- commandArgs(trailingOnly = TRUE)
 desc_path <- if (length(args)) args[[1]] else "DESCRIPTION"
@@ -30,10 +18,8 @@ if (!file.exists(desc_path))
 
 dcf <- read.dcf(desc_path)
 
-# Suggests is installed too, deliberately. They are optional to the PACKAGE but
-# not to this image: without optparse there is no command line, without knitr the
-# vignettes do not build, and without testthat the build-time self-check cannot
-# run. An image that can only exercise half the package is not reproducible.
+# Suggested packages are installed too: optparse for the command line, knitr for
+# the vignettes and testthat for the tests.
 fields <- c("Depends", "Imports", "Suggests")
 raw <- unlist(lapply(intersect(fields, colnames(dcf)), function(f) dcf[1, f]))
 
@@ -42,11 +28,9 @@ pkgs <- trimws(sub("\\(.*", "", pkgs))          # drop version constraints
 pkgs <- pkgs[nzchar(pkgs)]
 pkgs <- setdiff(pkgs, c("R", rownames(installed.packages(priority = "base"))))
 pkgs <- unique(pkgs)
-# PeacoQC is used only under --peacoqc and brings some 33 packages (about
-# 170 MB). CYRAVEN_SKIP_PEACOQC=1 leaves it out for a slim image; the default
-# image keeps it, because the validated runs use it. FlowSOM is NOT optional in
-# effect: without it the clustering falls back to the built-in SOM and the
-# cluster tables change, so it is always installed.
+# PeacoQC is used only by --peacoqc and brings some 33 packages (about 170 MB).
+# CYRAVEN_SKIP_PEACOQC=1 leaves it out. FlowSOM is always installed, because the
+# clustering uses the built-in SOM without it and the cluster tables change.
 if (identical(Sys.getenv("CYRAVEN_SKIP_PEACOQC"), "1")) {
   pkgs <- setdiff(pkgs, "PeacoQC")
   message("CYRAVEN_SKIP_PEACOQC=1: PeacoQC not installed (--peacoqc will be unavailable)")
@@ -60,9 +44,8 @@ message("  ", paste(sort(pkgs), collapse = ", "))
 
 BiocManager::install(pkgs, ask = FALSE, update = FALSE)
 
-# Verify rather than trust. BiocManager::install() warns on a package it could
-# not install; it does not stop. Exiting non-zero here is what turns that warning
-# into a failed image build instead of a container that dies later.
+# BiocManager::install() only warns when a package could not be installed, so
+# each one is loaded here, and a missing one stops the build.
 missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing)) {
   message("\nFAILED to install: ", paste(missing, collapse = ", "))

@@ -22,16 +22,12 @@ normalise_patient_columns(
 \code{untranslated} attribute.
 }
 \description{
-The half of \code{\link[=load_patient_table]{load_patient_table()}} that operates on an already-selected
-data.frame: numeric coercion, placeholder rejection, age derivation from date
-of birth, and dictionary translation of free-text values.
+Converts numbers, removes placeholders, derives the age from the date of birth
+and translates free text with the dictionary.
 }
 \details{
-WHY IT IS A SEPARATE FUNCTION. Subject attributes now arrive by two routes:
-a standalone patient table, and the subject columns of a unified sample sheet
-(see \code{\link[=read_samplesheet]{read_samplesheet()}}). Both must apply the same coercions, or the same
-study analysed through the two routes would produce different ages and
-different sex labels. Sharing the implementation is what makes the two routes
-equivalent rather than merely similar.
+Subject columns come from a patient table (\code{\link[=load_patient_table]{load_patient_table()}}) or from the
+sample sheet (\code{\link[=read_samplesheet]{read_samplesheet()}}). Both use this function, so both give the
+same values.
 }
 \keyword{internal}

@@ -264,10 +264,8 @@ build_option_list <- function() list(
               help = "include raw expression matrices in the saved session (large)"),
   optparse::make_option("--no-session", action = "store_true", default = FALSE,
               dest = "no_session", help = "skip writing session_state.RData"),
-  # ---- bead calibration ------------------------------------------------------
-  # CHANGES EVERY REPORTED INTENSITY, so it is opt-in and recorded in the
-  # manifest. The point is to make thresholds and medians portable between
-  # instruments, which arbitrary channel units can never be.
+  # Bead calibration. Optional, because it changes every reported intensity;
+  # recorded in the manifest.
   optparse::make_option("--calibration-beads", type = "character", default = NULL,
               dest = "calibration_beads",
               help = paste("FCS file of calibration beads acquired on the same",
@@ -287,11 +285,9 @@ build_option_list <- function() list(
                            "instrument units rather than converted on a fit that",
                            "does not hold [default %default]")),
 
-  # ---- which cells reach the embedding ---------------------------------------
-  # CHANGES AN EXISTING NUMBER, so it is opt-in and defaults to the previous
-  # behaviour. Nothing outside the embedding is affected: frequencies, MFIs and
-  # every test are computed per sample from all gated events, never from the
-  # embedded subset.
+  # Which cells reach the embedding. Optional, because it changes the figures.
+  # Frequencies, MFIs and tests are computed per sample from all gated events
+  # and are not affected.
   optparse::make_option("--subsample", type = "character", default = "uniform",
               dest = "subsample",
               help = paste("how cells are drawn for the embedding: 'uniform'",
@@ -388,11 +384,9 @@ build_option_list <- function() list(
                            "order the documentation says they must be read.",
                            "Written by default, with every figure and table",
                            "embedded so the file can be moved on its own")),
-  # WHY A CHOICE AND NOT A FIXED BEHAVIOUR. Embedding is what makes the report
-  # a record that survives being moved, and it is the default. Its price is
-  # size: a cohort with 160 figures writes a report of about 110 MB. Linking
-  # writes a few megabytes that open at once, for anyone reading the results
-  # in place.
+  # Embedding the figures is the default, because the report can then be moved.
+  # A cohort with 160 figures gives a report of about 110 MB. With links the
+  # report is a few megabytes and needs the output folder.
   optparse::make_option("--report-images", type = "character", default = "embed",
               dest = "report_images", metavar = "embed|link",
               help = paste("how report.html and explore_report.html carry their",
@@ -409,10 +403,8 @@ build_option_list <- function() list(
                            "Written by default; the sections needing a human",
                            "are marked outstanding rather than left out")),
 
-  # ---- FlowJo hand-off (additive; changes nothing about the default run) ----
-  # WHY a flag rather than always-on: the export writes one FCS per sample plus
-  # a concatenated copy of every cell, which roughly doubles the run's output
-  # footprint. Runs that only want the figures should not pay that.
+  # FlowJo export. Optional, because it writes one FCS file per sample and a
+  # concatenated file of all cells, which about doubles the size of the output.
   optparse::make_option("--flowjo-export", action = "store_true", default = FALSE,
               dest = "flowjo_export",
               help = paste("ALSO write UMAP-annotated FCS files for interactive",
@@ -433,27 +425,19 @@ build_option_list <- function() list(
               dest = "flowjo_no_groups",
               help = paste("with --flowjo-export, skip the per-group",
                            "_GROUP_<cohort>.fcs files")),
-  # NO --add-subsets OPTION. The subset layer annotates EXPLORE CLUSTERS and
-  # nothing else, so it needs no flag: it applies whenever explore runs, and it
-  # changes no declared output. An option here would imply it could be turned on
-  # for the declared analysis, which is exactly what it must not do -- appending
-  # generated subsets to the specification changes every frequency, legend and
-  # panel count downstream of scoring. See R/subsets.R.
-  # WHY THIS IS OPT-IN RATHER THAN AUTOMATIC. It multiplies the figure count by
-  # the number of visits, which is a large amount of output for a design where
-  # the timepoint is incidental rather than the subject. On a repeated-measures
-  # study it is the view you want; on a cross-sectional one that happens to
-  # record a collection date it is noise. The pooled figures are written either
-  # way, so this adds a view rather than replacing one.
-  # WHY THIS IS OPT-IN. It changes where thresholds sit, and a threshold that
-  # moves moves every frequency beneath it. On the cohort it was written for it
-  # took quantile fallbacks from 65% of all cuts to under 1%, which is a large
-  # improvement and still a change to every number the run reports.
-  # WHY THIS IS NOT JUST --ignore-channels. Ignoring a channel drops it before
-  # anything sees it, so a population needing it becomes impossible everywhere.
-  # This keeps the marker for scoring and only removes it from the panel
-  # fingerprint, so one reagent added partway through a cohort does not split
-  # the run into two embeddings.
+  # There is no --add-subsets option. The subset layer only annotates explore
+  # clusters and is applied whenever explore runs. It must not add populations
+  # to the specification; see R/subsets.R.
+  #
+  # The figures per timepoint are optional, because they multiply the number of
+  # figures by the number of visits. The pooled figures are always written.
+  #
+  # Adaptive thresholds are optional, because a different cut changes every
+  # frequency below it.
+  #
+  # An optional marker is kept for scoring and only left out of the panel
+  # fingerprint, so a reagent added during a cohort does not divide the run into
+  # two embeddings. --ignore-channels removes the channel entirely.
   optparse::make_option("--panel-optional-markers", type = "character",
               default = NULL, dest = "panel_optional_markers",
               help = paste("comma-separated markers that do NOT define the",
@@ -490,13 +474,10 @@ build_option_list <- function() list(
                            "cuts stay comparable between visits. The pooled",
                            "figures are still written. Ignored when the sheet",
                            "has no timepoint with two or more levels.")),
-  # WHY "Other CD45+" IS HIDDEN BY DEFAULT: it is not a population, it is the
-  # leftover -- every CD45+ cell that matched no definition in the spec. Here it
-  # is the single largest label (36% of cells), so on a UMAP it blankets the
-  # real populations and dominates every legend while meaning nothing
-  # biologically. Hiding it is a DISPLAY choice only: those cells are still
-  # gated, still counted, still in cells_umap.csv, gate_counts.csv and every
-  # frequency table. --other puts them back on the figures.
+  # "Other CD45+" holds the cells that match no definition. It is often the
+  # largest label and would cover the populations on a UMAP, so it is hidden in
+  # the figures. The cells are still gated, counted and written to every table.
+  # --other shows them.
   optparse::make_option("--other", action = "store_true", default = FALSE,
               dest = "include_other",
               help = paste("draw the 'Other CD45+' catch-all on the UMAP figures",
@@ -508,9 +489,8 @@ build_option_list <- function() list(
                            "does not describe: without it a spec covering a fifth",
                            "of the parent looks like one covering all of it.",
                            "[off by default; adds a row, changes no existing one]")),
-  # marker_umaps_by_group/ writes ONE PNG PER MARKER, so a 40-marker panel makes
-  # a folder of 40 files. That is the only reason to turn it off; nothing else
-  # in the run reads it, and no table changes either way.
+  # marker_umaps_by_group/ holds one PNG per marker, 40 files for a panel of 40
+  # markers. Turning it off changes no table.
   optparse::make_option("--no-marker-group-umaps", action = "store_true",
               default = FALSE, dest = "no_marker_group_umaps",
               help = paste("skip marker_umaps_by_group/, one full-size UMAP per",
@@ -518,14 +498,8 @@ build_option_list <- function() list(
                            "group column resolves to 2+ groups, one panel per",
                            "marker where it does not]")),
 
-  # =========================================================================
-  # EXTENDED ANALYSES
-  # =========================================================================
-  # DESIGN RULE FOR THESE FLAGS: anything that only ADDS an output is ON by
-  # default, because an analysis you have to know to ask for is one nobody runs.
-  # Anything that CHANGES an existing number is OFF by default or has an escape
-  # hatch, because a silent change to a published figure is the worst outcome
-  # this pipeline can produce.
+  # Extended analyses. A flag that only adds an output is on by default. A flag
+  # that changes an existing number is off by default or can be turned off.
 
   optparse::make_option("--no-differential-state", action = "store_true", default = FALSE,
               dest = "no_differential_state",
@@ -676,9 +650,8 @@ build_option_list <- function() list(
                            "checks recorded on every row. They are written",
                            "beside the rank tests, never instead of them, and",
                            "no existing table changes")),
-  # NOT --threads: that name was already taken by the UMAP thread count above,
-  # and optparse rejects a duplicate long name outright rather than shadowing
-  # one, so the CLI would not start at all.
+  # Not called --threads: that name is used for the UMAP threads above, and
+  # optparse stops on a duplicate name.
   optparse::make_option("--read-threads", type = "integer", default = 1L,
               dest = "read_threads",
               help = paste("read this many FCS files at once [default 1].",
@@ -729,13 +702,10 @@ build_option_list <- function() list(
               dest = "covariates",
               help = paste("comma-separated patient-table columns to screen as",
                            "confounders [default %default]")),
-  # A CONFOUNDER AND A CLINICAL VARIABLE ARE NOT THE SAME THING, which is why
-  # this is a separate flag rather than a longer --covariates. A confounder is
-  # screened to decide whether a group difference can be believed; a clinical
-  # variable is the question. The sheet recognises a fixed set of subject
-  # attributes and carries everything else as a study column, usable only to
-  # GROUP samples -- so a severity score, which cannot group anything, was read
-  # and then ignored. Naming it here makes it an outcome to associate against.
+  # A confounder is screened to judge a group difference, while a clinical
+  # variable is itself the question, so it has its own flag beside --covariates.
+  # A severity score, for example, cannot group samples and is tested for
+  # association here.
   optparse::make_option("--clinical-columns", type = "character", default = NULL,
               dest = "clinical_columns",
               help = paste("comma-separated sheet columns to associate with",
@@ -842,10 +812,8 @@ build_option_list <- function() list(
                            "holding mostly one group does not pull that group",
                            "towards the other, and groups measured in different",
                            "batches stay on one scale")),
-  # HOW a correction is fitted, never WHETHER one is defensible. The Cramer's V
-  # refusal above is evaluated before this option is consulted, so both methods
-  # are refused on identical evidence and --force-batch-correction remains the
-  # only way past. Default stays 'quantile' so no existing invocation changes.
+  # Selects how a correction is fitted. The check with Cramer's V comes first
+  # and applies to every method; --force-batch-correction overrides it.
   optparse::make_option("--batch-method", type = "character", default = "quantile",
               dest = "batch_method",
               help = paste("'quantile' fits one map per marker over the whole",
@@ -933,11 +901,8 @@ build_option_list <- function() list(
               dest = "no_explore_spec",
               help = paste("skip the draft population specification explore mode",
                            "writes from its clusters")),
-  # The ONLY flag that lets the two analyses see each other. Off by default and
-  # deliberately so: an explore run that used the declared thresholds is no
-  # longer a blind unsupervised run, and a declared run carrying a diagnostic
-  # derived from clusters is no longer the run its manifest describes. Keeping
-  # them apart is what makes either one usable as a check on the other.
+  # The only flag that lets the two analyses use each other's results. Off by
+  # default, so that each can serve as a check on the other.
   optparse::make_option("--maybe-learn", action = "store_true", default = FALSE,
               dest = "maybe_learn",
               help = paste("with --explore, let the two analyses inform each",
@@ -990,19 +955,11 @@ build_option_list <- function() list(
                            "model instead of embedding fresh. Right for adding",
                            "more of the same kind of sample; wrong for a new",
                            "panel or a new cell type, retrain instead")),
-  # DEST DELIBERATELY DOES NOT START WITH "cofactor".
-  #
-  # `$` on a list partial-matches, and optparse OMITS options whose default is
-  # NULL from the list it returns -- so with a dest of "cofactor_from_first_sample"
-  # the existing `opt$cofactor` (default NULL, therefore absent) silently
-  # partial-matched THIS flag and returned FALSE. FALSE is not NULL, so the
-  # pipeline took it as a user-supplied cofactor of 0, every marker became
-  # asinh(x/0) = Inf, every threshold came back Inf, and all 25 samples failed
-  # staining QC with a message about "no separable CD45+ mode" that pointed
-  # nowhere near the cause. The baseline hit the same trap once before -- see the
-  # opt[["umap_markers", exact = TRUE]] comment in STEP 6 -- and the call site
-  # below now uses exact indexing as well. Two guards, because this failure is
-  # silent, total, and blames the data.
+  # The dest must not start with "cofactor". `$` matches names of a list
+  # partially, and optparse omits options whose default is NULL. With a dest
+  # "cofactor_from_first_sample", `opt$cofactor` would return FALSE from this
+  # flag, a cofactor of 0, and every threshold would be infinite. The code that
+  # reads the option also uses exact indexing.
   optparse::make_option("--per-marker-cofactor", action = "store_true", default = FALSE,
               dest = "per_marker_cofactor",
               help = paste("one arcsinh cofactor per marker, from the spread of that",
@@ -1026,7 +983,7 @@ build_option_list <- function() list(
   # ---- gate placement uncertainty -------------------------------------------
   # On by default and additive: it appends columns and writes new files, and
   # never changes a reported threshold or frequency. Its RNG runs on a saved and
-  # restored stream, so the embedding is unaffected -- see uncertainty.R.
+  # restored stream, so the embedding is unaffected, see uncertainty.R.
   optparse::make_option("--no-uncertainty", action = "store_true", default = FALSE,
               dest = "no_uncertainty",
               help = paste("skip the gate placement uncertainty analysis.",
@@ -1170,15 +1127,12 @@ is_cyraven_export <- function(files, dir) {
   }, logical(1), USE.NAMES = FALSE)
 }
 
-#' Resolve the input file list, and REPORT what was skipped
+#' Resolve the input file list and report what was skipped
 #'
-#' WHY the near-miss warning: real archives contain files whose names end in
-#' something other than a clean ".fcs" -- "sample.fcs copy" from a filesystem
-#' duplication, "sample.FCS", "sample.fcs.bak". A strict pattern silently drops
-#' them, and silently analysing 19 of 25 files is far worse than failing: the
-#' output looks complete and nothing in it reveals the missing cohort. So any
-#' file whose name CONTAINS ".fcs" but did not match the pattern is listed as a
-#' warning with the exact flag needed to include it.
+#' A file whose name contains ".fcs" but does not match the pattern, such as
+#' "sample.fcs copy" or "sample.fcs.bak", is named in a warning together with the
+#' option that includes it. Otherwise part of a cohort could be missing without a
+#' message.
 #' @param opt Named list of options. See build_option_list() for the full set.
 #' @return a character vector of file paths; an error when there are none.
 #' @keywords internal
@@ -1220,16 +1174,11 @@ resolve_input_files <- function(opt) {
     }
   }
 
-  # Drop instrument setup acquisitions.
-  #
-  # WHY a default rather than leaving it to the user: single-stain compensation
-  # controls sit in the same archive as the samples and are FCS files like any
-  # other, but each contains beads or cells carrying ONE fluorophore. They have no
-  # CD45 population, no viable-cell population, and no marker set in common with
-  # the panel -- so they form their own spurious "panel" group, fail staining QC,
-  # and clutter every figure. They are also the reason a permissive --pattern is
-  # dangerous. The default is a name-based heuristic, so it is announced in the
-  # log and fully overridable; passing --exclude '' disables it.
+  # Leave out acquisitions of the instrument setup. Single-stain controls are
+  # often in the same folder as the samples. They contain one fluorophore and no
+  # CD45 population, so they would form a panel of their own and fail the
+  # staining QC. The default goes by the file name and is reported in the log;
+  # --exclude '' turns it off.
   ex_pat <- if (is.null(opt$exclude)) "compensation|single[ _-]?stain|comp[ _-]?control"
             else opt$exclude
   if (nzchar(ex_pat)) {

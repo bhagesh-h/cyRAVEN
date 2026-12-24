@@ -1,22 +1,13 @@
-# The contract fig_marker_umaps_by_group() has to keep.
+# fig_marker_umaps_by_group()
 #
-# 1. The POOLED panel is written for every marker, always. Each facet of a split
-#    figure holds only a subset of the cells, so without it nothing shows a
-#    marker over the whole cohort at full size.
-# 2. EVERY category present is split by, not only the one named as
-#    --group-column. Naming a statistical group says nothing about which
-#    categories are worth seeing, and a cohort usually carries several.
-# 3. Numeric columns and identifiers are never faceted. Faceting an age gives one
-#    panel per distinct age; faceting patient_id multiplies the folder by the
-#    donor count.
+# 1. The figure of all cells is written for every marker.
+# 2. The figure is also split by every category in the sheet, not only by
+#    --group-column.
+# 3. Numeric columns and identifiers are not used to split, because each value
+#    would get its own panel.
 #
-# All three have failed at some point. An earlier form wrote the pooled panel OR
-# the split one, never both. A later one split only by --group-column, so a run
-# grouped by timepoint drew a single merged panel for infection focus even though
-# the column was in the sheet and on the UMAP overview.
-#
-# Note a full-pipeline test cannot cover the no-category path: the pipeline
-# defaults its group column to "cohort", and the demonstration sheet has one.
+# A test of the whole pipeline cannot cover a sheet without categories,
+# because the group column defaults to "cohort".
 
 marker_cells <- function(n = 300L, cats = TRUE) {
   set.seed(11)
@@ -95,12 +86,7 @@ test_that("it returns early rather than writing an empty folder", {
 
 
 test_that("the split figure is wider than the pooled one, one panel per level", {
-  # NOT a test of the panel border. The border is set inside a local closure that
-  # is not reachable from here, and detecting a drawn rectangle in a PNG is not
-  # worth the machinery; it was checked by eye when it was added. What this pins
-  # is the thing a border change could plausibly break by accident -- that the
-  # split figure still gets a canvas sized to its number of levels, rather than
-  # the pooled figure's width with the panels squeezed into it.
+  # The width of the split figure follows its number of levels.
   out <- withr::local_tempdir()
   d <- marker_cells()
   f <- basename(suppressMessages(cyRAVEN::fig_marker_umaps_by_group(

@@ -1,31 +1,27 @@
-# =============================================================================
 # How well the unmixing fits: raw detector values against the unmixed channels
 #
-# WHY. Ordinary least-squares unmixing explains each event's detector values O
-# as A %*% M, with A the unmixed values and M the reference spectra. What is
-# left, E = O - A %*% M, is the only direct measure of the fit. A spectrum the
-# matrix does not hold (a missing dye, autofluorescence left out) and a
-# reference measured on another lot or tandem both leave a residual.
+# Ordinary least-squares unmixing describes the detector values O of an event as
+# A %*% M, with the unmixed values A and the reference spectra M. The residual E
+# = O - A %*% M measures the fit. A missing spectrum (a dye, or
+# autofluorescence) or a reference from another lot leaves a residual.
 #
-# THE MATRIX IS RECOVERED, NOT ASKED FOR. Unmixed files do not carry M. With raw
-# and unmixed values of the same events, A = O %*% U is an exact linear system,
-# so U is solved from it and M is its pseudo-inverse (Kmet & Novo 2026).
+# Unmixed files do not carry M. With raw and unmixed values of the same events A
+# = O %*% U is a linear system, so U is solved from it and M is its
+# pseudo-inverse (Kmet & Novo 2026).
 #
-# THE GUARD. That holds only where one matrix was applied to every event.
-# Weighted unmixing uses a different one per event, and so does unmixing with
-# an autofluorescence spectrum chosen per cell. Then O %*% U does not return A
-# and nothing is computed.
+# This holds only if one matrix was applied to every event. Weighted unmixing,
+# or an autofluorescence spectrum chosen per cell, uses different ones; O %*% U
+# then does not return A and nothing is computed.
 #
-# PER DYE. E is regressed on A. For a small error in a dye's reference spectrum
-# the coefficients of that dye are the part of the error outside the panel's own
-# spectra, per unit of the dye. They are reported as a share of the reference,
-# with a standard error: a dye few cells carry has no measurable share.
+# Per dye, E is regressed on A. For a small error of the reference spectrum of a
+# dye, the coefficients are the part of the error outside the spectra of the
+# panel, per unit of the dye. They are reported as a share of the reference with
+# a standard error.
 #
-# WHAT LEAVES NO RESIDUAL. An error made of the panel's own spectra, such as a
-# reference contaminated by another dye of the panel, moves signal between the
-# unmixed channels and E stays as it was. residual_spillover_pairs() looks for
-# that. A component unmixed but not exported to the file reads as a misfit.
-# =============================================================================
+# An error that consists of the panel's own spectra, such as a reference
+# contaminated by another dye of the panel, leaves no residual;
+# residual_spillover_pairs() looks for that. A component that was unmixed but
+# not exported to the file looks like a poor fit.
 
 #' Fluorescence area channels of a raw or unmixed file
 #' @param nm `$PnN` values

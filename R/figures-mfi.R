@@ -1,47 +1,28 @@
-# SECTION 7m -- MARKER INTENSITY (MFI) AND COMPOSITION ON THE EMBEDDING
-# =============================================================================
+# Marker intensity (MFI) and composition on the embedding
 #
-# Two summaries a cytometry report is expected to carry, which this package
-# produced only in pieces.
+# MFI. population_marker_mfi.csv holds one median per sample, population and
+# marker on the analysis scale, the input of the differential-state tests. The
+# summary here gives the median fluorescence intensity in instrument units with
+# its spread across donors, per study group, and two figures:
+# * heatmap: the value is printed in each tile, and the colour is the analysis
+#   scale rescaled per marker between its 1st and 99th percentile, as in
+#   CATALYST's plotExprHeatmap. A bar beside each row gives the share of the
+#   population.
+# * dot plot: the layout of Seurat's DotPlot. The size is the percentage of the
+#   population above the threshold of its own sample, the colour the scaled
+#   intensity. A uniformly dim population is a large pale dot, one with a bright
+#   minority a small dark dot.
 #
-# MFI. population_marker_mfi.csv has always held one median per sample,
-# population and marker, on the analysis scale. That is the right input for the
-# differential-state tests, and the wrong thing to hand a reader: a median of
-# 2.31 on a logicle scale is not a number anyone compares with a published
-# value. The summary below gives the cohort-level median fluorescence intensity
-# in the instrument's own units, with its spread across donors, per study group,
-# and the two figures that make the table readable at a glance:
+# The donors are the replicates (Weber et al. 2019), so the value of a cohort is
+# the median of the medians per sample. The median is computed on the analysis
+# scale and inverted with the transform of the run. The transforms are monotone,
+# so this is the median in instrument units (for an even number of samples up to
+# the interpolation between the two middle values).
 #
-#   heatmap   the value itself printed in every tile, the tile coloured on the
-#             analysis scale rescaled per marker between its 1st and 99th
-#             percentile -- the CATALYST convention (plotExprHeatmap), so the
-#             colour means "bright for this marker" and the number means "how
-#             bright". A bar beside each row gives the population's share, as
-#             CATALYST's frequency annotation does, because a bright population
-#             of three cells is not the same finding as a bright population of
-#             thirty percent.
-#   dot plot  the Seurat DotPlot layout: dot size is the percent of the
-#             population above its own sample's threshold, colour is the same
-#             per-marker scaled intensity. Size and colour disagreeing is the
-#             informative case -- a population that is uniformly dim reads as
-#             a large pale dot, one with a bright minority as a small dark one.
-#
-# WHY MEDIANS OF MEDIANS, BACK-TRANSFORMED. Donors are the replicates (the
-# aggregation strategy of Weber et al. 2019), so the cohort value is the median
-# of the per-sample medians, not the median of pooled cells, which would let the
-# donor with the most events set it. The median is computed on the analysis
-# scale and then inverted through the run's own transform. Every transform here
-# is monotone, and a median commutes with a monotone function, so this IS the
-# median in instrument units -- not an approximation of it -- while avoiding a
-# second pass over the raw events, which the pipeline frees after scoring.
-#
-# COMPOSITION. umap_populations.png already prints each population's share in
-# its key. What it cannot show is what each colour MEANS: the key gives a name,
-# and the definition behind the name lives in a YAML file the reader may never
-# have seen. The composition figure puts both beside the map -- name, defining
-# markers, share of the embedded cells, and the share within each study group --
-# so the figure can be read on its own. The table under it carries the same
-# numbers with the per-donor spread.
+# Composition. umap_populations.png gives the name and share of each population.
+# The composition figure adds the defining markers and the share within each
+# study group beside the map. The table below it holds the same numbers with the
+# spread per donor.
 
 #' The defining markers of each declared population, as a short string
 #'
@@ -397,9 +378,9 @@ fig_mfi_dotplot <- function(summ, outfile, label_col = "population",
 
 #' Share of the embedded cells per label, with its spread across donors
 #'
-#' Each embedded cell carries ONE label, its most specific population (or its
+#' Each embedded cell carries one label, its most specific population (or its
 #' cluster), so the shares sum to 100. That is why the numbers differ from
-#' population_frequencies.csv, where the gates overlap -- "CD3 pos" there
+#' population_frequencies.csv, where the gates overlap, "CD3 pos" there
 #' includes the CD4 and CD8 T cells, and here it holds only the CD3+ cells no
 #' deeper population claimed. Under `--subsample rare` the cells carry a
 #' `sampling_weight`, and the shares are weighted back to the true composition.
@@ -413,14 +394,14 @@ fig_mfi_dotplot <- function(summ, outfile, label_col = "population",
 #' @param name_of Optional named character, label -> a second name (explore
 #'   mode's matched subset).
 #' @param levels Optional label order. Every label in it gets a row, at 0%
-#'   where absent, and rows keep this order -- so the per-timepoint tables and
+#'   where absent, and rows keep this order, so the per-timepoint tables and
 #'   figures list the cell types in the same order as the pooled one.
 #' @param marker_pct Optional numeric matrix, labels x markers, of the percent
 #'   of each label positive for each marker; appended as `pct_pos_<marker>`.
 #' @return data.frame, largest share first and the catch-all last. With a
-#'   group column, `pct_<group>` is the label's share WITHIN that group (each
+#'   group column, `pct_<group>` is the label's share within that group (each
 #'   such column sums to 100 down) and `pct_of_embedded_<group>` is the same
-#'   cells as a share of ALL embedded cells (summing across a row to
+#'   cells as a share of all embedded cells (summing across a row to
 #'   `pct_of_embedded`).
 #' @keywords internal
 composition_table <- function(cells, label_col = "population_label",
@@ -467,7 +448,7 @@ composition_table <- function(cells, label_col = "population_label",
         tg[is.na(tg)] <- 0
         out[[paste0("pct_", G)]] <- round(100 * as.numeric(tg) / sum(w[i]), 3)
       }
-      # The same cells as a part of ALL embedded cells: across a row these sum
+      # The same cells as a part of all embedded cells: across a row these sum
       # to pct_of_embedded, and down a column to the group's share of the cells.
       for (G in gl) {
         i <- ok & g == G
@@ -555,7 +536,7 @@ cell_marker_positivity <- function(cells, pops, markers) {
 #'
 #' To the right of that, where `comp` carries `pct_pos_<marker>` columns, a grid
 #' of the cells of each type positive for each marker. Every number in the
-#' figure is a percent of ALL embedded cells, so they add up: a row's group
+#' figure is a percent of all embedded cells, so they add up: a row's group
 #' columns to its share, a group column to that group's share of the cells, a
 #' marker tile to at most its row's share, and a marker column to the share of
 #' the embedded cells positive for it. The within-group and within-type
@@ -610,7 +591,7 @@ fig_umap_composition <- function(cells, comp, outfile,
   ph <- if ("phenotype" %in% names(comp)) comp$phenotype else rep("", nr)
   ph[is.na(ph)] <- ""
   ph <- ifelse(nchar(ph) > 56, paste0(substr(ph, 1, 55), "..."), ph)
-  # Every number in the legend and the grid is a percent of ALL embedded cells,
+  # Every number in the legend and the grid is a percent of all embedded cells,
   # so they add up: a row's group columns to its share, a group column down to
   # that group's share of the cells, and no marker tile above its row's share.
   gcols <- grep("^pct_of_embedded_.", names(comp), value = TRUE)
@@ -684,7 +665,7 @@ fig_umap_composition <- function(cells, comp, outfile,
     mk <- sub("^pct_pos_", "", mcols)
     cw <- 4.6
     x_m <- W + 1.2 + cw * (seq_along(mk) - 0.5)
-    # Each tile is the share of ALL embedded cells that are this cell type and
+    # Each tile is the share of all embedded cells that are this cell type and
     # above their own sample's threshold for the marker: the row's share times
     # the percent of the cell type positive. A column sums to the share of the
     # embedded cells positive for that marker.

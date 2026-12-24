@@ -17,23 +17,20 @@ label), \code{absolute} (\code{TRUE} for cells per microlitre) and \code{caveat}
 sentence to print with the figure, or \code{NULL}).
 }
 \description{
-WHY THIS IS A FUNCTION AND NOT A HARDCODED COLUMN: three quantities in the
-frequency table look interchangeable and are not.
+The frequency table holds three measures:
 }
 \details{
-\code{count}           EVENT count. Depends on how long the operator ran the tube
-and on --max-events-per-file. NEVER comparable between
-samples; never a valid y-axis for a group comparison.
-\code{pct_of_cd45_pos} Comparable, but COMPOSITIONAL: populations are constrained
-to sum to 100\%, so one lineage expanding mathematically
-forces the others down. A significant fall in "\% NK" is
-equally consistent with NK loss and with granulocyte gain.
-\code{cells_per_ul}    Absolute. Independent per population, so a change in one
-says nothing about the others. Requires wbc_per_ul.
+\itemize{
+\item \code{count}, the number of events. It depends on the acquisition time and on
+\code{--max-events-per-file} and cannot be compared between samples.
+\item \code{pct_of_cd45_pos}, the share of CD45+ cells. It can be compared, but the
+shares sum to 100\%, so an increase of one population lowers the others.
+\item \code{cells_per_ul}, the concentration. It is independent for each population and
+needs \code{wbc_per_ul}.
+}
 
-Prefer absolute when available and fall back to frequency otherwise, carrying
-the axis label and the compositional caveat with the choice so the figure
-cannot silently misrepresent which of the two it is showing.
+The concentration is used where it is available, the share otherwise. The axis
+label and the note on compositional data are returned with the choice.
 }
 \examples{
 set.seed(1)

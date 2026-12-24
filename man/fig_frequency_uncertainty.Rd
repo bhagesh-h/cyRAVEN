@@ -28,21 +28,17 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-One row per population, one point per sample, and a bar through each point
-spanning plus and minus the standard uncertainty of that sample's frequency
-propagated from where its thresholds were placed.
+One row per population and one point per sample. The bar is plus and minus the
+standard uncertainty of the frequency that comes from the position of the
+thresholds.
 }
 \details{
-WHAT TO LOOK FOR. The question this figure answers is whether the spread
-BETWEEN samples is larger than the bar WITHIN each of them. Where it is, the
-variation is something the gate is measuring. Where the bars are as wide as
-the scatter, the variation is the gate moving, and a group difference in that
-population is not interpretable however small its p-value.
+Compare the spread between samples with the length of the bars. Where the bars
+are as wide as the spread, the variation may come from the gate, and a group
+difference in that population should not be interpreted, whatever its p-value.
 
-Controls and QC-failed samples are excluded here rather than labelled, unlike
-the QC figures: their percentages are fractions of an arbitrary parent slice,
-so plotting them next to real samples would put two different quantities on
-one axis.
+Controls and samples that failed QC are left out, because their percentages
+refer to a different parent.
 }
 \examples{
 set.seed(1)

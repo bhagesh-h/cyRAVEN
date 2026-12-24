@@ -64,57 +64,36 @@ named integer count kept above the declared range per channel with any,
 n_above = events kept above the declared range of at least one channel)
 }
 \description{
-WHAT: an event is saturated (a margin event) when, in any of the channels
-\code{used}, it is at or above that channel's highest value (\code{margin_at} from
-\code{\link[=linearise_channels]{linearise_channels()}}) AND one of these holds:
+An event is saturated (a margin event) when, in any of the channels \code{used}, it
+is at or above the highest value of the channel (\code{margin_at} from
+\code{\link[=linearise_channels]{linearise_channels()}}) and one of these holds:
 }
 \details{
 \itemize{
 \item the data are integers (\verb{$DATATYPE I}, or a linearised log channel), which
-cannot hold a value above the highest channel number, so every event there
-was clipped;
-\item it is one of a pile of identical values at or above the top: at least
-\code{pile_min} events, or \code{pile_frac} of the file if more, sharing one value.
-That pile is what a clipping digitiser writes;
-\item it lies more than \code{stray_gap} times above the next value below it in the
-channel: an isolated value far beyond the rest of the data, such as the
-6.8e8 found under a declared 262,144 on one cohort, which is not a
-measurement at all;
-\item the channel's data do not reach the top: the band from half the top to
+cannot hold a value above the highest channel number;
+\item it belongs to a pile of identical values at or above the top: at least
+\code{pile_min} events, or \code{pile_frac} of the file if more, with one value, as a
+clipping digitiser writes;
+\item it lies more than \code{stray_gap} times above the next lower value in the
+channel, an isolated value that is not a measurement;
+\item the data of the channel do not reach the top: the band from half the top to
 the top holds fewer than \code{pile_min} events, or fewer than \code{cont_frac} times
-the events of both neighbouring octaves (a quarter to half the top, and
-the top to twice it). The values above the top are then not the
-continuation of the data below it. A digital instrument that writes the
-area of a clipped pulse does this: on one conventional cohort about 2,000
-events per file were above the top in ten or more channels at once, at
-1.3 to 50 times the top and no two alike, while the cells below the top
-stopped at half of it.
+the events of both neighbouring octaves (a quarter to half the top, and the
+top to twice it). Values above the top then do not continue the data below
+it. An instrument that writes the area of a clipped pulse does this.
 }
 
-Any other value above the top of a floating-point channel is kept. Those
-values carry on from dense data just below the top, which a saturated
-detector does not produce: the channel measured them, and the declared range
-(\verb{$PnR}) is lower than what the instrument recorded. They are counted per
-channel in \code{above}, and a channel with more than \code{warn_frac} of its events
-there is named in a warning about the file's header.
+Other values above the top of a floating-point channel are kept. They continue
+from dense data just below the top, so the channel measured them and the
+declared range (\verb{$PnR}) is too low. They are counted per channel in \code{above},
+and a warning names a channel with more than \code{warn_frac} of its events there.
 
-WHY SATURATED EVENTS ARE REMOVED RATHER THAN KEPT. A saturated event has no
-true value in the saturated channel: it is somewhere above the top, by an
-unknown amount. flowAI removes "margin events in the upper limit of the
-dynamic range" (Monaco et al. 2016) and PeacoQC's \code{RemoveMargins()} does the
-same (Emmaneel et al. 2022). Capping them instead, which flowCore's
-\code{read.FCS()} and earlier versions of this package did, keeps the event and
-invents a value for it.
-
-WHY NOT EVERY VALUE ABOVE \verb{$PnR}. Both tools judge against the declared
-range, so a header that declares too little removes cells. On a 30-file
-spectral cohort, files from one instrument declared SSC-A ranges from 16,384 to
-524,288; in the file declaring 16,384, 8.8\% of events lay above it, up to
-469,932, with no more than three events sharing any value. Those were the
-file's largest cells, and removing them moved its scatter gate. Across the 30
-files no used channel had a pile at its top (at most eight events sharing
-a value); the rule removes 0.001\% to 0.01\% of each file and keeps the rest.
-On the conventional cohort it removes 0.07\% to 1.3\% of each file, as the
-rule by \verb{$PnR} alone did, and keeps at most 0.2\%.
+Saturated events are removed because their true value is unknown. flowAI
+(Monaco et al. 2016) and PeacoQC's \code{RemoveMargins()} (Emmaneel et al. 2022) do
+the same, and judge against the declared range. A header that declares too low
+a range then removes cells: in one spectral file with a declared SSC-A range
+of 16,384, 8.8\% of the events lay above it, up to 469,932, and were the
+largest cells of the file.
 }
 \keyword{internal}

@@ -1,25 +1,11 @@
-# The decision table staining_verdict() implements.
+# staining_verdict()
 #
-# WHY THIS FILE EXISTS. This function sits behind the most severe defect the
-# package has recorded, documented at length in vignettes/known-limitations.Rmd:
-# an absent `is_control` column was read as "this might be a control", so any
-# sample whose CD45 gate found no density minimum was promoted to the unstained
-# reference for its whole panel. Every threshold there then became the 99.5th
-# percentile of that one sample, and where it was really a stained sample every
-# population collapsed -- observed at 0.034% of CD45+ where the true answer was
-# a hundred times that, with no error and no warning.
-#
-# It had no test at all.
-#
-# READ THIS BEFORE ASSUMING THESE TESTS PROTECT THE FIX. They do not, and
-# cannot on their own. The promotion still happens here: with declared_control
-# = NA a fallback sample is still returned with is_reference = TRUE, and that is
-# deliberate, because this function only reports what the gate looks like. The
-# guarantee is enforced one level up, in run_cyraven() at R/pipeline.R:520-542,
-# which demotes every discovered reference unless the sheet actually declares a
-# control or --discover-controls is passed. Tests below pin this function's half
-# of the contract; the demotion half needs a pipeline-level test and does not
-# have one.
+# A sample whose CD45 gate has no minimum is returned as a possible reference
+# (is_reference = TRUE) also when the sheet does not say whether it is a
+# control. run_cyraven() then uses it as a reference only when the sheet
+# declares a control or --discover-controls is set. An earlier version used it
+# always, and a stained sample became the reference of its panel. These tests
+# cover staining_verdict() and not that step of run_cyraven().
 
 fake_gate <- function(pct, source = "valley") {
   list(counts = data.frame(gate = c("live_cells", "cd45_pos"),
@@ -37,8 +23,8 @@ test_that("a declared control is a reference and never a sample", {
 })
 
 test_that("is_control = FALSE is a positive assertion, so a failure is a failure", {
-  # This is the distinction the defect turned on. The same gate, with the sheet
-  # saying "this is a sample", must fail rather than become the reference.
+  # With the same gate, a sample that the sheet declares as a sample fails and
+  # does not become the reference.
   v <- staining_verdict(fake_gate(10, "quantile_fallback"),
                         declared_control = FALSE)
   expect_equal(v$qc_status, "failed")

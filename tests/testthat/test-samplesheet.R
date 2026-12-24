@@ -56,8 +56,8 @@ test_that("subject columns are lifted to one row per patient", {
 })
 
 test_that("rows of one subject that disagree are a fatal error", {
-  # THE hazard of a per-file sheet: a subject attribute repeats, so the copies
-  # can contradict each other. Taking the first would silently pick one.
+  # Attributes of a patient are repeated in every row of the patient, so the
+  # rows can contradict each other.
   p <- write_tmp(c("file,sample_id,patient_id,sex",
                    "s1.fcs,A,P1,m",
                    "s2.fcs,B,P1,w",
@@ -86,7 +86,7 @@ test_that("count columns become a long table in cells per uL", {
                    "s3.fcs,C,,510"))
   r <- read_samplesheet(p, fake_fcs())
   expect_equal(sort(unique(r$counts$population)), c("Granulocytes", "Monocytes"))
-  # The blank is dropped rather than becoming a zero count.
+  # the empty value is left out and is not a count of zero
   expect_equal(nrow(r$counts), 5L)
   expect_equal(r$counts$cells_per_ul[r$counts$sample_id == "A" &
                                      r$counts$population == "Granulocytes"], 3810)
@@ -192,7 +192,7 @@ test_that("the config template is written once and never overwritten", {
   write_config_template(f)
   expect_true(file.exists(f))
   expect_true(any(grepl("populations:", readLines(f))))
-  # A second call must refuse rather than clobber an edited config.
+  # a second call does not overwrite an edited config
   expect_error(write_config_template(f), "already exists")
 })
 

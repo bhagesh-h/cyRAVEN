@@ -1,40 +1,31 @@
-# SECTION 10e -- DRIFT OVER CALENDAR TIME WITHIN ONE GROUP
-# =============================================================================
+# Drift over calendar time within one group
 #
-# WHY WITHIN ONE GROUP. marker_batch_drift() and threshold_batch_drift.csv
-# compare batches across all samples. Where batch and group are confounded
-# (Cramer's V near 1), a difference between batches is instrument and biology at
-# once, and nothing separates them. Inside one group the biology is held as
-# constant as a cohort allows, so a trend with acquisition date is the
-# instrument, the reagents or the handling. This is the Levey-Jennings idea
-# applied to the samples themselves rather than to beads (Perfetto et al. 2012,
-# Nat Protoc, track QC values over time).
+# marker_batch_drift() and threshold_batch_drift.csv compare batches over all
+# samples. Where batch and group are confounded, a difference between batches is
+# technical and biological at once. Within one group, a trend with the
+# acquisition date points to the instrument, the reagents or the handling. This
+# is the Levey-Jennings idea applied to samples (Perfetto et al. 2012, Nat
+# Protoc).
 #
-# WHY THE REFERENCE GROUP AND ONE VISIT. The reference group is the one every
-# other is compared against, so its drift is the drift those comparisons carry.
-# On a longitudinal design the visits are spread over the calendar, and a visit
-# effect would read as date; only the first visit in sheet order is kept, unless
-# the group column is itself the visit, in which case the reference group
-# already is one visit.
+# The reference group is used, because every other group is compared with it. In
+# a longitudinal design only the first visit in the order of the sheet is kept,
+# since a visit effect would look like a trend, unless the group column is the
+# visit itself.
 #
-# WHY ORDERED DATES, NOT BATCHES. A batch label is unordered, so a slow drift
-# over eighteen months looks like many small unrelated differences. The date is
-# ordered, and a slope says which way and how fast.
+# Dates are used and not batches, because batch labels have no order and a slow
+# drift would look like many small differences.
 #
-# THE STATISTICS. Spearman's rho (direction, any monotone shape) and the
-# Theil-Sen slope per 30 days (magnitude, robust to one deviant sample), with a
-# percentile bootstrap interval over samples. The slope times the span, divided
-# by the group's SD, says whether the drift over the study is small or large
-# against the spread between donors. The plain SD, not 1.4826 x MAD: with six
-# controls whose cuts mostly coincide the MAD collapses towards zero, and on
-# a validation cohort a CD19 cut that is flat but for one sample read as -6.7 robust SD. For a
-# linear trend over evenly spaced dates the ratio is at most about 3.5. No p-value and no flag: with ten
-# controls a test has little power and many features are examined, so this is
-# read, not gated on.
+# Statistics: Spearman's rho for the direction and the Theil-Sen slope per 30
+# days for the size, with a percentile bootstrap interval over the samples. The
+# slope times the time span divided by the SD of the group compares the drift
+# with the spread between donors. The plain SD is used, because the MAD is close
+# to zero when most cuts coincide. For a linear trend over evenly spaced dates
+# the ratio is at most about 3.5. There is no p-value and no flag, since with
+# few controls and many features a test has little power.
 #
-# WHAT IT CANNOT DO. A group acquired after the reference group's last sample
-# lies outside the dates the trend was seen over. Extrapolating
-# it would be a guess, so such samples are counted and named, never adjusted.
+# Samples of other groups that were acquired after the last sample of the
+# reference group lie outside the observed dates. They are counted and named,
+# and nothing is extrapolated.
 
 #' Theil-Sen slope
 #'

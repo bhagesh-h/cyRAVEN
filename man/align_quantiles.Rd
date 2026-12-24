@@ -28,24 +28,14 @@ batch; see \code{\link[=align_within_groups]{align_within_groups()}} for why it 
 numeric vector, corrected
 }
 \description{
-WHAT: for each batch, build the monotone map that carries that batch's
-quantiles onto the pooled reference quantiles, and apply it.
+For each batch, builds the monotone map that carries its quantiles onto the
+reference quantiles, and applies it. Unlike a shift or a z-score this corrects
+the shape of the distribution as well as its position, and it keeps the order
+of the cells within a batch.
 }
 \details{
-WHY MONOTONE INTERPOLATION AND NOT A SHIFT OR A Z-SCORE: a shift corrects the
-location of a distribution and leaves its shape, so a batch whose negative
-population is wider stays wider and its gate still lands somewhere else. A
-z-score assumes the spread is meaningful on both sides of zero, which is
-false for a bimodal marker where the two modes have different variances.
-Matching quantiles corrects the shape too, and because the map is monotone it
-preserves the ORDER of cells within a batch -- the property that stops a
-correction from inventing structure.
-
-THE GOAL IS THE MEAN OF THE BATCHES' QUANTILES, as CytoNorm's is (Van Gassen
-et al. 2020), not the quantiles of every cell pooled. A pooled goal weights
-each batch by its cell count, so the batch holding most cells sets the
-scale everything is mapped onto, and when the batches differ in which
-samples they hold the goal carries that imbalance into every batch.
-\code{goal = "cells"} keeps the pooled form.
+The reference is the mean of the batches' quantiles, as in CytoNorm (Van
+Gassen et al. 2020), so that a batch with many cells does not set the scale.
+\code{goal = "cells"} uses the quantiles of all cells pooled instead.
 }
 \keyword{internal}

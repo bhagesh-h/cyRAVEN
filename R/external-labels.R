@@ -1,43 +1,28 @@
-# SECTION 10 -- LABELS FROM ANOTHER TOOL, TURNED INTO A GATE
-# =============================================================================
+# Labels from another tool, turned into a gate
 #
-# THE PROBLEM THIS SOLVES. A clustering tool finds a population. It exists in a
-# data frame of cluster assignments and nowhere else. Nobody can sort on it,
-# nobody can draw it at the instrument, and the next cohort has to be clustered
-# again to find out whether it is there. explain_cluster() already converts a
-# label into a sequence of two-marker polygon gates; what was missing was a way
-# to hand it a label that did not come from this package, a way to find out
-# whether the gate works on a donor it was not fitted to, and a file format the
-# instrument can read.
+# A clustering tool returns its populations as labels in a table.
+# explain_cluster() turns a label into a sequence of two-marker polygon gates.
+# This file reads labels from other tools, tests the gate on other donors, and
+# writes it to a file.
 #
-# WHY LEAVE-ONE-DONOR-OUT AND NOT THE EXISTING HELD-OUT CELLS. explain_cluster()
-# reserves a fraction of CELLS for evaluation, stratified by label. Those cells
-# come from the same donors as the training cells, acquired in the same tubes on
-# the same day, so they share every source of between-donor variation the gate
-# will actually meet. A gate can score an excellent held-out F1 and still fail on
-# the next patient. Refitting with one donor withheld and scoring on that donor
-# measures the thing a reader wants to know, and the SPREAD across donors matters
-# more than the mean: a gate with F1 0.9 on every donor and a gate averaging 0.9
-# because it scores 1.0 on nine and 0.1 on one are not the same gate.
+# explain_cluster() holds out a part of the cells, but these come from the same
+# donors as the training cells. Here the gate is fitted again without one donor
+# and scored on that donor. The spread over the donors matters: a gate with F1
+# 0.9 on every donor differs from one with 1.0 on nine and 0.1 on one.
 #
-# PRIOR ART. Hypergate (Becht et al. 2019, Bioinformatics 35:301) established
-# cluster-to-gate conversion, fitting a hyperrectangle per cluster. What is added
-# here is the polygon hierarchy, which is the shape a sorter is actually driven
-# in, the per-donor transferability distribution, and the gate file.
+# Hypergate (Becht et al. 2019, Bioinformatics 35:301) introduced the conversion
+# of clusters to gates with one hyperrectangle per cluster. Here the gate is a
+# hierarchy of polygons, with a score per donor and a gate file.
 
 #' Read cell labels produced by another tool
 #'
-#' Accepts a CSV carrying one row per cell with a sample identifier, the event's
-#' number within that sample's FCS file (1 = the first event the file stores,
-#' whatever this run subsampled or removed), and a label. Column names are matched
-#' loosely, so a table exported from a clustering package usually needs no
-#' editing.
+#' Reads a CSV with one row per cell: a sample identifier, the number of the
+#' event in the sample's FCS file (1 = the first event stored in the file) and a
+#' label. Column names are matched loosely, so most exported tables can be used
+#' without editing.
 #'
-#' WHY THE KEY MUST BE EXPLICIT AND NOT POSITIONAL. Tools subsample. cyCONDOR
-#' takes `max_cell` events per file and cyRAVEN takes its own cap for the
-#' embedding, so row *i* of one table is not row *i* of the other and a
-#' positional join silently mislabels every cell. Requiring the event index makes
-#' the mismatch an error instead of a result.
+#' The event number is required. Most tools subsample, so row *i* of one table is
+#' not row *i* of another, and joining by position would mislabel the cells.
 #'
 #' @param path CSV path
 #' @param sample_col,event_col,label_col column names; NULL matches by convention
@@ -175,24 +160,16 @@ apply_gate_strategy <- function(X, strategy, depth = NULL) {
 #' Test a learned gate on donors it was not fitted to
 #'
 #' Refits the whole strategy with one donor withheld and scores it on that donor,
-#' once per donor. Returns the per-donor scores and their spread.
+#' once per donor. Returns the scores per donor and their spread. Read the
+#' minimum: a gate transfers when its worst donor is acceptable, and the mean can
+#' hide a donor on which it fails.
 #'
-#' READ THE MINIMUM, NOT THE MEAN. A gate that transfers is one whose worst donor
-#' is acceptable. The mean hides exactly the failure this function exists to
-#' expose.
-#'
-#' COST, AND THE TWO CAPS THAT BOUND IT. Every fold refits the whole strategy, so
-#' the work is one fit per donor per label and grows with both. On a cohort of
-#' twenty-odd donors and half a dozen labels an uncapped version runs for hours,
-#' which is not a validation statistic anyone will wait for.
-#'
-#' `max_donors` bounds the number of folds. The subset is drawn at random from the
-#' fixed seed rather than taken as the largest donors, because a worst-donor
-#' statistic computed only on the best-represented donors is optimistic in exactly
-#' the direction that matters. `max_cells` subsamples each fold's TRAINING rows,
-#' stratified by label; the held-out donor is always scored in full. Both caps are
-#' logged when they bind, so a summary over eight donors is never mistaken for one
-#' over twenty.
+#' Every fold refits the whole strategy, so the time grows with the number of
+#' donors and labels. `max_donors` limits the number of folds; the donors are
+#' drawn at random with the seed and not by size, which would favour the result.
+#' `max_cells` limits the training rows of each fold, stratified by label. The
+#' withheld donor is always scored in full. Both limits are logged when they
+#' apply.
 #'
 #' @param X marker matrix
 #' @param y 0/1 target indicator

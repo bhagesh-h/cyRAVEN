@@ -1,29 +1,25 @@
-# =============================================================================
 # Extracted autofluorescence as quality control
 #
-# WHY. Spectral unmixing can write the autofluorescence (AF) it extracted as one
-# or more channels (Sony ID7000: "AF color 1"; AutoSpectral: "AF"). They are not
-# stains, so no gate, embedding or test reads them. They do say how much AF each
-# cell carries, and whether a marker still moves with it: AF differs between
-# cell types (Wanner et al. 2022; Peixoto et al. 2022), so AF left in a dim
-# marker's channel reads as expression by the cells that have most of it.
+# Spectral unmixing can write the autofluorescence (AF) it extracted as one or
+# more channels (Sony ID7000: "AF color 1"; AutoSpectral: "AF"). They are not
+# stains and no gate, embedding or test uses them. They show how much AF a cell
+# carries and whether a marker still follows it. AF differs between cell types
+# (Wanner et al. 2022; Peixoto et al. 2022), so AF left in the channel of a dim
+# marker looks like expression.
 #
-# WHAT IS MEASURED.
-#   autofluorescence_levels()  median and 95th percentile of each AF channel per
-#     sample, in all CD45+ cells and in each population.
-#   autofluorescence_spill()   the residual spillover screen with the AF channel
-#     as source and every marker as receiver: the same SSI, slope and verdict as
-#     between two markers. AF has no positive cells, so its "cut" is the 95th
-#     percentile of the CD45+ cells. That is a convention, not a threshold.
-#   autofluorescence_index()   AutoSpectral's "AF Index", the number of the AF
-#     spectrum chosen for each cell. A category: counted, never averaged.
+# * autofluorescence_levels(): median and 95th percentile of each AF channel per
+#   sample, in all CD45+ cells and in each population.
+# * autofluorescence_spill(): the residual spillover screen with the AF channel
+#   as source and every marker as receiver. AF has no positive cells, so the
+#   95th percentile of the CD45+ cells is used as its cut by convention.
+# * autofluorescence_index(): AutoSpectral's "AF Index", the number of the AF
+#   spectrum chosen for each cell. It is a category and is counted.
 #
-# WHAT IT CANNOT SAY. The cells with most AF are a different cell mix from the
-# rest, so a marker that rises with AF may simply be expressed by them. One that
-# falls below the negatives in proportion to AF cannot be expression, and points
-# to AF subtracted in excess. Levels are comparable between samples only when
-# the same AF reference was used to unmix them; the files do not record it.
-# =============================================================================
+# The cells with the most AF are a different mixture of cell types, so a marker
+# that rises with AF may be expressed by them. A marker that falls below the
+# negatives in proportion to AF points to AF that was subtracted in excess.
+# Levels can be compared between samples only if the same AF reference was used
+# for the unmixing, which the files do not record.
 
 #' Is an autofluorescence channel an index rather than an intensity
 #' @param x channel names

@@ -22,21 +22,15 @@ allowance is reduced proportionally if the total would exceed it.}
 named integer vector: sample_id -> number of cells to draw.
 }
 \description{
-WHAT: returns row indices, per sample, capped so no sample dominates.
-WHY:  event counts differ by orders of magnitude between files. Embedding all
-cells lets the largest file dictate the manifold and makes "sample"
-structure indistinguishable from acquisition depth. Drawing about the
-same number from each sample makes the shared embedding comparable
-between samples.
+Returns row indices per sample. Event counts differ by orders of magnitude
+between files, and without a limit the largest file would dominate the
+embedding.
 }
 \details{
-WHY THE LOWER QUARTILE AND NOT THE SMALLEST SAMPLE. The level used to be the
-smallest sample's count, so one sample with few cells shrank every other
-sample to its size. On one cohort a sample with 393 CD45+ cells cut a map that
-could have held 59,000 cells down to 5,895, and the populations on it broke
-into sparse specks. The level is now the lower quartile of the counts: no
-sample contributes more than it, so none dominates, and the quarter of samples
-below it contribute every cell they have.
+The limit is the lower quartile of the counts. Samples below it contribute
+every cell. The count of the smallest sample is not used, because one small
+sample would then shrink all others: on one cohort a sample with 393 CD45+
+cells reduced a map of 59,000 cells to 5,895.
 }
 \examples{
 set.seed(1)

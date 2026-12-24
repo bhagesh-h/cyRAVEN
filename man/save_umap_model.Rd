@@ -33,7 +33,7 @@ invisibly, \code{path}, or \code{NULL} when \code{model} is \code{NULL}.
 \description{
 The scaling parameters travel WITH the model. Re-deriving median/MAD from a
 new batch would scale it against itself, so the projection would land in a
-space subtly different from the one the model was trained in -- a silent error
+space subtly different from the one the model was trained in, a silent error
 that looks like a batch effect.
 }
 \examples{

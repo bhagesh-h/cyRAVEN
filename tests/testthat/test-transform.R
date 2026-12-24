@@ -1,15 +1,9 @@
-# =============================================================================
-# The arcsinh cofactor, and the exactness of its fast path
-# =============================================================================
+# The arcsinh cofactor
 #
-# derive_cofactor() bisects on IQR(asinh(bg / mid)). The implementation does NOT
-# evaluate that expression: it exploits the fact that asinh is strictly
-# increasing to select the four order statistics the interquartile range needs
-# once, then interpolates them per iteration. These tests exist to hold that
-# identity in place, because the optimisation is invisible at the call site and a
-# well-meaning future edit could replace it with the "obvious" version and never
-# notice the run got 100x slower, or, worse, replace it with an approximation
-# and change every threshold in every result set.
+# derive_cofactor() solves for IQR(asinh(bg / mid)) by bisection. asinh is
+# increasing, so the four order statistics of the interquartile range are
+# selected once and interpolated in each step. The tests check that the result
+# is identical to the direct calculation, which is about 100 times slower.
 
 test_that("the order-statistic identity is exact, not approximate", {
   # asinh(./m) maps order statistics to order statistics for any m > 0, and R's
@@ -50,11 +44,8 @@ test_that("derive_cofactor recovers a planted scale and is deterministic", {
 })
 
 test_that("derive_cofactor scales with the data it is given", {
-  # Doubling every intensity should not leave the cofactor unchanged: the
-  # cofactor is what maps the background band onto a fixed IQR, so a wider band
-  # needs a larger one. This is the property that makes deriving it worthwhile at
-  # all, and a fast path that quietly returned a constant would pass every test
-  # above but fail this one.
+  # The cofactor maps the background to a fixed interquartile range, so twice
+  # the intensity needs a larger cofactor.
   withr::local_seed(7)
   base <- matrix(abs(stats::rnorm(20000 * 3, 0, 200)), ncol = 3,
                  dimnames = list(NULL, c("A", "B", "C")))
@@ -152,9 +143,8 @@ test_that("a supplied matrix in FCS spelling matches though one name matches as 
 })
 
 test_that("maybe_compensate survives a spillover matrix with no rownames", {
-  # FCS writers frequently emit column names only. Indexing the matrix by
-  # character row name then fails with "subscript out of bounds" on a file that
-  # is otherwise perfectly readable, so the implementation matches positionally.
+  # A spillover matrix can have column names only. The rows are matched by
+  # position, because indexing by row name would fail.
   ex <- matrix(stats::rnorm(300), ncol = 3,
                dimnames = list(NULL, c("A", "B", "C")))
   sp <- diag(3); colnames(sp) <- c("A", "B", "C")   # rownames deliberately NULL

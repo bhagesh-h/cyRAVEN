@@ -26,15 +26,14 @@ score_populations(
 
 \item{spec}{Population specification mapping population name to marker directions. See \code{\link[=default_population_spec]{default_population_spec()}}. Default \code{default_population_spec()}.}
 
-\item{hi_thr}{named numeric: upper bound for "intermediate" requirements.
-Derived by derive_intermediate_bounds(); a marker requested as
-"intermediate" without an upper bound makes its population UNAVAILABLE
-rather than silently collapsing to "above".}
+\item{hi_thr}{named numeric: upper bound for "intermediate" requirements, from
+derive_intermediate_bounds(). A population that needs a marker
+"intermediate" is unavailable when that marker has no upper bound.}
 
 \item{quiet}{Suppress the per-population NOTEs about \code{any_of} groups losing a
 member. The gate-uncertainty bootstrap re-scores every population once per
 replicate, and the note is a property of the SPECIFICATION against the
-PANEL -- identical on every replicate, because neither changes. Emitted
+panel, identical on every replicate, because neither changes. Emitted
 from there it produced 2,120 of 2,399 log lines on a 20-sample run, 88\% of
 the log saying one of two things, which buries the NOTEs that do differ
 between samples. Callers that score once leave it FALSE and see it once per

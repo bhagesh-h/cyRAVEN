@@ -6,29 +6,29 @@
 #' can also be called on its own:
 #'
 #' \enumerate{
-#'   \item **Read** -- [read_fcs_resolved()] resolves `$PnN`/`$PnS` to marker
+#'   \item **Read**: [read_fcs_resolved()] resolves `$PnN`/`$PnS` to marker
 #'     symbols, one channel per detector, linearises log-amplified channels,
 #'     removes margin events, and applies the spillover matrix when the file
 #'     carries one.
-#'   \item **Transform** -- [derive_cofactor_pooled()] derives the arcsinh
+#'   \item **Transform**: [derive_cofactor_pooled()] derives the arcsinh
 #'     cofactor from the scatter-gated single cells, per panel or per marker.
-#'   \item **Gate** -- [apply_gate_hierarchy()] derives scatter, singlet,
+#'   \item **Gate**: [apply_gate_hierarchy()] derives scatter, singlet,
 #'     viability and CD45 gates per sample; [density_valley()] places each
 #'     marker threshold in the gap between negative and positive cells of that
 #'     sample.
-#'   \item **Score** -- [score_populations()] counts the populations defined in the
+#'   \item **Score**: [score_populations()] counts the populations defined in the
 #'     config (see "Config" in
 #'     `vignette("cyRAVEN", package = "cyRAVEN")`).
-#'   \item **Embed** -- [run_umap()] builds one shared embedding per marker
+#'   \item **Embed**: [run_umap()] builds one shared embedding per marker
 #'     panel from a size-balanced subsample.
-#'   \item **Test** -- [stats_group_comparison()] for abundance,
+#'   \item **Test**: [stats_group_comparison()] for abundance,
 #'     [stats_marker_state()] for marker state, both on per-sample values.
-#'   \item **Diagnose** -- [batch_mixing_report()], [stats_threshold_drift()],
+#'   \item **Diagnose**: [batch_mixing_report()], [stats_threshold_drift()],
 #'     [stats_confounding()] and [cluster_gate_agreement()].
-#'   \item **Explain** -- [explain_cluster()] takes a cluster that matches no defined
+#'   \item **Explain**: [explain_cluster()] takes a cluster that matches no defined
 #'     population and finds gates on pairs of markers that select its cells. It
 #'     does not change the scored populations.
-#'   \item **Report** -- figures and CSVs, plus [write_run_manifest()].
+#'   \item **Report**: figures and CSVs, plus [write_run_manifest()].
 #' }
 #'
 #' `system.file("scripts", "cyraven.R", package = "cyRAVEN")` runs the same

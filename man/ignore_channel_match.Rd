@@ -15,10 +15,8 @@ ignore_channel_match(sym, patterns)
 Logical vector the length of \code{sym}.
 }
 \description{
-Each pattern is matched as a whole name, case-insensitively. A pattern
-containing \code{*} is treated as a glob, so \verb{*AF color*} catches all three
-autofluorescence channels while \code{CD16} matches CD16 and not CD161. Whole-name
-matching is the point: substring matching would silently drop markers nobody
-named.
+Each pattern is matched against the whole name, without regard to case.
+Patterns may contain \code{*}: \verb{*AF color*} matches the autofluorescence channels,
+and \code{CD16} matches CD16 and not CD161.
 }
 \keyword{internal}

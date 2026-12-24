@@ -1,21 +1,17 @@
-# =============================================================================
 # Agreement with manual gating, cell by cell
 #
-# WHY. Two gatings can report the same percentage from different cells, and a
-# percentage does not say where they part: at the population's own gate, or
-# already at the singlets. With each event's manual membership both can be read.
+# Two gatings can give the same percentage from different cells. With the manual
+# membership of each event the differences can be located, at the gate of the
+# population or at an earlier one.
 #
-# WHERE THE MEMBERSHIP COMES FROM. A FlowJo workspace stores gates and counts,
-# no event lists, and no reader for it is part of this package. GateLab (MIT,
-# github.com/david-priest/GateLab) evaluates a workspace without its interface
-# and writes one 0/1 column per population. inst/scripts/manual_from_flowjo.sh
-# runs a fixed version of it in a container. Any table of the same form serves.
+# A FlowJo workspace stores gates and counts and no lists of events. GateLab
+# (MIT, github.com/david-priest/GateLab) evaluates a workspace and writes one
+# 0/1 column per population. inst/scripts/manual_from_flowjo.sh runs a fixed
+# version of it in a container. Any table of the same form can be used.
 #
-# CHECKED FIRST. GateLab writes FlowJo's own count beside its own. Where the two
-# differ by more than half a percent of the parent, the gate was not reproduced,
-# and comparing with it would blame the wrong program: the population is listed
-# and not compared.
-# =============================================================================
+# GateLab writes FlowJo's own count beside its own. Where the two differ by more
+# than half a percent of the parent, the gate was not reproduced, and the
+# population is listed and not compared.
 
 # Names a map may give to the gates before the populations, and the mask each is.
 MANUAL_PREGATES <- c(leukocytes = "leukocytes", scatter = "leukocytes", cells = "leukocytes",

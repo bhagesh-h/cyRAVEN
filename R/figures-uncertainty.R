@@ -1,22 +1,17 @@
-# SECTION 9d -- GATE UNCERTAINTY FIGURES
-# =============================================================================
+# Gate uncertainty figures
 
 #' Population frequencies with the uncertainty of the gate that produced them
 #'
-#' One row per population, one point per sample, and a bar through each point
-#' spanning plus and minus the standard uncertainty of that sample's frequency
-#' propagated from where its thresholds were placed.
+#' One row per population and one point per sample. The bar is plus and minus the
+#' standard uncertainty of the frequency that comes from the position of the
+#' thresholds.
 #'
-#' WHAT TO LOOK FOR. The question this figure answers is whether the spread
-#' BETWEEN samples is larger than the bar WITHIN each of them. Where it is, the
-#' variation is something the gate is measuring. Where the bars are as wide as
-#' the scatter, the variation is the gate moving, and a group difference in that
-#' population is not interpretable however small its p-value.
+#' Compare the spread between samples with the length of the bars. Where the bars
+#' are as wide as the spread, the variation may come from the gate, and a group
+#' difference in that population should not be interpreted, whatever its p-value.
 #'
-#' Controls and QC-failed samples are excluded here rather than labelled, unlike
-#' the QC figures: their percentages are fractions of an arbitrary parent slice,
-#' so plotting them next to real samples would put two different quantities on
-#' one axis.
+#' Controls and samples that failed QC are left out, because their percentages
+#' refer to a different parent.
 #'
 #' @param ufreq the `frequencies` element of [run_gate_uncertainty()]
 #' @param outfile Path to write the figure to.
@@ -61,8 +56,7 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
   }
 
   # How many populations have bars wider than the between-sample spread. Stated
-  # in the subtitle because it is the reading of the figure, and a reader who
-  # takes only the title should take that with it.
+  # in the subtitle.
   agg <- do.call(rbind, lapply(split(d, d$population), function(g) data.frame(
     population = g$population[1],
     # like with like: u is a standard uncertainty, so the samples' spread is
@@ -72,7 +66,7 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
   n_swamped <- sum(is.finite(agg$u) & agg$u > 0 & agg$u >= agg$spread, na.rm = TRUE)
 
   fig <- ggplot(d, aes(x = pct_of_cd45_pos, y = population)) +
-    geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0,
+    geom_linerange(aes(xmin = lo, xmax = hi), orientation = "y",
                    linewidth = 0.45, colour = colors$na_fill %||% "grey60") +
     (if (has_grp) geom_point(aes(fill = grp), shape = 21, size = 2, stroke = 0.3,
                              colour = colors$tile_border %||% "grey20")
@@ -97,23 +91,13 @@ fig_frequency_uncertainty <- function(ufreq, outfile, group_of = NULL, dpi = 200
 
 #' Number of samples in which each population can be measured
 #'
-#' One bar per population, split by whether that population's event count in each
-#' sample was enough to quantify it, enough to detect it, or neither.
+#' One bar per population, divided into samples with enough events to quantify
+#' it, enough to detect it, or neither.
 #'
-#' WHY A COUNT RATHER THAN A SCATTER. The limit of detection depends only on how
-#' many parent-gate events a sample contributed, so it is a property of the
-#' sample and identical across the populations within it. Plotting frequencies
-#' against it would put every population on the same reference line and say
-#' nothing extra. What varies, and what decides whether a population is worth
-#' testing, is how many samples clear the limit at all.
-#'
-#' HOW TO READ IT. A population quantified in every sample is measurable in this
-#' cohort. One that is mostly below the limit of quantification is not, and no
-#' change to the gating strategy will fix it: the numerator is small because few
-#' cells were acquired, so the answer is a longer acquisition or a higher
-#' `--max-events-per-file`, not a different threshold. A population split between
-#' the two is the dangerous case, because its group difference can be driven
-#' entirely by which samples happened to clear the limit.
+#' A population below the limit of quantification in most samples cannot be
+#' measured in this cohort. Other gates do not help; more acquired events or a
+#' higher `--max-events-per-file` do. Where only part of the samples are above
+#' the limit, a group difference may depend on which samples these are.
 #'
 #' @param ufreq the `frequencies` element of [run_gate_uncertainty()]
 #' @param outfile Path to write the figure to.
@@ -183,18 +167,13 @@ fig_detection_limits <- function(ufreq, outfile, dpi = 200,
 
 #' Where each population's uncertainty comes from
 #'
-#' Stacked contribution per term, median across samples, in percentage points.
-#' The terms are the markers the population's definition reads, plus the CD45
-#' parent gate, which enters every population at once because it sets the
-#' denominator.
+#' The contribution of each term, as the median across samples in percentage
+#' points. The terms are the markers in the definition of the population and the
+#' CD45 parent gate, which sets the denominator of every population.
 #'
-#' WHY IT IS WORTH A FIGURE OF ITS OWN. It says which gate to fix. A population
-#' whose budget is dominated by one marker has one threshold worth inspecting in
-#' gating_qc.png; a cohort whose budgets are dominated by the parent term has a
-#' CD45 gate problem that no amount of attention to the downstream markers will
-#' improve. Operator studies of manual gating find the same concentration at the
-#' first gate, which is the one place this figure and that literature can be read
-#' against each other.
+#' The figure shows which gate to check. If one marker dominates, look at its
+#' threshold in gating_qc.png. If the parent term dominates in most populations,
+#' check the CD45 gate.
 #'
 #' @param budget the `budget` element of [run_gate_uncertainty()]
 #' @param outfile Path to write the figure to.

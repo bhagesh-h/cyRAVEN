@@ -22,11 +22,10 @@ data.frame with \code{sample_id}, \code{panel}, \code{population} (the label),
 seen in the run present for every sample (zero where absent), or NULL.
 }
 \description{
-Every CD45+ cell carries exactly one label from \code{\link[=score_populations]{score_populations()}}, the
-most specific population it satisfies or the catch-all remainder. Counted
-per sample, those labels partition the parent, which is what a
-compositional analysis needs; the declared populations' own gates overlap
-and nest, and do not.
+Every CD45+ cell has one label from \code{\link[=score_populations]{score_populations()}}: the most specific
+population it matches, or the remainder. Counted per sample, the labels
+partition the parent, which a compositional analysis needs. The gates of the
+declared populations overlap and are nested, so their counts do not.
 }
 \examples{
 set.seed(1)

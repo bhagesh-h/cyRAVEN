@@ -1,15 +1,10 @@
-# Where a specification becomes numbers.
+# Scoring of populations
 #
-# WHY THIS FILE EXISTS. score_populations() turns the declared gating strategy
-# into the cell labels every frequency, figure and test downstream is built
-# from, and it had no test. Its `any_of` semantics are also mirrored by
-# --check in R/input-check.R, and those two drifted apart once already: the
-# checker counted the reserved `any_of` key as a marker name and reported every
-# specification carrying a disjunction as naming a marker no file contains.
-# Pinning the rules here is what stops the two diverging again.
+# The rules for `any_of` are also used by --check (R/input-check.R), and the
+# two must agree.
 
-# 800 cells: half CD3-bright, and within those half CD4-bright. CD16 and CD56
-# mark overlapping but different halves, which is what a disjunction is for.
+# 800 cells: half are CD3-bright, and half of these are CD4-bright. CD16 and
+# CD56 mark halves that overlap, for the test of `any_of`.
 fixture <- function(seed = 5) {
   withr::local_seed(seed)
   n <- 800L
@@ -100,8 +95,7 @@ test_that("a non-finite threshold counts as a missing marker", {
 })
 
 test_that("the most specific definition wins a cell", {
-  # A cell satisfying both must be labelled by the deeper one, or the shallow
-  # population silently absorbs the specific one.
+  # A cell in both gets the label of the subset.
   f <- fixture()
   spec <- list(`T cells`    = list(CD3 = "above"),
                `CD4 T cells` = list(CD3 = "above", CD4 = "above"))
@@ -112,8 +106,7 @@ test_that("the most specific definition wins a cell", {
 })
 
 test_that("an any_of group counts as ONE requirement for specificity", {
-  # Otherwise a loose disjunction outranks a tight conjunction and takes its
-  # cells. Two AND terms must beat one AND term plus a disjunction.
+  # Two conditions rank above one condition with an `any_of`.
   f <- fixture()
   spec <- list(
     loose = list(CD3 = "above", any_of = list(CD16 = "above", CD56 = "above")),
@@ -127,7 +120,7 @@ test_that("an any_of group counts as ONE requirement for specificity", {
   expect_true(all(s$labels[overlap] == "tight"))
 })
 
-test_that("an unknown direction is refused rather than guessed", {
+test_that("an unknown direction is refused", {
   f <- fixture()
   expect_error(
     suppressMessages(score_populations(
@@ -135,7 +128,7 @@ test_that("an unknown direction is refused rather than guessed", {
     "unknown direction")
 })
 
-test_that("intermediate without an upper bound is unavailable, not silently wrong", {
+test_that("intermediate without an upper bound is unavailable", {
   f <- fixture()
   spec <- list(`CD4 int` = list(CD4 = "intermediate"))
   s <- suppressMessages(score_populations(f$tmat, f$thr, f$parent, spec))

@@ -37,13 +37,11 @@ apply_gate_hierarchy(
 \item{cd45_name}{The cd45 name. Default \code{"CD45"}.}
 
 \item{transform}{Intensity transform from \code{\link[=make_transform]{make_transform()}}. Defaults to
-arcsinh with \code{cofactor}, which is what every caller got before the
-transform became selectable.}
+arcsinh with \code{cofactor}.}
 
-\item{overrides}{Optional per-marker override entries for THIS sample, as
+\item{overrides}{Optional per-marker override entries for this sample, as
 returned by indexing the config's \code{sample_overrides} block by sample id.
-See \code{\link[=sample_override]{sample_override()}}. Absent by default, in which case every threshold is
-derived exactly as before.}
+See \code{\link[=sample_override]{sample_override()}}. By default there are none.}
 
 \item{autofix}{Skip a hierarchy gate whose threshold came from
 \code{quantile_fallback}, carrying its parent through unchanged. Such a gate

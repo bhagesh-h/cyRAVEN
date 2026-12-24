@@ -28,20 +28,14 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}.
 }
 \description{
-WHAT: log10(cells/uL) as tile colour, one row per matched sample, one
-column per population, ordered by group where available. Blank tiles are
-values genuinely absent from the source file for that sample x population,
-not zero.
+The colour is log10(cells/uL), with one row per matched sample and one column
+per population. A blank tile means that the source file has no value there; it
+does not mean zero.
 }
 \details{
-WHY THIS COMES BEFORE THE GROUP-COMPARISON FIGURE (absolute_counts.png):
-this is externally supplied data this pipeline did not measure -- a
-transcription slip, a stray order-of-magnitude error, or a sample that
-silently failed to match (see the NOTE lines the loader prints) will not
-look anomalous in a single boxplot the way it jumps out in a full grid.
-Controls and QC-failed samples are labelled rather than dropped, on the
-same principle fig_gating_qc() uses: a QC figure that hides the excluded
-rows cannot be used to catch a problem with them.
+The counts come from outside the pipeline. Check this figure for typing
+errors, wrong units and unmatched samples before reading absolute_counts.png.
+Controls and samples that failed QC are labelled and stay in the figure.
 }
 \examples{
 set.seed(1)

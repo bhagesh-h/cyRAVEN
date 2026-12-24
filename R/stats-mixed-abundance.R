@@ -1,41 +1,33 @@
-# SECTION 9f -- MIXED-EFFECTS ABUNDANCE MODEL FOR REPEATED MEASURES
-# =============================================================================
+# Mixed-effects abundance model for repeated measures
 #
-# WHY. The paired tests drop donors with missing visits: the Friedman omnibus
-# needs every visit, so on a longitudinal cohort with incomplete donors about half
-# the samples enter it, and each pairwise signed-rank test only the donors with
-# both visits. The edgeR donor block (`~ donor + group`) keeps every sample but
-# cannot fit a group that is constant within a donor, and no test asked whether
-# trajectories differ between groups. A generalised linear mixed model with a
-# random intercept per donor uses every sample, tests time, group and their
-# interaction in one model, and can take acquisition day as a second, crossed
-# random effect. The form is diffcyt's GLMM (Weber et al. 2019, Commun Biol):
-# binomial counts with an observation-level random intercept.
+# The paired tests leave out donors with missing visits, and the edgeR model
+# with a donor block cannot fit a group that is constant within a donor. A
+# generalised linear mixed model with a random intercept per donor uses every
+# sample, tests time, group and their interaction in one model, and can include
+# the acquisition day as a crossed random effect. The form is that of diffcyt's
+# GLMM (Weber et al. 2019, Commun Biol): binomial counts with a random intercept
+# per observation.
 #
-# THE MODEL. Per population, exclusive-label counts out of the CD45+ parent:
-#
+# Model per population, with the counts of the exclusive labels out of the CD45+
+# parent:
 #   cbind(count, parent - count) ~ time [+ group [+ time:group]]
 #                                  + (1 | donor) [+ (1 | day)] + (1 | obs)
+# binomial with logit link. The intercept per observation absorbs
+# overdispersion. Each term is tested by a likelihood-ratio test against the
+# model without it, with Benjamini-Hochberg correction across the populations
+# within each term.
 #
-# binomial, logit link. The observation-level intercept absorbs overdispersion,
-# which cell counts always carry and which a plain binomial would turn into
-# false positives. Each term is tested by a likelihood-ratio test against the
-# model without it; BH across populations, within each term.
-#
-# SMALL SAMPLES. With a dozen donors the chi-squared reference for the
-# likelihood ratio is anti-conservative. Simulated on a longitudinal layout (a dozen
-# donors, few samples per acquisition day; 1000 null data sets per cell, three
-# base frequencies, donor SD 0.6 and observation SD 0.25 on the logit), the
-# share of p < 0.05 was 0.07-0.08 for the visit with a donor intercept,
-# 0.09-0.11 once acquisition day was a crossed intercept, and up to 0.18 for
-# the visit-by-group interaction with day. `p_bootstrap` therefore replaces
-# it: the reduced and full models refitted on data simulated from the reduced
-# fit (parametric bootstrap), and BH uses that p whenever it was computed.
-# On the same layout with acquisition day crossed (250 null data sets, 99
-# draws each) the bootstrap p rejected at 0.024-0.052 where the chi-squared p
-# rejected at 0.048-0.208 on the same data. Its smallest value is
-# 1 / (n_boot + 1), 0.005 at the default 199, which BH across a panel's
-# populations must clear; raise --mixed-bootstrap for a finer p.
+# With a dozen donors the chi-squared approximation gives too many small
+# p-values. In simulations without an effect (1000 data sets per setting, three
+# base frequencies, donor SD 0.6 and observation SD 0.25 on the logit),
+# 0.07-0.08 of the p-values for the visit were below 0.05 with a donor
+# intercept, 0.09-0.11 with the acquisition day as well, and up to 0.18 for the
+# interaction of visit and group with day. `p_bootstrap` replaces it: both
+# models are fitted again to data simulated from the reduced fit. With the day
+# included (250 data sets, 99 draws each) it rejected 0.024-0.052, the
+# chi-squared p-value 0.048-0.208 on the same data. BH uses the bootstrap
+# p-value where it was computed. Its smallest value is 1 / (n_boot + 1), 0.005
+# at the default of 199; --mixed-bootstrap raises the number of draws.
 
 #' Fit one population's mixed model and test its terms
 #'

@@ -1,15 +1,12 @@
-# explore_matrix(rows =) must be an exact refactor, not an approximation.
+# explore_matrix(rows =) gives the same values as subsetting afterwards.
 #
-# It exists so that --explore-cells-per-sample bounds PEAK MEMORY and not just
-# the size of the result. Transforming every event and subsetting afterwards
-# materialised the whole file first: with --max-events-per-file 0, a 4-million
-# event acquisition is a ~770 MB matrix before one cell is discarded, and a run
-# whose declared half completed was killed with SIGKILL partway through explore.
+# It transforms only the rows that are needed, so --explore-cells-per-sample
+# limits the memory as well as the result. A file of 4 million events would
+# otherwise be a matrix of about 770 MB.
 #
-# The property that makes the change safe is that every transform is elementwise
-# with parameters fixed at construction. If someone later adds a transform that
-# derives a parameter from the data it is handed, these tests fail, which is the
-# point.
+# This holds because each transform works on one value at a time, with
+# parameters set beforehand. A transform that takes a parameter from the data
+# it is given would fail these tests.
 
 make_rd <- function(n = 2000L, seed = 7L) {
   set.seed(seed)

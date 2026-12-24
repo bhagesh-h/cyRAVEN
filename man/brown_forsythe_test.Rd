@@ -16,7 +16,7 @@ list(statistic, p_value, df1, df2), or NULLs when undefined.
 }
 \description{
 Levene's test computed on absolute deviations from the group MEDIAN rather
-than the mean, which is the variant that holds up when the data are skewed --
+than the mean, which is the variant that holds up when the data are skewed,
 the usual case for population frequencies bounded at zero.
 }
 \keyword{internal}

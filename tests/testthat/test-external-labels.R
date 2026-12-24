@@ -56,8 +56,7 @@ test_that("a join that matches almost nothing returns NULL rather than a gate", 
 })
 
 test_that("applying a strategy reproduces the selection it was fitted with", {
-  # This is what makes a proposal executable: the same polygons, run again by a
-  # different function, must select the same cells.
+  # the same polygons, applied by another function, select the same cells
   cells <- planted_donor_cells()
   X <- as.matrix(cells[, c("CD3", "CD4", "CD8", "CD19")])
   y <- as.integer(cells$external_label == "target")
@@ -66,7 +65,7 @@ test_that("applying a strategy reproduces the selection it was fitted with", {
 
   inside <- apply_gate_strategy(X, st)
   expect_length(inside, nrow(X))
-  # The gate finds the planted population rather than a slice of the background.
+  # the gate finds the target population and not a part of the background
   expect_gt(mean(y[inside] == 1), 0.8)
   expect_gt(sum(inside & y == 1) / sum(y == 1), 0.5)
 
@@ -151,8 +150,7 @@ test_that("Gating-ML output is well formed and chains the levels", {
   x <- paste(readLines(p), collapse = "\n")
   expect_match(x, "Gating-ML/v2.0/gating")
   expect_identical(lengths(regmatches(x, gregexpr("<gating:PolygonGate", x)))[[1]], 2L)
-  # Level 2 declares level 1 as its parent, which is what makes the file a
-  # strategy rather than two unrelated regions.
+  # level 2 declares level 1 as its parent
   expect_match(x, 'gating:id="target_L2" gating:parent_id="target_L1"')
   # 4 edges x 4 subdivisions x 2 gates.
   expect_identical(lengths(regmatches(x, gregexpr("<gating:vertex>", x)))[[1]], 32L)
@@ -261,8 +259,8 @@ test_that("gates on data compensated with --spillover carry that matrix", {
   reads$s1$compensation <- "compensated, file $SPILLOVER"
   expect_identical(gating_ml_compensation(reads), "FCS")
   reads$s1$compensation <- "compensated, supplied matrix (--spillover)"
-  # APC-A is in no file, so the matrix the run applied is 3 x 3, its detectors
-  # spelled as the files' $PnN though the matrix header used make.names
+  # APC-A is in no file, so the applied matrix is 3 x 3. Its detectors are
+  # spelled as in $PnN, although the header of the matrix used make.names.
   sm <- gating_ml_spillover(reads, sp)
   expect_identical(colnames(sm), c("FITC-A", "PE-A", "PerCP-A"))
   expect_equal(unname(sm), unname(sp[c(1, 2, 4), c(1, 2, 4)]))
@@ -344,8 +342,8 @@ test_that("a marker missing from channel_map keeps its own name", {
 })
 
 test_that("the join uses the file's event number when the run kept it", {
-  # The run's event_index is a row after subsampling; file_event is the FCS
-  # file's own numbering, which is what another tool's table refers to.
+  # event_index is a row after subsampling; file_event is the number in the FCS
+  # file, which tables of other programs use.
   cells <- planted_donor_cells(n_donor = 2L, per = 300L)
   cells$file_event <- cells$event_index * 7L          # every 7th event was kept
   lab <- data.frame(sample_id = cells$sample_id, event_index = cells$file_event,

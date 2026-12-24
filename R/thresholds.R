@@ -1,17 +1,16 @@
-# SECTION 3 -- DENSITY VALLEY AND THRESHOLD RESOLUTION
-# =============================================================================
+# Density valley and threshold resolution
 
 #' Find the deepest density valley between two modes
 #'
-#' WHAT: smooths a histogram, locates peaks above `peak_frac` of the maximum,
-#' and returns the valley between the peak pair maximising depth * min(height).
-#' Returns NA when the distribution is unimodal -- the honest answer, which then
-#' routes threshold resolution to the unstained-control fallback.
-#' WHY: for a bimodal marker the valley is the least-arbitrary cutoff available
-#' and adapts to each sample's own staining intensity.
-#' @param min_rel_depth minimum valley depth AS A FRACTION of the smaller of the
-#'   two flanking peaks. This is the parameter that makes minority positive
-#'   populations findable -- see the note on scoring below.
+#' Smooths a histogram, finds the peaks above `peak_frac` of the maximum, and
+#' returns the valley between the pair of peaks with the largest depth *
+#' min(height). Returns NA when the distribution has one mode; the threshold then
+#' comes from a control or from the tail gate.
+#'
+#' The valley follows the staining intensity of each sample.
+#' @param min_rel_depth minimum depth of the valley, as a fraction of the smaller
+#'   of the two peaks beside it. It decides whether small positive populations are
+#'   found.
 #' @param min_upper_frac the upper mode must hold at least this fraction of events,
 #'   so a cut cannot be placed out in the extreme tail where a handful of events
 #'   form a bump.
@@ -63,14 +62,14 @@
 #'   few events per bin it split the shoulder. Default `0.05`; `NA` turns the
 #'   test off.
 #' @param spike for ion counts, the transformed value of one count. Most cells
-#'   have exactly zero counts of a marker they do not express, and that spike
+#'   have zero counts of a marker they do not express, and that spike
 #'   sets the scale every other peak is measured against, so a positive
 #'   population of a few percent no longer counts as a peak. Values up to
 #'   `spike` are left out of the histogram, and the lowest bin may then be the
 #'   negative mode. Default: [count_scale()], which is empty for fluorescence.
 #' @param details when TRUE return a list carrying the cut plus the relative
 #'   depth of the valley and why no cut was found, instead of the bare cut.
-#'   The default returns exactly what it always has: one number or `NA_real_`.
+#'   The default returns one number or `NA_real_`.
 #'   [threshold_uncertainty()] uses the list form, because how deep a valley is
 #'   determines how far the cut can move under resampling, and recomputing the
 #'   smoothed histogram elsewhere would let the two drift apart.
@@ -119,20 +118,18 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
   if (length(pk) < 2L) return(none("unimodal: fewer than two peaks"))
   min_gap <- min_gap_frac * diff(range(ctr))
   tot <- sum(ys[is.finite(ys)])
-  # SIGNIFICANT SLOPE, SiZer-style (Chaudhuri and Marron 1999). At each bin the
-  # events in the w bins to its right minus those in the w bins to its left
-  # estimate the slope; the counts are Poisson, so that difference has variance
-  # equal to their sum. A slope counts as real only beyond a two-sided
-  # Bonferroni quantile over the nb / w windows that do not overlap. A dip is
-  # then real only where the density falls significantly between the first peak
-  # and the valley and rises significantly between the valley and the second:
-  # judging the peak and valley heights themselves would not do, since they are
-  # the largest and smallest of many noisy bins and differ by several standard
-  # errors on a flat stretch with no dip at all.
-  # As SiZer does, the slope is judged at several scales, the smoothing window
-  # and 2, 4 and 8 times it, since a few thousand events leave too few per
-  # window at the finest scale to show even a clear second population; the
-  # Bonferroni count covers every window at every scale.
+  # Significant slope, as in SiZer (Chaudhuri and Marron 1999). At each bin the
+  # slope is estimated by the events in the w bins to its right minus those in
+  # the w bins to its left. The counts are Poisson, so the variance of the
+  # difference is their sum. A slope is significant beyond a two-sided
+  # Bonferroni quantile over the nb / w windows that do not overlap.
+  #
+  # A minimum is accepted only where the density falls significantly between the
+  # first peak and the valley and rises significantly between the valley and the
+  # second peak. The heights alone are not sufficient, because they are extremes
+  # of many noisy bins. The slope is judged at several scales, the smoothing
+  # window and 2, 4 and 8 times it, because a few thousand events are too few at
+  # the finest scale. The Bonferroni count covers all windows at all scales.
   sig_dn <- sig_up <- rep(FALSE, nb)
   if (is.finite(noise_alpha)) {
     ws <- (2L * k + 1L) * c(1L, 2L, 4L, 8L)
@@ -160,10 +157,9 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
     # most events. That is wrong whenever the positive population is a minority:
     # in a sample where CD45+ cells are ~5% of events, a shallow ripple inside the
     # enormous negative peak scores higher than the clean, deep separation between
-    # negative and positive, so the threshold lands INSIDE the negative
-    # distribution and calls background positive. Because CD45 sits at the root of
-    # the gate hierarchy, that one misplaced cut then corrupts every population
-    # beneath it, and it does so silently -- the valley is real, just the wrong one.
+    # negative and positive, so the threshold lands inside the negative
+    # distribution and calls background positive. For CD45 that
+    # would change every population, because all of them lie inside its gate.
     rel <- depth / lo
     if (rel < min_rel_depth) next
     # The upper mode must be a population, not a tail artefact.
@@ -191,45 +187,32 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 
 #' Resolve a threshold for one marker, recording where the value came from
 #'
-#' Priority (per the agreed contract):
-#'   0. per-sample manual override     -- wins over everything, and is recorded
-#'   1. explicit config value          -- applies to every sample
-#'   2. density valley within parent   -- bimodal markers
-#'   3. control quantile               -- unimodal markers with a control present
-#'   4. tail gate                      -- unimodal markers without a control;
-#'                                        flagged needs_review
-#'   5. quantile fallback              -- only where the tail gate cannot be
-#'                                        placed; flagged needs_review
-#' A valley falling BELOW the control-derived value is rejected: it lies inside
-#' the background distribution and would call noise positive.
+#' The first rule that applies is used:
 #'
-#' WHY THE TAIL GATE COMES BEFORE THE QUANTILE. A marker with one mode and no
-#' control used to be cut at its 90th percentile, which reports exactly 10%
-#' positive whatever the sample holds: a constant, not a measurement, and no
-#' source supports it. The tail gate places the cut a fixed number of robust
-#' standard deviations above the dominant mode, so a sample with no positive
-#' cells reports almost none and a sample with a bright tail reports the tail.
-#' It answers the case openCyto's `gate_tail` exists for, a single mode with a
-#' positive tail (Finak et al. 2014), by a different rule: see
-#' [tail_threshold()]. It assumes the dominant mode is the negative one, which a
-#' single mode cannot confirm (see [tail_gate_cut()] for why the side is not
-#' guessed), so the cut stays flagged for review. The quantile is kept only for
-#' the case the tail rule cannot handle, a distribution with no spread to
-#' measure.
+#' 0. manual override for this sample;
+#' 1. value from the config, for every sample;
+#' 2. density valley within the parent, for markers with two modes;
+#' 3. quantile of a control, for markers with one mode;
+#' 4. tail gate, for markers with one mode and no control (`needs_review`);
+#' 5. quantile of the sample, where no tail gate can be placed (`needs_review`).
 #'
-#' WHY LEVEL 0 EXISTS AND WHY IT IS DISTINCT FROM LEVEL 1. When this package
-#' flags a threshold for review, the only previous responses were to accept it or
-#' to pin that marker across the whole run through `thresholds:`. Pinning is the
-#' worse of the two: it applies one number to every sample and so reintroduces
-#' exactly the fixed-coordinate bias described in README section 1, in order to
-#' correct one tube. A per-sample override corrects the tube.
+#' A valley below the value from the control is rejected, because it lies inside
+#' the background.
 #'
-#' It is a separate `source` value rather than reusing `config` because the two
-#' are different claims. `config` says the assay declares this cut; `manual` says
-#' a named person moved this one sample's cut for a stated reason on a stated
-#' run. An override that is recorded and attributed is more defensible than an
-#' automated cut nobody was permitted to correct, and less defensible than one
-#' nobody needed to.
+#' The tail gate comes before the quantile because a cut at the 90th percentile
+#' reports 10% positive cells in every sample. The tail gate lies a fixed number
+#' of robust standard deviations above the dominant mode, so a sample without
+#' positive cells reports almost none. It serves the same case as openCyto's
+#' `gate_tail`, one mode with a positive tail (Finak et al. 2014), with a
+#' different rule; see [tail_threshold()]. It assumes that the dominant mode is
+#' negative, which one mode cannot confirm (see [tail_gate_cut()]), so the cut is
+#' flagged for review. The quantile remains for distributions without a
+#' measurable spread.
+#'
+#' An override (0) changes the cut of one sample, while a value under
+#' `thresholds:` (1) changes it for every sample. The two have different `source`
+#' values: `manual` is a cut that a person moved in one sample, with a recorded
+#' reason, and `config` a cut declared for the assay.
 #'
 #' @param marker Marker name.
 #' @param x_parent The x parent.
@@ -237,7 +220,7 @@ density_valley <- function(x, bins = 220L, smooth = 4, peak_frac = 0.02,
 #' @param control_x The control x.
 #' @param control_q The control q. Default `0.995`.
 #' @param fallback_q The fallback q. Default `0.9`.
-#' @param override Optional list for THIS sample and marker carrying
+#' @param override Optional list for this sample and marker carrying
 #'   `threshold`, and optionally `reason` and `set_by`. See
 #'   [sample_override()].
 #' @param adaptive Sweep the kernel bandwidth and try the tail and Otsu rules
@@ -357,37 +340,22 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
     ctrl <- if (!is.null(control_x) && length(control_x) > 100L)
       untie_cut(control_x, as.numeric(quantile(control_x, control_q, na.rm = TRUE)),
                 1 - control_q) else NA_real_
-  # ADAPTIVE. One fixed smoothing is one hypothesis about how wide the kernel
-  # should be, and on a spectral panel it is usually the wrong one: two thirds of
-  # the cuts on the cohort this was written for came back as quantile fallbacks
-  # because the histogram was fitted to noise. `best_threshold()` sweeps the
-  # bandwidth, adds the tail and Otsu rules for the shapes a valley cannot
-  # describe, and scores every candidate the same way. Off by default because it
-  # moves thresholds, and a threshold that moves moves every frequency under it.
-  # WHERE A CONTROL WINS, AND WHERE IT MUST NOT. A control-anchored cut replaces
-  # a data-derived one in two cases, and the two are not the same case.
+  # Adaptive. `best_threshold()` tries several bandwidths, adds the tail gate
+  # and Otsu's threshold, and scores every candidate in the same way. Off by
+  # default, because a different cut changes every frequency below it.
   #
-  #   The derived cut has no support. `quantile_fallback` is a constant fraction
-  #   of the parent, chosen because nothing in the distribution indicated a cut.
-  #   An independent experiment beats that outright, so the control is taken
-  #   whether it is higher or lower, and the review flag is cleared because the
-  #   cut is no longer blind. This is what a bare `control_q995`, `fmo_q995` or
-  #   `fmm_q995` has always meant, and it keeps that name; what changed is that
-  #   the adaptive path used to refuse the control here and keep the blind
-  #   quantile, which left the weakest cuts in the run unsupported.
+  # When a cut from a control is used:
+  # * The derived cut has no support (`quantile_fallback`). The control is used
+  #   whether it is higher or lower, and the review flag is removed
+  #   (`control_q995`, `fmo_q995`, `fmm_q995`).
+  # * The derived cut lies below the control. The control shows that the
+  #   negative population reaches further than the density of the sample
+  #   suggested. The control is used, and the derived cut stays in the row.
   #
-  #   The derived cut sits below the control. Here the data did indicate a cut,
-  #   and the control says the negative population reaches further than the
-  #   sample's own density suggested. Taking the control is the conservative
-  #   reading, and the earlier cut is kept on the row so the two can be compared
-  #   rather than one of them disappearing.
-  #
-  # A derived cut ABOVE the control is left alone. The control cannot argue a cut
-  # downwards: its negative is at most as wide as the sample's, so a sample whose
-  # own density puts the boundary higher has seen something the control cannot.
-  # That holds for an unstained or minus-multiple tube, whose negative lacks the
-  # panel's spreading. A true FMO's negative does not, and under fmo_sets_cut
-  # it is taken as the definition of positivity in both directions.
+  # A derived cut above the control is kept. The negative population of an
+  # unstained or minus-multiple tube lacks the spreading of the panel and is at
+  # most as wide as that of the sample. A true FMO has this spreading; with
+  # fmo_sets_cut it defines positivity in both directions.
   take_control <- function(b) {
     if (!is.finite(ctrl)) return(NULL)
     # No density minimum: the quantile and the tail gate both stand in for a
@@ -402,9 +370,9 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
         FALSE, derived = b$threshold, derived_source = b$source)
   }
 
-  # A WEAK BRIGHT POPULATION. A mode under 2% of the negative mode's height is
-  # not a peak to density_valley(), so a rare bright population next to a
-  # shoulder got a tail gate in the shoulder: see low_peak_valley().
+  # A weak bright population. density_valley() does not accept a mode below 2%
+  # of the height of the negative one, so a rare bright population would get a
+  # tail gate; see low_peak_valley().
   lp <- if (isTRUE(low_peak) && identical(tail, "upper")) low_peak_valley(x_parent, floor = floor, prefer = prefer,
                                                        min_rel_depth = min_rel_depth)
         else NA_real_
@@ -441,26 +409,24 @@ resolve_threshold <- function(marker, x_parent, cfg_value = NULL,
   # sensibly; see tail_gate_cut(). The quantile it used to fall through to
   # reported 10% positive whatever the sample held.
   tg <- if (!isTRUE(tail_gate)) NA_real_ else tail_gate_cut(x_parent, floor, tail)
-  # ION COUNTS HAVE A TRUE ZERO. Mass cytometry counts the metal ions of the
-  # antibody tags (Bandura et al. 2009, https://doi.org/10.1021/ac901049w): a
-  # cell without the tag reads a few counts at most, from oxide and isotope
-  # spillover, with no autofluorescence to lift it. So where a marker shows
-  # no minimum but most events are above the background limit, most cells
-  # carry the tag, and the boundary is the background limit, as for CD45 on
-  # --platform mass. The tail gate would go above the positive cells: on one
-  # public PBMC data set it put CD3 above every event in all eight files and
-  # emptied the T cells. The smoothed mode is not asked for: with two modes
-  # of similar size and no significant dip it can sit between them. The same
-  # holds where the tail gate would leave no event above it while a quarter
-  # or more are above the background limit: those are a population, not a
-  # tail (on an open bone-marrow file each single CD3 isotope had 34-46% of
-  # events above 10 counts, with T cells about half the cells). Where fewer are above it, or the negative cells themselves reach
-  # far past 10 counts (a channel with spillover), the tail gate stands.
-  # A caller that floors the cut above the background limit has said the
-  # dominant mode is negative: the viability gate floors it at the live mode,
-  # and live cells take up some intercalator. On an open bone-marrow file
-  # (rhodium viability stain) 80% of the authors' singlets were above 10
-  # counts and this rule called them dead.
+  # Ion counts have a true zero. Mass cytometry counts the metal ions of the
+  # antibody tags (Bandura et al. 2009, https://doi.org/10.1021/ac901049w). A
+  # cell without the tag shows a few counts at most, from oxide and isotope
+  # spillover, and there is no autofluorescence.
+  #
+  # Where a marker has no minimum but most events lie above the background
+  # limit, most cells carry the tag, and the limit is the cut, as for CD45 with
+  # --platform mass. The tail gate would lie above the positive cells: in one
+  # public PBMC data set it put the CD3 cut above every event in all eight
+  # files. The same applies where the tail gate leaves no event above it while a
+  # quarter or more lie above the limit. In an open bone-marrow file each CD3
+  # isotope had 34-46% of the events above 10 counts.
+  #
+  # Where fewer events lie above the limit, or the negative cells themselves
+  # reach far above 10 counts, the tail gate is used. It is also used when the
+  # caller sets a floor above the limit, because the dominant mode is then
+  # negative. The viability gate does this, since live cells take up some
+  # intercalator.
   .cs <- count_scale()
   if (!is.null(.cs) && is.finite(.cs$background %||% NA_real_) && isTRUE(tail_gate) &&
       identical(tail, "upper") && !(is.finite(floor) && floor >= .cs$background)) {
@@ -529,19 +495,16 @@ control_anchored <- function(source)
 
 #' Move a cut off a block of identical values
 #'
-#' Populations are scored with strict inequalities, `>` for above and `<` for
-#' below, so an event whose value EQUALS the cut is in neither. On continuous
-#' data that never happens; on a pile of identical values it decides the
-#' result. A quantile of data whose top 15% sit on one value IS that value, and
-#' `> cut` then selects nothing: on the demo cohort that emptied every
-#' population of 11 samples. Integer channel data, and the capped values of
-#' `--keep-margin-events`, are piles of exactly this kind.
+#' Populations are scored with `>` and `<`, so an event equal to the cut belongs
+#' to neither side. This matters where many events share one value, as in integer
+#' channel data or with the capped values of `--keep-margin-events`. If the top
+#' 15% of the events have the same value, a high quantile equals that value and
+#' `> cut` selects nothing.
 #'
-#' The cut is moved to the midpoint between the tied value and its nearest
-#' neighbour on one side, so the block falls wholly on the other. With a
-#' `target_above` (a quantile's intended positive fraction) the side giving the
-#' fraction nearer the target is taken; without one the block is kept below the
-#' cut, which leaves a density-derived cut where it was to within one step.
+#' The cut is moved to the midpoint between the shared value and its nearest
+#' neighbour on one side. With `target_above` (the intended positive fraction of
+#' a quantile) the side that comes closer to the target is taken. Without it the
+#' block stays below the cut.
 #'
 #' @param x the values the cut is applied to.
 #' @param cut the proposed cut.
@@ -574,11 +537,10 @@ untie_cut <- function(x, cut, target_above = NA_real_) {
 #'       set_by: "initials or name"
 #' ```
 #'
-#' Sample and marker names are matched exactly, as they appear in
-#' `thresholds_used.csv`. A block naming a sample or marker that does not exist
-#' is inert rather than an error, because a config is routinely reused across
-#' cohorts that do not all contain the same tubes; unmatched entries are reported
-#' once by [report_unused_overrides()] rather than failing the run.
+#' Sample and marker names must match `thresholds_used.csv` exactly. Entries for
+#' samples or markers that are not in the run have no effect, so that a config can
+#' be used for several cohorts. They are listed once by
+#' [report_unused_overrides()].
 #'
 #' @param overrides the `sample_overrides` list, or NULL
 #' @param sample_id sample identifier
@@ -596,8 +558,7 @@ sample_override <- function(overrides, sample_id, marker) {
   if (is.null(s) || !length(s)) return(NULL)
   e <- s[[as.character(marker)]]
   if (is.null(e)) return(NULL)
-  # A bare number is accepted as shorthand, but it carries no reason and no
-  # attribution, which is most of the point of the feature.
+  # A number alone is accepted; it then has no reason and no name.
   if (!is.list(e)) e <- list(threshold = e)
   if (!is.finite(suppressWarnings(as.numeric(e$threshold %||% NA_real_)))) return(NULL)
   e

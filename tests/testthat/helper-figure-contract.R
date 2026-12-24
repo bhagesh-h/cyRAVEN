@@ -1,15 +1,7 @@
-# The rendered-file contract every figure has to satisfy, shared by every test
-# file that writes a PNG.
+# Checks of the PNG files that every figure test uses.
 #
-# WHY IT IS A HELPER. It lived at the top of test-figure-contract.R, which made it
-# invisible to every other test file -- testthat evaluates each file in its own
-# environment, so a second file testing figures had to either duplicate the header
-# reader or assert something weaker. Duplicating it is how two files end up
-# disagreeing about what "opaque" means.
-#
-# Reading the PNG header directly keeps this dependency-free: `png` is not
-# installed in the pinned image and adding it to Suggests to run one assertion
-# would grow the footprint for no analytical gain.
+# A helper, because testthat runs each test file in its own environment. The
+# PNG header is read directly, so the package `png` is not needed.
 
 # IHDR is the first chunk and has a fixed layout, so the fields below sit at
 # known offsets: 8-byte signature, 4-byte length, 4-byte type, then width,
@@ -31,10 +23,9 @@ png_header <- function(path) {
 # Colour type 6 is RGBA, which is how a figure acquires a transparent
 # background; 2 is RGB, 3 is a palette, 0 is greyscale, all opaque.
 OPAQUE_TYPES <- c(0L, 2L, 3L)
-# A rendered dimension below this means a row or panel has collapsed rather
-# than merely being small. The overlay bug produced exactly this shape.
+# A smaller side means that a row or panel has collapsed.
 FLOOR_PX <- 150L
-# The ceiling safe_ggsave() enforces; past it the device silently fails.
+# The largest size safe_ggsave() allows; the device fails above it.
 CEIL_PX  <- 30000L
 
 expect_figure_contract <- function(path, label) {

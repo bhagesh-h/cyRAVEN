@@ -48,11 +48,9 @@ test_that("density_valley(details = TRUE) reports the same cut it always did", {
 })
 
 test_that("resampling exposes a threshold that only noise made bimodal", {
-  # The estimator finds a spurious valley in a plain normal a fair fraction of
-  # the time at a few thousand events. That is exactly what the bootstrap rate is
-  # for: a cut that survives resampling is a population boundary, a cut that
-  # comes and goes is histogram noise, and the reported threshold looks identical
-  # in both cases.
+  # With a few thousand events, density_valley() often finds a minimum in a
+  # normal distribution. The share of bootstrap samples that find it separates
+  # such a cut from a real one.
   withr::local_seed(2)
   noise <- stats::rnorm(4000)
   real  <- planted_bimodal(6)
@@ -62,14 +60,10 @@ test_that("resampling exposes a threshold that only noise made bimodal", {
 })
 
 test_that("a shallow valley carries more uncertainty than a deep one", {
-  # THE CLAIM THE WHOLE FEATURE RESTS ON. Two populations, one cleanly separated
-  # and one barely, must not be reported with the same precision. Precision is
-  # the cells the cut's uncertainty spans, which is what
-  # population_frequency_uncertainty() moves the cut by: across an EMPTY gap the
-  # cut can move a long way and change no cell's label, so its positional
-  # spread alone is not the measure. (This used to compare positional spread,
-  # and passed only because unsmoothed end bins sent the shallow valley's
-  # bootstrap cuts to the ends of the scale, a spread of 1.0 units.)
+  # A clearly separated and a barely separated population must have different
+  # precision. It is measured by the cells that change their label within the
+  # uncertainty of the cut. In an empty gap the cut can move far without
+  # changing any cell, so the position alone is not the measure.
   deep_x <- planted_bimodal(7); shallow_x <- planted_bimodal(2.6)
   deep    <- threshold_uncertainty(deep_x, B = 60L, seed = 5)
   shallow <- threshold_uncertainty(shallow_x, B = 60L, seed = 5)
@@ -99,17 +93,16 @@ test_that("a quantile fallback reports how arbitrary it is", {
   expect_match(u$basis, "fallback quantile")
 })
 
-test_that("a threshold from a control tube says so rather than guessing", {
+test_that("a threshold from a control tube says so", {
   u <- threshold_uncertainty(planted_bimodal(5), source = "control_q995")
   expect_true(is.na(u$u_combined))
   expect_match(u$basis, "control tube")
 })
 
-test_that("the uncertainty machinery leaves the RNG stream exactly where it was", {
-  # THE REGRESSION THIS FILE EXISTS FOR. run_cyraven() seeds once and STEP 6's
-  # UMAP cell selection draws from that one stream. A step that consumed draws
-  # without restoring the stream would change which cells are embedded and
-  # silently redraw every UMAP figure in the run, with no error anywhere.
+test_that("the uncertainty machinery leaves the random stream unchanged", {
+  # run_cyraven() sets the seed once, and the cells of the UMAP are drawn from
+  # the same random stream. A step that used it without restoring it would
+  # change the UMAP.
   set.seed(123)
   before_seed <- .Random.seed
   expected <- stats::runif(5)
@@ -182,9 +175,7 @@ test_that("annotation with no uncertainty table still returns the table", {
 # =============================================================================
 
 test_that("an unobserved population is not reported as certainly absent", {
-  # THE REASON WILSON IS USED AND THE TEXTBOOK FORMULA IS NOT. sqrt(p(1-p)/n)
-  # evaluates to exactly zero at k = 0, which claims perfect knowledge of a
-  # population nobody saw. That is the regime the number is consulted in.
+  # Wilson's interval, because sqrt(p(1-p)/n) is zero for a count of zero.
   z <- counting_uncertainty(0, 10000)
   expect_gt(z$u_counting_pct_points, 0)
   expect_identical(z$detection, "below LOD")
@@ -214,16 +205,15 @@ test_that("relative precision improves with the number of events counted", {
   rel <- d$u_counting_pct_points / (100 * k / 1e6)
   expect_true(all(diff(rel) < 0))
 
-  # The absolute form peaks in the middle, which is the binomial behaving.
+  # in absolute terms the uncertainty is largest near 50%, as for a binomial
   a <- counting_uncertainty(c(1000, 500000, 999000), 1e6)$u_counting_pct_points
   expect_gt(a[2], a[1])
   expect_gt(a[2], a[3])
 })
 
 test_that("the limits scale with the denominator this run actually saw", {
-  # --max-events-per-file lowers the parent count and therefore raises every
-  # limit in proportion. Stating that is the point of expressing them as
-  # percentages rather than as the fixed event counts they come from.
+  # --max-events-per-file lowers the number of parent events, which raises every
+  # limit given in percent.
   a <- counting_uncertainty(100, 100000)
   b <- counting_uncertainty(100, 10000)
   expect_equal(b$lod_pct, a$lod_pct * 10)
@@ -250,11 +240,9 @@ test_that("impossible or missing counts return NA rather than a number", {
 })
 
 test_that("two populations behind the same sharp cut are told apart by their counts", {
-  # THE CLAIM THE FEATURE RESTS ON. Before this, a population of a handful of
-  # events and one of thousands, both separated by the same clean valley, were
-  # reported with the same uncertainty, because displacing a well-separated cut
-  # moves neither of them much. Their gate terms are still alike; what separates
-  # them is how many cells there were to count.
+  # Both populations are separated by the same clear minimum, so the uncertainty
+  # from the cut is alike. They differ in the number of cells, which the
+  # uncertainty from counting shows.
   withr::local_seed(31)
   n <- 20000L
   common <- 4000L; rare <- 12L
@@ -315,9 +303,7 @@ test_that("the counting term is appended and never folded into the gate term", {
 })
 
 test_that("the frequency itself is untouched by the counting analysis", {
-  # The percentage is scored from the same masks whether the counts are read off
-  # them or not, so it must be exactly count/parent, not a value recovered from a
-  # rounded percentage.
+  # The percentage is count/parent, with or without the counts being returned.
   withr::local_seed(33)
   n <- 5000L
   tmat <- cbind(CD3 = stats::rnorm(n))
@@ -345,8 +331,8 @@ test_that("the comparison gains a stricter ratio without disturbing the first", 
   expect_identical(new$difference_over_gate_u, old$difference_over_gate_u)
   # The total-based ratio is the stricter of the two, always.
   expect_true(all(new$difference_over_total_u <= new$difference_over_gate_u))
-  # A run predating the counting term leaves the new columns NA rather than
-  # borrowing the gate value.
+  # Results of an earlier version have no counting term, and the new columns are
+  # NA.
   expect_true(all(is.na(old$difference_over_total_u)))
 })
 
@@ -430,8 +416,8 @@ test_that("a CD45 parent term that could not be computed is counted as missing",
 })
 
 test_that("the scatter, singlet and viability gates enter the uncertainty budget", {
-  # B3. Each pre-gate gets a term; the parts rebuild the CD45+ parent exactly,
-  # and a population's total grows when they are included.
+  # Each gate before the populations has its own term. The parts give the CD45+
+  # parent, and the total of a population is larger with them.
   withr::local_seed(12)
   n_cell <- 30000L; n_deb <- 20000L
   fsc <- c(10^stats::rnorm(n_cell, 5, 0.12), 10^stats::rnorm(n_deb, 3.6, 0.3))
@@ -483,10 +469,9 @@ test_that("the gate-uncertainty driver gives the same numbers on one core or two
 })
 
 test_that("a within-parent cut adds its term when other populations do not scope it", {
-  # REGRESSION. cut_scope holds a named vector per population; looking up a
-  # marker a population does not scope failed with "subscript out of bounds",
-  # and run_gate_uncertainty()'s tryCatch then dropped every population's
-  # frequency uncertainty for the sample without a word.
+  # cut_scope has a named vector per population. A marker missing from it gave
+  # "subscript out of bounds", and the frequency uncertainty of the whole sample
+  # was lost.
   withr::local_seed(14)
   n <- 3000L
   tm <- cbind(CD3 = c(stats::rnorm(n, 3, 0.3), stats::rnorm(n, 0, 0.3)),

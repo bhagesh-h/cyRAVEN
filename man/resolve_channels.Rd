@@ -19,16 +19,13 @@ named integer keyed \code{FSC-A}, \code{FSC-H}, \code{SSC-A}, \code{SSC-H}; heig
 markers taken from pulse height; height_only = TRUE when every marker was)
 }
 \description{
-ONE CHANNEL PER DETECTOR: area where the detector records it, height where
-it records only height, width never. Area is preferred because it is the
-integrated signal, and one channel per detector because a marker recorded as
-both area and height would otherwise be counted twice in the embedding.
+One channel per detector is used: the area, or the height where the detector
+records no area. Width is not used. With both area and height, a marker would
+count twice in the embedding.
 }
 \details{
-The choice is made per detector, not per file. A file with area for one
-detector and height for the others, which is how flowCore's FACSCalibur
-example and many clinical archives look, used to keep the one area channel
-and silently drop every height-only marker. FCS 3.2 records the feature per
-parameter in \verb{$PnFEATURE} for this reason (Spidlen et al. 2021).
+The choice is made for each detector, because a file can hold area for one
+detector and height for the others. FCS 3.2 records the feature for each
+parameter in \verb{$PnFEATURE} (Spidlen et al. 2021).
 }
 \keyword{internal}

@@ -1,46 +1,25 @@
-# =============================================================================
-# IMMUNE SUBSETS: the layer below the lineages
-# =============================================================================
+# Immune subsets below the lineages
 #
-# THE GAP THIS CLOSES. A specification that names T cells, B cells, NK cells and
-# monocytes describes the lineages and stops. Every question a clinical
-# immunophenotyping study actually asks lives one level below that: not "how
-# many T cells" but "how many are activated, exhausted or senescent"; not "how
-# many monocytes" but "how many have lost HLA-DR". A run whose finest label is
-# "CD4 T cells" cannot answer any of them, and the unsupervised clusters have
-# nothing finer to be matched against, so cluster identity comes back coarse.
+# A specification with T cells, B cells, NK cells and monocytes describes
+# lineages. Many clinical questions concern subsets, such as activated or
+# exhausted T cells or monocytes with low HLA-DR. This file defines such
+# subsets, to name clusters more precisely.
 #
-# WHAT THIS IS NOT. It is not a fixed taxonomy. The subsets that can be defined
-# are a property of the PANEL, not of immunology, so this proposes only the ones
-# the supplied markers actually resolve and says nothing about the rest. A
-# definition that needs a marker the panel does not carry is omitted rather than
-# approximated, because an approximated subset carries a real subset's name.
+# Only the subsets that the markers of the panel can resolve are proposed. If a
+# marker is missing, the definition is left out.
 #
-# WHAT A TYPICAL PANEL CANNOT DO, and why it is worth stating rather than
-# quietly skipping:
+# Limits of common panels:
+# * Naive, central memory, effector memory and TEMRA cells need CD45RA together
+#   with CCR7 (or CD62L).
+# * Classical, intermediate and non-classical monocytes need CD14 and CD16.
+# * Senescence is usually CD28- CD57+. With CD57 alone the label is "CD57+".
 #
-#   - Naive / central memory / effector memory / TEMRA need CD45RA together with
-#     CCR7 (or CD62L). Without both, any "memory" label is guesswork. cyCONDOR's
-#     own reference annotation splits its CD4 and CD8 compartments precisely on
-#     CD45RA and CD127, which is why its taxonomy is finer than what a panel
-#     lacking CD45RA can reach.
-#   - Classical / intermediate / non-classical monocytes are defined by CD14
-#     against CD16. Without CD16 the monocyte compartment can be split on
-#     activation state but not into its three canonical subsets.
-#   - Senescence is conventionally CD28- CD57+. With CD57 alone the label is
-#     named "CD57+" rather than "senescent", because CD57 without CD28 marks a
-#     late-differentiated population that is not the same set.
-#
-# SOURCES FOR THE DEFINITIONS USED BELOW. Monocyte HLA-DR as the immunoparalysis
-# readout, and the CD14/HLA-DR combination as the way it is measured, follow the
-# mHLA-DR literature (Front Immunol 2023;14:1130214). CD38+HLA-DR+ as the
-# activated-and-exhausted T cell phenotype, and its association with severity,
-# follows the CD38+HLA-DR+ T cell work (PMC12074963). CD38-high monocytes as an
-# early acute-infection population follow PMC12199442. CD56 bright against dim as the two
-# NK compartments is standard. The rest -- PD-1, TIM-3, LAG-3, CTLA-4 for
-# exhaustion; CD69 for early activation; CXCR3, CCR5, CCR9 for homing -- are the
-# conventional single-marker readouts and are named for the marker, not for an
-# inferred function.
+# Sources: monocyte HLA-DR as a measure of immunoparalysis (Front Immunol
+# 2023;14:1130214); CD38+HLA-DR+ T cells as activated and exhausted cells
+# (PMC12074963); CD38-high monocytes in early acute infection (PMC12199442).
+# CD56 bright and dim are the two usual NK compartments. The other subsets are
+# named for their marker: PD-1, TIM-3, LAG-3 and CTLA-4 (exhaustion), CD69
+# (early activation), CXCR3, CCR5 and CCR9 (homing).
 
 #' Immune subset definitions resolvable from a given marker panel
 #'
@@ -71,15 +50,12 @@ immune_subset_spec <- function(markers, parent = "CD45") {
     invisible(NULL)
   }
 
-  # ---- the base lineages ----------------------------------------------------
-  # WHY THE LINEAGES ARE CANDIDATES TOO. A cluster of plain CD4 T cells -- CD3
-  # and CD4 positive, and nothing else over the cut -- matches no QUALIFIED
-  # subset, and would come back unnamed while being one of the easiest clusters
-  # in the run to name. Including the lineages means every cluster gets the
-  # finest name its profile supports: the qualified subset where one fits,
-  # the lineage where none does, and NA only when the profile matches neither.
-  # Most-specific-wins does the ranking, so a lineage never outranks a subset
-  # that also holds.
+  # The base lineages
+  #
+  # The lineages are candidates too, so that a cluster of CD4 T cells without a
+  # further positive marker gets a name. The most specific definition wins, so a
+  # lineage never ranks above a subset that also matches. A cluster that matches
+  # neither gets NA.
   if (has("CD3", "CD4", "CD8")) {
     add("CD4 T cells", list(CD3 = "above", CD4 = "above", CD8 = "below"))
     add("CD8 T cells", list(CD3 = "above", CD8 = "above", CD4 = "below"))
@@ -87,9 +63,8 @@ immune_subset_spec <- function(markers, parent = "CD45") {
   if (has("CD3")) add("T cells", list(CD3 = "above"))
   if (has("CD3", "CD19")) add("B cells", list(CD3 = "below", CD19 = "above"))
   if (has("CD3", "CD56")) add("NK cells", list(CD3 = "below", CD56 = "above"))
-  # CD3+ CD56+ is NKT-LIKE: most such cells in blood are conventional T cells
-  # carrying CD56, not invariant NKT cells (Peralbo et al. 2007), as the
-  # template names them.
+  # CD3+ CD56+ is called NKT-like: most such cells in blood are conventional T
+  # cells with CD56 and not invariant NKT cells (Peralbo et al. 2007).
   if (has("CD3", "CD56")) add("NKT-like cells", list(CD3 = "above", CD56 = "above"))
   if (has("CD3", "CD14")) add("Monocytes", list(CD3 = "below", CD14 = "above"))
   if (has("CD3", "CD4", "CD25", "CD127"))
@@ -124,7 +99,7 @@ immune_subset_spec <- function(markers, parent = "CD45") {
     add("CD8 T cells PD-1+",                   c(base8, list(`PD-1` = "above")))
     add("CD8 T cells TIM-3+",                  c(base8, list(`TIM-3` = "above")))
     add("CD8 T cells LAG-3+",                  c(base8, list(`LAG-3` = "above")))
-    # CD57 WITHOUT CD28 IS NOT "SENESCENT". Named for the marker.
+    # CD57 without CD28 is named for the marker and not "senescent".
     add("CD8 T cells CD57+ (late-differentiated)",
         c(base8, list(CD57 = "above")))
     add("CD8 T cells CXCR3+",                  c(base8, list(CXCR3 = "above")))
@@ -155,12 +130,11 @@ immune_subset_spec <- function(markers, parent = "CD45") {
   # ---- NK subsets -----------------------------------------------------------
   if (has("CD3", "CD56")) {
     nk <- list(CD3 = "below", CD56 = "above")
-    # BRIGHT AGAINST DIM. The dim subset is the intermediate band between the
-    # positivity threshold and the valley separating the two modes; the bright
-    # subset is above that valley. Both become UNAVAILABLE rather than wrong
-    # when no second valley is found -- see derive_intermediate_bounds(). Note
-    # that "above" would NOT give bright: it is every CD56-positive cell, dim
-    # included, which is simply the NK gate under a narrower name.
+    # Bright and dim. The dim subset is the band between the positivity
+    # threshold and the valley between the two modes, the bright subset lies
+    # above that valley. Both are unavailable when there is no second valley;
+    # see derive_intermediate_bounds(). "above" would select every CD56-positive
+    # cell, with the dim ones.
     add("NK cells CD56 bright", list(CD3 = "below", CD56 = "bright"))
     add("NK cells CD56 dim",    list(CD3 = "below", CD56 = "intermediate"))
     add("NK cells CD57+ (mature)", c(nk, list(CD57 = "above")))
@@ -250,31 +224,18 @@ unreachable_subsets <- function(markers) {
   msg
 }
 
-# =============================================================================
-# ANNOTATING EXPLORE CLUSTERS WITH SUBSETS
-# =============================================================================
+# Naming explore clusters with subsets
 #
-# WHY THE CLUSTER PROFILE AND NOT A GATE. The subsets must not be added to the
-# declared specification: doing that re-scores every cell, changes every
-# frequency, and asks a circular question of a subset named after the marker
-# that defines it. A cluster, though, already carries its own marker profile --
-# the fraction of its cells positive for each channel, in
-# explore_cluster_profile.csv -- and that is exactly what an annotator needs.
-# This is how interactive cluster-annotation tools work: CyCadas
-# (Bioinformatics 2024;40:btae595) builds cell types by selecting positive and
-# negative markers and reading off which clusters satisfy them, and cyCONDOR's
-# metaclustering() is a hand-written version of the same mapping.
+# The profile of a cluster is used, the share of its cells positive for each
+# marker (explore_cluster_profile.csv). The subsets are not added to the
+# declared specification, because that would change every frequency. CyCadas
+# (Bioinformatics 2024;40:btae595) assigns cell types to clusters in the same
+# way, and in cyCONDOR metaclustering() does it by hand.
 #
-# So the declared analysis is untouched, and the label attaches to the cluster
-# rather than to the cell.
-#
-# THE MATCH IS ALL-OR-NOTHING PER DEFINITION, and the most specific satisfied
-# definition wins, exactly as score_populations() ranks its own labels: a
-# definition with more requirements describes a narrower population, so where
-# two both hold, the narrower one is the better name. Reporting the margin
-# alongside is what stops that being read as certainty -- a cluster that is 51%
-# CD69-positive satisfies "CD69 above" on the same footing as one that is 99%,
-# and only the margin distinguishes them.
+# A definition matches when all its requirements hold, and the definition with
+# the most requirements wins, as in score_populations(). The margin is reported
+# as well: a cluster with 51% CD69-positive cells meets "CD69 above" as one with
+# 99% does.
 
 #' Annotate clusters with the immune subset their marker profile matches
 #'

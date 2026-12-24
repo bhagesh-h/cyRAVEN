@@ -28,22 +28,15 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-One panel per sample. The line is how many events the instrument recorded in
-each equal-width slice of the acquisition, and the marked points are the
-slices whose rate or whose channel signal departed from the rest of that
-file.
+One panel per sample. The line is the number of events in each time interval.
+The marked points are intervals whose rate or whose channel signal differs
+from the rest of the file.
 }
 \details{
-WHAT TO LOOK FOR. A clean acquisition is a roughly flat line: the instrument
-delivered cells at a steady rate and the signal did not move. A sustained
-trough is a partial clog. A spike is usually a bubble or a sample that was
-disturbed. A step is a settings change part-way through the tube.
-
-WHY THE RATE AND NOT THE SIGNAL IS PLOTTED. Both are tested, and the flag on
-each point reflects whichever failed, but the rate is the one quantity that is
-on a single comparable axis for every panel and every instrument. The channel
-that drove each flag is named in \code{acquisition_qc.csv} rather than drawn here,
-because one panel per sample per channel is not a figure anyone reads.
+A stable acquisition gives a roughly flat line. A trough is often a partial
+clog, a spike a bubble, and a step a change of settings during the tube. Only
+the rate is drawn, because it has the same axis in every panel. The channel
+behind each flag is named in \code{acquisition_qc.csv}.
 }
 \examples{
 set.seed(1)

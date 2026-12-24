@@ -20,24 +20,14 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-One bar per population, split by whether that population's event count in each
-sample was enough to quantify it, enough to detect it, or neither.
+One bar per population, divided into samples with enough events to quantify
+it, enough to detect it, or neither.
 }
 \details{
-WHY A COUNT RATHER THAN A SCATTER. The limit of detection depends only on how
-many parent-gate events a sample contributed, so it is a property of the
-sample and identical across the populations within it. Plotting frequencies
-against it would put every population on the same reference line and say
-nothing extra. What varies, and what decides whether a population is worth
-testing, is how many samples clear the limit at all.
-
-HOW TO READ IT. A population quantified in every sample is measurable in this
-cohort. One that is mostly below the limit of quantification is not, and no
-change to the gating strategy will fix it: the numerator is small because few
-cells were acquired, so the answer is a longer acquisition or a higher
-\code{--max-events-per-file}, not a different threshold. A population split between
-the two is the dangerous case, because its group difference can be driven
-entirely by which samples happened to clear the limit.
+A population below the limit of quantification in most samples cannot be
+measured in this cohort. Other gates do not help; more acquired events or a
+higher \code{--max-events-per-file} do. Where only part of the samples are above
+the limit, a group difference may depend on which samples these are.
 }
 \examples{
 set.seed(1)

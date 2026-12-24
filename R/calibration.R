@@ -1,40 +1,26 @@
-# SECTION 2e -- BEAD CALIBRATION TO MESF OR ERF UNITS
-# =============================================================================
+# Bead calibration to MESF or ERF units
 #
-# WHY THIS FILE EXISTS. Every intensity this package reports is in the
-# instrument's own arbitrary units. Those are comparable within a run, and
-# through `--baseline` within an instrument over time, and not at all between
-# instruments or between studies. That is the ceiling on what conformance can
-# do: it can tell you a cohort moved, and it cannot tell you whether the assay
-# changed or the cytometer did, because both are expressed in the same
-# uninterpretable scale.
+# Intensities are in arbitrary units of the instrument. They can be compared
+# within a run, and with `--baseline` on one instrument over time, but not
+# between instruments.
 #
-# Calibration beads separate them. A bead set carries populations of known
-# fluorophore equivalence, assigned in MESF (molecules of equivalent soluble
-# fluorochrome) or ERF (equivalent reference fluorophores), traceable to primary
-# standards. Acquiring one on the instrument that ran the samples gives a map
-# from channel units to those units, and thresholds and medians expressed through
-# it are portable (Wang et al. 2008, Cytometry A 73:279; Wang & Hoffman 2017,
-# Curr Protoc Cytom 79:1.3.1).
+# Calibration beads carry known amounts of a fluorophore, assigned in MESF
+# (molecules of equivalent soluble fluorochrome) or ERF (equivalent reference
+# fluorophores). A bead file from the instrument that measured the samples gives
+# a map from channel units to these units (Wang et al. 2008, Cytometry A 73:279;
+# Wang & Hoffman 2017, Curr Protoc Cytom 79:1.3.1).
 #
-# WHAT IS FITTED. Detector response is linear in fluorophore count plus a
-# background offset, and the calibration's object is "a linear relation between
-# the fluorescence signal ... and the value of ERF" (Wang et al. 2008), so the
-# map is a straight line in LINEAR units:
+# The response of a detector is linear in the number of fluorophores plus an
+# offset (Wang et al. 2008), so the map is a straight line in linear units:
 #
 #     assigned_value = slope * channel_value + intercept
 #
-# fitted across the bead populations of that channel. The fit is reported with
-# its R squared and its residuals, because a calibration nobody checked is worse
-# than none: it converts an honest arbitrary number into a dishonest absolute
-# one.
+# It is fitted over the bead populations of the channel and reported with its R
+# squared and residuals.
 #
-# WHAT THIS IS NOT. It does not correct spillover, it does not make two panels
-# comparable, and it does not rescue a channel whose beads did not resolve. It
-# converts units, for the channels where the fit holds, and says so per channel.
-#
-# WHY IT IS OPT-IN AND CANNOT BE OTHERWISE. It changes the scale every threshold
-# and every median sits on. Every number in the run moves, by construction.
+# The calibration does not correct spillover and does not make two panels
+# comparable. It is optional because it changes the scale of every threshold and
+# median.
 
 #' Locate bead populations in one channel
 #'
@@ -94,14 +80,11 @@ bead_peaks <- function(x, n_expected, bins = 256L, smooth = 5, min_frac = 0.005,
 
 #' Fit a channel-units to assigned-units calibration from a bead acquisition
 #'
-#' A BEAD FILE IS NAMED BY DETECTOR. Beads carry no antibody, so a bead file
-#' usually has no `$PnS` and its channels resolve to detector names (`FITC-A`)
-#' where the samples resolve to markers (`CD3`). The assigned-value table may
-#' therefore name either: a marker symbol, or a detector as `$PnN` writes it.
-#' With `channel_names` supplied, a detector name is looked up there, and the
-#' detector each row was fitted on is returned in `channel`, so the fit is
-#' applied to the samples by detector (`$PnN` names the detector, Spidlen et al.
-#' 2010) rather than by a stain name the bead file does not have.
+#' Beads carry no antibody, so the channels of a bead file have detector names
+#' (`FITC-A`) and not marker names (`CD3`). The table of assigned values may use
+#' either. With `channel_names` supplied, a detector name is looked up there, and
+#' the detector of each row is returned in `channel`, so that the fit is applied
+#' to the samples by detector (`$PnN`, Spidlen et al. 2010).
 #'
 #' @param bead_exprs the bead file's expression matrix, linear units
 #' @param channel_cols named integer vector, marker or channel name to column

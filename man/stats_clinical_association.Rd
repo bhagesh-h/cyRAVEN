@@ -34,16 +34,11 @@ rather than of the acquisition. NULL treats every row as its own subject.}
 list(populations, markers)
 }
 \description{
-MARKER INTENSITY IS TESTED WITHIN A POPULATION. A marker's level is a
-property of a defined cell population, which is how a differential-state
-test asks it (diffcyt-DS, Weber et al. 2019; \code{\link[=stats_marker_state]{stats_marker_state()}} here),
-so each population and marker pair is one test, keyed \code{"<population>, <marker>"}. This used to take, per sample and marker, the median of the
-declared populations' medians: populations nest and the list is the
-specification's, so that value followed whichever population type the
-specification listed most (for HLA-DR, the T-cell subsets) and described
-no set of cells. The pipeline passes functional_markers.csv, whose pairs are
-the ones the gating document scopes as interpretable, and
-population_marker_mfi.csv only where no functional block resolved.
+Marker intensity is tested within a population, as in a differential-state
+test (diffcyt-DS, Weber et al. 2019; \code{\link[=stats_marker_state]{stats_marker_state()}}). Each pair of
+population and marker is one test, with the key \code{"<population>, <marker>"}.
+The pipeline passes the pairs of functional_markers.csv, or
+population_marker_mfi.csv where no functional block applies.
 }
 \examples{
 set.seed(1)

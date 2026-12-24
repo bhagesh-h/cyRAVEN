@@ -1,48 +1,23 @@
-# =============================================================================
-# cyRAVEN -- batch correction, opt-in and guarded
-# =============================================================================
+# Batch correction, optional and with a check of the design
 #
-# THE POSITION THIS PACKAGE TAKES, AND WHY IT NOW SHIPS A CORRECTOR ANYWAY.
-# batch_mixing_report() measures batch structure and deliberately stops there,
-# because where acquisition batch is confounded with the biological group --
-# one cohort run on one set of days, which is how clinical cohorts are normally
-# collected -- "removing the batch" and "removing the finding" are the same
-# operation and no algorithm can tell them apart.
+# Where the batch is confounded with the biological group, removing the batch
+# also removes the group difference. correct_batch() therefore computes Cramer's
+# V between batch and group and refuses above `max_cramers_v` unless it is
+# overridden, which the manifest records. Where the two can be separated, an
+# uncorrected batch effect is a source of false positives.
 #
-# That argument is against correcting BLINDLY, not against correcting. When
-# batch and cohort are separable, an uncorrected batch effect is its own source
-# of false positives. So correction is available here, and the guard that made
-# the original position worth holding is enforced in code rather than left to
-# the reader: correct_batch() computes Cramer's V between batch and group and
-# REFUSES above `max_cramers_v` unless explicitly overridden. A user who wants
-# to proceed anyway has to say so, and the manifest records that they did.
+# The marker distributions are aligned, and not the PCA coordinates as in
+# Harmony, so the corrected values stay on the scale of the uncorrected ones.
 #
-# WHY QUANTILE ALIGNMENT AND NOT HARMONY. Harmony moves cells in PCA space so
-# that batch labels mix, which changes coordinates but not the intensities any
-# threshold is applied to. Aligning the marker distributions themselves keeps
-# the corrected values on the same scale as the uncorrected ones, so a gate, a
-# median or a cluster centroid computed afterwards still means what it did.
+# The correction is applied to the marker matrix of the embedding. It affects
+# the UMAP, the clustering, the agreement of gates and clusters, and
+# cells_umap.csv. It does not affect the MFI per sample, the population
+# frequencies or the tests, which use the matrix and the thresholds of each
+# sample. A threshold per sample already follows a shift between batches.
 #
-# WHAT IT REACHES, PRECISELY. The correction is applied to the marker matrix
-# assembled for the embedding, so it reaches the UMAP, the unsupervised
-# clustering, the gate-vs-cluster agreement, and anything else read from
-# cells_umap.csv. It does NOT reach the per-sample MFI table, the population
-# frequencies, or the differential-abundance and differential-state tests: those
-# are computed from each sample's own transformed matrix and its own thresholds,
-# both derived before this point and both already batch-local by construction.
-#
-# That split is deliberate rather than an omission. A per-sample threshold is
-# already immune to a between-batch shift, so correcting the intensities it was
-# derived from would move the data out from under a gate that had adapted to it.
-# What a batch effect genuinely distorts is the SHARED space -- one embedding
-# built from every sample at once -- and that is what is corrected here.
-#
-# The method is the simple, stated case of what CytoNorm does: per batch and per
-# marker, map that batch's quantiles onto the pooled reference distribution by
-# monotone interpolation. Being monotone matters -- it cannot reorder cells
-# within a batch, so it cannot invent a population or change which side of a
-# gate a cell falls on relative to its own batch-mates. It corrects location and
-# spread, and nothing else.
+# Per batch and marker, the quantiles of the batch are mapped onto a reference
+# by monotone interpolation, as in CytoNorm. A monotone map keeps the order of
+# the cells within a batch.
 
 
 #' Cramer's V between two categorical variables
@@ -66,24 +41,14 @@ cramers_v <- function(a, b) {
 
 #' Align one marker's distribution across batches
 #'
-#' WHAT: for each batch, build the monotone map that carries that batch's
-#' quantiles onto the pooled reference quantiles, and apply it.
+#' For each batch, builds the monotone map that carries its quantiles onto the
+#' reference quantiles, and applies it. Unlike a shift or a z-score this corrects
+#' the shape of the distribution as well as its position, and it keeps the order
+#' of the cells within a batch.
 #'
-#' WHY MONOTONE INTERPOLATION AND NOT A SHIFT OR A Z-SCORE: a shift corrects the
-#' location of a distribution and leaves its shape, so a batch whose negative
-#' population is wider stays wider and its gate still lands somewhere else. A
-#' z-score assumes the spread is meaningful on both sides of zero, which is
-#' false for a bimodal marker where the two modes have different variances.
-#' Matching quantiles corrects the shape too, and because the map is monotone it
-#' preserves the ORDER of cells within a batch -- the property that stops a
-#' correction from inventing structure.
-#'
-#' THE GOAL IS THE MEAN OF THE BATCHES' QUANTILES, as CytoNorm's is (Van Gassen
-#' et al. 2020), not the quantiles of every cell pooled. A pooled goal weights
-#' each batch by its cell count, so the batch holding most cells sets the
-#' scale everything is mapped onto, and when the batches differ in which
-#' samples they hold the goal carries that imbalance into every batch.
-#' `goal = "cells"` keeps the pooled form.
+#' The reference is the mean of the batches' quantiles, as in CytoNorm (Van
+#' Gassen et al. 2020), so that a batch with many cells does not set the scale.
+#' `goal = "cells"` uses the quantiles of all cells pooled instead.
 #'
 #' @param x numeric vector for one marker, across all cells
 #' @param batch batch label per cell
@@ -127,32 +92,20 @@ align_quantiles <- function(x, batch, probs = seq(0, 1, length.out = 101),
 
 #' Align each batch towards a goal that respects the design
 #'
-#' WHY NOT ONE POOLED GOAL. Mapping each batch's distribution onto the pooled
-#' distribution of every sample assumes the batches hold the same mixture of
-#' biology. Where one batch holds mostly patients and another mostly controls,
-#' the pooled goal is a blend of the two groups, each batch is pulled towards
-#' it, and a real difference between the groups is reduced along with the batch
-#' effect. That homogeneity is exactly what anchor samples exist to avoid
-#' assuming (Schuyler et al. 2019). Without anchors, CytoNorm 2.0 tailors its
-#' goal distribution to the experimental design (Quintelier et al. 2025). With
-#' anchors in the sheet, [correct_batch_anchor()] learns the maps from them.
+#' One pooled reference assumes that every batch holds the same mixture of
+#' samples. Where one batch holds mostly patients and another mostly controls, it
+#' would reduce the difference between the groups along with the batch effect
+#' (Schuyler et al. 2019). CytoNorm 2.0 adapts the reference to the design for
+#' this reason (Quintelier et al. 2025).
 #'
-#' WHAT IS DONE. Each study group is aligned separately: a batch's cells of
-#' group g are mapped onto group g's goal, the mean of its quantiles over the
-#' batches EVERY group was measured in (see [common_batches()] and
-#' [align_quantiles()]). A batch effect common to the groups is removed in each
-#' of them, and the groups keep whatever separates them. Cells with no group
-#' are aligned towards the same batches.
-#'
-#' WHY THE GOAL USES ONLY THE SHARED BATCHES. Each group's goal carries the
-#' mean batch effect of the batches it is built from. Built from each group's
-#' own batches, two groups measured in different batches end on different
-#' scales: with batch 2 reading one unit high, a group measured in batch 1
-#' alone stayed where it was while a group spread over both moved half a unit
-#' up, so a correction meant to remove a batch effect put a 0.5 difference
-#' between groups of identical cells. Built from the same batches for every
-#' group, every goal carries the same batch effect. Where no batch holds every
-#' group there is no shared scale to align to, and nothing is moved.
+#' Each study group is therefore aligned separately, towards the mean of its
+#' quantiles over the batches in which every group was measured (see
+#' [common_batches()] and [align_quantiles()]). Cells without a group are aligned
+#' towards the same batches. If the groups used different batches, their
+#' references would carry different batch effects and the correction itself would
+#' create a difference between groups. Where no batch holds every group nothing
+#' is moved. With anchor samples in the sheet, [correct_batch_anchor()] learns
+#' the maps from them.
 #'
 #' @param x numeric vector for one marker.
 #' @param batch batch label per cell.
@@ -209,35 +162,20 @@ cramers_v_limit <- function(batch, group) {
   0.5 / sqrt(max(1L, k - 1L))
 }
 
-#' Align quantiles within each cell type rather than over the whole file
+#' Align quantiles within each cell type instead of over the whole file
 #'
-#' WHY THIS EXISTS. Whole-file alignment moves every cell of a sample by the
-#' same map. That is only right when the batch effect is also the same for every
-#' cell, and it usually is not: a shift in a detector moves a bright population
-#' and a dim one by different amounts, so one map fitted to the pooled
-#' distribution over-corrects one and under-corrects the other. Worse, a file's
-#' pooled density peaks move with the biology as well as with the batch, so a
-#' per-file map can remove the difference it was meant to preserve.
+#' A map fitted to the whole file moves every cell in the same way. A batch
+#' effect usually differs between bright and dim populations, and the pooled
+#' distribution also depends on which cell types the sample holds. One map per
+#' cell type avoids both problems. This is the idea of CytoNorm (Van Gassen et
+#' al. 2020; Quintelier et al. 2025).
 #'
-#' Fitting one map per cell type is the published answer to that, and is what
-#' CytoNorm does (Van Gassen et al. 2020; CytoNorm 2.0, Quintelier et al.,
-#' Cytometry A, 2025). It is implemented here rather than by calling that
-#' package for two reasons, both recorded so nobody has to rediscover them:
-#' CytoNorm installs only from GitHub, which breaks the dated-snapshot
-#' guarantee the Docker image rests on, and its API is file-based
-#' (`QuantileNorm.train()` takes FCS paths and `QuantileNorm.normalize()` writes
-#' new FCS to disk), while correction here happens on an in-memory matrix that
-#' has already been read, transformed and gated.
+#' CytoNorm itself is not called: it is installed from GitHub only, and it reads
+#' and writes FCS files, while the correction here works on the matrix in memory.
+#' The cell types come from [run_unsupervised_clusters()].
 #'
-#' The clustering comes from [run_unsupervised_clusters()], which is already
-#' seeded, already stream-safe, and already falls back to a built-in SOM when
-#' FlowSOM is absent. So this path adds no dependency the package did not
-#' already have.
-#'
-#' CELLS WITHOUT A CLUSTER. Incomplete cases get no label. They are aligned
-#' whole-file rather than left alone, because a matrix where some rows are
-#' corrected and others are not is worse than either choice applied
-#' consistently. The count is logged.
+#' Cells without a cluster (incomplete cases) are aligned with the map of the
+#' whole file, and their number is logged.
 #'
 #' @param tmat numeric matrix, cells x markers, already transformed
 #' @param batch batch label per cell
@@ -249,23 +187,12 @@ cramers_v_limit <- function(batch, group) {
 align_quantiles_by_cluster <- function(tmat, batch, markers, k = 10L,
                                        seed = 42L, group = NULL,
                                        goal = "batch_mean") {
-  # CLUSTER ON ROUGHLY ALIGNED DATA, NOT ON THE RAW MATRIX.
-  #
-  # Measured, and the reason this two-stage form exists: cluster the raw matrix
-  # and a large batch shift becomes the dominant source of variance, so the
-  # clusters ARE the batches. Every cluster then holds one batch, has nothing to
-  # align against, and the correction silently does almost nothing. On a
-  # synthetic three-batch shift of 1.5 units, per-cluster alignment fitted this
-  # way left a mean between-batch gap of 1.296 against whole-file alignment's
-  # 0.003.
-  #
-  # So the clustering is fitted on a whole-file-aligned COPY, which removes the
-  # gross shift and lets the SOM find cell types instead of batches. The
-  # per-cluster maps are then fitted on the ORIGINAL values, because the point of
-  # the method is the per-type map, not a correction applied twice.
-  #
-  # This is the same reasoning CytoNorm applies when it fits its clustering on
-  # comparable material rather than on the raw batches.
+  # The clustering is fitted on a copy that was aligned over the whole file. On
+  # the raw matrix a large batch shift dominates the variance, the clusters are
+  # then the batches, and nothing is left to align within them: on a synthetic
+  # shift of 1.5 units between three batches the remaining gap was 1.296,
+  # against 0.003 after alignment of the whole file. The maps per cluster are
+  # fitted on the original values, so no correction is applied twice.
   pre <- tmat
   for (m in markers) pre[, m] <- align_quantiles(pre[, m], batch)
   cl <- run_unsupervised_clusters(as.data.frame(pre), colnames(pre),
@@ -283,7 +210,7 @@ align_quantiles_by_cluster <- function(tmat, batch, markers, k = 10L,
     i <- which(!is.na(lab) & lab == cc)
     # A cluster that is tiny, or that sits inside a single batch, has nothing to
     # align against. align_quantiles() already returns its input unchanged in
-    # that case; skipping here avoids the work and keeps the log honest.
+    # that case, so the cluster is skipped here.
     if (length(i) < 20L || length(unique(batch[i][!is.na(batch[i])])) < 2L) next
     for (m in markers) tmat[i, m] <- align_within_groups(tmat[i, m], batch[i], group[i], goal)
   }
@@ -302,36 +229,26 @@ align_quantiles_by_cluster <- function(tmat, batch, markers, k = 10L,
 
 #' Correct batch effects in the transformed marker matrix
 #'
-#' WHAT IT DOES: aligns each marker's distribution across batches, after
-#' checking that batch and biological group are separable enough for that to be
-#' meaningful.
+#' Aligns each marker's distribution across batches, after checking that batch
+#' and biological group can be separated.
 #'
-#' TWO METHODS. `"quantile"` fits one map per marker over the whole file.
-#' `"cluster"` fits one map per marker per cell type, the idea CytoNorm is built
-#' on and what a whole-file map cannot do; see [align_quantiles_by_cluster()].
-#' `"cytonorm"` is still accepted for `"cluster"`, with a note: it is not the
-#' CytoNorm package, which learns its maps from anchor samples, and the name
-#' claimed otherwise.
+#' `method = "quantile"` fits one map per marker over the whole file.
+#' `"cluster"` fits one map per marker and cell type; see
+#' [align_quantiles_by_cluster()]. `"cytonorm"` is accepted as an older name for
+#' `"cluster"`, with a note, since it is not the CytoNorm package.
 #'
-#' THE GOAL. With `group` supplied and `goal = "group"`, the default, each study
-#' group is aligned towards the mean of its quantiles over the batches every
-#' group was measured in, and nothing is corrected where no batch holds every
-#' group; see [align_within_groups()]. `goal = "pooled"` aligns every batch towards all
-#' samples together, which assumes the batches hold the same biology.
+#' With `group` supplied and `goal = "group"`, the default, each study group is
+#' aligned towards the batches that every group was measured in; see
+#' [align_within_groups()]. `goal = "pooled"` aligns every batch towards all
+#' samples together, which assumes that the batches hold the same biology.
 #'
-#' THE METHOD IS CHOSEN AFTER THE REFUSAL, NEVER BEFORE IT. A better alignment
-#' algorithm does not make a confounded design correctable. Where Cramer's V
-#' says batch and group are close to the same variable, both methods are refused
-#' identically, and `force = TRUE` remains the only way past.
+#' The correction is refused, with either method, when Cramer's V between batch
+#' and group exceeds `max_cramers_v`, because it would then remove the effect of
+#' interest. `force = TRUE` applies it anyway and records this for the run
+#' manifest.
 #'
-#' WHAT IT REFUSES TO DO: correct when Cramer's V between batch and group
-#' exceeds `max_cramers_v`. At that point the two are close to the same
-#' variable, and any correction removes the effect being looked for. Passing
-#' `force = TRUE` proceeds and records the decision in the returned object so it
-#' reaches the run manifest.
-#'
-#' This is descriptive of intensity only. It does not touch the gate hierarchy,
-#' which is derived per sample and is already batch-local by construction.
+#' Only intensities are corrected. The gates are set in each sample and are not
+#' changed.
 #'
 #' @param tmat numeric matrix, cells x markers, already transformed
 #' @param batch batch label per cell
@@ -381,8 +298,8 @@ correct_batch <- function(tmat, batch, group = NULL, markers = NULL,
                 markers = character(0), method = method,
                 reason = "only one batch level -- nothing to correct"))
 
-  # THE REFUSAL COMES FIRST. Nothing about the choice of method is consulted
-  # above this point, so both methods are refused on identical evidence.
+  # The check of batch against group comes before the choice of the method, so
+  # it applies to both methods.
   v <- if (!is.null(group)) cramers_v(batch, group) else NA_real_
   if (is.null(max_cramers_v))
     max_cramers_v <- if (!is.null(group)) cramers_v_limit(batch, group) else 0.5

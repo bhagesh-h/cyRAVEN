@@ -1,32 +1,27 @@
-# =============================================================================
 # Gated cells for CATALYST, Spectre, cyCONDOR and other single-cell tools
 #
-# WHY. Those tools start from cleaned, compensated cells and a table describing
-# samples and markers. cyRAVEN has all of it, in its own files.
+# What each tool expects, taken from its code:
+# * CATALYST 1.30.2, prepData(): FCS files, a panel table (fcs_colname, antigen,
+#   marker_class) and a sample table (file_name, sample_id, condition,
+#   patient_id). It transforms with arcsinh and does not compensate, so the
+#   files hold compensated linear values and no matrix. It accepts one set of
+#   channels, so a file holds only the marker channels that all its samples
+#   share.
+# * Spectre 1.3.0, read.files(): every .csv of one folder; it adds FileName and
+#   FileNo. The sample table is therefore outside that folder. The files are not
+#   compressed, because fread() needs a further package for that.
+# * cyCONDOR 0.3.1, prep_fcd(): a list of class "flow_cytometry_dataframe". Its
+#   slots are lists of tables with one row per cell, and check_IDs() needs the
+#   same row names in every table. All functions read expr$orig, which holds
+#   transformed values.
 #
-# WHAT EACH TOOL EXPECTS, read from its own code.
-#   CATALYST 1.30.2, prepData(): FCS files, a panel table (fcs_colname, antigen,
-#     marker_class) and a sample table (file_name, sample_id, condition,
-#     patient_id). It transforms with arcsinh and does not compensate, so the
-#     files hold compensated linear values and no matrix. It accepts one set of
-#     channels, so a file holds only the marker channels all its samples share.
-#   Spectre 1.3.0, read.files(): every .csv of one folder, and adds FileName and
-#     FileNo itself. The sample table therefore stands outside that folder, and
-#     the files are not gzipped: fread() needs a further package for that.
-#   cyCONDOR 0.3.1, prep_fcd(): a plain list of class "flow_cytometry_dataframe".
-#     Its slots are lists of tables with one row per cell, and check_IDs() wants
-#     the same row names in every table. All functions read expr$orig, which
-#     holds transformed values.
+# The cells are the CD45+ events of every scored sample without the declared
+# controls. The label is `population_label`, one per cell; a cell in two
+# overlapping populations has one label and both 0/1 columns.
 #
-# WHICH CELLS. The CD45+ events of every scored sample, declared controls
-# excepted. Labels are cyRAVEN's one label per cell (`population_label`); a cell
-# in two overlapping populations has one label and both 0/1 columns.
-#
-# MARKER CLASS. "type" when a declared population is defined by the marker,
-# "state" when only a functional block names it, "none" for the rest. CATALYST
-# clusters on "type" and tests "state", so this choice matters; panel.csv is
-# meant to be read and edited.
-# =============================================================================
+# Marker class: "type" for a marker that defines a declared population, "state"
+# for one that only a functional block names, "none" for the rest. CATALYST
+# clusters on "type" and tests "state". panel.csv can be edited.
 
 #' One channel name for a marker whose files spell it differently
 #'

@@ -33,15 +33,13 @@ median of the marker in both groups, their differences and Cliff's delta,
 sorted by the size of Cliff's delta. \code{NULL} when nothing could be compared.
 }
 \description{
-The figure shows the shift; this makes it sortable. Reports BOTH deviation
-modes named above -- the occupancy of the subcluster and the intensity of the
-marker within it -- so "which markers and which cells differ" is a sort on a
-column rather than an eyeball over 288 panels.
+The table behind the figure, with the occupancy of each subcluster and the
+intensity of each marker in it.
 }
 \details{
-Effect size is the median difference in asinh units plus Cliff's delta, which
-is bounded -1 to 1 and rank-based: at these per-subcluster n a difference in
-means is dominated by outliers, and these distributions are not normal.
+The effect size is the difference of the medians in transformed units and
+Cliff's delta, which is rank-based and lies between -1 and 1, so single
+outliers have little influence.
 }
 \examples{
 set.seed(1)

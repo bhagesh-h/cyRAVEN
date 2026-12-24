@@ -27,11 +27,8 @@ fig_subset_balance(
 invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY A DEDICATED FIGURE. A pair of subsets that divide one compartment --
-Vd1 and Vd2 inside the gamma-delta compartment, CD4 and CD8 inside T cells --
-is read as a balance, not as two independent numbers, and the published
-comparisons report it that way: the subsets shift against each other while
-the compartment stays flat. Two separate panels make that shift hard to see,
-because the reader has to hold one panel in mind while looking at the other.
+For subsets that divide one compartment, such as Vd1 and Vd2 among gamma-delta
+T cells or CD4 and CD8 among T cells. Drawn together, a shift between them is
+visible even when the size of the compartment does not change.
 }
 \keyword{internal}

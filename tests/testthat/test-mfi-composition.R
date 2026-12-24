@@ -1,12 +1,9 @@
-# =============================================================================
-# MFI summary and the composition of the embedding
+# MFI summary and composition of the embedding
 #
-# The claims: the cohort MFI is the median over donors, back-transformed into
-# instrument units through the run's own transform; controls and QC failures
-# are left out of it; the group rows carry a difference planted in one group;
-# the composition shares sum to 100 with the catch-all listed last; and every
-# figure satisfies the rendered-file contract.
-# =============================================================================
+# The MFI is the median over donors in instrument units, without controls and
+# samples that failed the checks. A difference built into one group is found.
+# The shares of the composition add up to 100, with unassigned cells last.
+# Every figure passes the checks of the file.
 
 test_that("defining markers read as a phenotype string", {
   spec <- list(
@@ -147,7 +144,7 @@ test_that("calls come from each sample's own threshold, at each cell's event", {
                       event_index = c(1L, 2L, 2L, 3L))
   pos <- cell_marker_positivity(cells, pops, c("CD3", "CD19"))
   expect_identical(pos[, "CD3"], c(FALSE, TRUE, FALSE, TRUE))
-  # A marker with no threshold has no calls, rather than all negative ones.
+  # a marker without a cut has no positive or negative cells
   expect_true(all(is.na(pos[, "CD19"])))
 })
 

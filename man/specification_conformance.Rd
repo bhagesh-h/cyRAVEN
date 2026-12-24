@@ -37,28 +37,19 @@ or NULL to compare on the analysis scale only when it is unchanged.}
 list(markers, populations, spec_changes, summary)
 }
 \description{
-Compares each marker's threshold location against where the baseline put it,
-scaled by the baseline's own spread for that marker, so the tolerance adapts to
-how variable the marker legitimately is. The same comparison is made for
-population frequencies.
+Compares the threshold of each marker with the baseline, relative to the
+spread of that marker in the baseline, and does the same for the population
+frequencies. The spread has a lower limit, so that a marker whose baseline
+samples agreed closely does not fail on a small difference.
 }
 \details{
-THE SCALE IS FLOORED, for the reason it is floored in the within-run check: a
-marker whose baseline samples happened to agree closely would otherwise divide
-by near zero and fail on a difference of no consequence.
-
-THE CUTS ARE COMPARED IN INSTRUMENT UNITS, on the baseline's scale.
-Thresholds are expressed on the analysis scale, and that scale is re-derived
-from each run's data: the arcsinh cofactor of the same 30 files moved from
-261 to 403 between two versions of this package, which moves every cut on
-the transformed axis without moving it on the instrument's. Comparing the
-transformed values across runs therefore measured the change of ruler. Each
-marker's median cut is carried back to instrument units by this run's
-transform and forward by the baseline's, then compared there against the
-baseline's spread. A baseline written before transforms were stored is
-rebuilt from its arcsinh cofactor; where either transform cannot be
-rebuilt, a changed transform makes the comparison "not comparable", as
-before.
+The cuts are compared in instrument units on the baseline's scale. The
+analysis scale is derived from each run's data, so the same cut can have a
+different value in another run: the arcsinh cofactor of the same 30 files was
+261 in one version and 403 in another. Each median cut is therefore carried
+back to instrument units with this run's transform and forward with the
+baseline's. Where a transform cannot be rebuilt the result is "not
+comparable".
 }
 \examples{
 set.seed(1)

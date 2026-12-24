@@ -39,8 +39,8 @@ test_that("large samples use the normal approximation", {
 })
 
 test_that("Spearman p is exact at small n, not the t approximation", {
-  # A5. Perfect rank agreement at n = 5: exactly 2 of 120 orderings are as
-  # extreme, p = 0.0167; the t approximation gives about 4e-24.
+  # Perfect agreement of ranks with n = 5: 2 of 120 orders are as extreme, so p
+  # = 0.0167. The t approximation gives about 4e-24.
   expect_equal(spearman_p(1:5, 1:5)$p.value, 2 / 120, tolerance = 1e-9)
   # With ties at n <= 8 every assignment of the midranks is enumerated.
   x <- c(1, 2, 2, 3, 4, 5); y <- c(1, 3, 2, 2, 5, 4)

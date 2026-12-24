@@ -41,41 +41,17 @@ fine: detection still runs. A column resolving to one level is skipped.}
 Character vector of the files written, invisibly.
 }
 \description{
-WHY: the two existing by-group figures answer different questions.
-\code{umap_markers.png} colours by marker intensity but pools the groups, so
-a shift that happens in one group only is averaged away.
-\code{umap_overview_by_group.png} splits by group but colours by population
-or covariate, never by intensity. Neither answers "is this marker
-brighter, or somewhere else, in one group", which is the comparison a
-case-control or longitudinal design is usually about.
+Shows whether a marker is brighter, or located elsewhere, in one group.
+\verb{umap_<marker>.png} pools every sample, and \verb{umap_<marker>_by_<category>.png}
+splits it by one category. Every category in the table is drawn, not only the
+group column; see \code{\link[=marker_facet_cols]{marker_facet_cols()}}.
 }
 \details{
-\if{html}{\out{<div class="sourceCode">}}\preformatted{ ONE FILE PER MARKER rather than one markers x groups grid. A grid is
- unreadable past a handful of each, and a single marker's comparison is
- the unit that goes into a slide or a figure panel.
-
- The colour scale is SHARED across the facets within a file, and clipped
- to the 1st-99th percentile of the cells drawn, so a colour difference
- between two panels of one file is a real intensity difference. It is not
- shared between files, for the reason given in [fig_marker_grid()].
-
- Panel density is comparable only because the embedding draws the same
- number of cells from every sample; see [plan_subsample()].
-
- ONE POOLED FILE PLUS ONE PER CATEGORY. `umap_<marker>.png` pools every
- sample; `umap_<marker>_by_<category>.png` splits it. They answer
- different questions -- where the marker is at all, against whether it
- sits differently between categories -- and the pooled one has no other
- home, because each facet of a split figure holds only a subset of the
- cells and `umap_markers.png` shrinks every marker into one cell of a
- grid.
-
- EVERY category present is drawn, not only the statistical group column.
- A cohort usually carries several -- timepoint, infection focus,
- phenotype -- and naming one of them as `--group-column` says nothing
- about which are worth seeing. See [marker_facet_cols()] for what counts
- as a category and what is excluded.
-}\if{html}{\out{</div>}}
+Within a file all facets share one colour scale, clipped to the 1st to 99th
+percentile of the cells drawn, so a difference in colour is a difference in
+intensity. The scale is not shared between files. The density of points can be
+compared between facets because the embedding draws the same number of cells
+from every sample where enough are available; see \code{\link[=plan_subsample]{plan_subsample()}}.
 }
 \examples{
 set.seed(1)

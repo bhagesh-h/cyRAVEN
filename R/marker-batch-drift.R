@@ -1,30 +1,20 @@
-# SECTION 10c -- PER-MARKER BATCH DRIFT
-# =============================================================================
+# Batch drift per marker
 #
-# WHY THIS EXISTS ALONGSIDE batch_mixing_report(). That function answers whether
-# the batches mix in the shared embedding, and iLISI is the right statistic for
-# it. What it cannot say is WHICH channel moved. A flagged embedding names
-# nothing a wet-lab decision can act on; a flagged marker names a reagent lot, a
-# detector voltage, or a laser that was serviced between runs.
+# batch_mixing_report() shows whether the batches mix in the embedding. This
+# function shows which channel changed, which can point to a reagent lot, a
+# detector voltage or a laser.
 #
-# WHY NOT JUST REUSE stats_threshold_drift() WITH THE BATCH COLUMN. That is worth
-# doing and the pipeline now does it, at no cost, because that function was
-# always generic in its grouping variable. But a threshold is one number per
-# sample, so it only sees drift that moves the CUT. A marker can shift its spread,
-# grow a tail, or lose the separation between its modes while the density minimum
-# between them stays exactly where it was. The distribution has to be compared
-# directly to catch that.
+# stats_threshold_drift() with the batch column finds only changes that move the
+# cut. A marker can also change its spread or its tail while the density minimum
+# stays, so the distributions are compared directly.
 #
-# THE STATISTIC. One-dimensional Earth Mover's distance, the L1 distance between
-# two empirical quantile functions. It is the natural distance for "how far would
-# the cells have to move", it needs no binning choice, and it is in the units of
-# the analysis scale so it can be reported as a distance rather than as a score.
-# Because those units differ per marker, it is also reported divided by the
-# marker's own within-batch MAD, which is what makes two markers comparable.
+# The statistic is the one-dimensional Earth Mover's distance, the L1 distance
+# between two empirical quantile functions. It needs no bins and is in units of
+# the analysis scale. It is also reported divided by the within-batch MAD of the
+# marker, so that markers can be compared.
 #
-# RNG. Subsampling consumes draws, so the stream is saved and restored on the way
-# out. See uncertainty.R for why: run_cyraven() seeds once and the UMAP cell
-# selection draws from that one stream.
+# Subsampling uses random numbers, so the random stream is saved and restored;
+# see uncertainty.R.
 
 #' One-dimensional Earth Mover's distance between two samples
 #'
@@ -52,18 +42,13 @@ emd_1d <- function(a, b, n = 512L) {
 #' Per-marker distributional drift between acquisition batches
 #'
 #' For each marker, the largest Earth Mover's distance between any two batches,
-#' reported in analysis units and scaled by the marker's within-batch MAD (the
-#' median of each batch's own MAD) so markers can be compared with each other.
-#' The pooled MAD is not used: it contains the between-batch shift being
-#' measured, so for two batches far apart it grows with the shift and the ratio
-#' levels off near 1.35 however large the shift.
+#' in analysis units and divided by the within-batch MAD (the median of the MADs
+#' of the batches), so that markers can be compared. The MAD of all cells
+#' together is not used, because it contains the shift being measured.
 #'
-#' WHAT A FLAG MEANS. A marker whose distribution differs between batches by an
-#' appreciable fraction of its own spread was measured differently in them. That
-#' is a statement about the assay, not about the donors, unless batch and study
-#' group coincide -- which is the question `batch_mixing_report()` answers with
-#' Cramer's V, and which should be read first. Where the two overlap, this table
-#' cannot separate a reagent lot from the biology either.
+#' A flagged marker was measured differently in the batches. If batch and study
+#' group coincide, the difference may also be biological and this table cannot
+#' separate the two. Read Cramer's V from `batch_mixing_report()` first.
 #'
 #' @param cells cell-level table carrying `sample_id`, the batch column, and one
 #'   column per marker on the analysis scale
@@ -135,7 +120,7 @@ marker_batch_drift <- function(cells, batch_col, markers = NULL,
   rows <- lapply(markers, function(mk) {
     x <- cells[[mk]]
     vals <- lapply(idx, function(i) x[i])
-    # WITHIN-batch spread over the batches actually compared: the median of each
+    # within-batch spread over the batches actually compared: the median of each
     # batch's own MAD. The pooled MAD contains the shift being measured.
     mad <- stats::median(vapply(vals, function(v) stats::mad(v, na.rm = TRUE), numeric(1)),
                          na.rm = TRUE)

@@ -15,16 +15,9 @@ rank_gate_markers(X, y)
 data.frame of marker and score, best first
 }
 \description{
-WHY THE (median, p1, p99) TRIPLE AND NOT A MEAN DIFFERENCE: a marker can
-separate a population by having a different SPREAD rather than a different
-centre -- a subset that is uniformly dim on a marker everything else is
-bimodal on, for instance -- and a difference of means scores that at zero.
-Comparing three order statistics catches shifts in location and in both
-tails, and costs one pass over the column.
-}
-\details{
-Values are scaled to the unit interval first, so a marker on a wider axis
-cannot outrank a more informative one purely by having larger numbers.
+Compares the median, the 1st and the 99th percentile, so a marker that differs
+in spread and not in its centre is also found. Values are first scaled to the
+unit interval, so that markers with a wider axis do not rank higher.
 }
 \examples{
 set.seed(1)

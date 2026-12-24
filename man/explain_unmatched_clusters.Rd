@@ -36,19 +36,10 @@ explain_unmatched_clusters(
 list(summary, polygons, strategies), or NULL
 }
 \description{
-WHAT IT IS FOR. \code{\link[=cluster_gate_agreement]{cluster_gate_agreement()}} identifies clusters whose cells
-carry no population label, or whose dominant label covers only part of them.
-Those are the clusters worth explaining: the spec has nothing to say about
-them, so there is no gate to inspect and no threshold to blame. This runs
-\code{\link[=explain_cluster]{explain_cluster()}} on each and writes out a strategy a cytometrist can draw.
-}
-\details{
-WHY IT ONLY TAKES THE FIRST FEW. Each strategy costs a handful of small
-optimisations, which is cheap, but a report proposing fifteen new gates is
-not a finding, it is a second problem. \code{max_clusters} keeps the output to the
-clusters with the strongest claim to being real populations -- the largest
-undescribed ones -- and the count of what was left out is logged rather than
-passed over in silence.
+\code{\link[=cluster_gate_agreement]{cluster_gate_agreement()}} finds clusters whose cells have no population
+label, or whose main label covers only part of them. This runs
+\code{\link[=explain_cluster]{explain_cluster()}} on the largest of them, at most \code{max_clusters}, and logs
+how many were left out.
 }
 \examples{
 set.seed(1)

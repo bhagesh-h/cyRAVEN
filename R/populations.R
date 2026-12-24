@@ -1,29 +1,20 @@
-# SECTION 5 -- DECLARATIVE POPULATION DEFINITIONS
-# =============================================================================
+# Population definitions
 
 #' Default population definitions
 #'
-#' This is DATA, not code: each population is a list of (marker, direction)
-#' requirements evaluated against the resolved thresholds, all within the CD45+
-#' parent. Users add or edit populations in the YAML config without touching R.
-#' A population whose markers are absent from the panel is reported UNAVAILABLE.
-#' This is a LITERAL transcription of the 15 populations in the gating strategy
-#' document, in document order. Each entry is (marker, direction) with direction
-#' one of "above", "below" or "intermediate". Nothing is added, renamed or
-#' inferred: populations the document does not list (e.g. dendritic cells,
-#' double-negative T cells, NKT cells) are deliberately absent, and gates the
-#' document specifies as double-positive are kept double-positive.
+#' Each population is a list of (marker, direction) requirements, with the
+#' direction "above", "below" or "intermediate", evaluated against the thresholds
+#' within the CD45+ parent. Populations are added or changed in the YAML config.
+#' A population whose markers are not in the panel is reported as unavailable.
 #'
-#' `lineage` marks the three monocyte subsets, because the document scopes the
-#' functional marker blocks by monocyte vs non-monocyte membership.
+#' The list follows a written gating strategy with 15 populations. Dendritic
+#' cells, double-negative T cells and NKT cells are not part of it. `lineage`
+#' marks the three monocyte subsets, which have their own functional markers.
 #'
-#' ONE DEPARTURE IN HOW, NOT WHAT. The regulatory T cell population keeps the
-#' document's name and markers, but its CD25 and CD127 cuts are derived within
-#' the CD3+ CD4+ T cells (`parent:`) rather than across every CD45+ cell. A
-#' CD25 cut across all leukocytes falls wherever the CD25+ cells of every
-#' lineage put it, and above it sit activated conventional T cells as well as
-#' regulatory ones; the consensus gate is CD25+ CD127lo within CD4+ T cells
-#' (Santegoets et al. 2015; Liu et al. 2006; Seddiki et al. 2006).
+#' The CD25 and CD127 cuts of the regulatory T cells are derived within the CD3+
+#' CD4+ T cells (`parent:`). A CD25 cut over all leukocytes also includes
+#' activated conventional T cells. The consensus gate is CD25+ CD127lo within
+#' CD4+ T cells (Santegoets et al. 2015; Liu et al. 2006; Seddiki et al. 2006).
 #' @return a named list with one entry per population: the state required of
 #'   each marker (`"above"`, `"below"`, `"intermediate"`), with the conditions of
 #'   a parent population filled in.
@@ -57,22 +48,20 @@ default_population_spec <- function() {
   ))
 }
 
-#' The three monocyte subsets, named exactly as in the population spec.
-#' WHY a named helper: the document scopes functional blocks as "every subset
-#' EXCEPT the monocytes" and "the monocyte subsets only", so both blocks need the
-#' same list and it must stay consistent if the spec is edited.
+#' The three monocyte subsets, named as in the population spec
+#'
+#' Used by the functional blocks that apply to the monocyte subsets only, or to
+#' every other population.
 #' @return a character vector of population names.
 #' @keywords internal
 monocyte_populations <- function() c("CD14 pos", "CD16 pos", "CD14 int CD16 int")
 
 #' Derive the upper bound of an "intermediate" gate
 #'
-#' WHAT: among the marker-positive cells, find the valley separating the
-#' intermediate mode from the bright mode; that valley is the upper bound.
-#' WHY: "CD14 int CD16 int" is a genuine three-level gate (negative /
-#' intermediate / bright), and monocyte subsetting depends on it. Returns NA when
-#' the positive fraction has no second valley -- the population is then reported
-#' UNAVAILABLE rather than being silently merged with the bright subset.
+#' Among the cells positive for the marker, the valley between the intermediate
+#' and the bright mode is the upper bound. "CD14 int CD16 int" needs it. Returns
+#' NA when there is no such valley, and the population is then reported as
+#' unavailable.
 #' @param tmat The tmat.
 #' @param thr The thr.
 #' @param parent The parent.
@@ -98,18 +87,19 @@ derive_intermediate_bounds <- function(tmat, thr, parent, spec) {
 
 #' Default functional marker blocks
 #'
-#' Scope is expressed as a RULE, not a hardcoded population list, so that adding
-#' a population to the config automatically scores it under the right blocks:
-#'   exclude  = populations to omit (everything else is included)
-#'   require  = only populations whose definition requires this marker "above"
+#' The scope of a block is a rule, so a population added in the config is scored
+#' under the right blocks:
 #'
-#' Document rules, verbatim in intent:
-#'   exhaustion (LAG-3/TIM-3/PD-1/CTLA-4) -- "in each cell subset except for
-#'     monocytes CD14, CD16 and CD14 int CD16 int"
-#'   homing (CCR5/CCR9/CXCR3)            -- "in CD3 pos subsets"
-#'   activation (CD69/HLA-DR/CD25/CD57/CD38) -- "in CD3 pos subsets"
-#'   monocyte (HLA-DR/BTN2A2/BTN3A1/2/3) -- "in CD14 pos, CD16 pos, and
-#'     CD14 int CD16 int subsets"
+#' * `exclude`: populations to leave out;
+#' * `require`: only populations whose definition needs this marker "above".
+#'
+#' The default blocks are:
+#'
+#' * exhaustion (LAG-3, TIM-3, PD-1, CTLA-4): every population except the three
+#'   monocyte subsets;
+#' * homing (CCR5, CCR9, CXCR3): CD3+ populations;
+#' * activation (CD69, HLA-DR, CD25, CD57, CD38): CD3+ populations;
+#' * monocyte (HLA-DR, BTN2A2, BTN3A1/2/3): the three monocyte subsets.
 #' @return a named list of blocks. Each is a list with `markers` and the
 #'   populations they are read in, given by `require`, `populations` or
 #'   `exclude`.
@@ -174,10 +164,9 @@ any_of_markers <- function(a) {
 #' @param thr named numeric vector of thresholds
 #' @param parent logical mask (the CD45+ parent)
 #' @param spec Population specification mapping population name to marker directions. See [default_population_spec()]. Default `default_population_spec()`.
-#' @param hi_thr named numeric: upper bound for "intermediate" requirements.
-#'   Derived by derive_intermediate_bounds(); a marker requested as
-#'   "intermediate" without an upper bound makes its population UNAVAILABLE
-#'   rather than silently collapsing to "above".
+#' @param hi_thr named numeric: upper bound for "intermediate" requirements, from
+#'   derive_intermediate_bounds(). A population that needs a marker
+#'   "intermediate" is unavailable when that marker has no upper bound.
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
@@ -193,7 +182,7 @@ any_of_markers <- function(a) {
 #' @param quiet Suppress the per-population NOTEs about `any_of` groups losing a
 #'   member. The gate-uncertainty bootstrap re-scores every population once per
 #'   replicate, and the note is a property of the SPECIFICATION against the
-#'   PANEL -- identical on every replicate, because neither changes. Emitted
+#'   panel, identical on every replicate, because neither changes. Emitted
 #'   from there it produced 2,120 of 2,399 log lines on a 20-sample run, 88% of
 #'   the log saying one of two things, which buries the NOTEs that do differ
 #'   between samples. Callers that score once leave it FALSE and see it once per
@@ -241,15 +230,10 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
       else paste("marker(s) not in panel:", paste(miss, collapse = ", "))
       next
     }
-    # "any_of" requirements: a list under the reserved key any_of, itself a
-    # (marker -> direction) map, satisfied when ANY of its members is satisfied.
-    #
-    # WHY the DSL needs this: real gating strategies contain genuine disjunctions
-    # -- "NK cells = CD3- CD19- and (CD16+ OR CD56+)" is standard, because the two
-    # receptors mark overlapping but non-identical NK subsets and the population
-    # is defined as their union. Expressing that as two separate populations
-    # would double-count the CD16+CD56+ cells and, since each cell takes a single
-    # most-specific label, would split one population across two legend entries.
+    # "any_of" requirements: a (marker -> direction) map under the reserved key
+    # any_of, satisfied when any of its members is. NK cells, for example, are
+    # CD3- CD19- and (CD16+ or CD56+). Two separate populations would count the
+    # CD16+CD56+ cells twice and give one population two entries in the legend.
     any_req <- req[["any_of"]]
     req_simple <- req[setdiff(names(req), "any_of")]
     # An any_of inherited from a parent is evaluated at the parent's cuts.
@@ -259,9 +243,9 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
     if (!is.null(any_req)) {
       ua <- usable_any_of(any_req, avail, thr_any)
       amiss <- ua$missing
-      # A disjunction survives partial absence: CD16+ OR CD56+ is still a usable
-      # gate when only CD56 is in the panel. Report the loss, do not drop the
-      # population -- but if EVERY member is missing there is nothing left.
+      # A group of alternatives can be used while one of its markers is in the
+      # panel; the missing ones are reported. If every member is missing, the
+      # population is unavailable.
       any_req <- ua$members
       if (!length(any_req)) {
         unavailable[[nm]] <- paste("no any_of marker available:",
@@ -274,7 +258,7 @@ score_populations <- function(tmat, thr, parent, spec = default_population_spec(
                 paste(unique(amiss), collapse = ", "), ")")
     }
     req <- req_simple
-    # "bright" needs the same upper bound as "intermediate" -- it is the band
+    # "bright" needs the same upper bound as "intermediate", it is the band
     # ABOVE it. Both are checked together, or a bright requirement with no
     # derivable bound would fall through and be scored as if it were "above",
     # silently returning the whole positive population under a name that claims
@@ -375,49 +359,34 @@ usable_any_of <- function(any_req, avail, thr_pop) {
 #' The single label of each cell
 #'
 #' Every cell inside the parent gets one label: the most specific declared
-#' population it matches, or the catch-all remainder. Counted per sample, the
-#' labels partition the parent, which the compositional tests, the count models
-#' and the embedding colours need.
+#' population it matches, or the remainder. Counted per sample, the labels
+#' partition the parent, as the compositional tests, the count models and the
+#' colours of the embedding need.
 #'
-#' NESTED DEFINITIONS. More conditions means a deeper definition, so a cell in
-#' CD4 T cells and in T cells is labelled CD4 T cells. An `any_of` group counts
-#' as ONE condition, not as its member count: a disjunction constrains a cell
-#' less than the same number of AND terms, so counting members would rank a
-#' loose gate as more specific than a tight one.
+#' Nested definitions: the definition with more conditions is the more specific
+#' one, so a cell in CD4 T cells and in T cells is labelled CD4 T cells. An
+#' `any_of` group counts as one condition, because it restricts a cell less than
+#' the same number of conditions that must all hold.
 #'
-#' DEFINITIONS THAT ARE NOT NESTED. Two definitions where neither contains the
-#' other can both match a cell. They are of two kinds, and the specification
-#' tells them apart:
+#' Two definitions of which neither contains the other can also match one cell:
 #'
-#'   - `cross_cut`: a third declared definition is contained in both (their
-#'     common ancestor). Classical and HLA-DR-low monocytes both contain
-#'     Monocytes; CD4 T cells and NKT cells both contain T cells. These are
-#'     subsets of one lineage cutting across each other, a cell can genuinely
-#'     be both, and it keeps the label with more conditions. A pair is also a
-#'     cross-cut when either declares the other in `cuts_across:`. A subset
-#'     can be taken out of the label altogether with `label: false`.
-#'   - `competing`: no declared definition is contained in both (NK cells,
-#'     CD3- CD56+, and non-classical monocytes, CD3- CD14- CD16+). Two lineages
-#'     claim the same cells, and the number of conditions says nothing about
-#'     which is right. `rule` decides:
-#'       - `"ambiguous"` (default): the label "Several definitions";
-#'       - `"conditions"`: the label with more conditions, as for nested ones.
+#' * `cross_cut`: a third declared definition is contained in both. CD4 T cells
+#'   and NKT cells both contain T cells. A cell can belong to both and takes the
+#'   label with more conditions. A pair is also a cross-cut when either one names
+#'   the other in `cuts_across:`. `label: false` excludes a subset from the
+#'   labels.
+#' * `competing`: no declared definition is contained in both, for example NK
+#'   cells (CD3- CD56+) and non-classical monocytes (CD3- CD14- CD16+). `rule`
+#'   decides: `"ambiguous"` (default) gives the label "Several definitions", and
+#'   `"conditions"` the label with more conditions.
 #'
-#' WHY NO DATA-DRIVEN WINNER. Labelling such cells by their nearest
-#' unambiguous neighbours was tried on a 30-sample PBMC cohort, against the same
-#' run with corrected definitions (non-classical monocytes requiring HLA-DR+
-#' CD56-). Of 12,950 cells the corrected definitions call NK cells, the vote
-#' gave 4,711 to NK cells and 7,389 to non-classical monocytes; of 2,910 B
-#' cells, 73 to B cells. It agreed with the corrected definitions on 35% of
-#' the contested cells, against 23% for the most-conditions rule. The reason
-#' is structural: the contested cells sit exactly where both definitions'
-#' unambiguous cells are excluded, so the nearest of them are decided by which
-#' cut is closer, not by what the cell is. "Several definitions" is never a
-#' wrong lineage; the fix is a definition with the missing condition.
+#' Competing cells are not assigned by their neighbours. In one data set of
+#' PBMC that agreed with a corrected set of definitions for 35% of the
+#' contested cells, and the rule by number of conditions for 23%. The remedy is
+#' to add the missing condition to a definition.
 #'
-#' A spec that declares no common ancestor for two subsets of one lineage (no
-#' Monocytes row) makes their overlap `competing` unless `cuts_across:` says
-#' otherwise; the run's warning says so.
+#' If two subsets of one lineage have no declared common ancestor, their overlap
+#' is `competing` unless `cuts_across:` is set, and the run gives a warning.
 #'
 #' @param masks named list of logical masks, one per scored population.
 #' @param spec the resolved specification (attribute `no_label` honoured).
@@ -562,16 +531,16 @@ ambiguous_label <- function() "Several definitions"
 
 #' Resolve `parent:` declarations in a population specification
 #'
-#' WHY. A cut on the whole CD45+ parent sits wherever the lineages that
+#' A cut on the whole CD45+ parent sits wherever the lineages that
 #' dominate that mixture put a valley, which is not where a subset is defined.
-#' Regulatory T cells are CD25+ CD127lo WITHIN CD4+ T cells (Santegoets et al.
+#' Regulatory T cells are CD25+ CD127lo within CD4+ T cells (Santegoets et al.
 #' 2015), and the CD25 valley across all leukocytes is not the one that
 #' separates them from activated conventional CD4 T cells (Seddiki et al.
 #' 2006); monocyte subsets are split by CD14 and CD16 within monocytes (Abeles
 #' et al. 2012). Gating templates express this as a hierarchy, each gate
 #' derived on its parent's events (openCyto; Finak et al. 2014).
 #'
-#' WHAT. A population may name another in its `parent:` key:
+#' A population may name another in its `parent:` key:
 #'
 #' ```yaml
 #' Tregs:
@@ -865,25 +834,15 @@ derive_scoped_cuts <- function(tmat, thr, parent, spec, hi_thr = NULL,
   out
 }
 
-# =============================================================================
-# THE CATCH-ALL LABEL
-# =============================================================================
+# The label of the remainder
 #
-# WHY THIS IS ONE DEFINITION AND NOT A STRING REPEATED AROUND THE PACKAGE. The
-# label given to cells inside the parent gate that match no declared population
-# is not a population -- it is the remainder, and every consumer that reasons
-# about coverage has to be able to tell it apart from a real lineage. That test
-# was written out by hand in several places and, in one of them, the list of
-# names to treat as "not a real population" simply did not contain the name this
-# package actually assigns. The consequence was silent and total: explore mode's
-# findings table, whose entire purpose is to report the clusters the
-# specification fails to describe, scored every cluster as 0% unlabelled and
-# declared all of them covered -- including clusters that were 100% remainder --
-# on a run whose specification described under a tenth of the cells.
+# Cells inside the parent gate that match no declared population get this label.
+# It is defined once here, because several steps have to tell it from a
+# population, for example the findings of explore mode.
 
 #' The cuts behind each population that no density minimum placed
 #'
-#' WHY. A marker with one mode and no control gets a tail gate above the
+#' A marker with one mode and no control gets a tail gate above the
 #' dominant mode (see [tail_gate_cut()]). That is a convention, not a boundary
 #' in the data. For a rare functional population such as cytokine-positive T
 #' cells it decides almost the whole result: on an open ICS data set the
@@ -1021,16 +980,14 @@ lowest_valley_markers <- function(spec) {
 
 #' Defining cuts with no density minimum on a channel that receives spreading
 #'
-#' A tail gate sits a fixed distance above the negative mode. On a channel that
-#' receives substantial spillover spreading, the negative population is wider
-#' than its core suggests, so negative cells spread above that cut and are
-#' counted as positive. On an open data set the plasmacytoid dendritic cells
-#' were reported at 2.4% of events, where 0.1 to 0.5% of PBMC is usual: the
-#' defining CD123 cut was a tail gate, and CD123 received spreading from
-#' HLA-DR and CD4. Spreading grows with the intensity in the source channel
-#' (Nguyen et al. 2013, https://doi.org/10.1002/cyto.a.22251), so a cut that
-#' does not see it cannot be right for all cells. For an `above` condition on
-#' such a cut the frequency is best read as an upper bound.
+#' A tail gate lies at a fixed distance above the negative mode. Spillover
+#' spreading from another channel widens the negative population, more so with
+#' increasing intensity in the source channel (Nguyen et al. 2013,
+#' https://doi.org/10.1002/cyto.a.22251), and some negative cells then lie above
+#' the cut. For an `above` condition on such a cut, read the frequency as an
+#' upper bound. In one open data set the plasmacytoid dendritic cells came out at
+#' 2.4% of events, where 0.1 to 0.5% of PBMC is usual, because CD123 received
+#' spreading from HLA-DR and CD4.
 #' @param freq frequency table with `panel`, `population` and the column
 #'   `cuts_without_minimum` from [population_cuts_without_minimum()].
 #' @param spec resolved specification.
@@ -1085,29 +1042,25 @@ is_catch_all_label <- function(x) {
           x, ignore.case = TRUE)
 }
 
-# =============================================================================
-# POSITIVITY OF A MARKER READ INSIDE A POPULATION
-# =============================================================================
+# Positivity of a marker within a population
 
 #' The cut that decides whether a cell of one population is positive for a marker
 #'
-#' WHY NOT THE CD45+ CUT. A marker's cut over all CD45+ cells sits wherever the
-#' lineages that dominate that mixture put a valley. For HLA-DR, CD38, CD25 or
-#' CD69 that is the gap between the bright monocytes and B cells and everything
-#' else, not the edge of the T cells' own negative population, so activated
-#' (dim to intermediate) T cells fall below it, and the share depends on each
-#' sample's monocyte and B-cell content. Positivity within a subset is gated on
-#' that subset's own events (openCyto gating templates; Finak et al. 2014).
-#' This applies the rule the CD45+ cuts use (`resolve`) to the population's
-#' events, as [derive_scoped_cuts()] does for `parent:` definitions.
+#' A cut over all CD45+ cells lies between the lineages that dominate the
+#' mixture. For HLA-DR, CD38, CD25 or CD69 that is the gap below the bright
+#' monocytes and B cells, so activated T cells of low or intermediate intensity
+#' fall below it. Positivity within a subset is therefore gated on the events of
+#' that subset, as in the openCyto templates (Finak et al. 2014), with the same
+#' rule as the CD45+ cuts (`resolve`); see [derive_scoped_cuts()].
 #'
-#' A population that is mostly positive has no negative cells to cut from. When
-#' no minimum is found in it and its median lies above the CD45+ cut, it keeps
-#' the CD45+ cut as well.
+#' The CD45+ cut is kept in three cases:
 #'
-#' A population's own defining markers keep the CD45+ cut: a cut derived on
-#' events already selected by that marker describes nothing. So does a
-#' population with fewer than `min_events` events. `scope` says which applied.
+#' * no minimum is found in the population and its median lies above the CD45+
+#'   cut, so it is mostly positive;
+#' * the marker belongs to the definition of the population;
+#' * the population has fewer than `min_events` events.
+#'
+#' `scope` says which cut was used.
 #'
 #' @param x the population's values for the marker, on the analysis scale.
 #' @param cd45_cut the marker's CD45+ cut in this sample.

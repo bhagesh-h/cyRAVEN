@@ -20,19 +20,14 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-Stacked contribution per term, median across samples, in percentage points.
-The terms are the markers the population's definition reads, plus the CD45
-parent gate, which enters every population at once because it sets the
-denominator.
+The contribution of each term, as the median across samples in percentage
+points. The terms are the markers in the definition of the population and the
+CD45 parent gate, which sets the denominator of every population.
 }
 \details{
-WHY IT IS WORTH A FIGURE OF ITS OWN. It says which gate to fix. A population
-whose budget is dominated by one marker has one threshold worth inspecting in
-gating_qc.png; a cohort whose budgets are dominated by the parent term has a
-CD45 gate problem that no amount of attention to the downstream markers will
-improve. Operator studies of manual gating find the same concentration at the
-first gate, which is the one place this figure and that literature can be read
-against each other.
+The figure shows which gate to check. If one marker dominates, look at its
+threshold in gating_qc.png. If the parent term dominates in most populations,
+check the CD45 gate.
 }
 \examples{
 set.seed(1)

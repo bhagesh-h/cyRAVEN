@@ -1,13 +1,10 @@
-# SECTION 1 -- FCS READING AND MARKER RESOLUTION
-# =============================================================================
+# Reading FCS files and resolving markers
 
 #' Do these marker symbols match any ignore pattern
 #'
-#' Each pattern is matched as a whole name, case-insensitively. A pattern
-#' containing `*` is treated as a glob, so `*AF color*` catches all three
-#' autofluorescence channels while `CD16` matches CD16 and not CD161. Whole-name
-#' matching is the point: substring matching would silently drop markers nobody
-#' named.
+#' Each pattern is matched against the whole name, without regard to case.
+#' Patterns may contain `*`: `*AF color*` matches the autofluorescence channels,
+#' and `CD16` matches CD16 and not CD161.
 #'
 #' @param sym Character vector of resolved marker symbols.
 #' @param patterns Character vector of patterns, or NULL.
@@ -32,29 +29,20 @@ ignore_channel_match <- function(sym, patterns) {
 
 #' Read one FCS file and resolve marker symbols
 #'
-#' WHY marker symbols, not channel names: detector/channel names are
-#' instrument-specific and `alter.names = TRUE` mangles them (e.g. `[[RB613]]-A`
-#' becomes `X..RB613...A`). The biological identity lives in $PnS, which on this
-#' instrument reads "CD45 : SparkUV-387 - Area" -- the symbol is the text before
-#' " : ". Building an embedding on channel names (as the original template did)
-#' means no marker identity ever reaches the analysis.
+#' Channel names depend on the instrument, and `alter.names = TRUE` changes them
+#' (`[[RB613]]-A` becomes `X..RB613...A`), so the marker names are taken from
+#' `$PnS`. In "CD45 : SparkUV-387 - Area" the marker is the text before " : ".
 #'
-#' Note: FCS files larger than 99,999,999 bytes cannot express their data offset
-#' in the 8-character HEADER field and write 0 there; the true offsets live in
-#' the $BEGINDATA/$ENDDATA keywords. flowCore handles this fallback internally.
+#' Files larger than 99,999,999 bytes store their data offsets in the keywords
+#' $BEGINDATA and $ENDDATA; flowCore reads them.
 #'
-#' LOG-AMPLIFIED DATA ARE LINEARISED. An analog instrument with log amplifiers
-#' writes integer channel numbers on a log scale and says so in `$PnE`. Every
-#' transform this package applies assumes linear intensities, so those channels
-#' are converted first, exactly as flowCore's own default does: see
-#' [linearise_channels()].
+#' Log-amplified channels, declared in `$PnE`, are converted to a linear scale
+#' first, as flowCore does; see [linearise_channels()].
 #'
-#' SATURATED EVENTS ARE REMOVED. A saturated event at the top of a channel's
-#' range has no true value in that channel, so it is dropped, as flowAI and
-#' PeacoQC's `RemoveMargins()` do. Values that spread on continuously above a
-#' declared range that is too low are measurements and are kept. See
-#' [margin_events()] for how the two are told apart, and `margins = "cap"` for
-#' the earlier behaviour.
+#' Saturated events have no true value in the saturated channel and are removed,
+#' as in flowAI and PeacoQC's `RemoveMargins()`. Values that continue above a
+#' declared range that is too low are kept; see [margin_events()]. `margins =
+#' "cap"` keeps saturated events at the limit of the channel.
 #'
 #' @param path File path.
 #' @param sample_id The sample id.
@@ -93,29 +81,25 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
   margins <- match.arg(margins)
   platform <- match.arg(platform)
   mass <- identical(platform, "mass")
-  # Bound the events read per file when asked.
+  # Limit the events per file when asked.
   #
-  # WHY EVENLY SPACED rather than the first N: acquisition order is time order,
-  # and a flow run drifts -- the first 200k events of an 890k-event file are the
-  # first minutes of acquisition, with their own fluidics settling and their own
-  # sheath temperature. Thresholds derived from that slice are not thresholds for
-  # the file. Taking every k-th event spans the whole run instead. Read the
-  # header only first, so the decision costs nothing on small files.
-  # WHY read the whole file then subsample in memory, rather than passing the
-  # indices to read.FCS: read.FCS's which.lines path seeks to each requested
-  # event individually. For ~10^5 scattered indices in a 10^6-event file that is
-  # minutes per file -- 14 minutes was observed on a 75 MB file -- while reading the
-  # same file contiguously takes seconds. The transient cost is one full matrix in
-  # memory (a 10^6 x 21 double matrix is ~170 MB), which is released as soon as the
-  # subsample is taken, so peak memory is bounded by the subsample, not the file.
-  # truncate_max_range = FALSE, and the clamping done afterwards by
-  # clamp_to_declared_range(), which can tell a stray value from a wrong $PnR.
+  # Evenly spaced events are taken and not the first N, because the acquisition
+  # can drift over time. The header is read first, so small files need no
+  # further step.
+  #
+  # The whole file is read and then subsampled in memory. The which.lines
+  # argument of read.FCS seeks every event separately, which took 14 minutes for
+  # a file of 75 MB. The full matrix (about 170 MB for 10^6 events x 21
+  # channels) is released directly afterwards.
+  #
+  # truncate_max_range = FALSE, because clamp_to_declared_range() handles values
+  # above the range and can tell a stray value from a wrong $PnR.
   ff <- flowCore::read.FCS(path, transformation = FALSE, truncate_max_range = FALSE,
                  alter.names = TRUE)
   n_read_full <- nrow(flowCore::exprs(ff))
   # Each kept event's position in the FILE (1-based), carried through every row
   # this function or the pipeline later removes. Anything indexed by another
-  # tool -- a label table, a manual gate export -- refers to this numbering,
+  # tool, a label table, a manual gate export, refers to this numbering,
   # not to the row of the matrix after subsampling and cleaning.
   file_event <- seq_len(n_read_full)
   # The same positions before margin removal, NULL when the whole file was read.
@@ -153,17 +137,12 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
             ". Their cuts are not comparable with an area acquisition of the ",
             "same panel")
 
-  # WHY DROPPING A CHANNEL HERE MATTERS MORE THAN IT LOOKS. The panel
-  # fingerprint is the sorted set of marker names, so a channel present in some
-  # files and absent in others splits one cohort into several panels, each with
-  # its own cofactor, its own embedding and its own thresholds. Autofluorescence
-  # channels extracted during spectral unmixing do exactly this: they are not
-  # stains, they vary in number between acquisitions, and left in they can turn
-  # twelve comparable files into seven incomparable panels. Removing them before
-  # the fingerprint is taken is what makes the cohort one cohort again.
-  # Set aside without being asked, for that reason. Their values stay readable
-  # through `af_cols`, for autofluorescence_qc(). A channel the configuration
-  # names is a decision and stays a marker.
+  # Autofluorescence channels are set aside before the panel is determined. The
+  # panel is the sorted set of marker names, so a channel that only some files
+  # have would divide the cohort into several panels. Unmixing writes a varying
+  # number of these channels, and they are not stains. Their values stay
+  # available in `af_cols` for autofluorescence_qc(). A channel that the
+  # configuration names stays a marker.
   af <- is_autofluorescence_channel(names(marker_cols)) |
     is_autofluorescence_channel(nm[unlist(marker_cols)])
   af_cols <- marker_cols[af]
@@ -194,15 +173,14 @@ read_fcs_resolved <- function(path, sample_id = NULL, max_events = 0L,
                       scatter = if (mass) integer(0) else unname(sc_cols))
   removed <- NULL; sc_sat <- NULL; n_sc_kept <- 0L
   if (identical(margins, "remove")) {
-    # EVENTS SATURATED IN SCATTER ALONE ARE KEPT. They are the largest and most
-    # granular cells, and their fluorescence is on scale: removing them took
-    # 85% of the alveolar macrophages and 80% of the eosinophils out of a mouse
-    # lung (30% of its events saturate SSC-A), and 26% of the CD41-bright
-    # events out of a bone-marrow culture. The scatter gate keeps them above
-    # its window, as a hand-drawn gate open at the top does, and the singlet
-    # gate does not judge an event saturated in FSC (derive_scatter_gate(),
-    # cell_and_singlet_gates()). Events saturated in a fluorescence channel
-    # have no value there and are removed.
+    # Events saturated in scatter only are kept. They are the largest and most
+    # granular cells, and their fluorescence is on scale. Removing them took 85%
+    # of the alveolar macrophages and 80% of the eosinophils from a mouse lung
+    # sample and 26% of the CD41-bright events from a bone-marrow culture. The
+    # scatter gate keeps them above its window, and the singlet gate does not
+    # judge an event saturated in FSC (derive_scatter_gate(),
+    # cell_and_singlet_gates()). Events saturated in a fluorescence channel have
+    # no value there and are removed.
     drop <- if (is.null(scatter_saturated_keep) || isTRUE(scatter_saturated_keep))
       mg$fluorescence else mg$event
     n_sc_kept <- sum(mg$event & !drop)
@@ -302,16 +280,13 @@ detector_of <- function(nm)
 
 #' Decide which channels are markers and which are scatter
 #'
-#' ONE CHANNEL PER DETECTOR: area where the detector records it, height where
-#' it records only height, width never. Area is preferred because it is the
-#' integrated signal, and one channel per detector because a marker recorded as
-#' both area and height would otherwise be counted twice in the embedding.
+#' One channel per detector is used: the area, or the height where the detector
+#' records no area. Width is not used. With both area and height, a marker would
+#' count twice in the embedding.
 #'
-#' The choice is made per detector, not per file. A file with area for one
-#' detector and height for the others, which is how flowCore's FACSCalibur
-#' example and many clinical archives look, used to keep the one area channel
-#' and silently drop every height-only marker. FCS 3.2 records the feature per
-#' parameter in `$PnFEATURE` for this reason (Spidlen et al. 2021).
+#' The choice is made for each detector, because a file can hold area for one
+#' detector and height for the others. FCS 3.2 records the feature for each
+#' parameter in `$PnFEATURE` (Spidlen et al. 2021).
 #'
 #' @param nm `$PnN` values, as read.
 #' @param desc `$PnS` values.
@@ -390,26 +365,20 @@ stop_if_mass_cytometry <- function(nm, desc, kw, label = "") {
 
 #' Put every channel on a linear scale and find the top of its range
 #'
-#' WHY. An analog instrument with log amplifiers (a FACSCalibur, for one) stores
-#' integer channel numbers 0 to `$PnR` - 1 on a log scale, and `$PnE f1,f2`
-#' declares it: f1 decades, offset f2. Every transform this package fits assumes
-#' linear intensity, so an arcsinh or logicle laid over channel numbers puts a
-#' log on top of a log and moves every valley. FCS 3.1 allows log storage only
-#' for integer data (Spidlen et al. 2010).
+#' An analog instrument with log amplifiers stores integer channel numbers 0 to
+#' `$PnR` - 1 on a log scale and declares it with `$PnE f1,f2`: f1 decades,
+#' offset f2. The transforms of this package need linear intensities. FCS 3.1
+#' allows log storage for integer data only (Spidlen et al. 2010).
 #'
-#' WHAT. Integer channels with f1 > 0 are converted to f2 * 10^(f1 * x / `$PnR`),
-#' with f2 = 0 read as 1, which is exactly what flowCore's
-#' `read.FCS(transformation = "linearize")` computes. Their range becomes
-#' f2 * 10^f1.
+#' Integer channels with f1 > 0 are converted to f2 * 10^(f1 * x / `$PnR`), with
+#' f2 = 0 read as 1, as in flowCore's `read.FCS(transformation = "linearize")`.
+#' Their range becomes f2 * 10^f1.
 #'
-#' FLOATING-POINT DATA WITH A NON-ZERO `$PnE` breaks the standard, and the values
-#' are not converted, because flowCore does not convert them either and nothing
-#' says what scale they are on. flowCore's own GvHD example, written back out
-#' with `write.FCS()`, is like this: linear floats up to 10,000 under the
-#' FACSCalibur keywords `$PnE 4,0` and `$PnR 1024`. The `$PnR` of such a channel
-#' describes the original channel numbers rather than the stored values, so it
-#' is not used as the channel's range. Capping those values at 1024 is what put
-#' a pile of identical values in the middle of the demo cohort's CD45 data.
+#' Floating-point data with a non-zero `$PnE` do not follow the standard. They
+#' are not converted, as in flowCore. The `$PnR` of such a channel describes the
+#' original channel numbers, so it is not used as the range. The GvHD example of
+#' flowCore is of this kind after `write.FCS()`: linear values up to 10,000 with
+#' `$PnE 4,0` and `$PnR 1024`.
 #'
 #' @param ex Expression matrix, events x channels, in file order.
 #' @param kw FCS keywords.
@@ -470,55 +439,34 @@ linearise_channels <- function(ex, kw, label = "") {
 
 #' Find the saturated events at the top of a channel's range
 #'
-#' WHAT: an event is saturated (a margin event) when, in any of the channels
-#' `used`, it is at or above that channel's highest value (`margin_at` from
-#' [linearise_channels()]) AND one of these holds:
+#' An event is saturated (a margin event) when, in any of the channels `used`, it
+#' is at or above the highest value of the channel (`margin_at` from
+#' [linearise_channels()]) and one of these holds:
 #'
 #' * the data are integers (`$DATATYPE I`, or a linearised log channel), which
-#'   cannot hold a value above the highest channel number, so every event there
-#'   was clipped;
-#' * it is one of a pile of identical values at or above the top: at least
-#'   `pile_min` events, or `pile_frac` of the file if more, sharing one value.
-#'   That pile is what a clipping digitiser writes;
-#' * it lies more than `stray_gap` times above the next value below it in the
-#'   channel: an isolated value far beyond the rest of the data, such as the
-#'   6.8e8 found under a declared 262,144 on one cohort, which is not a
-#'   measurement at all;
-#' * the channel's data do not reach the top: the band from half the top to
+#'   cannot hold a value above the highest channel number;
+#' * it belongs to a pile of identical values at or above the top: at least
+#'   `pile_min` events, or `pile_frac` of the file if more, with one value, as a
+#'   clipping digitiser writes;
+#' * it lies more than `stray_gap` times above the next lower value in the
+#'   channel, an isolated value that is not a measurement;
+#' * the data of the channel do not reach the top: the band from half the top to
 #'   the top holds fewer than `pile_min` events, or fewer than `cont_frac` times
-#'   the events of both neighbouring octaves (a quarter to half the top, and
-#'   the top to twice it). The values above the top are then not the
-#'   continuation of the data below it. A digital instrument that writes the
-#'   area of a clipped pulse does this: on one conventional cohort about 2,000
-#'   events per file were above the top in ten or more channels at once, at
-#'   1.3 to 50 times the top and no two alike, while the cells below the top
-#'   stopped at half of it.
+#'   the events of both neighbouring octaves (a quarter to half the top, and the
+#'   top to twice it). Values above the top then do not continue the data below
+#'   it. An instrument that writes the area of a clipped pulse does this.
 #'
-#' Any other value above the top of a floating-point channel is kept. Those
-#' values carry on from dense data just below the top, which a saturated
-#' detector does not produce: the channel measured them, and the declared range
-#' (`$PnR`) is lower than what the instrument recorded. They are counted per
-#' channel in `above`, and a channel with more than `warn_frac` of its events
-#' there is named in a warning about the file's header.
+#' Other values above the top of a floating-point channel are kept. They continue
+#' from dense data just below the top, so the channel measured them and the
+#' declared range (`$PnR`) is too low. They are counted per channel in `above`,
+#' and a warning names a channel with more than `warn_frac` of its events there.
 #'
-#' WHY SATURATED EVENTS ARE REMOVED RATHER THAN KEPT. A saturated event has no
-#' true value in the saturated channel: it is somewhere above the top, by an
-#' unknown amount. flowAI removes "margin events in the upper limit of the
-#' dynamic range" (Monaco et al. 2016) and PeacoQC's `RemoveMargins()` does the
-#' same (Emmaneel et al. 2022). Capping them instead, which flowCore's
-#' `read.FCS()` and earlier versions of this package did, keeps the event and
-#' invents a value for it.
-#'
-#' WHY NOT EVERY VALUE ABOVE `$PnR`. Both tools judge against the declared
-#' range, so a header that declares too little removes cells. On a 30-file
-#' spectral cohort, files from one instrument declared SSC-A ranges from 16,384 to
-#' 524,288; in the file declaring 16,384, 8.8% of events lay above it, up to
-#' 469,932, with no more than three events sharing any value. Those were the
-#' file's largest cells, and removing them moved its scatter gate. Across the 30
-#' files no used channel had a pile at its top (at most eight events sharing
-#' a value); the rule removes 0.001% to 0.01% of each file and keeps the rest.
-#' On the conventional cohort it removes 0.07% to 1.3% of each file, as the
-#' rule by `$PnR` alone did, and keeps at most 0.2%.
+#' Saturated events are removed because their true value is unknown. flowAI
+#' (Monaco et al. 2016) and PeacoQC's `RemoveMargins()` (Emmaneel et al. 2022) do
+#' the same, and judge against the declared range. A header that declares too low
+#' a range then removes cells: in one spectral file with a declared SSC-A range
+#' of 16,384, 8.8% of the events lay above it, up to 469,932, and were the
+#' largest cells of the file.
 #'
 #' @param ex Expression matrix, linear units.
 #' @param scale The `scale` table from [linearise_channels()].
@@ -647,19 +595,16 @@ margin_events <- function(ex, scale, used, warn_frac = 0.01, pile_min = 10L,
 #' Count the events below a channel's lower limit, by flowAI's rule
 #'
 #' flowAI removes "outliers in the lower limit" of the dynamic range (Monaco et
-#' al. 2016): among a channel's negative values, those at or below their median
-#' minus 3.5 * `mad()` / 0.6745, which with R's `mad()`, already scaled by
-#' 1.4826, is 5.2 robust SDs. PeacoQC's `RemoveMargins()` removes events at the
-#' channel's minimum instead (Emmaneel et al. 2022).
+#' al. 2016): among the negative values of a channel, those at or below their
+#' median minus 3.5 * `mad()` / 0.6745, which is 5.2 robust SDs. PeacoQC's
+#' `RemoveMargins()` removes events at the minimum of the channel instead
+#' (Emmaneel et al. 2022).
 #'
-#' COUNTED, NOT REMOVED. In compensated data a channel's most negative values
-#' are mostly spreading: cells bright in a channel that spills into this one,
-#' correctly centred and widely spread. Simulated with 10% of cells bright in a
-#' source that widens the receiver five-fold, the rule removed 2% of events, every
-#' one of them bright in the source, and took that population from 10.0% to
-#' 8.1%. Removing them would bias the frequencies this package reports; the
-#' count shows a lower tail the analyst should look at, an electronic baseline
-#' fault for instance, without deciding for them.
+#' The events are counted here and not removed. In compensated data the most
+#' negative values are mostly spreading from cells that are bright in another
+#' channel. In a simulation with 10% of such cells, removing the events took that
+#' population from 10.0% to 8.1%. A high count can also come from a fault of the
+#' electronic baseline and should be looked at.
 #'
 #' @param ex Expression matrix, after compensation.
 #' @param cols Column indices judged: the marker channels. Scatter is not, as
@@ -725,8 +670,9 @@ clamp_to_declared_range <- function(ex, scale, used = seq_len(ncol(ex)),
 }
 
 #' Derive a sample label from the FCS keywords or filename
-#' WHY: wells rarely carry patient IDs; this gives a stable plot label when no
-#' sample map is supplied. $WELLID is preferred, then $SMNO, then the filename.
+#'
+#' Used when no sample sheet is supplied. Takes $WELLID, then $SMNO, then the
+#' file name.
 #' @param fname The fname.
 #' @param kw The kw.
 #' @return the sample label, one string.
@@ -744,16 +690,15 @@ derive_sample_id <- function(fname, kw = NULL) {
 
 #' Group files into panels by their exact marker set
 #'
-#' WHY: markers define the feature space. Two files with different marker sets
-#' have no common space, so binding them and embedding gives meaningless
-#' coordinates -- the original template's blind row-bind produced NA columns for
-#' every non-shared channel and then aborted on its own finiteness check.
+#' The markers define the feature space. Files with different markers have no
+#' common space, so they are not embedded together.
 #'
 #' @param reads Named list of objects returned by [read_fcs_resolved()].
 #' @param labels Vector of labels, one per row of coords.
-#' @param optional Marker names that do NOT take part in the fingerprint, so a
-#'   reagent present in only some files does not split the cohort into two
-#'   panels. Scored where present, UNAVAILABLE where absent. Default none.
+#' @param optional Marker names that are left out of the comparison, so that a
+#'   reagent present in only some files does not divide the cohort into two
+#'   panels. They are scored where present and unavailable elsewhere. Default
+#'   none.
 #' @return list(assignment = named character (sample_id -> panel), panels = list)
 #' @examples
 #' set.seed(1)
@@ -763,19 +708,11 @@ derive_sample_id <- function(fname, kw = NULL) {
 #' fp$panels[[1]]$markers
 #' @export
 fingerprint_panels <- function(reads, labels = NULL, optional = character(0)) {
-  # MARKERS THAT DO NOT DEFINE THE PANEL. A reagent stained in some files and
-  # not others splits the cohort in two, and each half then gets its own
-  # embedding, its own figures and its own file names. That is the right answer
-  # when the two halves really are different panels. It is the wrong answer for
-  # one added antibody: CD16 on this cohort is in 12 files of 20, and letting it
-  # split the run buys three monocyte subsets at the cost of every UMAP position
-  # becoming incomparable between the halves, plus a doubled figure set.
-  #
-  # Naming a marker here keeps it out of the fingerprint, so the files stay one
-  # panel and one embedding, while the marker itself stays in `marker_cols` for
-  # the files that carry it. A population needing it scores on those files and
-  # is reported UNAVAILABLE on the rest, which is the same answer the split gave
-  # without the cost.
+  # Markers that do not define the panel. A reagent that only some files contain
+  # divides the cohort into two panels with separate embeddings. A marker named
+  # here is left out of the comparison, so the files stay in one panel. It
+  # remains in `marker_cols` for the files that have it, and a population that
+  # needs it is scored there and unavailable in the others.
   fp <- vapply(reads, function(r)
     paste(setdiff(sort(names(r$marker_cols)), optional), collapse = "|"), "")
   uf <- unique(fp)
@@ -809,23 +746,17 @@ fingerprint_panels <- function(reads, labels = NULL, optional = character(0)) {
 
 #' The marker name cyRAVEN resolves from an FCS description
 #'
-#' Spectral instruments write `$PnS` as `"CD45 : SparkUV-387 - Area"`, the
-#' antibody, the detector, and the pulse statistic in one string. The name a
-#' population specification has to use is the antibody alone, so everything from
-#' `" : "` onward is stripped. Where `$PnS` is empty the channel name `$PnN`
-#' stands in.
+#' Spectral instruments write `$PnS` as `"CD45 : SparkUV-387 - Area"`: antibody,
+#' detector and pulse statistic. The population definitions use the antibody, so
+#' everything from `" : "` onward is removed. Where `$PnS` is empty the channel
+#' name `$PnN` is used.
 #'
-#' A raw file of a Sony ID7000 holds the laser and the detector there instead
-#' (`"355nm : CH1 - Area"`, `"UV : CH1 - Area"`). That label names no marker, and
-#' stripped it is the same for every detector of a laser, all but one of which
-#' would then be dropped as duplicates. `$PnN` stands in for these too.
+#' A raw file of a Sony ID7000 holds the laser and the detector there (`"355nm :
+#' CH1 - Area"`, `"UV : CH1 - Area"`). That label names no marker and is the same
+#' for every detector of a laser once shortened, so `$PnN` is used for these too.
 #'
-#' EXTRACTED SO IT CANNOT DIVERGE. [read_fcs_resolved()] and
-#' [report_input_check()] both need it, and for a while only the first had it:
-#' `--check` then reported markers as the full `$PnS` string and told the user
-#' that every population named a marker no file contained, on data where the run
-#' itself would have resolved all of them. A false alarm from the one command
-#' whose whole purpose is to catch real ones.
+#' [read_fcs_resolved()] and [report_input_check()] both use this function, so
+#' `--check` reports the names that a run uses.
 #'
 #' @param desc `$PnS` values.
 #' @param nm `$PnN` values, used where `desc` is empty.

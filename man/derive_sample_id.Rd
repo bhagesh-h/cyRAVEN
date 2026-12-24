@@ -2,9 +2,7 @@
 % Please edit documentation in R/read-fcs.R
 \name{derive_sample_id}
 \alias{derive_sample_id}
-\title{Derive a sample label from the FCS keywords or filename
-WHY: wells rarely carry patient IDs; this gives a stable plot label when no
-sample map is supplied. $WELLID is preferred, then $SMNO, then the filename.}
+\title{Derive a sample label from the FCS keywords or filename}
 \usage{
 derive_sample_id(fname, kw = NULL)
 }
@@ -17,8 +15,7 @@ derive_sample_id(fname, kw = NULL)
 the sample label, one string.
 }
 \description{
-Derive a sample label from the FCS keywords or filename
-WHY: wells rarely carry patient IDs; this gives a stable plot label when no
-sample map is supplied. $WELLID is preferred, then $SMNO, then the filename.
+Used when no sample sheet is supplied. Takes $WELLID, then $SMNO, then the
+file name.
 }
 \keyword{internal}

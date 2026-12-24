@@ -15,9 +15,9 @@ attributes \code{cut_scope} and \code{parents} (absent when no population names 
 parent) and \code{no_label}.
 }
 \description{
-WHY. A cut on the whole CD45+ parent sits wherever the lineages that
+A cut on the whole CD45+ parent sits wherever the lineages that
 dominate that mixture put a valley, which is not where a subset is defined.
-Regulatory T cells are CD25+ CD127lo WITHIN CD4+ T cells (Santegoets et al.
+Regulatory T cells are CD25+ CD127lo within CD4+ T cells (Santegoets et al.
 2015), and the CD25 valley across all leukocytes is not the one that
 separates them from activated conventional CD4 T cells (Seddiki et al.
 2006); monocyte subsets are split by CD14 and CD16 within monocytes (Abeles
@@ -25,7 +25,7 @@ et al. 2012). Gating templates express this as a hierarchy, each gate
 derived on its parent's events (openCyto; Finak et al. 2014).
 }
 \details{
-WHAT. A population may name another in its \verb{parent:} key:
+A population may name another in its \verb{parent:} key:
 
 \if{html}{\out{<div class="sourceCode yaml">}}\preformatted{Tregs:
   parent: CD4 T cells

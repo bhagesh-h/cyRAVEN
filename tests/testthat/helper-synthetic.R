@@ -1,9 +1,5 @@
-# Synthetic fixtures with PLANTED structure.
-#
-# Every generator below builds data whose answer is known in advance, so the
-# tests can assert that a function finds that specific thing rather than merely
-# returning a data frame of the right shape. A test that only checks nrow() > 0
-# passes just as happily when the statistic is wrong.
+# Simulated data with known differences, so the tests can check that a
+# function finds them.
 
 MARKERS <- c("CD3", "CD4", "CD8", "CD19", "CD56", "CD14")
 POPS    <- c("CD4 T cells", "CD8 T cells", "B cells", "NK cells",

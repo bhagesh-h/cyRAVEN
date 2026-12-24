@@ -1,11 +1,8 @@
-# =============================================================================
 # Spillover spreading
 #
-# The claim: a channel whose negative population widens when another channel is
-# bright is identified, a channel that does not is left alone, and a marker that
-# fails to resolve a cut for that reason is told apart from one that fails for
-# any other.
-# =============================================================================
+# A channel whose negative cells spread more when another channel is bright is
+# named, and other channels are not. A marker without a cut for this reason is
+# distinguished from one without a cut for another reason.
 
 #' Two markers plus a receiver. `spread` widens the receiver's NEGATIVE
 #' population among cells positive for the source, without moving its centre,
@@ -54,9 +51,8 @@ test_that("a channel that spreads nothing reports no spreading", {
 })
 
 test_that("co-expression is not reported as spreading", {
-  # THE DISTINCTION THE MEASURE RESTS ON. A real biological signal in the
-  # receiver moves its positive cells. Restricting to the receiver's own
-  # negatives is what keeps that out of the number.
+  # A real signal in the receiving channel changes its positive cells, so only
+  # its negative cells are used.
   m <- synth_spread(spread = 0, shift = 2.0)
   out <- spreading_pairs(m, THR, min_cells = 100L)
   row <- out[out$source == "SRC" & out$receiver == "REC", ]
@@ -155,12 +151,11 @@ test_that("a residual trend between source and receiver is reported", {
 })
 
 test_that("a negative trend on a heavily spread pair is unresolved, not an error", {
-  # Truncation at the receiver's cut pulls the trend negative wherever the
-  # receiver widens with the source, so a negative trend there is ambiguous.
-  # A positive trend shows against that pull, and a negative one on a receiver
-  # no wider at a given source level has no such explanation; both stay
-  # flagged. C's trend widens its MARGINAL spread (substantial) all the same,
-  # which is why the width at a given source level decides.
+  # Taking only cells below the cut makes the trend negative where the receiving
+  # channel widens with the source, so a negative trend can have this cause. A
+  # positive trend cannot, nor can a negative one in a channel that is no wider
+  # at a given level of the source; both stay flagged. The trend of C also
+  # widens its overall spread, so the width at a given level decides.
   withr::local_seed(14)
   n <- 6000
   mk <- function(slope, sd_pos) {

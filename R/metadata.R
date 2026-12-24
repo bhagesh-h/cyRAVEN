@@ -1,19 +1,13 @@
-# SECTION 6 -- GERMAN -> ENGLISH PATIENT METADATA
-# =============================================================================
+# Patient metadata, German to English
 
 #' Default German -> English column mapping (the user's requested seven)
 #' @return a named list: for each canonical column, the header spellings it is
 #'   recognised by.
 #' @keywords internal
 default_column_map <- function() {
-  # Each canonical name maps to the header spellings seen in the wild, in BOTH
-  # source languages AND the canonical name itself.
-  #
-  # WHY include the canonical names: the script's own output uses them, and a
-  # table that has already been translated (by an earlier run, by a collaborator,
-  # or written in English from the start) must round-trip. Without the canonical
-  # spellings such a table loses every column silently -- the run continues, the
-  # covariate panels come out empty, and nothing reports why.
+  # Each standard name with the header spellings that are accepted, in both
+  # languages. The standard name itself is included, so that a table that is
+  # already in English is read as well.
   list(patient_id = c("patient_id", "ID", "Patient", "PatientID", "Patienten-ID",
                       "Patient ID", "SubjectID", "Subject"),
        date_of_birth = c("date_of_birth", "Geburtsdatum", "GebDatum",
@@ -25,24 +19,19 @@ default_column_map <- function() {
        height_cm = c("height_cm", "Groesse", "Gr\u00f6sse", "Gr\u00f6\u00dfe",
                      "Grosse", "Height", "Height (cm)"),
        weight_kg = c("weight_kg", "Gewicht", "Weight", "Weight (kg)"),
-       # Study-design grouping. WHY it belongs in the DEFAULT map: a cohort,
-       # genotype or treatment-arm column is the independent variable of most
-       # case-control designs, and omitting it from the map means the one
-       # comparison the experiment exists to make is the one panel not drawn.
+       # Study design. A cohort, genotype or treatment column is part of the
+       # default map, because it is the main variable of most case-control
+       # designs.
        cohort = c("cohort", "Cohort", "Kohorte", "Group", "Gruppe", "Genotype",
                   "Diagnosis", "Diagnose", "Arm"),
-       # Absolute leukocyte concentration from an external blood count, in
-       # cells/uL. OPTIONAL, and the only route to absolute cell numbers.
+       # Leukocyte concentration from an external blood count, in cells/uL.
+       # Optional.
        #
-       # WHY IT CANNOT BE DERIVED FROM THE FCS FILES: a cytometer reports how many
-       # events it recorded, not the volume it sampled. Event counts therefore
-       # measure how long the operator ran the tube, and differ several-fold
-       # between samples of identical composition. Frequencies are also
-       # COMPOSITIONAL: one population rising necessarily pushes the others down,
-       # so "% of CD45+" cannot distinguish a real expansion of one lineage from a
-       # contraction of another. Supplying WBC/uL from a haemogram (or a counting-
-       # bead calibration) converts each frequency into cells/uL, which is the
-       # quantity a clinical claim about lymphopenia or NK-cell deficiency needs.
+       # A cytometer counts events and does not measure the volume, so the
+       # number of events depends on the acquisition time. Percentages are
+       # compositional: if one population increases, the others decrease. A
+       # blood count (or a calibration with counting beads) converts a
+       # percentage into cells/uL.
        wbc_per_ul = c("wbc_per_ul", "WBC", "WBC/uL", "WBC_per_uL", "wbc",
                       "Leukozyten", "Leukozyten/uL", "Leukocytes",
                       "leukocytes_per_ul", "absolute_wbc", "Leukos"))
@@ -52,11 +41,8 @@ default_column_map <- function() {
 #' @return a named list of translations, one entry per column.
 #' @keywords internal
 default_value_map <- function() {
-  # Identity entries for the already-English target values are deliberate: the
-  # translation is idempotent, so a table that is already English (or was produced
-  # by an earlier run of this script) passes through silently instead of emitting
-  # an "untranslated value" warning for every row. A warning that fires on correct
-  # input trains the reader to ignore it.
+  # The English target values are included as well, so a table that is already
+  # in English passes without a warning about untranslated values.
   list(sex = list(m = "male", w = "female", f = "female", weiblich = "female",
                   "m\u00e4nnlich" = "male", maennlich = "male",
                   male = "male", female = "female",
@@ -90,16 +76,12 @@ default_value_map <- function() {
 
 #' Parse a whole column of dates, resolving day/month order from the column
 #'
-#' WHY NOT try formats one at a time until one sticks: R's `%Y` happily accepts a
-#' two-digit year, so `as.Date("12/11/58", "%d/%m/%Y")` returns 0058-11-12 rather
-#' than failing. A trial-and-error loop therefore locks onto the first permissive
-#' format and silently produces dates ~1900 years wrong. Two-digit years must be
-#' parsed as such, and the field order decided from the column as a whole.
+#' A date such as "12/11/58" can be read in two ways. The order of day and month
+#' is therefore decided once for the whole column, from a value whose first
+#' number is larger than 12.
 #'
-#' WHY column-wise: "12/11/58" is ambiguous in isolation (12 Nov or 11 Dec?), but
-#' a column of clinical dates almost always contains at least one value whose
-#' first component exceeds 12, which settles the order for every row. Deciding
-#' per-row would silently mix conventions within one column.
+#' Two-digit years are recognised as such. R's `%Y` accepts them without an error
+#' and returns the year 58 instead of 1958.
 #'
 #' @param v character vector of raw date strings.
 #' @param reference_date Date used to place two-digit years and to flag values in
@@ -181,11 +163,9 @@ parse_dates_column <- function(v, reference_date = Sys.Date(), label = "date") {
 
 #' Read, filter, rename and translate the patient table
 #'
-#' Detects the delimiter and the encoding (German exports are often
-#' latin1), trims whitespace, tolerates umlaut spelling variants, converts
-#' decimal commas, and PASSES THROUGH any value not in the dictionary while
-#' reporting it -- silently mangling an unmapped clinical value would be worse
-#' than leaving it in German for the user to map.
+#' Detects the delimiter and the encoding (German exports are often latin1),
+#' trims spaces, accepts variants of umlauts and converts decimal commas. A value
+#' that is not in the dictionary is kept as it is and reported.
 #' @param path File path.
 #' @param column_map The column map. Default `default_column_map()`.
 #' @param value_map The value map. Default `default_value_map()`.
@@ -230,12 +210,11 @@ load_patient_table <- function(path, column_map = default_column_map(),
   if (!ncol(out)) stop("none of the requested columns were found in the patient table")
   pt <- normalise_patient_columns(out, value_map = value_map,
                                   reference_date = reference_date)
-  # ONE ROW PER PATIENT. A table exported with a row per patient and visit
-  # repeats the patient; downstream joins on patient_id then multiply every
-  # cell by the number of visits (a run on such a table failed in the
-  # embedding with data.table's cartesian-join error). Rows of one patient
-  # that agree are collapsed, blanks filled from the patient's other rows, as
-  # the sample sheet does; rows that disagree stop the run with each conflict.
+  # One row per patient. In a table with one row per patient and visit, the join
+  # on patient_id would multiply the cells by the number of visits. Rows of one
+  # patient that agree are merged, and blanks are filled from the other rows, as
+  # in the sample sheet. Rows that disagree stop the run, and every conflict is
+  # listed.
   if ("patient_id" %in% names(pt) && anyDuplicated(stats::na.omit(pt$patient_id))) {
     assert_subject_consistent(pt, pt$patient_id, setdiff(names(pt), "patient_id"),
                               what = "the patient table")
@@ -258,16 +237,12 @@ load_patient_table <- function(path, column_map = default_column_map(),
 
 #' Coerce, derive and translate the subject columns of a metadata table
 #'
-#' The half of [load_patient_table()] that operates on an already-selected
-#' data.frame: numeric coercion, placeholder rejection, age derivation from date
-#' of birth, and dictionary translation of free-text values.
+#' Converts numbers, removes placeholders, derives the age from the date of birth
+#' and translates free text with the dictionary.
 #'
-#' WHY IT IS A SEPARATE FUNCTION. Subject attributes now arrive by two routes:
-#' a standalone patient table, and the subject columns of a unified sample sheet
-#' (see [read_samplesheet()]). Both must apply the same coercions, or the same
-#' study analysed through the two routes would produce different ages and
-#' different sex labels. Sharing the implementation is what makes the two routes
-#' equivalent rather than merely similar.
+#' Subject columns come from a patient table ([load_patient_table()]) or from the
+#' sample sheet ([read_samplesheet()]). Both use this function, so both give the
+#' same values.
 #'
 #' @param out data.frame whose columns already carry canonical English names.
 #' @param value_map The value map. Default `default_value_map()`.
@@ -286,15 +261,9 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
                           paste(unique(v[bad])[1:min(5, sum(bad))], collapse = ", "))
     out[[nc]] <- num
   }
-  # ISO dates
-  # Physically impossible values are placeholders, not data.
-  #
-  # WHY: registries pre-create rows at enrolment and fill clinical fields later,
-  # leaving numeric columns at 0 rather than blank. A zero height or weight cannot
-  # occur in a living patient, so it is unambiguously "not recorded". Left as 0
-  # these values are silently averaged, plotted, and used to stratify -- a cohort
-  # of "0 kg, age 0" patients that a reader would never notice in a UMAP legend.
-  # Converting to NA makes the gap visible instead.
+  # ISO dates. Physically impossible values are placeholders. Registries often
+  # create rows at enrolment with 0 in the numeric columns. A height or weight
+  # of 0 is therefore read as missing and set to NA.
   for (cn in intersect(c("height_cm", "weight_kg"), names(out))) {
     x <- suppressWarnings(as.numeric(out[[cn]]))
     zero <- !is.na(x) & x <= 0
@@ -314,7 +283,7 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
     if ("age_years" %in% names(out)) {
       a <- suppressWarnings(as.numeric(out$age_years))
       # An age of 0 is legitimate for a neonate, so it is only rejected when the
-      # date of birth is also absent -- i.e. nothing corroborates it. A missing
+      # date of birth is also absent, i.e. nothing corroborates it. A missing
       # or non-positive age is derived from the date of birth; a given age is
       # kept.
       bogus <- !is.na(a) & a <= 0 & is.na(d)
@@ -338,14 +307,10 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
       }
     }
   }
-  # value translation
-  #
-  # Two-pass: exact match first, then TOKEN-WISE for compound entries. Clinical
-  # free-text fields routinely hold several findings joined by "/", "+" or ","
-  # (e.g. "Pneumonie/Knie/Endokarditis"), and a trailing "?" marks an uncertain
-  # diagnosis. Translating token-wise means the dictionary stays a simple list of
-  # single terms while still handling arbitrary combinations, and the uncertainty
-  # marker is preserved rather than silently dropped.
+  # Translation of values. First the whole value is looked up, then the parts of
+  # a compound entry. Clinical free text often joins several findings with "/",
+  # "+" or "," ("Pneumonie/Knie/Endokarditis"), and a "?" at the end marks an
+  # uncertain diagnosis, which is kept.
   untranslated <- list()
   for (cn in intersect(names(value_map), names(out))) {
     dict <- value_map[[cn]]
@@ -358,9 +323,8 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
       if (is.na(s) || !nzchar(s)) next
       j <- match(tolower(s), keys)
       if (!is.na(j)) { newv[i] <- vals[j]; next }
-      # ALREADY TRANSLATED: a value that is one of the map's own English
-      # targets, in any case ("Pulmonary"), is correct as it stands and kept as
-      # written.
+      # A value that is one of the English targets of the map, in any case
+      # ("Pulmonary"), is kept as written.
       if (tolower(s) %in% tolower(vals)) next
       uncertain <- grepl("\\?\\s*$", s)
       core <- trimws(sub("\\?\\s*$", "", s))
@@ -390,11 +354,8 @@ normalise_patient_columns <- function(out, value_map = default_value_map(),
               "them to value_translations in the config): ",
               paste(untranslated[[cn]], collapse = ", "))
   }
-  # Report completeness PER COLUMN, not per row. A row-level count is misleading:
-  # partially-enrolled registries commonly carry an ID with every clinical field
-  # still blank, which a row-level test scores as "has data". Anyone joining this
-  # table to cytometry results needs to know which covariates are actually
-  # populated before using them for colouring or stratification.
+  # Completeness is reported per column. Registries often hold rows with an id
+  # and no clinical values, so a count of rows would be misleading.
   comp <- vapply(out, function(x) sum(!is.na(x) & trimws(as.character(x)) != ""),
                  integer(1))
   log_msg("  ", nrow(out), " patient rows; non-empty values per column:")

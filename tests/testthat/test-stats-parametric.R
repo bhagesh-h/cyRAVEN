@@ -9,8 +9,8 @@ test_that("the arcsine transform maps percentages onto [0, pi/2] and is monotone
   expect_equal(a[1], 0)
   expect_equal(a[length(a)], pi / 2)
   expect_true(all(diff(a) > 0))
-  # Out-of-range values are clamped rather than returned as NaN, which is what
-  # asin(sqrt(x > 1)) would otherwise produce.
+  # Values outside the range are set to its limits; asin(sqrt(x > 1)) would be
+  # NaN.
   expect_true(is.finite(cyRAVEN:::asin_sqrt_pct(101)))
   expect_true(is.finite(cyRAVEN:::asin_sqrt_pct(-1)))
 })
@@ -22,8 +22,7 @@ test_that("cohens_d has the right sign, scale and undefined cases", {
   expect_gt(d, 0)                                  # b above a is positive
   expect_lt(cyRAVEN:::cohens_d(b, a), 0)           # and reverses
   expect_equal(cyRAVEN:::cohens_d(a, a), 0)
-  # One observation cannot give a spread, so the effect size is undefined
-  # rather than infinite.
+  # One value has no spread, so the effect size is not defined.
   expect_true(is.na(cyRAVEN:::cohens_d(1, c(2, 3, 4))))
   expect_true(is.na(cyRAVEN:::cohens_d(rep(5, 4), rep(5, 4))))
 })

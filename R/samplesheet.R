@@ -1,38 +1,19 @@
-# SECTION 2b -- THE UNIFIED SAMPLE SHEET
-# =============================================================================
+# The sample sheet
 #
-# WHY THIS FILE EXISTS. A run used to need up to three separate tables: a sample
-# map keyed by filename, a patient table keyed by patient_id, and an absolute-count
-# export keyed by whichever of the two the counting instrument happened to write.
-# Each is a different shape with a different key, and the joins between them are
-# where cohorts get mislabelled: a patient present in one table and absent from
-# another produces no error, only an empty covariate panel or a silently dropped
-# count. The user assembling them has to hold three schemas in mind at once and
-# has no single place to look to answer "what is sample X".
+# One row per file with everything known about it: the sample, the patient, the
+# group and batch, and external cell counts. It replaces three tables with
+# different keys (sample map, patient table, absolute counts), whose joins can
+# lose a patient or a count without an error.
 #
-# The sample sheet is one row per acquired file, carrying every fact about that
-# file: what it is, whose it is, what group and batch it belongs to, and any
-# externally measured counts for it. One key, one file, no joins.
+# The population specification, thresholds, colours and translations stay in the
+# YAML, because they describe the analysis and are the same for every sample.
 #
-# WHAT IT DOES NOT ABSORB. The population specification, thresholds, colours and
-# translations stay in the YAML. Those describe the ANALYSIS and are shared by
-# every sample; folding them into a per-sample table would repeat one decision
-# on every row and invite the rows to disagree about it. The pair is therefore
-# one CSV describing the samples and one YAML describing the analysis, and
-# between them they specify a run completely.
+# The reader divides the sheet into the three structures of the other route with
+# the same functions, and a test compares every output of a study run both ways.
 #
-# HOW IT RELATES TO THE THREE-FILE ROUTE. This reader splits the sheet into
-# exactly the three structures the pipeline already consumed, with the same
-# columns and the same coercions, by calling the same helpers. It is a different
-# way to supply the same facts, not a different analysis. The equivalence is
-# asserted by a test that runs one study both ways and compares every output.
-#
-# THE ONE HAZARD THE THREE-FILE ROUTE DID NOT HAVE. Subject attributes are
-# properties of a patient, but the sheet has a row per FILE, so a patient with
-# several acquisitions repeats them. Two rows of the same patient can therefore
-# disagree about that patient's sex. A reader that took the first value would
-# silently pick one. read_samplesheet() reports every such disagreement and
-# stops, because there is no defensible way to choose.
+# A patient with several files repeats the patient attributes in every row. If
+# two rows of a patient disagree, read_samplesheet() reports every difference
+# and stops.
 
 #' Reserved column names of the unified sample sheet
 #'
@@ -176,10 +157,9 @@ read_samplesheet <- function(path, fcs_files, column_map = default_column_map(),
   if (grepl("[.]tsv$|[.]tab$", path, ignore.case = TRUE)) delim <- "\t"
   test <- tryCatch(readLines(path, warn = FALSE, encoding = "UTF-8"),
                    error = function(e) NULL)
-  # U+FFFD is the replacement character. Its presence means the bytes were not
-  # valid UTF-8 and something has already substituted for them, which is the case
-  # validUTF8() below can no longer see. Built with intToUtf8() rather than
-  # written literally: a portable package must have ASCII-only R source.
+  # U+FFFD is the replacement character. It shows that the bytes were not valid
+  # UTF-8 and were replaced before, which validUTF8() below cannot detect.
+  # Written with intToUtf8(), because the source of a package must be ASCII.
   repl_char <- intToUtf8(0xFFFDL)
   enc <- if (is.null(test) || any(grepl(repl_char, test, fixed = TRUE)) ||
              any(!validUTF8(test)))
@@ -233,10 +213,9 @@ read_samplesheet <- function(path, fcs_files, column_map = default_column_map(),
   present <- present[!is.na(present)]
   if (length(present)) {
     if (!"patient_id" %in% names(smap)) {
-      # Without a patient key every row is its own subject. That is correct for
-      # a one-acquisition-per-subject study and is stated rather than assumed,
-      # because it also silently disables the donor-level aggregation the
-      # statistics rely on when it is NOT true.
+      # Without a patient column every row is its own subject. This is right for
+      # one acquisition per subject. It is reported, because samples of one
+      # donor are otherwise treated as independent.
       log_msg("  NOTE the sheet carries subject columns but no patient_id; ",
               "treating each file as its own subject")
       smap$patient_id <- sid
@@ -299,22 +278,13 @@ read_samplesheet <- function(path, fcs_files, column_map = default_column_map(),
 
 #' Write a sample-sheet template covering every input file
 #'
-#' Emits EVERY reserved column, with the filename-derived identifiers filled in
-#' and the rest blank, so the user edits a sheet that already accounts for every
-#' file rather than assembling one and discovering an omission at run time.
+#' Every reserved column is written. The identifiers taken from the file names
+#' are filled in and the other columns are blank. Blank columns are ignored, so
+#' they can stay in the sheet or be deleted.
 #'
-#' WHY EVERY COLUMN AND NOT A USEFUL SUBSET. The template used to carry nine of
-#' the reserved columns. The rest are read by the pipeline exactly the same way,
-#' but a user only learns they exist by reading the Inputs chapter, so a run
-#' that could have reported cells per millilitre or used an FMO control instead
-#' silently did neither. A blank column costs one empty field and is deleted in
-#' a second; an absent column costs a re-run. Blank columns are ignored, so a
-#' sheet returned untouched behaves exactly as the nine-column one did.
-#'
-#' `count.<Population>` columns are emitted only for populations the caller
-#' names, because the column is keyed by a population that has to exist. With
-#' none supplied one commented example header is written instead, so the format
-#' is visible without inventing a population.
+#' `count.<Population>` columns are written only for populations named by the
+#' caller. Without any, one example header is written as a comment to show the
+#' format.
 #'
 #' @param fcs_files The fcs files.
 #' @param path File path to write.

@@ -15,14 +15,9 @@ transform_samples(sids, smap = NULL)
 the sample ids to estimate from.
 }
 \description{
-The biological samples, never the declared controls. A control is in the
-panel to be compared against, not to set the scale everything is measured
-on: an unstained tube drags the cofactor down, and a stained FMO or
-full-stain tube is one donor's distribution counted again. Including them
-also changes WHICH samples the pooled estimate draws, since it takes an
-evenly spaced subset of the panel. On the 30-sample PBMC cohort adding two
-control tubes moved the cofactor from 261 to 326 and every cut in every
-sample with it, in markers the controls had nothing to do with. When a panel
-holds nothing but controls they are all it has, and are used.
+The biological samples without the declared controls. An unstained tube
+lowers the cofactor, and a stained control counts one donor twice. In one data
+set of PBMC two control tubes changed the cofactor from 261 to 326, and with it
+every cut. A panel that has only controls uses them.
 }
 \keyword{internal}

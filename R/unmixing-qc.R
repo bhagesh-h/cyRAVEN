@@ -1,30 +1,25 @@
-# =============================================================================
-# Samples whose own compensation or unmixing looks wrong
+# Samples whose compensation or unmixing looks wrong
 #
-# WHY. residual_spillover_pairs.csv judges a pair by its median over samples,
-# which finds an error every sample shares (a bad reference control) and hides
-# one that a single sample has (another matrix, unmixed against another day's
-# controls, a staining fault). This reads the same per-sample table the other
-# way round.
+# residual_spillover_pairs.csv judges a pair by its median over the samples.
+# This finds an error that all samples share and misses one in a single sample,
+# such as another matrix, controls of another day, or a fault of the staining.
+# This function looks for the latter in the same table per sample.
 #
-# RULE. A pair is sample-specific when it carries a residual in this sample
-# (the same verdict residual_spillover_verdict() gives a pair) AND its slope
-# among the source-positives lies more than 3.5 scaled MAD from the median
-# slope of the panel's samples for that pair, in the residual's direction. 3.5
-# is the usual limit of a modified z-score (Iglewicz and Hoaglin, 1993). The
-# second condition removes what all samples share: a cell type with a lower
-# background, or co-expression, deviates in every sample alike.
+# A pair is specific to a sample when it carries a residual there (by
+# residual_spillover_verdict()) and its slope among the source positives lies
+# more than 3.5 scaled MAD from the median slope of the panel's samples, in the
+# direction of the residual. 3.5 is the usual limit of a modified z-score
+# (Iglewicz and Hoaglin, 1993). A cell type with a lower background, or
+# co-expression, deviates in all samples and is not counted.
 #
-# With hundreds of pairs a few cross both limits by chance or because one cut
-# is misplaced, so one pair does not condemn a sample. A sample is named only
-# with at least `min_pairs` sample-specific pairs and more of them than 3.5
-# scaled MAD above the median count of its panel.
+# With hundreds of pairs a few exceed both limits by chance. A sample is named
+# only with at least `min_pairs` such pairs and more of them than 3.5 scaled MAD
+# above the median number of its panel.
 #
-# WHAT IT CANNOT SEE. An error in most samples moves the median with it and is
-# the pair table's to find. Fewer than five samples give no usable spread.
-# Below the median (over-compensation) cannot be expression; above it can be,
-# so the two directions are counted and named apart.
-# =============================================================================
+# An error in most samples moves the median and is found in the pair table.
+# Fewer than five samples give no usable spread. A deviation below the median
+# cannot be expression, one above it can, so the two directions are counted
+# separately.
 
 #' Name the samples with sample-specific residual spillover
 #'

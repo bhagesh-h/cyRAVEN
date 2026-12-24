@@ -15,30 +15,20 @@ clin_variable_unit(v, patient_of = NULL)
 \code{"patient"} or \code{"sample"}.
 }
 \description{
-WHY THE DISTINCTION DECIDES THE UNIT OF ANALYSIS, AND SO THE RESULT.
+A cohort sampled at several timepoints has two kinds of clinical variables:
 }
 \details{
-A cohort sampled at several timepoints carries two kinds of clinical column,
-and they are different questions that happen to look identical in the sheet:
+\itemize{
+\item Constant within a patient, such as age, sex or 28-day survival. The question
+is whether patients differ, so the samples of a patient are reduced to one
+value before testing. Treating them as independent would be
+pseudoreplication: six patients with three samples each would count as 18.
+\item Varying within a patient, such as a severity score recorded at each visit.
+The question is whether the population changes with the score in the same
+patient, so every sample is used and the patient is held fixed; see
+\code{\link[=clin_within_patient]{clin_within_patient()}}.
+}
 
-CONSTANT WITHIN A PATIENT -- 28-day survival, BMI, age, sex. This is a
-BETWEEN-SUBJECT question: do patients who died differ from patients who
-lived? Three samples from one patient are three measurements of one person.
-Testing them as three observations is pseudoreplication: it inflates the
-apparent sample size, narrows the interval and makes significance more
-likely, with no additional patient recruited. On a cohort of six patients
-sampled at three timepoints it turns n = 6 into n = 18. The standard remedy
-for a between-subject question is to collapse to one value per subject
-before testing, which is what this function's verdict triggers.
-
-VARYING WITHIN A PATIENT -- a severity score recorded at each draw. This is a
-WITHIN-SUBJECT question: as this patient's score moved, did the population
-move with it? Collapsing to a patient median would delete exactly the
-variation being asked about, so every sample is used and the patient is
-held fixed: see \code{\link[=clin_within_patient]{clin_within_patient()}}.
-
-With no patient mapping every sample is treated as its own subject, which is
-correct for a cross-sectional cohort and is the only thing that can be assumed
-when the sheet does not say otherwise.
+Without a patient column every sample counts as its own subject.
 }
 \keyword{internal}

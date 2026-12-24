@@ -1,6 +1,6 @@
 test_that("explore_features takes every eligible channel by default", {
   f <- cyRAVEN:::explore_features(c("CD3", "CD4", "CD45"), c("FSC-A", "SSC-A"))
-  # The whole point of option 1: no lineage preference, scatter included.
+  # all markers are used, scatter included
   expect_setequal(f, c("CD3", "CD4", "CD45", "FSC-A", "SSC-A"))
 })
 
@@ -40,10 +40,9 @@ test_that("explore_positivity uses each sample's own threshold", {
 })
 
 test_that("explore_positivity survives a feature with no threshold", {
-  # Scatter channels never have a derived threshold, and `[[` on a NAMED NUMERIC
-  # VECTOR raises "subscript out of bounds" for an absent name -- where the same
-  # call on a list would return NULL. This is the shape thresholds_used.csv
-  # produces, so it has to be the shape the test uses.
+  # Scatter channels have no cut. `[[` on a named numeric vector raises
+  # "subscript out of bounds" for a missing name, where a list returns NULL.
+  # thresholds_used.csv gives such a vector.
   X <- matrix(c(0, 1, 2, 3, 10, 20, 30, 40), ncol = 2,
               dimnames = list(NULL, c("CD3", "SSC-A")))
   thr <- list(a = c(CD3 = 0.5))          # named numeric, no SSC-A entry
@@ -67,10 +66,11 @@ test_that("explore_phenotype names positives and negatives and admits uncertaint
   ph <- cyRAVEN:::explore_phenotype(pos)
   expect_true(grepl("CD19\\+", ph))
   expect_true(grepl("CD3-", ph))
-  # A marker the cluster is mixed for is OMITTED rather than called negative.
+  # a marker with mixed values in the cluster is left out and not called
+  # negative
   expect_false(grepl("CD4", ph))
 
-  # Nothing resolvable must not silently produce an empty label.
+  # a cluster without any clear marker still gets a label
   expect_equal(unname(cyRAVEN:::explore_phenotype(matrix(0.5, nrow = 1,
                         dimnames = list("k1", "CD3")))), "unresolved")
 })
@@ -106,7 +106,7 @@ test_that("explore_qc_gate keeps the dead cluster when asked", {
   expect_true(all(g$call == "keep"))
 })
 
-test_that("explore_write_spec emits a curatable YAML, never a silent adoption", {
+test_that("explore_write_spec emits a YAML file that is not used automatically", {
   d <- withr::local_tempdir()
   pos <- rbind(k1 = c(0.9, 0.02), k2 = c(0.85, 0.9))
   colnames(pos) <- c("CD19", "CD3")
@@ -123,16 +123,14 @@ test_that("explore_write_spec emits a curatable YAML, never a silent adoption", 
   # It must announce that it is a draft, or someone will run it as a spec.
   expect_true(any(grepl("SUGGESTIONS", txt)))
 
-  # THE PROPERTY THAT MATTERS, rather than the spelling: what is written parses
-  # as a specification and scores cells. A test on the string alone is what
-  # allowed the unrunnable vocabulary to survive.
+  # The file that is written can be read as a specification and scores cells.
   y <- yaml::yaml.load_file(file.path(d, nm))
   expect_true(is.list(y$populations) && length(y$populations) >= 1L)
   tmat <- cbind(CD19 = c(5, 1, 5), CD3 = c(1, 5, 5))
   thr  <- c(CD19 = 3, CD3 = 3)
   got <- score_populations(tmat, thr, parent = rep(TRUE, 3), spec = y$populations)
   expect_true(length(got$masks) >= 1L)
-  # k1 is CD19-above CD3-below: exactly the first cell.
+  # k1 is CD19 above and CD3 below: the first cell
   expect_equal(sum(got$masks[["k1"]]), 1L)
   expect_true(is.null(got$unavailable[["k1"]]))
 })

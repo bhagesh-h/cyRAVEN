@@ -2,7 +2,7 @@
 % Please edit documentation in R/stats-abundance.R
 \name{sci_labels}
 \alias{sci_labels}
-\title{Axis labels in the 1x10^7 form these figures conventionally use}
+\title{Axis labels in the 1x10^7 form}
 \usage{
 sci_labels(x)
 }
@@ -13,10 +13,8 @@ sci_labels(x)
 an expression vector, one label per value.
 }
 \description{
-WHY NOT scales::label_scientific(): it renders "1e+07", which is code notation.
-WHY NOT plain numerals: absolute cell concentrations span 10^3 to 10^7 across
-populations, so full numerals make the tick column wider than the panel.
-Returns an expression vector so the exponent renders as a true superscript;
-a plain "10^7" string would print the caret literally.
+Cell concentrations range from 10^3 to 10^7, and full numerals would make the
+axis too wide. Returns an expression vector, so that the exponent is drawn as
+a superscript.
 }
 \keyword{internal}

@@ -24,17 +24,17 @@ Default 5L.}
 list(statistic = H with the tie correction, p.value, method).
 }
 \description{
-\code{kruskal.test()} refers H to a chi-square distribution, an approximation
-that is adequate once every group holds about five observations (Kruskal
-and Wallis 1952) and rough below that. At three or four per group it is
-conservative: simulated under the null it rejected 1.2\% (3 x 3) and 3.9\%
-(4 x 3) at a nominal 5\%, and three perfectly separated groups of three get
-0.027 where the exact p is 0.0036, so real differences are missed. Where
-any group has fewer than \code{min_group} values and the total is at most
-\code{max_n}, the p-value is taken from \code{B} random reassignments of the observed
-midranks to the groups instead, from a fixed local seed (the global RNG
-stream is left untouched): p = (hits + 1) / (B + 1). The statistic is the
-between-group sum of squared rank sums, which orders permutations exactly
-as H does (the tie correction is a constant under permutation).
+\code{kruskal.test()} compares H with a chi-square distribution. This is adequate
+from about five observations per group (Kruskal and Wallis 1952) and
+conservative below: in simulations without a difference it rejected 1.2\% (3 x
+3) and 3.9\% (4 x 3) at a nominal 5\%.
+}
+\details{
+Where a group has fewer than \code{min_group} values and the total is at most
+\code{max_n}, the p-value comes from \code{B} random permutations of the observed
+midranks, p = (hits + 1) / (B + 1). The seed is fixed and local, and the
+random stream of the session is not changed. The statistic is the
+between-group sum of squared rank sums, which orders permutations in the same
+way as H.
 }
 \keyword{internal}

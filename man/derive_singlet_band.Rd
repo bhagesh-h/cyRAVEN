@@ -22,28 +22,21 @@ of the ratio and \code{skipped}, which is \code{TRUE} when the file does not all
 gate.
 }
 \description{
-WHY: doublet exclusion assumes height and area track together for single
-cells. The RATIO at which they track is instrument- and gain-dependent -- on
-this cytometer the ridge sits near 0.56, not the 1.0 that a hardcoded gate
-would assume, and a band centred on 1.0 discards essentially every real cell.
-Centering on the measured median with a MAD-scaled width adapts to any
-instrument. MAD is used rather than SD because doublets are a heavy tail.
+For single cells pulse height and area rise together. Their ratio depends on
+the instrument and the gain (0.56 on one cytometer), so the gate is centred on
+the measured median and its width is a multiple of the MAD, which the tail of
+doublets hardly affects.
 }
 \details{
-ONE-SIDED. Two cells passing together give a pulse of about twice the area
-and much less than twice the height, so a doublet's height-to-area ratio is
-LOW (Wersto et al. 2001, a DNA cell-cycle study; it also shows that doublet
-estimates from pulse shape differ for cells that are not round, so some
-doublets stay in). Nothing about a doublet raises it. The gate
-therefore has a lower bound only; an upper bound removed single cells from
-the top of the ridge for no reason.
+The gate has a lower bound only. Two cells that pass together give about twice
+the area and much less than twice the height, so a doublet has a low ratio
+(Wersto et al. 2001). The same study shows that estimates from the pulse shape
+differ for cells that are not round, so some doublets remain.
 
-WHY NO SIDE-SCATTER STEP. SSC-H against SSC-A after the forward-scatter
-gate is common manual practice (Cossarizza et al. 2019), and was tried here
-with the same rule. Scored against manual gating on 21 whole-blood files it
-removed 3.8\% of the low-scatter cells and 0.7\% of the granulocytes: where
-little light is scattered the SSC ratio is noisy, and a cut below its median
-removes lymphocytes rather than doublets. Granulocyte shares rose by about
-a point against the manual counts, so it is not applied.
+Side scatter is not used for a second step. The gate of SSC-H against SSC-A is
+common in manual gating (Cossarizza et al. 2019). With the same rule it
+removed 3.8\% of the low-scatter cells and 0.7\% of the granulocytes on 21
+whole-blood files with manual gates, because the ratio is noisy where little
+light is scattered.
 }
 \keyword{internal}

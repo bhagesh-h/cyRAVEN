@@ -1,58 +1,36 @@
-# SECTION 2d -- SPILLOVER SPREADING
-# =============================================================================
+# Spillover spreading
 #
-# WHY THIS FILE EXISTS. cyRAVEN places every cut at a density minimum. Spreading
-# is the one optical effect that removes density minima without moving anything
-# else, so it is the most common reason a marker that should resolve does not.
+# Compensation and unmixing subtract the expected contribution of a fluorochrome
+# to another detector. The subtraction is right on average, but the counting
+# noise of that contribution stays. A channel that receives spillover from a
+# bright neighbour therefore has a negative population that is correctly centred
+# and too wide. Two modes can merge, and `resolve_threshold()` then finds no
+# minimum. This table shows which markers are affected; the remedy is a change
+# of the panel. On spectral instruments spreading limits the size of a panel
+# more than the number of detectors (Mage et al. 2026, Cytometry A 109:436).
 #
-# The mechanism. Compensation and unmixing subtract a fluorochrome's expected
-# contribution to another detector, and the subtraction is correct on average.
-# What it cannot undo is the photon-counting variance that came with the
-# contribution: a channel receiving spillover from a bright neighbour has a
-# negative population that is correctly CENTRED and abnormally WIDE. Two modes
-# that were separable become one, the valley fills in, and `resolve_threshold()`
-# reports `quantile_fallback` with no indication of why.
+# The published spillover spreading matrix (SSM) is computed from single-stain
+# controls. From stained samples only its effect can be measured: for each
+# ordered pair of markers, the spread of the receiver's negative population is
+# compared between cells negative and cells positive for the source. Using only
+# the negatives of the receiver separates spreading from co-expression, which
+# changes the positive cells.
 #
-# Without this table the run says "no minimum was found" and stops there. With
-# it, a `needs_review` marker that also sits at the top of the received-spreading
-# list has an explanation, and the fix is a panel design decision rather than a
-# gating one. On spectral platforms this is the effect that limits panel size in
-# practice rather than detector count (Mage et al. 2026, Cytometry A 109:436).
+# The result is a ranking of the pairs in this panel and not an SSM value. With
+# --single-stains the published SSM is computed (spillover_spreading_matrix()).
+# Source-positive cells are often another cell type with its own
+# autofluorescence, so a part of the difference can come from the cell type.
 #
-# HOW IT IS MEASURED HERE, AND HOW THAT DIFFERS FROM THE SPILLOVER SPREADING
-# MATRIX. The published SSM is computed from single-stain controls, where the
-# contribution of one fluorochrome can be isolated. cyRAVEN does not have those:
-# it is given stained samples. What it can measure is the observable consequence
-# in the data it does have. For each ordered pair of markers, the spread of the
-# receiver's NEGATIVE population is compared between cells that are negative for
-# the source and cells that are positive for it. Restricting to the receiver's
-# own negatives is what makes it a measure of spreading rather than of biology:
-# genuine co-expression moves the receiver's positive cells, not the width of its
-# negatives.
-#
-# This is a ranking, not a calibration. It says which channel pair is costing the
-# most resolution in this panel on these samples. It does not give an SSM value
-# comparable to a published one, and it is not a substitute for acquiring proper
-# single-stain controls: where those are supplied, --single-stains computes the
-# published SSM from them (spillover_spreading_matrix()). Its other limit is that
-# source-positive cells are often another cell type, with its own
-# autofluorescence, so part of what it measures can be cell type rather than
-# optics.
-#
-# A SCREEN FOR COMPENSATION AND UNMIXING ERRORS, beside it. Compensation is
-# correct when the receiver's median does not move as the source gets brighter
-# (Roederer 2001); a residual trend, up or down, is what a wrong reference
-# control or a wrong spillover value leaves. `trend_rho` is the rank
-# correlation between source and receiver among cells positive for the source
-# and negative for the receiver, the region an NxN plot is read in. It is
-# judged only there, never among cells negative for both, where a diagonal is
-# expected from autofluorescence differences between cell types (Roederer et
-# al. 2016). A rank correlation is unchanged by the transform, so it reads the
-# same on any scale. CompensAID (Olsman et al. 2026) screens the stained sample
-# in the same spirit, with a validated rule: it segments each pair's
-# source-positive population and flags the pair when the Secondary Stain Index
-# of the last segment falls below -1. The errors either screen finds originate
-# in the reference controls; their input is the sample.
+# Errors of compensation and unmixing. Compensation is right when the median of
+# the receiver does not change with the brightness of the source (Roederer
+# 2001). `trend_rho` is the rank correlation between source and receiver among
+# cells positive for the source and negative for the receiver. Cells negative
+# for both are not used, because autofluorescence differs between cell types
+# there (Roederer et al. 2016). A rank correlation does not depend on the
+# transform. CompensAID (Olsman et al. 2026) screens stained samples with a
+# validated rule: it divides the source-positive population of each pair into
+# segments and flags the pair when the Secondary Stain Index of the last one is
+# below -1.
 
 #' Spreading received by each marker from each other marker
 #'
@@ -118,10 +96,10 @@ spreading_pairs <- function(tmat, thr, parent = NULL, min_cells = 200L) {
 
 #' Spillover spreading across a cohort
 #'
-#' Aggregates [spreading_pairs()] over samples and joins the result to how each
-#' receiver's threshold was obtained. A marker that receives a great deal of
-#' spreading AND falls back to a quantile is the actionable finding: its cut is
-#' unresolved for a reason the panel can fix.
+#' Aggregates [spreading_pairs()] over the samples and adds how the threshold of
+#' each receiving marker was obtained. A marker that receives much spreading and
+#' whose cut fell back to a quantile may be resolved better by a change of the
+#' panel.
 #'
 #' @param pops per-sample scoring results, carrying `tmat` and `thresholds`
 #' @param gates per-sample gate objects
@@ -184,21 +162,17 @@ run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
     stringsAsFactors = FALSE)))
   rownames(agg) <- NULL
   agg$substantial <- is.finite(agg$median_ratio) & agg$median_ratio >= flag_ratio
-  # A moderate rank correlation (Cohen's 0.3) in the median sample: the
-  # receiver drifts with the source where it should not. A screen, to send the
-  # reader to that pair's NxN plot, not a verdict.
+  # A moderate rank correlation (Cohen's 0.3) in the median sample points to the
+  # NxN plot of that pair. It is a screen and not a verdict.
   #
-  # SPREADING ALONE PULLS THE TREND NEGATIVE. The trend is read among cells
-  # below the receiver's cut, and where the source spreads into the receiver,
-  # brighter source cells have the wider receiver distribution and lose more of
-  # its upper half to that cut, so the median of what remains falls with the
-  # source though compensation is correct. A negative trend on a pair whose
-  # receiver is substantially wider at a given source level therefore cannot be
-  # told from overcompensation here (`trend_unresolved`); a positive one shows
-  # against that pull and is still flagged. The width at a given source level,
-  # not `substantial`, decides: a trend widens the marginal spread by itself,
-  # and judged on that the strongest overcompensation would be called
-  # unresolved. Single-stain controls (`--single-stains`) decide such a pair.
+  # Spreading alone makes the trend negative. It is read among cells below the
+  # cut of the receiver, and brighter source cells have a wider receiver
+  # distribution and lose more of its upper half to that cut. A negative trend
+  # on a pair whose receiver is much wider at a given source level can therefore
+  # not be told from overcompensation (`trend_unresolved`). A positive trend is
+  # still flagged. The width at a given source level decides and not
+  # `substantial`, because a trend itself widens the marginal spread.
+  # Single-stain controls (`--single-stains`) can decide such a pair.
   trend <- is.finite(agg$median_trend_rho) & abs(agg$median_trend_rho) >= trend_flag
   agg$trend_unresolved <- trend & agg$median_trend_rho < 0 &
     is.finite(agg$median_ratio_given_source) &
@@ -236,9 +210,8 @@ run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
                paste(fb$panel, fb$receiver, sep = "\r"))
     rec$fallback_rate <- round(fb$fallback_rate[k], 3)
   }
-  # The finding worth acting on: a marker whose cut this package could not
-  # resolve AND which is receiving substantial spreading. The explanation for
-  # the first is the second, and neither column says so on its own.
+  # Markers whose cut was not resolved and that receive substantial spreading,
+  # which probably explains it.
   rec$verdict <- ifelse(
     is.finite(rec$fallback_rate) & rec$fallback_rate > 0.5 &
       rec$n_substantial_sources > 0,
@@ -253,10 +226,9 @@ run_spreading_report <- function(pops, gates, thr_all = NULL, panel_of = NULL,
 #' Negatives matched to the positives on scatter
 #'
 #' For each positive event, its `k` nearest negative events in log10 FSC-A x
-#' log10 SSC-A, with repetition, as spectracle and AutoSpectral match
-#' negatives: the positive cells of a cell control are often another cell type
-#' than its negatives, with another autofluorescence, and part of what an
-#' unmatched negative contributes is then cell type, not optics.
+#' log10 SSC-A, with repetition, as in spectracle and AutoSpectral. The positive
+#' cells of a control are often another cell type than its negatives, with a
+#' different autofluorescence. Matching on scatter reduces that difference.
 #'
 #' @param fp,sp FSC-A and SSC-A of the positives (linear)
 #' @param fn,sn FSC-A and SSC-A of the negatives (linear)
@@ -283,41 +255,43 @@ scatter_matched_negatives <- function(fp, sp, fn, sn, k = 5L, max_pos = 2000L,
 
 #' Spillover spreading matrix from single-stain controls
 #'
-#' The published measure (Nguyen et al. 2013): for a single-stain control of
-#' fluorochrome i, split into its positive population P and negative population
-#' N on its primary detector, the spreading coefficient into detector j is
+#' The published measure (Nguyen et al. 2013). The control of fluorochrome i is
+#' split into its positive population P and negative population N on its primary
+#' detector. The spreading coefficient into detector j is
 #'
 #'     SS_ij = sqrt(max(0, sigma(P, j)^2 - sigma(N, j)^2)) / sqrt(F(P, i) - F(N, i))
 #'
 #' where sigma is the robust standard deviation (84.13th minus 50th percentile)
-#' of the compensated values and F the median. The square root of the intensity
-#' difference normalises out how bright the control was, so the coefficient is a
-#' property of the fluorochrome-detector pair on this instrument, comparable
-#' with published values and between panels.
+#' of the compensated values and F the median. Dividing by the square root of the
+#' intensity difference removes the brightness of the control, so the coefficient
+#' describes the pair of fluorochrome and detector on this instrument and can be
+#' compared with published values and between panels.
 #'
-#' The primary detector of each control is the one where it is brightest (the
-#' highest 99th percentile, less the unstained control's 99th percentile on that
-#' detector when one is given, so that autofluorescence cancels); the positive
-#' and negative populations are split at
-#' the density minimum on that detector, on an arcsinh scale with cofactor 150,
-#' or at the median where none is found.
+#' The primary detector of a control is the one where it is brightest: the
+#' highest 99th percentile, less the 99th percentile of the unstained control on
+#' that detector when one is given. The positive and negative populations are
+#' divided at the density minimum on that detector, on an arcsinh scale with
+#' cofactor 150, or at the median where there is no minimum.
 #'
-#' CHECKS OF THE CONTROL ITSELF, as GateLab's spilloverEstimate.ts makes them. A
-#' control is refused, with the reason, when its positives are not above its
-#' negatives on its own detector ("no signal") or their median is at 99% of the
-#' detector's range or above ("saturated"); more than 1% of positives there is
-#' a warning. A receiver whose median rises more than the primary's
-#' (`spill_scatter_matched` > 1, or `spill` where no match was made) is a
-#' warning that the control is brighter elsewhere than on the detector taken as
-#' its own. `spill` is the median spillover coefficient
-#' and `spill_se` its standard error, from 1.2533 robust SD / sqrt(n) for each
-#' median (GateLab). `ss_scatter_matched` and `spill_scatter_matched` repeat
-#' both with negatives matched to the positives on scatter
-#' ([scatter_matched_negatives()]). With an unstained control,
-#' `secondary_spill` and `secondary_ssi` are AutoSpectral's calculate.ssi():
-#' positives above the unstained 99th percentile on the primary detector (the
-#' 500 brightest), against 500 unstained events, SSI = delta median / (2 x MAD
-#' of the unstained).
+#' The controls are checked as in GateLab (`spilloverEstimate.ts`):
+#'
+#' * refused with "no signal" when the positives are not above the negatives on
+#'   the control's own detector;
+#' * refused with "saturated" when the median of the positives is at 99% of the
+#'   range of the detector or above; more than 1% of the positives there gives a
+#'   warning;
+#' * a warning when the median of another detector rises more than that of the
+#'   primary one (`spill_scatter_matched` > 1, or `spill` where no match was
+#'   made).
+#'
+#' `spill` is the median spillover coefficient and `spill_se` its standard error,
+#' from 1.2533 robust SD / sqrt(n) for each median (GateLab).
+#' `ss_scatter_matched` and `spill_scatter_matched` repeat both with negatives
+#' matched to the positives on scatter ([scatter_matched_negatives()]). With an
+#' unstained control, `secondary_spill` and `secondary_ssi` follow AutoSpectral's
+#' calculate.ssi(): the 500 brightest positives above the unstained 99th
+#' percentile on the primary detector against 500 unstained events, SSI = delta
+#' median / (2 x MAD of the unstained).
 #'
 #' @param stains named list of reads from [read_fcs_resolved()], compensated.
 #' @param min_events fewest events each of P and N must hold. Default 200.

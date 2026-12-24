@@ -1,17 +1,13 @@
-# =============================================================================
 # What compensation each file had, and whether its matrix is plausible
 #
-# WHY. An uncompensated file runs to the end and produces double-positives that
-# are not there. Whether a matrix was applied is recorded by maybe_compensate(),
-# but a status alone misses two cases: a matrix with nothing off its diagonal,
-# which compensates nothing, and files of one acquisition day carrying
-# different matrices, which are then not on one scale.
+# An uncompensated file runs without an error and shows double-positive cells
+# that do not exist. maybe_compensate() records whether a matrix was applied.
+# Two more cases are checked here: a matrix without any value off its diagonal,
+# and files of one acquisition day with different matrices.
 #
-# WHAT IS NOT JUDGED. Neither the condition number nor the distance to the
-# other files' matrices has a published limit, so both are reported without a
-# flag. Whether the coefficients are right cannot be read from the matrix at
-# all; that is residual_spillover_pairs().
-# =============================================================================
+# The condition number and the distance to the matrices of the other files have
+# no published limits and are reported without a flag. Whether the coefficients
+# are right cannot be seen from the matrix; see residual_spillover_pairs().
 
 #' The compensation status of one file, as a short category
 #'

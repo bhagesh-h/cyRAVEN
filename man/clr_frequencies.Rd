@@ -27,24 +27,16 @@ Default \code{0.65}.}
 \code{freq} plus a \code{clr} column, or NULL
 }
 \description{
-WHY ZEROS NEED HANDLING: log(0) is -Inf, and a genuinely absent population
-(0 cells scored) is common for rare subsets in a small sample. Dropping those
-rows would drop exactly the populations most likely to differ between cohorts.
+Rare subsets often have no cell in a small sample, and the logarithm of zero is
+not defined. Each zero is therefore replaced by a small delta and the other
+parts are scaled down so that the total is kept (multiplicative replacement,
+Martin-Fernandez et al. 2003). Delta is 65\% of the detection limit, which is
+one event in the parent of the sample, \code{100 / n_parent_events} percent. In a
+table without \code{n_parent_events}, delta is 65\% of the smallest non-zero part.
 }
 \details{
-WHY MULTIPLICATIVE REPLACEMENT: the standard treatment for rounded zeros in
-compositional data (Martin-Fernandez et al. 2003). Each zero takes a small
-delta and the non-zero parts are scaled down to preserve the total, so the
-result is still a composition. Delta is 65\% of the detection limit
-(Martin-Fernandez et al. 2003), and here the detection limit of a share is
-known per sample: one event in that sample's parent, \code{100 / n_parent_events}
-percent. Where the table carries no \code{n_parent_events} column, delta falls
-back to 65\% of the smallest non-zero part in the table, the usual choice
-when no detection limit is known.
-
-WHY THE GEOMETRIC MEAN IS PER SAMPLE: the constraint is per sample -- one
-sample's populations sum to 100, not one population's samples. Centring across
-samples instead would be a different, and wrong, operation.
+The geometric mean is taken within each sample, because the shares of one
+sample sum to 100.
 }
 \examples{
 set.seed(1)

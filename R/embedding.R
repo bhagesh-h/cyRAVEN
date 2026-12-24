@@ -3,30 +3,21 @@
 
 #' The marker scaling the embedding and the clustering use
 #'
-#' WHAT: `--umap-scale` when it names a method. Under `auto`, the default: no
-#' scaling where the transform already puts every marker on one scale (logicle,
-#' or arcsinh with per-marker cofactors), and the percentile range otherwise.
+#' `--umap-scale` when it names a method. Under `auto`, the default: no scaling
+#' where the transform already puts every marker on one scale (logicle, or
+#' arcsinh with per-marker cofactors), and the percentile range otherwise.
 #'
-#' WHY NO SCALING ON A SHARED SCALE. Logicle puts every channel on the same
-#' 4.5-decade display scale by construction, and per-marker cofactors give every
-#' marker's negative population the same width, so the markers are already
-#' comparable. Dividing each by its spread (MAD) then only reweights them by how
-#' narrow their negative population is: a mostly negative marker such as Vd1 has
-#' a small MAD and gets its noise multiplied. Measured on 40,000 cells of one
-#' cohort, embedding unscaled logicle values kept 97.0% of each cell's 15
-#' nearest neighbours in its own cluster; median/MAD scaling kept 94.8%, and
-#' merged islands that unscaled data keeps apart. FlowSOM itself defaults to no
-#' scaling.
+#' On a shared scale, dividing each marker by its spread (MAD) only enlarges the
+#' noise of markers that are mostly negative. On 40,000 cells of one cohort,
+#' unscaled logicle values kept 97.0% of each cell's 15 nearest neighbours in its
+#' own cluster, and median/MAD scaling 94.8%. FlowSOM does not scale by default
+#' either.
 #'
-#' WHY THE PERCENTILE RANGE, NOT MEDIAN/MAD, UNDER ONE PANEL COFACTOR. One
-#' cofactor does not put markers on a common scale, so some scaling is needed;
-#' but the MAD of a mostly negative marker is the width of its negative
-#' population, so median/MAD scaling inflates exactly the background and
-#' spreading noise that distort embeddings (Mazza et al. 2018), and does so
-#' more the rarer the positive cells are. Dividing by the 0.5th-99.5th
-#' percentile range instead gives every marker the same span from its negatives
-#' to its brightest cells, whatever share is positive. `robust` remains
-#' available by name.
+#' With one cofactor for the panel the markers need scaling, but the MAD of a
+#' mostly negative marker is again the width of its negative population, so
+#' median/MAD scaling enlarges background and spreading (Mazza et al. 2018).
+#' Dividing by the 0.5th to 99.5th percentile range gives every marker the same
+#' span whatever share of cells is positive. `robust` remains available by name.
 #'
 #' @param opt The run's option list.
 #' @return "none", "range", "robust" or "zscore".
@@ -75,13 +66,10 @@ scale_features <- function(mat, method = "range") {
 
 #' Build the UMAP input matrix and run the embedding
 #'
-#' WHAT: assembles an asinh-transformed, per-feature-scaled matrix from the
-#'       per-sample subsamples and returns UMAP coordinates.
-#' WHY:  scaling is computed on the GATED, subsampled matrix only. The template
-#'       z-scored a debris-dominated matrix, so its feature means and SDs
-#'       described noise rather than cell populations. Robust scaling (median /
-#'       MAD) is used by default because marker distributions are bimodal, and
-#'       an outlier-sensitive mean/SD compresses the informative separation.
+#' Scales each feature of the transformed matrix and returns UMAP coordinates.
+#' The matrix should hold gated cells only; debris would otherwise determine the
+#' scaling. The default is the percentile range; see [umap_scale_method()] for
+#' the choice of method.
 #'
 #' @param mat numeric matrix, cells x features, already asinh-transformed.
 #' @param scale_method "range" (percentile range), "robust" (median/MAD),
@@ -91,26 +79,15 @@ scale_features <- function(mat, method = "range") {
 #'   calls `set.seed()` with it, so the session's random stream is reset.
 #' @param n_threads threads for uwot.
 #' @return list(coords = 2-column matrix, params = list of settings used)
-#' @param ret_model if TRUE, ask uwot to keep the trained model so later batches
-#'   can be PROJECTED into this same embedding instead of re-embedded from
-#'   scratch (see save_umap_model()/project_umap() below).
+#' @param ret_model if TRUE, uwot keeps the trained model, so that later batches
+#'   can be projected into this embedding (see [save_umap_model()] and
+#'   [project_umap()]). Default FALSE.
 #'
-#'   DEFAULT FALSE, AND THE DEFAULT PATH IS UNCHANGED from the baseline -- same
-#'   call, same arguments, same coordinates.
-#'
-#'   TURNING IT ON CHANGES THE COORDINATES. Measured on 3,000 x 6 synthetic
-#'   cells at a fixed seed: each setting is perfectly reproducible with itself,
-#'   but ret_model = TRUE and ret_model = FALSE give different embeddings of the
-#'   same data (max coordinate difference 3.7, per-axis correlation 0.96). uwot
-#'   takes a different internal path when it has to build and retain the
-#'   nearest-neighbour index, and that path consumes the RNG stream differently.
-#'   The embedding is equally valid -- it is not a degraded one -- but it is not
-#'   the SAME picture, so clusters may be numbered differently and islands may
-#'   sit elsewhere on the page.
-#'
-#'   CONSEQUENCE FOR --save-umap-model: adding that flag to a finished analysis
-#'   re-draws the UMAP. Decide to persist the model at the START of a study, not
-#'   after the figures have been circulated.
+#'   The coordinates differ between TRUE and FALSE for the same seed, because
+#'   uwot builds the nearest-neighbour index in a different way (on 3,000 x 6
+#'   synthetic cells: correlation 0.96 per axis). Both are reproducible and
+#'   equally valid. Adding `--save-umap-model` to a finished analysis therefore
+#'   redraws the UMAP, so decide on it at the start of a study.
 #' @param fast run the SGD on `n_threads` with `batch = TRUE`: faster and
 #'   reproducible with a seed, but not the default layout (`--umap-fast`).
 #' @examples

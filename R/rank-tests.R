@@ -1,31 +1,21 @@
-# =============================================================================
-# EXACT RANK TESTS, TIES INCLUDED
-# =============================================================================
+# Exact rank tests, with ties
 #
-# WHY NOT wilcox.test(exact = FALSE). The normal approximation is what R uses
-# from 50 observations up, and it is poor below that, in the direction that
-# matters: on two completely separated groups of three it gives p = 0.081 where
-# the exact answer is 0.100, the smallest p-value three against three can
-# produce. A cohort of a few patients per arm is the normal case here, so the
-# approximation was reporting significance the design cannot deliver.
+# The normal approximation of wilcox.test() is poor for small groups. For two
+# completely separated groups of three it gives p = 0.081, while the smallest
+# possible p-value is 0.100.
 #
-# WHY NOT wilcox.test() WITH ITS DEFAULT EITHER. R's exact distribution assumes
-# no ties, and on tied data it silently falls back to the normal approximation.
-# Population frequencies tie often -- several samples at 0% is a common
-# reading -- so the default would be exact on some rows and approximate on the
-# rest of the same table.
+# R's exact distribution assumes no ties and falls back to the approximation
+# when there are some. Population frequencies are often tied, for example
+# several samples at 0%.
 #
-# WHAT IS COMPUTED. The exact conditional distribution of the rank statistic
-# given the midranks actually observed: every way of assigning the pooled
-# midranks to the two groups (or every sign pattern, for the paired test) is
-# equally likely under the null, and the distribution of the statistic over
-# them is counted exactly. This is the "exact" test coin's wilcox_test() and
-# wilcoxsign_test() compute (Hothorn et al. 2008, the shift algorithm of
-# Streitberg and Roehmel 1986), done here by dynamic programming over doubled
-# midranks so every score is an integer. Without ties it is identical to R's
-# exact test. Two-sided p-values follow wilcox.test(): twice the smaller tail.
-# Above `max_n` observations the counts are large, the normal approximation is
-# good, and it is used.
+# Computed here is the exact conditional distribution of the rank statistic
+# given the observed midranks: every assignment of the pooled midranks to the
+# two groups (or every pattern of signs in the paired test) is equally likely
+# under the null hypothesis. This is the exact test of coin's wilcox_test() and
+# wilcoxsign_test() (Hothorn et al. 2008; the shift algorithm of Streitberg and
+# Roehmel 1986), done by dynamic programming over doubled midranks. Without ties
+# it equals R's exact test. Two-sided p-values are twice the smaller tail, as in
+# wilcox.test(). Above `max_n` observations the normal approximation is used.
 
 #' Exact two-sample Wilcoxon rank-sum p-value, ties included
 #'
@@ -139,18 +129,17 @@ spearman_p <- function(x, y, max_n = 60L, B = 20000L, seed = 42L) {
 
 #' Kruskal-Wallis p-value, by permutation where the chi-square is poor
 #'
-#' `kruskal.test()` refers H to a chi-square distribution, an approximation
-#' that is adequate once every group holds about five observations (Kruskal
-#' and Wallis 1952) and rough below that. At three or four per group it is
-#' conservative: simulated under the null it rejected 1.2% (3 x 3) and 3.9%
-#' (4 x 3) at a nominal 5%, and three perfectly separated groups of three get
-#' 0.027 where the exact p is 0.0036, so real differences are missed. Where
-#' any group has fewer than `min_group` values and the total is at most
-#' `max_n`, the p-value is taken from `B` random reassignments of the observed
-#' midranks to the groups instead, from a fixed local seed (the global RNG
-#' stream is left untouched): p = (hits + 1) / (B + 1). The statistic is the
-#' between-group sum of squared rank sums, which orders permutations exactly
-#' as H does (the tie correction is a constant under permutation).
+#' `kruskal.test()` compares H with a chi-square distribution. This is adequate
+#' from about five observations per group (Kruskal and Wallis 1952) and
+#' conservative below: in simulations without a difference it rejected 1.2% (3 x
+#' 3) and 3.9% (4 x 3) at a nominal 5%.
+#'
+#' Where a group has fewer than `min_group` values and the total is at most
+#' `max_n`, the p-value comes from `B` random permutations of the observed
+#' midranks, p = (hits + 1) / (B + 1). The seed is fixed and local, and the
+#' random stream of the session is not changed. The statistic is the
+#' between-group sum of squared rank sums, which orders permutations in the same
+#' way as H.
 #'
 #' @param x numeric values.
 #' @param g group labels, same length.

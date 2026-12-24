@@ -1,23 +1,21 @@
-# =============================================================================
 # Cells called positive that spreading alone could have put above the cut
 #
-# WHY. A marker has one cut per sample. Spreading is not the same in every cell:
-# a cell bright in one dye has a wider background in the detectors that dye
-# spreads into, so part of its negatives lie above a cut that is right for the
-# other cells. Double-positive populations are inflated by it, and a flat cut
-# does not show it. spreading_pairs() names the pairs; this counts the cells.
+# A marker has one cut per sample, but spreading differs between cells. A cell
+# that is bright in one dye has a wider background in the detectors into which
+# that dye spreads, so some of these negative cells lie above the cut. This
+# inflates double-positive populations. spreading_pairs() names the pairs, and
+# this function counts the cells.
 #
-# HOW. Nguyen et al. (2013): SS[a,b]^2 is the variance dye a adds to detector b
-# per unit of its signal. Contributions of several dyes add as variances, so the
-# extra width in cell c is sqrt(sum_a SS[a,b]^2 * x[c,a]). A cell above the cut
-# by less than kappa times that could be a spread negative. AutoSpectral draws
-# its spread-aware thresholds from the same quantity. kappa = 2 covers about 98%
-# of a normal background; it is a convention.
+# SS[a,b]^2 is the variance that dye a adds to detector b per unit of its signal
+# (Nguyen et al. 2013). The variances of several dyes add, so the additional
+# width in cell c is sqrt(sum_a SS[a,b]^2 * x[c,a]). A cell above the cut by
+# less than kappa times that could be a spread negative. AutoSpectral uses the
+# same quantity for its spread-aware thresholds. kappa = 2 covers about 98% of a
+# normal background and is a convention.
 #
-# WHAT IT IS NOT. The cells are counted, not removed: a dim positive cell lies
-# in the same place as a spread negative one, and only an FMO tells them apart.
-# It needs single stains recorded at the samples' settings.
-# =============================================================================
+# The cells are counted and not removed, because a dim positive cell lies in the
+# same place; an FMO is needed to tell them apart. Single stains recorded with
+# the settings of the samples are required.
 
 #' Positive cells that lie within the spreading they receive
 #'

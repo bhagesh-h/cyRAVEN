@@ -1,33 +1,23 @@
-# SECTION 10b -- WRITING A LEARNED GATE OUT TO THE INSTRUMENT
-# =============================================================================
+# Writing a learned gate to a file
 #
-# WHY A GATE FILE AND NOT A FIGURE. cluster_gate_strategy_*.png shows a
-# cytometrist where to draw. That is enough to reproduce a gate by hand and not
-# enough to sort on one, apply it to two hundred files, or hand it to a
-# collaborator without also handing over this package. Gating-ML 2.0 is the ISAC
-# exchange format for exactly this (Spidlen et al. 2015, Cytometry A 87:683) and
-# is read by Cytobank, FlowRepository, and FlowJo through an ACS archive.
+# cluster_gate_strategy_*.png shows where to draw a gate by hand. To sort on it
+# or to apply it to many files a gate file is needed. Gating-ML 2.0 is the ISAC
+# exchange format (Spidlen et al. 2015, Cytometry A 87:683), read by Cytobank,
+# FlowRepository and, through an ACS archive, FlowJo.
 #
-# WHY THE GATES ARE WRITTEN ON THE ANALYSIS SCALE. The polygons are fitted on
-# the transformed scale, where their edges are straight. Gating-ML 2.0 carries
-# that scale: its parametrised inverse hyperbolic sine and its logicle are the
-# transforms cyRAVEN applies, written with other parameters, so a gate can be
-# stated exactly where it was fitted (Spidlen et al. 2015; Gating-ML 2.0,
-# section 6). asinh(x / c) is fasinh(x; T, M, A = 0) times M ln 10 with
-# T = c sinh(M ln 10), and flowCore's logicle is Gating-ML's times M + A; both
-# were checked against flowCore's asinhtGml2() and logicletGml2(). Vertex
-# coordinates are divided by those factors and nothing is approximated.
+# The gates are written on the analysis scale, where their edges are straight.
+# The inverse hyperbolic sine and the logicle of Gating-ML 2.0 (section 6) are
+# the transforms of cyRAVEN with other parameters: asinh(x / c) is fasinh(x; T,
+# M, A = 0) times M ln 10 with T = c sinh(M ln 10), and flowCore's logicle is
+# that of Gating-ML times M + A. Both were checked against flowCore's
+# asinhtGml2() and logicletGml2(). The coordinates of the vertices are divided
+# by these factors.
 #
-# `space = "linear"` writes the earlier form instead, for software that does
-# not read Gating-ML transforms: the region in the units the FCS file stores,
-# where a straight edge on the analysis scale is a CURVE. Each edge is then
-# subdivided before inversion, so the emitted boundary tracks the fitted one to
-# well within the width of a histogram bin.
+# `space = "linear"` is for software that does not read Gating-ML transforms. It
+# writes the region in the units of the FCS file, where a straight edge becomes
+# a curve. Each edge is therefore subdivided before the inversion.
 #
-# NO NEW HARD DEPENDENCY. The XML is written directly. Building a GatingSet to
-# hand to CytoML would pull in flowWorkspace for a document this file can emit in
-# a hundred lines, and would make the export unavailable wherever those packages
-# are not installed, which includes the container this package tests in.
+# The XML is written directly, so flowWorkspace and CytoML are not needed.
 
 #' Subdivide polygon edges and return them in linear units
 #'
@@ -74,48 +64,35 @@ xml_escape <- function(x) {
 
 #' Write learned gating strategies as a Gating-ML 2.0 document
 #'
-#' Each strategy becomes a chain of polygon gates, level *n* declared as the
-#' child of level *n-1*, which is what makes the file a gating STRATEGY rather
-#' than a bag of regions: software reading it applies them in the order they were
-#' learned, on the cells the previous gate kept.
+#' Each strategy is written as a chain of polygon gates, level *n* as the child
+#' of level *n-1*, so that software applies them in order.
 #'
-#' COORDINATES ARE ON THE ANALYSIS SCALE by default: one Gating-ML
-#' transformation per marker (`fasinh` for arcsinh, `logicle` for logicle)
-#' and each vertex divided into its units, which states the fitted region
-#' exactly. `space = "linear"` writes the region in the units the FCS file
-#' stores instead, edges subdivided before inversion.
+#' Coordinates are on the analysis scale by default: one Gating-ML transformation
+#' per marker (`fasinh` for arcsinh, `logicle` for logicle), with each vertex in
+#' its units. `space = "linear"` writes the units stored in the FCS file, with
+#' the edges subdivided before inversion.
 #'
-#' COMPENSATION. A gate drawn on data compensated with the file's own
-#' `$SPILLOVER` is declared `compensation-ref="FCS"`, which tells the reader to
-#' apply that same matrix; data with no matrix in the file, already unmixed by
-#' the acquisition software, are declared `uncompensated`. The earlier export
-#' declared every gate `uncompensated`, which told readers to gate the stored,
-#' uncompensated values for gates cyRAVEN had placed on compensated ones.
-#' Data compensated with a matrix from `--spillover` (`"supplied"`) carry that
-#' matrix in the document as a `spectrumMatrix`, and each gate dimension it
-#' compensated references its identifier, as Gating-ML 2.0 section 7 defines:
-#' `"FCS"` would tell the reader to apply each file's own `$SPILLOVER`, the matrix
-#' the run replaced. A dimension whose detector the matrix does not hold was
-#' never compensated and is declared `uncompensated`.
+#' A gate drawn on data compensated with the file's own `$SPILLOVER` is declared
+#' `compensation-ref="FCS"`, and a reader applies the same matrix. Data without a
+#' matrix in the file are declared `uncompensated`. Data compensated with a
+#' matrix from `--spillover` (`"supplied"`) carry it in the document as a
+#' `spectrumMatrix`, and each compensated dimension refers to it (Gating-ML 2.0,
+#' section 7). A dimension whose detector is not in the matrix is declared
+#' `uncompensated`.
 #'
-#' READING "FCS" WITH flowCore. A reader applying an `"FCS"` gate fetches each
-#' file's `$SPILLOVER` itself. flowCore 2.18 to 2.22, every release up to
-#' Bioconductor 3.22, stops there on R 4.2 or later ("the condition has length >
-#' 1": `getSpilloverFromFlowFrame()` tests `class(mySpill) != "matrix"`, and a
-#' matrix has two classes since R 4.0); the fix (`!is(mySpill, "matrix")`,
-#' upstream commit 903b5b3) is in flowCore 2.25 (Bioconductor devel), and the
-#' cyRAVEN image installs 2.18.0 with it (`inst/scripts/patch_flowcore.R`).
-#' Checked with flowUtils 1.63.0: on the patched 2.18 the three cases apply and
-#' count exactly the events computed directly.
+#' flowCore 2.18 to 2.22 (up to Bioconductor 3.22) cannot apply an `"FCS"` gate
+#' on R 4.2 or later and stops with "the condition has length > 1". The fix is in
+#' flowCore 2.25, and the cyRAVEN image installs 2.18.0 with it
+#' (`inst/scripts/patch_flowcore.R`). On the patched version flowUtils 1.63.0
+#' counted the same events as cyRAVEN in all three cases.
 #'
-#' DIMENSION NAMES. Gating-ML 2.0 names a dimension of an FCS file by its `$PnN`
-#' (section 4.1), also under `"FCS"` (4.2.2), so `channel_map` should map each
-#' marker symbol to the files' `$PnN` ([gating_ml_markers()]); without it the
-#' marker symbols are written, which no FCS file holds as a column name. Under a
-#' `spectrumMatrix` a compensated dimension is named by its fluorochrome
-#' instead (7.3), here the marker symbol, prefixed `Comp-` where it would equal
-#' a detector name, which section 7.2 forbids; a detector carrying no marker of
-#' the run is `Comp-` and its `$PnN`.
+#' Gating-ML names a dimension of an FCS file by its `$PnN` (section 4.1), so
+#' `channel_map` should map each marker to the files' `$PnN`
+#' ([gating_ml_markers()]). Without it the marker names are written, which are
+#' not column names of an FCS file. Under a `spectrumMatrix` a compensated
+#' dimension is named by its fluorochrome (section 7.3), here the marker, with
+#' `Comp-` in front where the name equals a detector name (section 7.2). A
+#' detector without a marker is `Comp-` and its `$PnN`.
 #'
 #' @param polygons a polygons table from [explain_external_labels()] or
 #'   [explain_unmatched_clusters()]

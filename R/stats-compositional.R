@@ -1,71 +1,42 @@
-# =============================================================================
-# cyRAVEN -- compositional testing and study-design statistics
-#   * compositional (CLR) frequency testing
-#   * confounding diagnostics, covariate adjustment, paired designs
+# Compositional tests and statistics of the study design
+# * tests of the centred log-ratios (CLR)
+# * confounding, adjustment for covariates, paired designs
 #
-# These run alongside the primary abundance test rather than replacing it. Each
-# produces its own table, so the primary result and its compositional or
-# covariate-aware counterpart can be read against each other instead of one
-# silently standing in for the other.
-# =============================================================================
+# They are run beside the primary abundance test, and each writes its own table.
 
 
-# =============================================================================
-# COMPOSITIONAL FREQUENCIES: testing percentages forced to sum to 100
-# =============================================================================
+# Compositional frequencies
 #
-# THE GAP THIS CLOSES. abundance_measure() in the baseline states the problem
-# exactly right -- "frequencies are compositional: a fall in one population may
-# reflect expansion of another, not its own loss" -- and then nothing acts on it.
-# Every population's percentage is tested as if it could move independently, and
-# it cannot: the D populations of a sample lie on a simplex, so a granulocyte
-# expansion MECHANICALLY depresses every lymphocyte percentage, and those
-# depressions test significant with no lymphocyte having changed.
+# The percentages of a sample sum to 100, so an increase of the granulocytes
+# lowers the percentage of every lymphocyte population, and these can test
+# significant without having changed.
 #
-# THE STANDARD REMEDY (Aitchison 1986; what diffcyt sidesteps by modelling counts
-# with a library-size offset instead) is to leave the simplex before testing. The
-# centred log-ratio expresses each population's log abundance relative to the
-# geometric mean of all populations in that same sample:
+# The usual remedy is a log-ratio transform before testing (Aitchison 1986). The
+# centred log-ratio expresses each population relative to the geometric mean of
+# all populations of the sample:
 #
 #     clr(x)_i = log(x_i) - (1/D) * sum_j log(x_j)
 #
-# After it, a change in population i is a change in i RELATIVE TO that sample's
-# overall composition, which is the quantity the design can actually identify.
+# A change of clr(x)_i is a change relative to the composition of the sample. It
+# does not give absolute numbers: if every population doubles, the composition
+# is the same. abundance_measure() therefore prefers cells_per_ul where a blood
+# count is available.
 #
-# WHAT IT DOES NOT FIX, stated plainly because a transform that looks like a
-# solution invites over-reading: CLR does not recover absolute cell numbers. If
-# every population doubles, the composition is unchanged and CLR sees nothing.
-# Only cells/uL separates "expanded" from "expanded relative to the rest", which
-# is exactly why abundance_measure() already prefers cells_per_ul when the
-# patient table supplies wbc_per_ul. CLR is the right TEST for frequency data;
-# absolute counts remain the better DATA.
-#
-# WHY BOTH TESTS ARE REPORTED RATHER THAN THE CLR ONE REPLACING THE RAW ONE: the
-# comparison between them is itself the finding. A population significant on raw
-# percentage but not on CLR is a candidate artefact of the constraint; one
-# significant on both is robust to it. Swapping the test silently would hide that
-# distinction, so the CLR results are written alongside and the concordance is
-# tabulated per population.
+# Both tests are reported, with their agreement per population. A population
+# that is significant for the percentage and not for the CLR may be an artefact
+# of the constraint.
 
 #' Zero-safe centred log-ratio of each sample's population composition
 #'
-#' WHY ZEROS NEED HANDLING: log(0) is -Inf, and a genuinely absent population
-#' (0 cells scored) is common for rare subsets in a small sample. Dropping those
-#' rows would drop exactly the populations most likely to differ between cohorts.
+#' Rare subsets often have no cell in a small sample, and the logarithm of zero is
+#' not defined. Each zero is therefore replaced by a small delta and the other
+#' parts are scaled down so that the total is kept (multiplicative replacement,
+#' Martin-Fernandez et al. 2003). Delta is 65% of the detection limit, which is
+#' one event in the parent of the sample, `100 / n_parent_events` percent. In a
+#' table without `n_parent_events`, delta is 65% of the smallest non-zero part.
 #'
-#' WHY MULTIPLICATIVE REPLACEMENT: the standard treatment for rounded zeros in
-#' compositional data (Martin-Fernandez et al. 2003). Each zero takes a small
-#' delta and the non-zero parts are scaled down to preserve the total, so the
-#' result is still a composition. Delta is 65% of the detection limit
-#' (Martin-Fernandez et al. 2003), and here the detection limit of a share is
-#' known per sample: one event in that sample's parent, `100 / n_parent_events`
-#' percent. Where the table carries no `n_parent_events` column, delta falls
-#' back to 65% of the smallest non-zero part in the table, the usual choice
-#' when no detection limit is known.
-#'
-#' WHY THE GEOMETRIC MEAN IS PER SAMPLE: the constraint is per sample -- one
-#' sample's populations sum to 100, not one population's samples. Centring across
-#' samples instead would be a different, and wrong, operation.
+#' The geometric mean is taken within each sample, because the shares of one
+#' sample sum to 100.
 #'
 #' @param freq population_frequencies table
 #' @param value_col the compositional column (percentages)
@@ -120,11 +91,10 @@ clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
 
 #' Each sample's composition by exclusive label
 #'
-#' Every CD45+ cell carries exactly one label from [score_populations()], the
-#' most specific population it satisfies or the catch-all remainder. Counted
-#' per sample, those labels partition the parent, which is what a
-#' compositional analysis needs; the declared populations' own gates overlap
-#' and nest, and do not.
+#' Every CD45+ cell has one label from [score_populations()]: the most specific
+#' population it matches, or the remainder. Counted per sample, the labels
+#' partition the parent, which a compositional analysis needs. The gates of the
+#' declared populations overlap and are nested, so their counts do not.
 #'
 #' @param pops per-sample scored populations, each with `scored$labels`.
 #' @param gates per-sample gate results, each with `masks$cd45_pos`.
@@ -166,14 +136,9 @@ exclusive_label_frequencies <- function(pops, gates, verdicts = NULL, panel_of =
 
 #' Concordance between the raw-percentage test and the CLR test
 #'
-#' WHAT THE READER GETS: for every population x comparison, whether the
-#' conclusion survives removing the compositional constraint, with a one-word
-#' verdict naming which of the four cases it falls into.
-#'
-#' WHY A TABLE AND NOT A LOG LINE: "significant on raw but not on CLR" is a
-#' per-population fact and populations behave differently. A single summary
-#' sentence would let a reader carry a global impression onto the one population
-#' where it does not hold.
+#' For every population and comparison, whether the conclusion is the same for the
+#' percentages and for the centred log-ratios. One word names which of the four
+#' possible cases applies.
 #' @param raw_stats The raw stats.
 #' @param clr_stats The clr stats.
 #' @param alpha Significance threshold. Default `0.05`.
@@ -221,31 +186,17 @@ compositional_concordance <- function(raw_stats, clr_stats, alpha = 0.05,
 }
 
 
-# =============================================================================
-# CONFOUNDING AND DESIGN: age, sex, and repeated measures
-# =============================================================================
+# Confounding and design: age, sex, repeated measures
 #
-# THE GAP THIS CLOSES. The patient table carries age and sex; the baseline uses
-# them for colouring and never for inference. A cohort difference that is really
-# an age difference is reported as a cohort difference. The usual remedy is to
-# route the covariates through a diffcyt design matrix (~ group + age + sex) with
-# a random effect on sample.
+# A difference between cohorts can be a difference of age. With few donors per
+# cohort an adjustment is hardly possible: a model with group, age and sex uses
+# most of the residual degrees of freedom, and if age is strongly associated
+# with the cohort the two cannot be separated.
 #
-# WHY THE PRIMARY DELIVERABLE IS A DIAGNOSTIC, NOT AN ADJUSTMENT. At the group
-# sizes this pipeline is built for -- single digits per cohort -- covariate
-# ADJUSTMENT is close to unusable. A model with group + age + sex spends most of
-# its residual degrees of freedom on nuisance terms, and if age is strongly
-# associated with cohort (which in a syndrome-vs-adult-control design it very
-# often is) the two are not separable at ANY n: the adjusted estimate is
-# extrapolation, and it arrives wearing a confidence interval.
-#
-# So the order is deliberate:
-#   1. ALWAYS -- report whether each covariate differs between cohorts, and
-#      whether it tracks the outcome. Those two facts TOGETHER are what makes
-#      something a confounder, and both are estimable at small n.
-#   2. ON REQUEST, and only where n permits -- a rank-based ANCOVA, labelled
-#      exploratory in the output itself.
-# A confounder you can see is worth more than an adjustment you cannot trust.
+# Always reported is therefore whether a covariate differs between the cohorts
+# and whether it is associated with the outcome. On request, and where the
+# number of samples allows it, a rank-based ANCOVA is computed and labelled as
+# exploratory.
 
 #' Spearman correlation of two variables with a grouping held fixed
 #'
@@ -306,25 +257,22 @@ rank_f_within <- function(y, f, g) {
 
 #' Test covariates for confounding with the study group
 #'
-#' WHY RANK TESTS AND FISHER: the same reasoning as everywhere else here --
-#' small n, no free normality assumption. A Fisher exact test asks whether a
-#' categorical covariate is balanced across cohorts, which stays exact at the
-#' cell counts a 2x3 sex-by-cohort table produces where chi-squared does not; a
-#' numeric one gets Kruskal-Wallis.
+#' A categorical covariate is compared between cohorts with Fisher's exact test,
+#' which remains valid for the small counts of such tables, and a numeric one
+#' with Kruskal-Wallis.
 #'
-#' THE OUTCOME ASSOCIATION IS TAKEN WITHIN COHORTS. A confounder is associated
-#' with the exposure and with the outcome conditional on the exposure (Rothman,
-#' Greenland & Lash 2008, Modern Epidemiology, 3rd ed.). Tested across the
-#' pooled cohorts, a real group difference makes any unbalanced covariate track
-#' the outcome by itself: with two cohorts of ten, ages 30 and 55 and a group
-#' effect on the outcome with none of age, the pooled Spearman test called age a
-#' HIGH confounder risk in 199 of 200 simulated cohorts. So the association is a
-#' partial Spearman correlation controlling for cohort -- the ranks with each
-#' cohort's mean rank removed, tested on n - 2 - (k - 1) degrees of freedom, as
-#' ppcor does -- and, for a categorical covariate, a rank F test of the
-#' covariate after the cohort term. Where age and cohort barely overlap this has
-#' little power, which is the honest answer: the design cannot separate them, and
-#' the balance row already says the covariate is unbalanced.
+#' The association with the outcome is taken within cohorts, because a confounder
+#' is associated with the outcome conditional on the exposure (Rothman, Greenland
+#' & Lash 2008, Modern Epidemiology, 3rd ed.). Across the pooled cohorts every
+#' unbalanced covariate would follow a true group difference: in simulations with
+#' a group effect and no effect of age, the pooled Spearman test called age a
+#' confounder in 199 of 200 cohorts.
+#'
+#' For a numeric covariate it is a partial Spearman correlation: the ranks less
+#' the mean rank of each cohort, tested on n - 2 - (k - 1) degrees of freedom, as
+#' in ppcor. For a categorical covariate it is a rank F test of the covariate
+#' after the cohort term. Where a covariate and the cohort hardly overlap the test
+#' has little power, because the design cannot separate them.
 #'
 #' @param freq population_frequencies table
 #' @param patients patient table (patient_id + the covariates)
@@ -355,7 +303,7 @@ stats_confounding <- function(freq, patients, smap, group_of,
   if (!"patient_id" %in% names(patients)) return(NULL)
 
   # sample -> patient -> covariate, joined with norm_id() on both sides because
-  # the sample map is hand-typed and the patient table is clinically exported --
+  # the sample map is hand-typed and the patient table is clinically exported,
   # the same normalisation the baseline uses everywhere these two tables meet.
   pid  <- setNames(norm_id(smap$patient_id), smap$sample_id)
   prow <- match(pid, norm_id(patients$patient_id))
@@ -453,11 +401,9 @@ stats_confounding <- function(freq, patients, smap, group_of,
   if (!length(rows)) return(NULL)
   out <- do.call(rbind, rows)
   out$p_adj_BH <- stats::p.adjust(out$p_value, method = "BH")
-  # The verdict a reader actually wants. A covariate is a CONFOUNDER for a
-  # population only when it is BOTH unbalanced across cohorts AND associated with
-  # that population's abundance within cohorts. Either fact alone is harmless,
-  # and reporting either alone as a warning would cry wolf on every study with
-  # unequal ages.
+  # A covariate is a confounder for a population only when it is both unbalanced
+  # across the cohorts and associated with the abundance of that population
+  # within the cohorts.
   unbal_cov <- unique(out$covariate[out$comparison == "covariate vs cohort" &
                                     !is.na(out$p_value) & out$p_value < 0.05])
   out$confounder_risk <- ifelse(
@@ -471,22 +417,19 @@ stats_confounding <- function(freq, patients, smap, group_of,
 
 #' Rank ANCOVA: group effect adjusted for covariates (exploratory)
 #'
-#' WHAT: fits lm(rank(y) ~ covariates + group) per population and reports the
-#' partial F test for `group`. Ranking the response first is the Conover-Iman
-#' rank-transform approach: it keeps the robustness of a rank test while allowing
-#' the design matrix a parametric test cannot otherwise get from these n.
+#' Fits lm(rank(y) ~ covariates + group) per population and reports the partial F
+#' test for `group`, the rank-transform approach of Conover and Iman.
 #'
-#' WHY IT IS LABELLED EXPLORATORY IN THE OUTPUT ITSELF, not merely in the docs:
-#' the rank transform is not exact in the presence of covariates, its Type I
-#' error drifts at small n, and -- the binding constraint here -- if a covariate is
-#' near-collinear with cohort the adjusted estimate is extrapolation. The
-#' `min_resid_df` guard refuses to fit rather than return a number that looks
-#' like the others in the results folder but is not comparable to them.
+#' The output is labelled exploratory. The rank transform is not exact with
+#' covariates, and its type I error drifts in small samples. If a covariate is
+#' nearly collinear with the cohort, the adjusted estimate is an extrapolation.
+#' No model is fitted when fewer than `min_resid_df` residual degrees of freedom
+#' remain.
 #'
-#' READ IT ALONGSIDE stats_confounding(): if that table shows no covariate is
-#' both unbalanced and associated, this adjustment should barely move the
-#' unadjusted p-value, and agreement between the two is the reassurance. A large
-#' disagreement is a finding about the DESIGN, not about the biology.
+#' Read it together with stats_confounding(). If no covariate there is both
+#' unbalanced and associated with the outcome, the adjusted and unadjusted
+#' p-values should be similar. A large difference points to a problem of the
+#' design.
 #' @param freq Population frequency table, one row per sample x population.
 #' @param patients Patient metadata table, keyed by patient_id.
 #' @param smap Sample map joining sample_id to patient_id.
@@ -539,7 +482,7 @@ stats_rank_ancova <- function(freq, patients, smap, group_of,
     dp$.y <- rank(dp[[value_col]])
     dp$group <- factor(dp$group)
     if (nlevels(dp$group) < 2L) next
-    # Coerce each covariate to the narrowest type it genuinely is: a numeric-like
+    # Coerce each covariate to the narrowest type that fits it: a numeric-like
     # column read as character would otherwise become a factor with one level per
     # donor and consume every degree of freedom.
     use <- character(0)
@@ -603,21 +546,14 @@ matched_rank_biserial <- function(d) {
 
 #' Paired / repeated-measures abundance test
 #'
-#' WHAT: when samples pair up (pre/post, longitudinal, matched donors), compares
-#' WITHIN pair instead of between groups.
+#' For paired samples (before and after treatment, several timepoints, matched
+#' donors), compares the conditions within each pair.
 #'
-#' WHY IT CANNOT BE INFERRED AND MUST BE DECLARED: nothing in an FCS file or a
-#' filename says two tubes came from the same donor at two timepoints. Treating
-#' paired samples as independent -- which is what the baseline necessarily does,
-#' having no notion of pairing -- discards the pairing's variance reduction AND
-#' violates the independence assumption the rank test rests on. So this runs only
-#' when --paired-column names a column, and it counts incomplete pairs rather
-#' than silently dropping them, because a pairing that quietly halves n is
-#' exactly the failure this function exists to prevent.
+#' The pairing cannot be read from an FCS file, so the test runs only when
+#' --paired-column names a column. Incomplete pairs are counted and reported.
 #'
-#' WHY WILCOXON SIGNED-RANK / FRIEDMAN: the paired counterparts of the rank tests
-#' used everywhere else here. Friedman generalises to 3+ conditions and is the
-#' conventional choice for repeated-measures frequency data at this scale.
+#' Two conditions are compared with the Wilcoxon signed-rank test, three or more
+#' with the Friedman test.
 #'
 #' @param pair_of named vector sample_id -> pairing unit (donor)
 #' @param cond_of named vector sample_id -> condition (timepoint / arm)
@@ -667,11 +603,9 @@ stats_paired_comparison <- function(freq, pair_of, cond_of, reference = NULL,
     have <- intersect(vn, names(w))
     if (length(have) < 2L) next
 
-    # THE OMNIBUS NEEDS EVERY CONDITION, EACH PAIRWISE TEST ONLY ITS TWO. Friedman
-    # is computed on the donors seen at every condition. Each Wilcoxon against
-    # the reference uses every donor seen at both of its conditions. Requiring
-    # all conditions for the pairwise tests too dropped, in a d0/d3/d7 design
-    # where 10 donors had d0 and d3 but only 7 all three, 3 of the 10 d3 pairs.
+    # The omnibus test needs every condition, a pairwise test only its two.
+    # Friedman uses the donors with all conditions, and each Wilcoxon test every
+    # donor with both of its conditions.
     p_omni <- NA_real_
     all_c <- stats::complete.cases(w[, have, drop = FALSE])
     if (length(conds) > 2L && length(have) == length(conds) && sum(all_c) >= min_pairs) {

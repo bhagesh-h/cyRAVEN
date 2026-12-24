@@ -1,68 +1,54 @@
-# =============================================================================
-# cyRAVEN -- the declared populations of one sample as a Gating-ML 2.0 document
-# =============================================================================
+# The declared populations of one sample as a Gating-ML 2.0 document
 #
-# WHAT IS WRITTEN. Every gate a sample's populations were counted through, with
-# that sample's own cuts: the scatter, singlet, live and CD45 gates of
-# apply_gate_hierarchy(), then each declared population parented on CD45+.
-# Each one is stated in the form Gating-ML 2.0 has for it (Spidlen et al.
-# 2015, Cytometry A 87:683):
+# Written are all gates through which the populations of a sample were counted,
+# with the cuts of that sample: the scatter, singlet, live and CD45 gates of
+# apply_gate_hierarchy(), then each declared population with CD45+ as its
+# parent. The forms are those of Gating-ML 2.0 (Spidlen et al. 2015, Cytometry A
+# 87:683):
+# * scatter gate: RectangleGate on FSC-A and SSC-A in linear units, the powers
+#   of ten of the bounds on log10(x).
+# * mass cytometry: both gates as RectangleGates on the ion counts of DNA,
+#   140Ce, event length and the Gaussian parameters.
+# * singlet gate: RectangleGate on the ratio FSC-H / FSC-A, a new dimension
+#   through Gating-ML's fratio (A = 1, B = C = 0).
+# * live, CD45: RectangleGates with one dimension on the analysis scale.
+# * a population: a RectangleGate with every one-marker condition (above: a
+#   minimum; below: a maximum; intermediate and bright: the band and the bound
+#   above it), then one PolygonGate per pair: condition, one EllipsoidGate per
+#   contour: condition, then the any_of group as a BooleanGate `or` of one
+#   RectangleGate per member. Each step has the one before as its parent, the
+#   first has CD45+, and the last carries the id of the population.
 #
-#   scatter gate        RectangleGate on FSC-A and SSC-A, linear units: the
-#                       gate is log10(x) between two bounds, so x between their
-#                       powers of ten.
-#   mass cytometry      both gates as RectangleGates on the ion counts of DNA,
-#                       140Ce, event length and the Gaussian parameters
-#   singlet gate        RectangleGate on the ratio FSC-H / FSC-A, a new
-#                       dimension through Gating-ML's fratio (A = 1, B = C = 0).
-#   live, CD45          one-dimension RectangleGates on the analysis scale.
-#   a population        a RectangleGate holding every one-marker condition
-#                       (above: a minimum; below: a maximum; intermediate and
-#                       bright: the band and the bound above it), then one
-#                       PolygonGate per pair: condition, one EllipsoidGate
-#                       per contour: condition, then the any_of group
-#                       as a BooleanGate `or` of one RectangleGate per member.
-#                       Each step is parented on the one before, the first on
-#                       CD45+, and the last carries the population's id.
+# The populations are written directly under CD45+ and not under their declared
+# parent. resolve_parent_chains() has already merged the conditions of a parent
+# into its children, and the markers of a child carry the cut derived within the
+# parent (population_cuts()), so the chain is the test that score_populations()
+# applies.
 #
-# Populations are written FLAT under CD45+, not nested under their declared
-# parent: resolve_parent_chains() has already merged a parent's conditions into
-# its children, and a child's own markers carry the cut derived within the
-# parent (population_cuts()), so each population's chain is exactly the test
-# score_populations() applies.
+# A pair: cut is a straight line on the analysis scale (pair_line()), which is
+# the Gating-ML scale times a constant per marker (gating_ml_scale()), so it is
+# a straight line there too. Gating-ML has no half-plane; the side of the line
+# is written as a half-plane clipped to a square far beyond the data.
 #
-# A PAIR LINE IS EXACT. A pair: cut is a straight line on the analysis scale
-# (pair_line()), and the analysis scale is the Gating-ML transformed scale
-# times a constant per marker (gating_ml_scale()), so it is a straight line in
-# Gating-ML coordinates too. Gating-ML has no half-plane; the side of the line
-# is written as that half-plane clipped to a square far beyond any data.
+# A contour: gate is the set (x - mu)' Sigma^-1 (x - mu) <= d2_cut on the
+# analysis scale, which is Gating-ML's EllipsoidGate (mean, covarianceMatrix,
+# distanceSquare). With X = x / u per marker the mean is mu / u and the matrix
+# Sigma_ij / (u_i u_j); the distance does not change. The matrix is the scale
+# matrix of the t cluster and not its covariance, as in openCyto.
 #
-# SO IS A CONTOUR. A contour: gate is the set (x - mu)' Sigma^-1 (x - mu) <=
-# d2_cut on the analysis scale, which is exactly Gating-ML's EllipsoidGate
-# (mean, covarianceMatrix, distanceSquare). With X = x / u per marker, the
-# mean is mu / u and the matrix Sigma_ij / (u_i u_j); the distance is
-# unchanged. The matrix written is the t cluster's scale matrix, not its
-# covariance: the contour is defined by it (openCyto writes the same).
+# Not written are the steps that remove events before the gates: saturated
+# events, PeacoQC, --drop-unstable-events and the --max-events-per-file
+# subsample. They are no regions in the measurement space. Applied to the whole
+# file, the counts of the document therefore differ from the run by these
+# events. --keep-margin-events sets values above the declared range to that
+# range before compensation, which changes the compensated values of the event
+# in every channel, so some events above the range can fall on the other side of
+# a cut (up to 122 of the CD45+ events of a sample in one cohort).
 #
-# WHAT IS NOT. The steps that remove events before any gate: margin events,
-# PeacoQC, --drop-unstable-events and the --max-events-per-file subsample.
-# None is a region in the measurement space, so none can be a gate. Applied to
-# the whole file, the document's counts therefore differ from the run's by
-# those events; on the events the run kept, they are the run's. Nor is the
-# capping --keep-margin-events applies: a value above its channel's declared
-# range is set to that range before compensation, which changes the
-# compensated values of that event in every channel. A reader applying the
-# document to the file as stored sees the uncapped values, so with
-# --keep-margin-events events above the range can fall on the other side of a
-# cut. Checked with flowCore's Gating-ML classes on every sample of two
-# cohorts: every event the run kept is assigned as the run assigned it, on one
-# cohort with the default margin handling and on the other with
-# --keep-margin-events, where the capping changed no assignment. With
-# --keep-margin-events on the first cohort, up to 122 of a sample's CD45+
-# events changed side.
-# Boundaries: Gating-ML includes a minimum and excludes a maximum, cyRAVEN
-# excludes both, which matters only for an event exactly on a cut.
-# =============================================================================
+# Checked with flowCore's Gating-ML classes on every sample of two cohorts: with
+# the default handling of saturated events, every event the run kept was
+# assigned as in the run. Gating-ML includes a minimum and excludes a maximum,
+# cyRAVEN excludes both; this matters only for an event that lies on a cut.
 
 #' Write one sample's declared populations as Gating-ML 2.0
 #'

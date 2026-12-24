@@ -35,43 +35,46 @@ control with its status, reason, warnings and particle type. NULL when no
 control was read.
 }
 \description{
-The published measure (Nguyen et al. 2013): for a single-stain control of
-fluorochrome i, split into its positive population P and negative population
-N on its primary detector, the spreading coefficient into detector j is
+The published measure (Nguyen et al. 2013). The control of fluorochrome i is
+split into its positive population P and negative population N on its primary
+detector. The spreading coefficient into detector j is
 }
 \details{
 \if{html}{\out{<div class="sourceCode">}}\preformatted{SS_ij = sqrt(max(0, sigma(P, j)^2 - sigma(N, j)^2)) / sqrt(F(P, i) - F(N, i))
 }\if{html}{\out{</div>}}
 
 where sigma is the robust standard deviation (84.13th minus 50th percentile)
-of the compensated values and F the median. The square root of the intensity
-difference normalises out how bright the control was, so the coefficient is a
-property of the fluorochrome-detector pair on this instrument, comparable
-with published values and between panels.
+of the compensated values and F the median. Dividing by the square root of the
+intensity difference removes the brightness of the control, so the coefficient
+describes the pair of fluorochrome and detector on this instrument and can be
+compared with published values and between panels.
 
-The primary detector of each control is the one where it is brightest (the
-highest 99th percentile, less the unstained control's 99th percentile on that
-detector when one is given, so that autofluorescence cancels); the positive
-and negative populations are split at
-the density minimum on that detector, on an arcsinh scale with cofactor 150,
-or at the median where none is found.
+The primary detector of a control is the one where it is brightest: the
+highest 99th percentile, less the 99th percentile of the unstained control on
+that detector when one is given. The positive and negative populations are
+divided at the density minimum on that detector, on an arcsinh scale with
+cofactor 150, or at the median where there is no minimum.
 
-CHECKS OF THE CONTROL ITSELF, as GateLab's spilloverEstimate.ts makes them. A
-control is refused, with the reason, when its positives are not above its
-negatives on its own detector ("no signal") or their median is at 99\% of the
-detector's range or above ("saturated"); more than 1\% of positives there is
-a warning. A receiver whose median rises more than the primary's
-(\code{spill_scatter_matched} > 1, or \code{spill} where no match was made) is a
-warning that the control is brighter elsewhere than on the detector taken as
-its own. \code{spill} is the median spillover coefficient
-and \code{spill_se} its standard error, from 1.2533 robust SD / sqrt(n) for each
-median (GateLab). \code{ss_scatter_matched} and \code{spill_scatter_matched} repeat
-both with negatives matched to the positives on scatter
-(\code{\link[=scatter_matched_negatives]{scatter_matched_negatives()}}). With an unstained control,
-\code{secondary_spill} and \code{secondary_ssi} are AutoSpectral's calculate.ssi():
-positives above the unstained 99th percentile on the primary detector (the
-500 brightest), against 500 unstained events, SSI = delta median / (2 x MAD
-of the unstained).
+The controls are checked as in GateLab (\code{spilloverEstimate.ts}):
+\itemize{
+\item refused with "no signal" when the positives are not above the negatives on
+the control's own detector;
+\item refused with "saturated" when the median of the positives is at 99\% of the
+range of the detector or above; more than 1\% of the positives there gives a
+warning;
+\item a warning when the median of another detector rises more than that of the
+primary one (\code{spill_scatter_matched} > 1, or \code{spill} where no match was
+made).
+}
+
+\code{spill} is the median spillover coefficient and \code{spill_se} its standard error,
+from 1.2533 robust SD / sqrt(n) for each median (GateLab).
+\code{ss_scatter_matched} and \code{spill_scatter_matched} repeat both with negatives
+matched to the positives on scatter (\code{\link[=scatter_matched_negatives]{scatter_matched_negatives()}}). With an
+unstained control, \code{secondary_spill} and \code{secondary_ssi} follow AutoSpectral's
+calculate.ssi(): the 500 brightest positives above the unstained 99th
+percentile on the primary detector against 500 unstained events, SSI = delta
+median / (2 x MAD of the unstained).
 }
 \examples{
 set.seed(1)

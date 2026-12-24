@@ -300,12 +300,10 @@ sample, while the others have many, may have failed in that sample. It is
 flagged (`lineage_staining.csv`, `suspect_failed_stain`) and its cut marked for
 review, but its populations are still reported: a failed stain and a sample with
 almost none of those cells look the same, and the decision to exclude is the user's.
-Seen on a validation cohort: five samples with T cells at 0.007-0.26% of CD45+
-cells where the rest had 7-59%.
 
 A marker with fewer than 20 events above its cut (`--lod-events`) in every
-sample is named in the log: it is positive nowhere, so its populations are
-empty by construction. On an open CyTOF PBMC set CD3 was 0% positive in all
+sample is named in the log, because the populations that need it are then
+empty. On an open CyTOF PBMC set CD3 was 0% positive in all
 eight samples, and every T-cell population was empty.
 
 Events above the cuts of two lineages the config keeps apart (one population

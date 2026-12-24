@@ -1,14 +1,13 @@
-# =============================================================================
-# Three fixes found by running cyRAVEN against cyCONDOR on a 24-sample cohort
+# Range of a channel, lowest cut and equalised embedding
 #
-# 1. Values above a channel's declared range ($PnR) are capped on reading under
-#    --keep-margin-events (removed by default), so a stray float cannot set the
-#    top of the logicle scale.
-# 2. No density-derived cut may sit at or below zero signal, so the bump that
-#    compensated events form below zero cannot be mistaken for a negative mode.
-# 3. Equalised embedding draws stop at the lower quartile of the per-sample
-#    counts, so one small sample cannot shrink every other sample to its size.
-# =============================================================================
+# 1. Values above $PnR are set to it with --keep-margin-events (the events are
+#    removed by default), so that one value cannot set the top of the logicle
+#    scale.
+# 2. A cut from the density is above zero, so that the peak which compensated
+#    events form below zero is not taken for the negative cells.
+# 3. The equalised embedding draws at most the lower quartile of the cell
+#    counts of the samples, so that one small sample does not reduce all
+#    others to its size.
 
 test_that("values above $PnR are capped at it under --keep-margin-events", {
   ex <- cbind(a = c(1, 50, 200, 9e7), b = c(1, 2, 3, 4))
@@ -236,7 +235,7 @@ test_that("a cut within a parent the sample could not measure is taken from its 
   expect_null(cyRAVEN:::peer_scoped_replacements(sr))
 })
 
-test_that("a borrowed cut reports no resampling uncertainty rather than a fake one", {
+test_that("a borrowed cut has no resampling uncertainty", {
   u <- threshold_uncertainty(stats::rnorm(2000), source = "peer_median")
   expect_true(is.na(u$u_combined))
   expect_match(u$basis, "other samples")

@@ -1,39 +1,30 @@
-# SECTION 2 -- AUTO-DERIVED TRANSFORM
-# =============================================================================
+# Derived transform
 
 #' Derive the arcsinh cofactor from the data
 #'
-#' WHAT: for each marker, bisect the cofactor so the inter-quartile range of the
-#' transformed background bulk equals `target_iqr`; the panel cofactor is the
-#' median across markers.
-#' WHY: the cofactor sets how much the near-zero region is expanded. Spectrally
-#' unmixed data has a wide negative/background band; too small a cofactor (the
-#' template's default of 5) expands that noise until it dominates all distances.
-#' On the test batch this recovers ~150 for the baseline panel -- derived, not
-#' assumed, so a different instrument or gain setting gets its own value.
+#' For each marker, finds by bisection the cofactor at which the inter-quartile
+#' range of the transformed background equals `target_iqr`. The cofactor of the
+#' panel is the median over the markers.
 #'
-#' WHAT THE CRITERION AMOUNTS TO. For a marker whose events are mostly negative,
-#' N(0, sigma), the background band is the 5th to 60th percentile and its IQR
-#' is about 0.79 sigma, so an IQR of 0.5 after asinh(x / c) puts c near 1.6
-#' sigma: the linear region of the transform just wider than the negative
-#' population. That is the condition that keeps a symmetric negative population
-#' one mode, which it stays exactly while c >= sigma, and the same idea as the
-#' logicle width rule (Parks et al. 2006). It is a heuristic, not a published
-#' criterion.
+#' The cofactor sets how far the region near zero is expanded. Unmixed spectral
+#' data have a wide negative population, and a small cofactor such as 5 expands
+#' its noise.
 #'
-#' PER MARKER, FROM THE NEGATIVE POPULATION. Detectors differ many-fold in how
-#' wide their negatives are: on one spectral panel the 5th percentile of the
-#' values below zero ran from 147 (CCR5) to 2,330 (CCR9). One cofactor then
-#' splits the widest negatives into two peaks and compresses the narrowest, and
-#' the published recommendation is a cofactor per channel (den Braanker et al.
-#' 2021; flowVS, Azad et al. 2016). The bulk criterion above cannot be applied
-#' per marker as it stands, because for a marker most cells carry (CD45, CD3)
-#' the 5th-60th percentile band is the POSITIVE population, which gave CD45 a
-#' cofactor of 3,256 on the same panel. So each marker's own negative population
-#' is reconstructed from its values below zero, mirrored about zero, which
-#' positive cells never reach; the same bisection is run on that. Returned as
-#' attribute `per_marker_negative`, NA where fewer than 100 values sit below
-#' zero (uncompensated or linearised log data, for instance).
+#' For a marker whose events are mostly negative, N(0, sigma), the background
+#' band is the 5th to 60th percentile with an inter-quartile range of about 0.79
+#' sigma. A target of 0.5 after asinh(x / c) gives c near 1.6 sigma. A symmetric
+#' negative population keeps one mode as long as c >= sigma. The width rule of
+#' the logicle follows the same idea (Parks et al. 2006). The criterion is a
+#' heuristic and not a published rule.
+#'
+#' A cofactor per marker is also derived. Detectors differ widely in the width of
+#' their negative population, and a cofactor per channel is recommended (den
+#' Braanker et al. 2021; flowVS, Azad et al. 2016). For a marker that most cells
+#' carry, such as CD45, the 5th to 60th percentile holds positive cells. The
+#' negative population of each marker is therefore reconstructed from its values
+#' below zero, mirrored about zero, and the bisection is run on that. The result
+#' is the attribute `per_marker_negative`, NA where fewer than 100 values lie
+#' below zero, as in uncompensated or linearised log data.
 #'
 #' @param ex Numeric expression matrix, events x channels.
 #' @param marker_cols Named integer vector mapping marker symbol to column index.
@@ -74,10 +65,8 @@ derive_cofactor <- function(ex, marker_cols, target_iqr = 0.5,
   }, numeric(1))
   cf <- median(cands, na.rm = TRUE)
   if (!is.finite(cf) || cf <= 0) { warning("cofactor derivation failed; using 150"); cf <- 150 }
-  # The bulk per-marker candidates are carried along rather than discarded:
-  # their spread is worth logging even when the single pooled value is what
-  # gets applied. The negative-population ones are what --per-marker-cofactor
-  # applies.
+  # The candidates per marker are kept: their spread is logged, and
+  # --per-marker-cofactor uses the ones from the negative population.
   attr(cf, "per_marker") <- cands
   attr(cf, "per_marker_negative") <- neg
   cf
@@ -98,30 +87,18 @@ bisect_cofactor <- function(x, target_iqr = 0.5, lo = 1, hi = 5000) {
     n <- length(bg)
     if (n < 100L) return(NA_real_)
 
-    # ---- exact fast path for IQR(asinh(bg / mid)) ---------------------------
+    # Fast computation of IQR(asinh(bg / mid)).
     #
-    # THE COST THIS REMOVES. The bisection below runs 40 iterations per marker,
-    # and the original body evaluated asinh() over the WHOLE background vector
-    # on every one of them. `bg` is everything between the 5th and 60th
-    # percentile, so at 300,000 events that is ~165,000 elements: 40 iterations
-    # x 40 markers x 165k = 264 million transcendental calls PER SAMPLE, and
-    # pooling the cofactor across 8 samples multiplied that by eight.
+    # The bisection below has 40 steps per marker, and `bg` can hold 165,000
+    # values. asinh(./mid) is strictly increasing for mid > 0, so the k-th
+    # smallest value of asinh(bg/mid) is asinh(k-th smallest of bg / mid). R's
+    # default (type 7) quantile interpolates between two adjacent order
+    # statistics at positions that depend on n and p only. The four order
+    # statistics are therefore selected once, and each step needs four values of
+    # asinh.
     #
-    # WHY IT CAN BE SKIPPED WITHOUT APPROXIMATING ANYTHING. asinh(./mid) is
-    # strictly increasing for mid > 0, so it maps order statistics to order
-    # statistics: the k-th smallest of asinh(bg/mid) is asinh(k-th smallest of
-    # bg / mid), whatever mid is. R's default (type 7) quantile is a linear
-    # interpolation between two adjacent order statistics at positions that
-    # depend only on n and p -- NOT on mid. So the four order statistics the IQR
-    # needs can be selected ONCE, and each bisection step becomes four asinh
-    # calls on scalars instead of 165,000 on a vector.
-    #
-    # This is an identity, not an approximation: verified bit-identical against
-    # IQR(asinh(bg/mid)) across n = 101/5000/123457 and mid = 1/7.3/150/4999
-    # (see tests/testthat/test-transform.R).
-    #
-    # partial = sorts only far enough to fix the four positions needed, which is
-    # O(n) rather than the O(n log n) of a full sort.
+    # The result is identical to IQR(asinh(bg/mid)); see
+    # tests/testthat/test-transform.R. `partial =` sorts only as far as needed.
     hpos <- function(p) { h <- (n - 1) * p + 1; j <- floor(h); c(j, h - j) }
     p25 <- hpos(0.25); p75 <- hpos(0.75)
     idx <- unique(pmin(n, c(p25[1], p25[1] + 1L, p75[1], p75[1] + 1L)))
@@ -161,15 +138,10 @@ cofactor_rows <- function(rd) {
 
 #' The samples a panel's transform is estimated from
 #'
-#' The biological samples, never the declared controls. A control is in the
-#' panel to be compared against, not to set the scale everything is measured
-#' on: an unstained tube drags the cofactor down, and a stained FMO or
-#' full-stain tube is one donor's distribution counted again. Including them
-#' also changes WHICH samples the pooled estimate draws, since it takes an
-#' evenly spaced subset of the panel. On the 30-sample PBMC cohort adding two
-#' control tubes moved the cofactor from 261 to 326 and every cut in every
-#' sample with it, in markers the controls had nothing to do with. When a panel
-#' holds nothing but controls they are all it has, and are used.
+#' The biological samples without the declared controls. An unstained tube
+#' lowers the cofactor, and a stained control counts one donor twice. In one data
+#' set of PBMC two control tubes changed the cofactor from 261 to 326, and with it
+#' every cut. A panel that has only controls uses them.
 #' @param sids sample ids in the panel.
 #' @param smap the sample map, or NULL.
 #' @return the sample ids to estimate from.
@@ -181,8 +153,8 @@ transform_samples <- function(sids, smap = NULL) {
 
 #' Sample ids the sample sheet declares as controls
 #'
-#' Used wherever a cohort-wide quantity is pooled over samples -- the
-#' transform, and the peer cuts and peer comparison of thresholds -- so that a
+#' Used wherever a cohort-wide quantity is pooled over samples, the
+#' transform, and the peer cuts and peer comparison of thresholds, so that a
 #' control tube is gated like a sample but never counted as one of the cohort.
 #' @param smap the sample map, or NULL.
 #' @return character vector of sample ids, empty when none are declared.
@@ -195,30 +167,14 @@ declared_controls <- function(smap = NULL) {
 
 #' Derive the arcsinh cofactor of a panel from several samples
 #'
-#' WHY THIS EXISTS. The original call site derived the cofactor from
-#' `reads[[sids[1]]]` alone -- one sample sets the arcsinh transform for the whole
-#' panel, and therefore the scale on which every threshold, every marker median
-#' and every UMAP distance in the run is computed. If that first file happens to
-#' be weakly stained, an unstained control, or simply an outlier, the transform
-#' is wrong for everyone else and nothing downstream can detect it. The choice of
-#' "first" is alphabetical, so it is not even a considered sample -- it is a
-#' filename.
+#' Derives the cofactor on up to `max_samples` samples and takes the median, so
+#' that one unstained or unusual sample does not set the scale of the whole panel.
 #'
-#' WHAT IT DOES INSTEAD: derives the cofactor independently on up to `max_samples`
-#' samples and takes the median of those. The median, not the mean, because the
-#' failure this guards against is precisely one aberrant sample, and a mean would
-#' let it back in.
+#' The spread is reported as well. If the cofactors of the samples differ by more
+#' than `warn_ratio`, the samples do not share one background, often because a
+#' gain or another instrument setting changed.
 #'
-#' WHY IT ALSO REPORTS THE SPREAD: if per-sample cofactors vary by more than
-#' `warn_ratio`, the panel does not have one shared background and a single
-#' cofactor is a compromise rather than a description. That is worth saying out
-#' loud -- it usually means a gain change or an instrument setting drifted
-#' mid-batch, which is the same thing the batch diagnostic looks for from the
-#' other end.
-#'
-#' BEHAVIOUR CHANGE, stated plainly: this alters derived numbers relative to the
-#' baseline whenever samples disagree. Pass --cofactor-from-first-sample to
-#' restore the previous single-sample behaviour exactly.
+#' `--cofactor-from-first-sample` uses the first sample only.
 #'
 #' @param reads named list of read objects (each carrying exprs + marker_cols)
 #' @param sids sample ids belonging to this panel
@@ -295,22 +251,15 @@ declared_unmixed <- function(keywords) {
 
 #' Apply the spillover matrix if one is present
 #'
-#' WHY: spectral instruments (e.g. Sony ID7000) write already-unmixed data and
-#' carry no $SPILLOVER keyword. Compensating twice, or erroring because the
-#' matrix is absent, are both wrong -- detect and report.
+#' `$SPILLOVER` is the only standard keyword for a compensation matrix (FCS 3.1,
+#' Spidlen et al. 2010). A file without it is unmixed, already compensated, or
+#' was never compensated, and the status is reported as unknown. FCS 3.2 files
+#' can state it for each parameter in `$PnTYPE` ("Unmixed_Fluorescence"), and
+#' AutoSpectral writes the keyword `UNMIXINGMETHOD`; both are read.
 #'
-#' WHAT AN ABSENT KEYWORD MEANS. Nothing, on its own. `$SPILLOVER` is the only
-#' standard carrier of a compensation matrix (FCS 3.1, Spidlen et al. 2010), so
-#' a file without it is either unmixed or compensated already, or conventional
-#' data nobody compensated. The keyword cannot tell those apart, and the result
-#' says the status is unknown rather than guessing the reassuring answer. FCS 3.2
-#' files can say it per parameter in `$PnTYPE` ("Unmixed_Fluorescence"), and
-#' AutoSpectral writes the keyword `UNMIXINGMETHOD`. Both are read.
-#'
-#' A MATRIX FROM ELSEWHERE. `external`, from `--spillover`, replaces the file's
-#' own matrix: a matrix recomputed from single-stain controls, in AutoSpill or in
-#' the acquisition software, is applied to every file instead of whatever the
-#' files carry.
+#' `external`, from `--spillover`, replaces the matrix of every file, for example
+#' with one computed from single-stain controls in AutoSpill or in the
+#' acquisition software.
 #'
 #' @param ff_exprs The ff exprs.
 #' @param keywords FCS keyword list.
@@ -364,34 +313,27 @@ maybe_compensate <- function(ff_exprs, keywords, external = NULL,
     log_msg("  spillover keyword present but unusable, skipping compensation")
     return(done(ff_exprs, "not applied: $SPILLOVER unusable"))
   }
-  # A supplied matrix names detectors as they are written ("FITC-A"); the data
-  # carry them as alter.names makes them ("FITC.A"). Accept either spelling.
-  # Whichever spelling matches more data columns: one coincidental match as
-  # written (a "TIME" column, say) must not stop the other detectors matching.
+  # A supplied matrix names the detectors as written ("FITC-A"), the data as
+  # changed by alter.names ("FITC.A"). The spelling that matches more columns of
+  # the data is used, so that a single match by chance does not decide.
   if (!is.null(external)) {
     mk <- make.names(colnames(sp))
     if (sum(mk %in% colnames(ff_exprs)) > sum(colnames(sp) %in% colnames(ff_exprs)))
       colnames(sp) <- mk
   }
-  # Index the matrix POSITIONALLY via its column names.
-  #
-  # WHY not sp[cn, cn]: an FCS spillover matrix is square and its row order is
-  # its column order, so writers frequently emit colnames only and leave rownames
-  # NULL. Character row indexing then fails with "subscript out of bounds" -- on a
-  # file that is otherwise perfectly readable. Matching column names to positions
-  # works whether or not rownames were written.
+  # Index the matrix by the position of its column names and not with sp[cn,
+  # cn]. Many files write column names only, and indexing by row names then
+  # stops. The order of the rows is that of the columns.
   cn <- intersect(colnames(sp), colnames(ff_exprs))
   if (length(cn) < 2) {
     log_msg("  spillover channels do not match data columns, skipping compensation")
     return(done(ff_exprs, paste0("not applied: ", src, " names no data column")))
   }
   j <- match(cn, colnames(sp))
-  # DETECTORS THE MATRIX NAMES BUT THE DATA LACK. Compensation is x %*% solve(S)
-  # over every detector; inverting only the sub-matrix of the present ones,
-  # solve(S[j, j]), equals the corresponding block of solve(S) only when the
-  # absent detectors exchange no spillover with the present ones. Otherwise the
-  # present channels cannot be compensated correctly, and refusing says so where
-  # a silently wrong matrix would not.
+  # Detectors that the matrix names and the data lack. Compensation is x %*%
+  # solve(S) over every detector. solve(S[j, j]) equals the block of solve(S)
+  # only when the missing detectors exchange no spillover with the present ones.
+  # Otherwise the run stops.
   if (nrow(sp) == ncol(sp) && length(j) < ncol(sp)) {
     k <- setdiff(seq_len(ncol(sp)), j)
     cross <- c(sp[k, j], sp[j, k])

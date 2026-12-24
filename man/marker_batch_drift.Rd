@@ -46,19 +46,14 @@ a data.frame ordered by \code{emd_over_mad}, or NULL
 }
 \description{
 For each marker, the largest Earth Mover's distance between any two batches,
-reported in analysis units and scaled by the marker's within-batch MAD (the
-median of each batch's own MAD) so markers can be compared with each other.
-The pooled MAD is not used: it contains the between-batch shift being
-measured, so for two batches far apart it grows with the shift and the ratio
-levels off near 1.35 however large the shift.
+in analysis units and divided by the within-batch MAD (the median of the MADs
+of the batches), so that markers can be compared. The MAD of all cells
+together is not used, because it contains the shift being measured.
 }
 \details{
-WHAT A FLAG MEANS. A marker whose distribution differs between batches by an
-appreciable fraction of its own spread was measured differently in them. That
-is a statement about the assay, not about the donors, unless batch and study
-group coincide -- which is the question \code{batch_mixing_report()} answers with
-Cramer's V, and which should be read first. Where the two overlap, this table
-cannot separate a reagent lot from the biology either.
+A flagged marker was measured differently in the batches. If batch and study
+group coincide, the difference may also be biological and this table cannot
+separate the two. Read Cramer's V from \code{batch_mixing_report()} first.
 }
 \examples{
 set.seed(1)

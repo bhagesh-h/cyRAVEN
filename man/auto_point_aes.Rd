@@ -2,9 +2,7 @@
 % Please edit documentation in R/figures.R
 \name{auto_point_aes}
 \alias{auto_point_aes}
-\title{Point size / alpha that stay legible across two orders of magnitude of N
-WHY: a size that reads well at 200k cells is invisible at 3k, and vice versa.
-Fixed values are the most common cause of unreadable UMAP panels.}
+\title{Point size and opacity for a given number of cells}
 \usage{
 auto_point_aes(n)
 }
@@ -15,8 +13,6 @@ auto_point_aes(n)
 a list with \code{size} and \code{alpha}.
 }
 \description{
-Point size / alpha that stay legible across two orders of magnitude of N
-WHY: a size that reads well at 200k cells is invisible at 3k, and vice versa.
-Fixed values are the most common cause of unreadable UMAP panels.
+A size that suits 200,000 cells cannot be seen at 3,000, and the reverse.
 }
 \keyword{internal}

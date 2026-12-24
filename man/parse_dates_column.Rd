@@ -18,16 +18,12 @@ the future.}
 Date vector, NA where unparseable.
 }
 \description{
-WHY NOT try formats one at a time until one sticks: R's \verb{\%Y} happily accepts a
-two-digit year, so \code{as.Date("12/11/58", "\%d/\%m/\%Y")} returns 0058-11-12 rather
-than failing. A trial-and-error loop therefore locks onto the first permissive
-format and silently produces dates ~1900 years wrong. Two-digit years must be
-parsed as such, and the field order decided from the column as a whole.
+A date such as "12/11/58" can be read in two ways. The order of day and month
+is therefore decided once for the whole column, from a value whose first
+number is larger than 12.
 }
 \details{
-WHY column-wise: "12/11/58" is ambiguous in isolation (12 Nov or 11 Dec?), but
-a column of clinical dates almost always contains at least one value whose
-first component exceeds 12, which settles the order for every row. Deciding
-per-row would silently mix conventions within one column.
+Two-digit years are recognised as such. R's \verb{\%Y} accepts them without an error
+and returns the year 58 instead of 1958.
 }
 \keyword{internal}

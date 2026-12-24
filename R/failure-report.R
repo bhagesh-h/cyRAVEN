@@ -1,26 +1,13 @@
-# SECTION 13b -- FAILURE DIAGNOSIS
-# =============================================================================
+# Diagnosis of a failed run
 #
-# WHY THIS FILE EXISTS. A run that fails used to leave a results directory
-# holding whatever it had written before it stopped, a manifest marked "failed",
-# and an R error on stderr that the person opening the directory afterwards may
-# never have seen. Reconstructing what happened then means reading a stack trace
-# out of a container log, which is the point at which most users conclude the
-# tool is broken rather than the input.
+# A run that fails writes the same report as a successful one, with a diagnosis
+# at the top: what stopped it and where, the last lines of the log, what the
+# error means, and what to do. The outputs written before the failure follow
+# below it; a gating_qc.png often shows the cause.
 #
-# So a failed run writes the same report a successful one writes, with a
-# diagnosis at the top: what stopped it, where, the log leading up to it, what
-# the error means in the vocabulary of the analysis rather than of R, and the
-# specific next action. Everything the run did manage to produce is embedded
-# below it, because the partial output is usually where the evidence is: a
-# gating_qc.png written before the failure often shows the cause directly.
-#
-# WHY THE INTERPRETATIONS ARE A TABLE RATHER THAN GENERATED. Each entry pairs a
-# message pattern with what that message means for the DATA. "subscript out of
-# bounds" is not a useful thing to tell a cytometrist; "the specification names a
-# marker this panel does not contain" is the same fact stated in terms they can
-# act on. That mapping is knowledge about this pipeline and has to be written
-# down; nothing can infer it from the condition object.
+# The explanations are a table that pairs a message pattern with its meaning for
+# the data. "subscript out of bounds", for example, can mean that the
+# specification names a marker the panel does not contain.
 
 #' Known failure modes, and what each one means for the input
 #'

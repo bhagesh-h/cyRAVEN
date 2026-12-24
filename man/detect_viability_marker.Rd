@@ -2,10 +2,7 @@
 % Please edit documentation in R/gating.R
 \name{detect_viability_marker}
 \alias{detect_viability_marker}
-\title{Locate the viability dye among the available markers
-WHY: the dye differs per panel (Zombie-NIR, Zombie-Violet, L/D, 7-AAD, DAPI,
-PI, Live/Dead...). Detect by pattern so no panel needs code changes, but let
-the user name it explicitly when the pattern is ambiguous.}
+\title{Locate the viability dye among the available markers}
 \usage{
 detect_viability_marker(markers, explicit = NULL)
 }
@@ -18,9 +15,7 @@ detect_viability_marker(markers, explicit = NULL)
 the name of the marker, or \code{NA} when none is found.
 }
 \description{
-Locate the viability dye among the available markers
-WHY: the dye differs per panel (Zombie-NIR, Zombie-Violet, L/D, 7-AAD, DAPI,
-PI, Live/Dead...). Detect by pattern so no panel needs code changes, but let
-the user name it explicitly when the pattern is ambiguous.
+Common names (Zombie, L/D, Live/Dead, 7-AAD, DAPI, PI and others) are found by
+pattern. The marker can also be named by the user.
 }
 \keyword{internal}

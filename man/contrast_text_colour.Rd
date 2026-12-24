@@ -2,15 +2,14 @@
 % Please edit documentation in R/state-heatmaps.R
 \name{contrast_text_colour}
 \alias{contrast_text_colour}
-\title{Pick black or white text per tile, whichever the fill can actually be read
-against}
+\title{Pick black or white text per tile, whichever can be read against its fill}
 \usage{
 contrast_text_colour(values, limits, option = "D", dark = "grey10")
 }
 \arguments{
 \item{values}{numeric vector}
 
-\item{limits}{the fill scale's limits; MUST match the scale, so the colour
+\item{limits}{the fill scale's limits; must match the scale, so the colour
 computed here is the colour ggplot draws}
 
 \item{option}{viridis option name}
@@ -21,19 +20,8 @@ computed here is the colour ggplot draws}
 a character vector of colours, one per value.
 }
 \description{
-WHY: a single fixed text colour cannot work on a sequential fill. The
-composition heatmap used one grey for every label, so numbers sitting on the
-dark end of viridis were effectively invisible -- grey on near-black -- while
-the same grey was fine on the bright end. Which cells become unreadable
-depends on the data, so it is not something a fixed colour can be chosen
-around.
-}
-\details{
-HOW: compute the fill each value will actually receive, take its WCAG relative
-luminance, and return whichever of white / near-black has the higher contrast
-ratio against it. Comparing the two ratios rather than thresholding on
-luminance means the answer stays correct if the palette is re-themed -- the
-viridis option is configurable, and "cividis" or "magma" put their dark end in
-a different place than "D" does.
+Computes the fill of each value, takes its WCAG relative luminance and returns
+white or near-black, whichever has the higher contrast ratio. This works for
+every palette.
 }
 \keyword{internal}

@@ -25,35 +25,24 @@ a list carrying \code{threshold} (\code{NA_real_} where the control is
 refused), \code{verdict}, and the two candidate cuts.
 }
 \description{
-Two things go wrong with a control-anchored cut, and both were observed on
-real minus-multiple data before this existed.
+Two problems of a cut taken from a control are handled.
 }
 \details{
-A FAR QUANTILE RIDES AN ARTEFACT TAIL. The negative population's upper edge
-is what the control is for, and \code{q = 0.995} finds it only when the control
-contains nothing but that population. A control tube carrying about one
-percent of bright events -- aggregates, dead cells, a residual stained
-population -- puts the 99.5th percentile inside that tail rather than at the
-edge of the negative. On the cohort this was written for, one channel's
-control sat at 1.04 at the 95th percentile and 5.60 at the 99.5th: the cut
-moved by four and a half units of a transformed scale, and landed above the
-full stain's own 99th percentile, so nothing in any sample would have been
-called positive. \code{\link[=tail_threshold]{tail_threshold()}} is immune to this, because it locates the
-negative mode and measures the spread of the half that cannot contain
-positives. The robust estimate replaces the quantile only where the tail is
-a separate population (a density minimum above the control's mode); a broad
-tail of spreading is the negative population the control is there to
-measure, and keeps the quantile.
+Bright events in the control. If about one percent of the events are
+aggregates, dead cells or a remaining stained population, the 99.5th
+percentile lies among them and not at the edge of the negative population. In
+one channel of a fluorescence-minus-multiple control the 95th percentile was
+1.04 and the 99.5th 5.60, above the 99th percentile of the full stain. Where
+the tail is a separate population (a density minimum above the control's
+mode), the robust estimate of \code{\link[=tail_threshold]{tail_threshold()}} is used. A broad tail of
+spreading belongs to the negative population, and the quantile is kept.
 
-THE CONTROL IS NOT ACTUALLY MISSING THE REAGENT. A minus control must be
-dimmer in the channel it leaves out. When it is brighter, something is wrong
-with the tube, the panel sheet, or the unmixing, and anchoring to it raises
-the cut and deletes a real population. This is not a hypothetical: of twelve
-channels declared on one minus-multiple tube, five were no dimmer than the
-full stain and one was brighter at every quantile. Comparing the two negative
-modes, in units of the sample's own spread, catches that before it reaches a
-frequency table. A refused control is reported, not silently dropped, and the
-threshold falls back to the sample's own data.
+A control that is not dimmer than the sample. A minus control must be dimmer
+in the channel it leaves out. If it is brighter, the tube, the sheet or the
+unmixing is wrong, and its cut would remove a real population. The two
+negative modes are compared in units of the sample's own spread. A control
+that fails is reported and not used, and the cut is taken from the sample's
+own data.
 }
 \examples{
 set.seed(1)

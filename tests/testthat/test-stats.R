@@ -19,11 +19,9 @@ test_that("differential state finds the planted marker shift", {
   # Complete separation of 6 controls from 5 patients.
   expect_identical(hit$cliffs_delta, 1)
 
-  # NOT which.min(p_value): a rank test returns the SAME minimum p for any
-  # perfectly separated pair, whatever the effect size, so at n = 6 vs 5 the
-  # smallest p is a large tie and picking one member of it is arbitrary. The
-  # planted effect must be IN that tie, and must be the largest by effect size,
-  # which is the quantity that actually distinguishes it.
+  # A rank test gives the same smallest p value to every fully separated pair,
+  # so with 6 against 5 samples several populations share it. The population
+  # that was changed must be among them and have the largest effect.
   expect_equal(hit$p_value, min(m$p_value), tolerance = 1e-12)
   expect_identical(which.max(abs(m$delta_median)),
                    which(m$population == "CD4 T cells" & m$marker == "CD4" &
@@ -31,8 +29,8 @@ test_that("differential state finds the planted marker shift", {
 })
 
 test_that("differential state counts DONORS, not cells", {
-  # The whole point. Each sample contributes 500 cells; if n were cells the
-  # reference n would be 3000.
+  # n counts samples. Each has 500 cells; with cells as n, the reference would
+  # have 3000.
   res <- suppressMessages(
     stats_marker_state(synth_mfi(), synth_groups(), reference = "HC"))
   expect_lte(max(res$n_reference), 6L)
@@ -77,8 +75,7 @@ test_that("CLR is a proper compositional transform", {
 })
 
 test_that("CLR keeps genuinely-absent populations instead of dropping them", {
-  # Zeros are common for rare subsets and are exactly the populations most likely
-  # to differ, so dropping them would discard the signal.
+  # Zeros are common in rare subsets and are kept.
   f0 <- synth_freq()
   f0$pct_of_cd45_pos[f0$population == "NK cells"] <- 0
   z <- clr_frequencies(f0)
@@ -101,13 +98,10 @@ test_that("concordance separates real effects from composition artefacts", {
   expect_true(all(conc$verdict[conc$population == "CD4 T cells"] ==
                     "robust_to_composition"))
 
-  # The closure's fingerprint, asserted on the ESTIMATES rather than on whether
-  # they cross an alpha. Only CD4 was changed; every other population was held
-  # fixed and merely reapportioned, so on raw percentages they must all appear to
-  # move in the OPPOSITE direction to CD4, that is the artefact, while their
-  # CLR effect sizes stay far smaller. Asserting "at least one raw_only verdict"
-  # instead would be a coin flip at n = 6 vs 5, where significance is decided by
-  # a handful of ranks.
+  # Only CD4 was changed. The percentages of all other populations therefore
+  # move in the opposite direction, while their CLR effects stay much smaller.
+  # The estimates are compared and not the p values, which depend on a few ranks
+  # with 6 against 5 samples.
   cd4 <- conc[conc$population == "CD4 T cells", ]
   rest <- conc[conc$population != "CD4 T cells", ]
   expect_true(all(cd4$cliffs_delta_raw < 0))
@@ -126,7 +120,7 @@ test_that("confounding needs BOTH facts before it cries wolf", {
   expect_lt(bal$p_value, 0.05)                       # age IS unbalanced
 
   hi <- cf[grepl("^HIGH", cf$confounder_risk), ]
-  # Anything flagged HIGH must be a covariate that is unbalanced AND associated.
+  # A covariate flagged HIGH is both unbalanced and associated.
   expect_true(all(hi$comparison == "covariate vs outcome"))
   expect_true(all(hi$p_value < 0.05))
 })
@@ -135,7 +129,7 @@ test_that("rank ANCOVA labels itself and refuses when it cannot fit", {
   ra <- suppressMessages(stats_rank_ancova(
     synth_freq(), synth_patients(), synth_smap(), synth_groups()))
   expect_true(all(grepl("EXPLORATORY|NOT FITTED", ra$status)))
-  # Where it declines, it must say why rather than emit a bare NA.
+  # when no test is made, the reason is given
   nf <- ra[grepl("^NOT FITTED", ra$status), ]
   if (nrow(nf)) expect_true(all(is.na(nf$p_group_adjusted)))
 })

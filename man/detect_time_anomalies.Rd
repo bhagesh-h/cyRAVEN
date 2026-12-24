@@ -24,7 +24,7 @@ channel, same number of rows as \code{time}}
 
 \item{min_events_per_bin}{bins holding fewer events than this are not judged
 on their channels, because a few events say little; they are still judged on
-their rate, which is the point}
+their rate}
 }
 \value{
 list(bins = data.frame, flagged = logical per event, reason)

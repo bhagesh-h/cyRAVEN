@@ -1,16 +1,12 @@
 # =============================================================================
-# cyRAVEN -- does a declared population hold cells another lineage claims?
+# Does a declared population hold cells of another lineage?
 # =============================================================================
 #
-# A wrong definition gives a wrong population, and the run counts it as
-# precisely as a right one. The phenotype heatmap (report section s4) is where
-# a reader sees that a population does not look like its name, but it has to
-# be read by eye, and on the validation cohorts a non-classical monocyte
-# definition that caught NK cells and granulocytes was found only by comparison
-# with another tool.
+# A definition can include cells of another lineage, for example non-classical
+# monocytes defined without HLA-DR, which include NK cells and granulocytes. The
+# phenotype heatmap shows this but has to be read by eye.
 #
-# This table makes the same reading automatic for the markers where it is
-# unambiguous: the lineage markers of COMPETING definitions. For a population
+# This table tests it for the lineage markers of competing definitions. For a population
 # P, a marker is tested when another declared population requires it `above`,
 # could match the same cells (it does not require above what P requires below,
 # or the reverse), and is neither nested with P nor a subset cutting across it
@@ -21,12 +17,9 @@
 # itself constrains.
 #
 # For each such pair it reports the share of P's cells above the marker's cut,
-# and whether the marker has a density minimum INSIDE P: two kinds of cells in
-# one population. It is descriptive. No flag threshold is set until it has
-# been read on both validation cohorts, and nothing it finds changes a count.
-#
-# It does not resolve the limitation. Whether a definition is right is the
-# user's call; this only says where to look.
+# and whether the marker has a density minimum inside P: two kinds of cells in
+# one population. The table is descriptive: it sets no flag and changes no
+# count. Whether a definition is right is the user's decision.
 # =============================================================================
 
 #' Lineage markers of competing definitions, read inside each population

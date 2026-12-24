@@ -1,5 +1,5 @@
-# --total-counts: parsing the blocked layout, and the joins that must not be
-# allowed to go wrong quietly.
+# --total-counts: reading the layout in blocks, and joining the counts to the
+# samples
 
 wide_sheet <- function(path) {
   # The layout as it comes off Excel: a block-label row, a header row, spacer

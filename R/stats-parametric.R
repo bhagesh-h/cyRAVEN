@@ -1,40 +1,18 @@
-# =============================================================================
-# SECTION 9c -- PARAMETRIC TESTS AND POST-HOC COMPARISONS
+# Parametric tests and post-hoc comparisons
 #
-# WHY THESE EXIST ALONGSIDE THE RANK TESTS RATHER THAN INSTEAD OF THEM.
+# The rank tests stay the primary result. The t-test and ANOVA, which many
+# papers report, are written to a file of their own, with the checks of their
+# assumptions in every row. group_comparison_stats.csv does not change.
 #
-# The rank tests stay primary. They assume least, they do not break when one
-# donor is extreme, and at the sample sizes an immunophenotyping cohort actually
-# has they lose little against their parametric counterparts.
+# Percentages are bounded, their variance depends on their mean, and they are
+# skewed near 0 and 100. The tests are therefore run on the logit. Warton & Hui
+# (2011) advise against the arcsine transform for proportions, and for flow
+# cytometry the logit gives symmetric distributions and homogeneous variances
+# near 0 and 100% (Seiffert et al. 2024). The table records the transform, and
+# the means are on the percentage scale.
 #
-# What they cannot do is answer a reviewer who asks for a t-test or an ANOVA,
-# which is still what most immunology papers report. Refusing to compute one and
-# refusing to report it are different things: the first leaves the user to run it
-# somewhere else, by hand, on exported numbers, with no record of whether its
-# assumptions held.
-#
-# So the parametric result is computed and written to its own file, with the two
-# assumption checks attached to every row. A reader can then see that a t-test
-# was possible, or see exactly which assumption failed. Nothing here changes
-# group_comparison_stats.csv.
-#
-# THE PROPORTION PROBLEM. Population frequencies are proportions. They are bound
-# to [0, 100], their variance depends on their mean, and near 0 or 100 they are
-# strongly skewed. A t-test on raw percentages violates its own assumptions
-# hardest exactly where rare populations live. The tests therefore run on the
-# LOGIT of each proportion, which is symmetric about 50%, unbounded, and
-# stabilises the variance where the arcsine square root, the older remedy, does
-# not: "the arcsine transform should not be used" for proportions (Warton & Hui
-# 2011), and for flow cytometry results the logit gives symmetric distributions
-# and homogeneous variances near 0 and 100% (Seiffert et al. 2024). The table
-# records the transform, and means are reported on the percentage scale,
-# because a difference in logits is not something anyone reads directly.
-#
-# AN ABSOLUTE CONCENTRATION IS NOT A PROPORTION. When the run has cells/uL the
-# abundance measure is the concentration, and a proportion transform clipped
-# every value above 100 to the same number. Concentrations are right-skewed and
-# multiplicative, and are log-transformed instead.
-# =============================================================================
+# Concentrations (cells/uL) are not proportions. They are right-skewed and are
+# log-transformed.
 
 #' Arcsine square root transform for percentages
 #'
@@ -90,10 +68,9 @@ parametric_scale <- function(x, transform = "logit", absolute = FALSE,
   if (isTRUE(absolute)) return(list(value = log_conc(x), label = "log"))
   if (identical(transform, "asin_sqrt"))
     return(list(value = asin_sqrt_pct(x), label = "arcsine sqrt"))
-  # THE EMPIRICAL LOGIT where each sample's own counts are known (Cox 1970):
-  # log((k + 0.5) / (n - k + 0.5)). Its zero correction is half an event in
-  # that sample, so a 3,000-event sample and a 250,000-event one are not given
-  # the same offset, set by whichever sample in the table is rarest.
+  # The empirical logit where the counts of each sample are known (Cox 1970):
+  # log((k + 0.5) / (n - k + 0.5)). The correction for zero is half an event of
+  # the sample and so depends on its number of events.
   if (!is.null(count) && !is.null(n_parent) && length(count) == length(x) &&
       all(is.finite(count) & is.finite(n_parent) & n_parent > 0 & count >= 0 &
             count <= n_parent))
@@ -145,8 +122,7 @@ games_howell <- function(values, groups) {
     # Welch-Satterthwaite degrees of freedom for this pair alone.
     df <- se2^2 / ((v[i] / n[i])^2 / (n[i] - 1) + (v[j] / n[j])^2 / (n[j] - 1))
     t <- abs(m[i] - m[j]) / sqrt(se2)
-    # The studentised range distribution, which is what makes this a post-hoc
-    # test rather than a series of unadjusted t-tests.
+    # The studentised range distribution corrects for the number of comparisons.
     p <- stats::ptukey(t * sqrt(2), nmeans = k, df = df, lower.tail = FALSE)
     rows[[length(rows) + 1L]] <- data.frame(
       group_a = nm[i], group_b = nm[j], n_a = n[i], n_b = n[j],
@@ -161,9 +137,9 @@ games_howell <- function(values, groups) {
 
 #' Dunn's post-hoc comparisons with a tie correction
 #'
-#' The rank-based post-hoc test that follows a Kruskal-Wallis result. Compares
-#' mean ranks computed over the whole data, which is what makes it the correct
-#' follow-up rather than a set of pairwise Wilcoxon tests.
+#' The rank-based post-hoc test that follows a Kruskal-Wallis test. It compares
+#' the mean ranks computed over all groups, unlike a set of pairwise Wilcoxon
+#' tests.
 #'
 #' @param values Numeric vector.
 #' @param groups Grouping vector the same length.
@@ -258,9 +234,8 @@ parametric_group_tests <- function(freq, group_of, reference = NULL,
     # ---- assumptions, recorded whatever they say -------------------------
     bf <- brown_forsythe_test(val, g)
     equal_var <- is.finite(bf$p_value) && bf$p_value >= 0.05
-    # Shapiro-Wilk on the within-group residuals rather than the raw values: it
-    # is the residuals a t-test assumes are normal, not the pooled data, which
-    # are bimodal whenever the groups genuinely differ.
+    # Shapiro-Wilk on the residuals within the groups. A t-test assumes normal
+    # residuals; the pooled values have two modes when the groups differ.
     resid <- unlist(lapply(split(val, g), function(x) x - mean(x)), use.names = FALSE)
     sw_p <- if (length(resid) >= 3L && length(resid) <= 5000L &&
                 stats::sd(resid) > 0)
@@ -339,10 +314,9 @@ parametric_group_tests <- function(freq, group_of, reference = NULL,
 
 #' Post-hoc comparisons for every population with more than two groups
 #'
-#' Runs all three: Games-Howell for the unequal-variance case, Tukey HSD for the
-#' equal-variance case, and Dunn for the rank case. All three are written, with
-#' the assumption columns from the parametric table saying which one to read, so
-#' the choice is documented rather than made silently.
+#' Runs three tests: Games-Howell for unequal variances, Tukey HSD for equal
+#' variances and Dunn's test for ranks. All three are written, and the assumption
+#' columns of the parametric table say which one to read.
 #'
 #' @param freq,group_of,value_col,min_n As in [parametric_group_tests()].
 #' @param transform "logit" (default), "asin_sqrt" or "none".

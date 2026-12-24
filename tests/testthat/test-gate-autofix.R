@@ -1,12 +1,10 @@
-# --auto-fix-gates: which hierarchy gates are evidence and which are artefacts.
+# --auto-fix-gates: which gates are skipped
 #
-# Two observations trigger a skip, and the second exists because the first was
-# not enough. A gate can carry a perfectly respectable "valley" source and still
-# be placed somewhere absurd: on the cohort that motivated this, one sample of
-# 20 was the only one where a viability minimum was found, and it kept 140 of
-# 79,000 cells. Because the embedding equalises cells per sample, that single
-# gate throttled all 20 samples to 140 cells and cost 98% of the UMAP. Judging a
-# gate on its provenance alone let that through.
+# A gate is skipped when its cut has no minimum, or when it keeps far fewer
+# cells than the same gate in the other samples. The second rule is needed
+# because a gate with a minimum can also be wrong: a viability gate that kept
+# 140 of 79,000 cells would reduce every sample of an equalised embedding to
+# 140 cells.
 
 test_that("a quantile fallback is skipped: retention is the constant, not the data", {
   r <- gate_needs_autofix("quantile_fallback", enabled = TRUE,

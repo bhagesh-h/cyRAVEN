@@ -1,59 +1,51 @@
-# SECTION 2e -- RESIDUAL SPILLOVER: COMPENSATION AND UNMIXING ERRORS
-# =============================================================================
+# Residual spillover: errors of compensation and unmixing
 #
-# WHY. A wrong spillover value or reference spectrum leaves the receiver's
-# median moving with the source (Roederer 2001: compensation is right when it
-# does not). The receiver's valley then moves or fills in, and the cut moves
-# with it, in every sample. `trend_rho` in spreading_pairs.csv detects some of
-# this but has no size and no validated rule.
+# With a wrong spillover value or reference spectrum the median of the receiver
+# changes with the source (Roederer 2001). The valley of the receiver and the
+# cut then move in every sample. `trend_rho` in spreading_pairs.csv shows some
+# of this, but it has no size and no validated limit.
 #
-# TWO MEASURES, TWO SOURCES.
+# Two measures from two sources:
 #
-# (a) The Secondary Stain Index, as CompensAID computes it (Olsman et al.
-#     2026, Cytometry A). Among events negative for the receiver, the source's
-#     negatives (below cut - d) and positives (above cut + d); the positives in
-#     four equal-width segments from cut + d to their maximum, merged from the
-#     top down until each holds 50 events (CompensAID's .MergeSegments).
-#     SSI = (median receiver in the brightest segment - median receiver of the
-#     source negatives) / (2 x SD of the source negatives). CompensAID flags a
-#     pair at SSI < -1. The only departure: the cuts are cyRAVEN's per-sample
-#     cuts, not flowDensity::deGate with CompensAID's centre heuristic. The band
-#     d is CompensAID's: 10% of half the populated range of all marker channels
-#     (.DetermineCenter, unit-width bins, the highest bin holding 5% of the
-#     tallest). CompensAID validated -1 on a logicle scale; on cyRAVEN's
-#     arcsinh scale the same rule is not validated.
+# (a) The Secondary Stain Index of CompensAID (Olsman et al. 2026, Cytometry A).
+# Among the events negative for the receiver, the negatives of the source (below
+# cut - d) are compared with its positives (above cut + d). The positives are
+# divided into four segments of equal width from cut + d to their maximum,
+# merged from the top until each holds 50 events (.MergeSegments).
+# SSI = (median receiver in the brightest segment - median receiver of the
+# source negatives) / (2 x SD of the source negatives).
+# CompensAID flags a pair at SSI < -1. The cuts are those of cyRAVEN per sample
+# and not flowDensity::deGate. The band d is that of CompensAID: 10% of half the
+# populated range of all marker channels (.DetermineCenter, bins of width one,
+# the highest bin with 5% of the tallest). CompensAID validated -1 on a logicle
+# scale. It is not validated on the arcsinh scale of cyRAVEN.
 #
-# (b) The residual slope on the linear scale, as AutoSpectral's
-#     .fix.envelope.slope() estimates it. A Huber line (k = 1.345) of receiver
-#     on source through the receiver-negative events, where "negative" is
-#     decided AFTER removing the current slope and the two are iterated (at most
-#     three passes, stopping at a 5% change). Deciding negativity on the raw
-#     receiver is the truncation AutoSpectral describes: the larger the
-#     residual, the more of the bright source population it pushes past the
-#     receiver's cut, and those are the events that carry it. `coverage` is the
-#     share of the brightest third of source-positives still receiver-negative
-#     once the slope is removed. A receiver positive only through spillover
-#     returns to the negatives; one the cell expresses does not, so coverage
-#     below 0.10 (AutoSpectral's min.negative.frac) makes the pair not
-#     identifiable rather than wrong.
+# (b) The residual slope on the linear scale, as in AutoSpectral's
+# .fix.envelope.slope(). A Huber line (k = 1.345) of the receiver on the source
+# is fitted through the receiver-negative events. "Negative" is decided after
+# the current slope is removed, and the two steps are repeated (at most three
+# times, until the change is below 5%). Deciding on the raw receiver would leave
+# out the bright source events that carry the residual. `coverage` is the share
+# of the brightest third of the source positives that is still receiver-negative
+# once the slope is removed. A receiver that is positive only through spillover
+# returns to the negatives, an expressed one does not, so a coverage below 0.10
+# (AutoSpectral's min.negative.frac) means that the pair cannot be judged.
 #
-# THE TWO DIRECTIONS ARE NOT READ ALIKE. Source-positives pushed BELOW the
-# receiver's negatives cannot be expression, but they can be a different cell
-# type with a lower background in that channel. On conventional whole blood with the
-# files' own matrix, CD19 -> CD56 and CD19 -> CD3 sit at SSI -1.8 and -1.3 in
-# the dimmest segment as in the brightest, with no slope among the B cells:
-# an offset, not an error. A compensation error grows with source intensity
-# (Roederer 2001), so "too much subtracted" also needs a slope among the
-# receiver-negative source-positives whose 95% interval excludes zero
-# (`median_trend_z` < -1.96). Raising the CD4 -> CD19 coefficient by 10% and
-# 20% produced exactly that: SSI -0.45 -> -1.41 across segments, slope among
-# CD4+ cells -0.087, matching the overall residual slope. A residual ABOVE is
-# spillover or co-expression, and the data cannot tell them apart unless
-# coverage says the receiver signal leaves with the slope; without a trend it
-# is read as a background difference, as below.
+# The two directions are read differently. Source positives below the negatives
+# of the receiver are no expression, but they can be another cell type with a
+# lower background. On whole blood with the matrix of the files, CD19 -> CD56
+# and CD19 -> CD3 have SSI -1.8 and -1.3 in the dimmest and in the brightest
+# segment, without a slope among the B cells. A compensation error grows with
+# the intensity of the source, so "too much subtracted" also needs a slope among
+# the receiver-negative source positives whose 95% interval excludes zero
+# (`median_trend_z` < -1.96). Raising the coefficient CD4 -> CD19 by 10% and 20%
+# gave this: SSI -0.45 to -1.41 across the segments and a slope of -0.087 among
+# the CD4+ cells. A residual above the negatives is spillover or co-expression.
+# The data separate them only when the coverage shows that the signal disappears
+# with the slope; without a trend it is read as a difference of the background.
 #
-# Licences: CompensAID is GPL-3 and AutoSpectral AGPL-3. Nothing is copied;
-# both methods are reimplemented from their descriptions above.
+# Licences: CompensAID is GPL-3 and AutoSpectral AGPL-3. No code is copied; both
+# methods are implemented from the descriptions above.
 
 #' Huber regression slope by iteratively reweighted least squares
 #'
@@ -128,16 +120,15 @@ ssi_pair <- function(xs, ys, cut_s, cut_r, d, n_seg = 4L, min_events = 50L) {
   if (sum(neg) < min_events || sum(pos) < min_events)
     return(list(ssi = NA_real_, ssi_first = NA_real_, n_pos_last = sum(pos), n_neg = sum(neg)))
   xp <- xs[pos]; yp <- ys[pos]
-  # Segments exactly as CompensAID's .UpdateMatrixInfo and .GetSegment draw
-  # them, since its -1 rule was validated on them: the width is a quarter of
-  # (maximum - (cut + d)), where the maximum is taken over the positives'
-  # source AND receiver values (max() of its two-column matrix); boundaries are
-  # laid from the smallest positive, each at the largest event not beyond it;
-  # and each segment after the first includes the event at the previous
-  # segment's upper boundary, so a boundary event counts in both. With 50 as the
-  # merge minimum that one event decides merges: in one sample, CD16 -> CD8
-  # holds 34 + 17 events this way and 33 + 16 without it, and the SSI is -2.59
-  # rather than 0.96.
+  # Segments as in CompensAID's .UpdateMatrixInfo and .GetSegment, because the
+  # limit of -1 was validated on them. The width is a quarter of (maximum - (cut
+  # + d)), with the maximum over the source and the receiver values of the
+  # positives (max() of its two-column matrix). The boundaries start at the
+  # smallest positive, each at the largest event not beyond it. Each segment
+  # after the first includes the event at the upper boundary of the previous
+  # one, so a boundary event counts in both. This can matter for the merging at
+  # 50 events: in one sample CD16 -> CD8 has 34 + 17 events in this way and 33 +
+  # 16 without it, and the SSI is -2.59 and not 0.96.
   width <- (max(c(xp, yp)) - (cut_s + d)) / n_seg
   x0 <- min(xp)
   edge <- function(k) { v <- xp[xp <= x0 + k * width]; if (length(v)) max(v) else -Inf }

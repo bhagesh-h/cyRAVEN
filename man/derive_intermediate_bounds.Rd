@@ -20,11 +20,9 @@ a named list with one upper bound per marker. Markers without a
 second valley above their cut are left out.
 }
 \description{
-WHAT: among the marker-positive cells, find the valley separating the
-intermediate mode from the bright mode; that valley is the upper bound.
-WHY: "CD14 int CD16 int" is a genuine three-level gate (negative /
-intermediate / bright), and monocyte subsetting depends on it. Returns NA when
-the positive fraction has no second valley -- the population is then reported
-UNAVAILABLE rather than being silently merged with the bright subset.
+Among the cells positive for the marker, the valley between the intermediate
+and the bright mode is the upper bound. "CD14 int CD16 int" needs it. Returns
+NA when there is no such valley, and the population is then reported as
+unavailable.
 }
 \keyword{internal}

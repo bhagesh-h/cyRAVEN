@@ -1,18 +1,13 @@
-# =============================================================================
 # Agreement with manual gating
-# =============================================================================
 #
-# WHY IT IS A STEP OF THE RUN. Every accuracy claim about cyRAVEN rests on a
-# comparison with manual gating, which was built by hand in notebooks outside
-# the package. Reading the manual percentages here makes it a recorded,
-# versioned step, and reports each population's bias and limits of agreement
-# (Bland and Altman 1986) and Lin's concordance correlation coefficient (Lin
-# 1989) rather than one median error.
+# Reads manual percentages and reports for each population the bias and limits
+# of agreement (Bland and Altman 1986) and Lin's concordance correlation
+# coefficient (Lin 1989).
 #
-# WHAT IS COMPARED. Only like with like: a manual percentage is compared when
-# its parent is CD45+ (the denominator of pct_of_cd45_pos) and its population
-# is mapped explicitly to a cyRAVEN population. Names are never matched by
-# similarity; a manual population without a map entry is reported, not guessed.
+# A manual percentage is compared only when its parent is CD45+ (the denominator
+# of pct_of_cd45_pos) and its population is mapped to a cyRAVEN population.
+# Names are not matched by similarity. A manual population without an entry in
+# the map is reported.
 
 #' Read manual gating frequencies
 #'

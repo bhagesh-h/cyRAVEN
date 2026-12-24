@@ -20,40 +20,31 @@ annotate_gate_uncertainty(gstats, ufreq, freq = NULL)
 the uncertainty table is missing
 }
 \description{
-Adds two columns to a group comparison table: the typical within-sample
-uncertainty on the quantity being compared, and the ratio of the observed
-difference to it.
+Adds to a group comparison table the typical uncertainty within a sample, and
+the ratio of the observed difference to it.
 }
 \details{
-READ IT AS A SCREEN, NOT A TEST. The gate uncertainty is partly common to
-every sample in a run, since they share a panel, a transform and a placement
-rule, so it cancels to some degree in a difference and the ratio is
-conservative. A ratio below 1 says the groups differ by less than the typical
-distance the cut itself can move, which is a reason to look at
-threshold_uncertainty.csv before interpreting the result, not a p-value.
+Use the ratio as a screen and not as a test. Part of the uncertainty is common
+to all samples of a run and cancels in a difference, so the ratio is
+conservative. Below 1, the groups differ by less than the cut itself can move;
+look at threshold_uncertainty.csv before interpreting the result.
 
-TWO RATIOS, NOT ONE. \code{difference_over_gate_u} compares the difference against
-gate placement alone and keeps exactly the value it has always had.
-\code{difference_over_total_u} compares it against placement and counting together,
-and is the stricter of the two. They separate for a rare population, where the
-cut can be well placed and the frequency still be built on too few events: the
-first ratio passes and the second does not, and the second is the one to
-believe.
+\code{difference_over_gate_u} uses the uncertainty of the gates only,
+\code{difference_over_total_u} the gates and the counting together. They differ for
+rare populations, where the number of events is small; the second is then the
+one to use.
 
-THE RATIO IS TAKEN IN THE UNITS THE TEST COMPARED. The uncertainty is
-computed in percentage points of CD45+; when the comparison was made on
-cells/uL (\code{measure} is \code{cells_per_ul}), a difference in cells/uL divided by
-an uncertainty in percentage points is no ratio at all. Each sample's
-uncertainty is then carried into cells/uL by that sample's own factor,
-cells_per_ul / pct_of_cd45_pos (its WBC / 100), before the median is taken.
-The \verb{*_pct_points} columns stay in percentage points. Without \code{freq}, or for
-a measure with no such factor, the ratios are left NA.
+The ratio is taken in the units of the test. The uncertainty is computed in
+percentage points of CD45+. For a comparison in cells/uL (\code{measure} is
+\code{cells_per_ul}) it is converted with each sample's own factor, cells_per_ul /
+pct_of_cd45_pos, before the median is taken. The \verb{*_pct_points} columns remain
+in percentage points. Without \code{freq}, or for a measure without such a factor,
+the ratios are NA.
 
-The uncertainty says how repeatable the cut is, not whether it is in the
-right place. A tail gate above a marker's positive cells is repeatable: in a
-synthetic run it reported a marker carried by 90\% of cells at 0.02\%, with a
-cut uncertainty of 0.05 points. \code{cuts_without_minimum} and
-\code{cut_above_positive_peak} in the frequency table point at such cuts.
+The uncertainty describes how repeatable a cut is and not whether it is in the
+right place. A tail gate above the positive cells of a marker is repeatable
+and wrong. \code{cuts_without_minimum} and \code{cut_above_positive_peak} in the
+frequency table point to such cuts.
 }
 \examples{
 set.seed(1)

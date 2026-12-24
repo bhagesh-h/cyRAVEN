@@ -1,15 +1,11 @@
-# WHY THERE IS NO `release` TRIGGER.
-#
-# There was one, and it is half the reason deployments were timing out. Tagging a
-# release on a commit that was just pushed to main fires this workflow twice
-# within seconds. Both runs push to gh-pages, both spawn GitHub's own
-# pages-build-deployment, and Pages deployments serialise: the second sits in
-# deployment_in_progress waiting for the first and hits the ten-minute ceiling
-# with "Timeout reached, aborting!". A release of a commit already on main
-# produces byte-identical documentation, so the second build was never adding
-# anything to cancel out.
+# No `release` trigger: a release tags a commit that is already on main, and the
+# push has built the same site. Two deployments at once also made the second one
+# time out.
 on:
   push:
+    branches: [main]
+  # A pull request builds the site without publishing it.
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -19,24 +15,17 @@ permissions: read-all
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
-    # cancel-in-progress, not queueing. Two pushes in quick succession used to
-    # mean two builds and two deployments racing each other; now the newer push
-    # kills the older build, because the older site is about to be replaced
-    # anyway and the only thing waiting for it achieves is a timeout.
+    # A newer push cancels the build of the older one.
     concurrency:
       group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
       cancel-in-progress: true
-    # A hung build otherwise holds the concurrency group for the six-hour default
-    # and every later push queues behind it.
+    # Stops a build that hangs; the default limit is six hours.
     timeout-minutes: 30
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
-      # pkgdown renders every vignette through pandoc, and the runner image does
-      # not ship one. Two sources rather than one, because a single download from
-      # a single host is what failed a release build on a 503. See
-      # .github/actions/pandoc.
+      # pkgdown needs pandoc for the articles, and the runner has none.
       - uses: ./.github/actions/pandoc
 
       - uses: r-lib/actions/setup-r@v2
@@ -55,21 +44,13 @@ jobs:
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
         shell: Rscript {0}
 
-      # v4.8.0 is the first release on the Node 24 runtime; 4.5.0 ran on Node 20,
-      # which the runners now force onto 24 and warn about.
+      # v4.8.0 is the first release for Node 24.
       #
-      # single-commit REPLACES gh-pages with one commit each time, instead of
-      # adding to its history. The branch was previously deployed with
-      # clean: false, so every build layered its output on top of every earlier
-      # build: files pkgdown had stopped generating were never removed, and the
-      # branch the Pages builder has to check out grew with each release. A
-      # pkgdown site is a few hundred small files, so that accumulation is what
-      # the deployment step was spending its ten minutes on.
-      #
-      # Nothing is lost by discarding that history. gh-pages is build output; the
-      # source it came from is in main, and the commit it was built from is
-      # recorded in the deploy message.
+      # single-commit replaces the content of gh-pages with one commit, so files
+      # that pkgdown no longer writes are removed and the branch stays small. The
+      # deploy message names the commit the site was built from.
       - uses: JamesIves/github-pages-deploy-action@v4.8.0
+        if: github.event_name != 'pull_request'
         with:
           branch: gh-pages
           folder: docs

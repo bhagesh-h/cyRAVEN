@@ -1,20 +1,18 @@
-# =============================================================================
 # Beads or cells? The area of the scatter core
-# =============================================================================
 #
-# WHY. A declared control sets cuts (unstained or FMO). Beads have neither cell
-# scatter nor cellular autofluorescence, so a bead tube used as a cell negative
-# puts every cut at bead background, and a bead file left among the samples is
-# gated as a sample. Both give well-formed output from the wrong reference.
+# A declared control sets cuts (unstained or FMO). Beads have no scatter or
+# autofluorescence of cells, so a bead tube used as a negative puts every cut at
+# the background of the beads, and a bead file among the samples is gated as a
+# sample.
 #
-# WHAT. Beads are near-identical particles: in log10 FSC-A x log10 SSC-A their
-# core is far tighter than any cell population's. The tightest ellipse holding a
-# quarter of the events is found by concentration steps, the core of FAST-MCD
-# (Rousseeuw and Van Driessen 1999), and its area, pi sqrt(det S) for the
-# subset's covariance S, is reported on a log10 scale. On a log scale the area
-# does not depend on detector gain. A file whose core is more than ten times
-# tighter than the samples' median core is flagged bead-like: a rule relative to
-# the cohort, because no bead files were at hand to set an absolute threshold.
+# Beads are almost identical particles, so in log10 FSC-A x log10 SSC-A their
+# core is much tighter than that of cells. The tightest ellipse with a quarter
+# of the events is found by concentration steps, as in FAST-MCD (Rousseeuw and
+# Van Driessen 1999), and its area pi sqrt(det S), with the covariance S of the
+# subset, is reported on a log10 scale. The area does not depend on the gain of
+# the detector. A file whose core is more than ten times tighter than the median
+# of the samples is flagged as bead-like. The rule is relative to the cohort,
+# because no bead files were available to set an absolute limit.
 
 #' The log10 area of the scatter core of one file
 #'

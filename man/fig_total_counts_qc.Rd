@@ -20,11 +20,11 @@ fig_total_counts_qc(
 \item{group_of}{Optional named vector, sample_id -> group.}
 
 \item{all_samples}{Optional character vector of every sample in the run, so
-the ones with no external total can be named rather than silently absent.}
+that samples without a total can be named.}
 
 \item{panel_label}{Marker-panel name added to the title; empty for none.
 A multi-panel run writes one of these per panel, and without the label in
-the image the two are distinguishable only by filename -- which fails the
+the image the two are distinguishable only by filename, which fails the
 moment either is pasted into a slide or a report. Same convention as
 \code{fig_umap_overview()} and \code{fig_group_comparison()}.}
 }
@@ -32,10 +32,8 @@ moment either is pasted into a slide or a report. Same convention as
 invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY A LOG SCALE. Yields across a clinical cohort routinely span an order of
-magnitude, and the failure this figure exists to catch -- a value entered in
-the wrong unit -- lands three or six decades away. On a linear axis one such
-value flattens every real one into the same pixel row and hides exactly the
-problem being looked for.
+The axis is logarithmic. A value entered in the wrong unit is off by a factor
+of a thousand or more and stands out there, while on a linear axis it would
+flatten all other values.
 }
 \keyword{internal}

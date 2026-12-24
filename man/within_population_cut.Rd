@@ -32,23 +32,22 @@ source and review flag of a fallback to it.}
 list(threshold, scope, source, needs_review).
 }
 \description{
-WHY NOT THE CD45+ CUT. A marker's cut over all CD45+ cells sits wherever the
-lineages that dominate that mixture put a valley. For HLA-DR, CD38, CD25 or
-CD69 that is the gap between the bright monocytes and B cells and everything
-else, not the edge of the T cells' own negative population, so activated
-(dim to intermediate) T cells fall below it, and the share depends on each
-sample's monocyte and B-cell content. Positivity within a subset is gated on
-that subset's own events (openCyto gating templates; Finak et al. 2014).
-This applies the rule the CD45+ cuts use (\code{resolve}) to the population's
-events, as \code{\link[=derive_scoped_cuts]{derive_scoped_cuts()}} does for \verb{parent:} definitions.
+A cut over all CD45+ cells lies between the lineages that dominate the
+mixture. For HLA-DR, CD38, CD25 or CD69 that is the gap below the bright
+monocytes and B cells, so activated T cells of low or intermediate intensity
+fall below it. Positivity within a subset is therefore gated on the events of
+that subset, as in the openCyto templates (Finak et al. 2014), with the same
+rule as the CD45+ cuts (\code{resolve}); see \code{\link[=derive_scoped_cuts]{derive_scoped_cuts()}}.
 }
 \details{
-A population that is mostly positive has no negative cells to cut from. When
-no minimum is found in it and its median lies above the CD45+ cut, it keeps
-the CD45+ cut as well.
+The CD45+ cut is kept in three cases:
+\itemize{
+\item no minimum is found in the population and its median lies above the CD45+
+cut, so it is mostly positive;
+\item the marker belongs to the definition of the population;
+\item the population has fewer than \code{min_events} events.
+}
 
-A population's own defining markers keep the CD45+ cut: a cut derived on
-events already selected by that marker describes nothing. So does a
-population with fewer than \code{min_events} events. \code{scope} says which applied.
+\code{scope} says which cut was used.
 }
 \keyword{internal}

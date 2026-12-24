@@ -33,7 +33,7 @@ stats_marker_state_limma(
 data.frame, or NULL.
 }
 \description{
-WHY. At three samples per group the smallest exact rank-sum p is 0.10, so
+At three samples per group the smallest exact rank-sum p is 0.10, so
 no marker-state row can be significant whatever the effect. diffcyt-DS-limma
 (Weber et al. 2019) instead fits one linear model per population x marker on
 the per-sample values and moderates each variance towards the others

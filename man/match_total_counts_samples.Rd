@@ -2,7 +2,7 @@
 % Please edit documentation in R/total-counts.R
 \name{match_total_counts_samples}
 \alias{match_total_counts_samples}
-\title{Match parsed total counts to this run's sample_id, on patient AND timepoint}
+\title{Match parsed total counts to this run's sample_id, on patient and timepoint}
 \usage{
 match_total_counts_samples(tc, smap)
 }
@@ -16,16 +16,11 @@ match_total_counts_samples(tc, smap)
 matched no single acquisition.
 }
 \description{
-The timepoint half of the key is what separates this from
-\code{match_absolute_counts_samples()}. A yield belongs to one draw, so PT_018
-at d0 and PT_018 at d7 are different measurements and must not be allowed
-to collapse onto each other. Where the sheet carries no timepoint row the
-join falls back to patient alone, and that is accepted only while it stays
-unambiguous: a patient with several acquisitions and one unlabelled yield is
-reported as unmatched rather than broadcast across their timepoints. A yield
-that names its timepoint matches only an acquisition at that timepoint, also
-when the patient has a single acquisition in the run: otherwise a sheet run
-on fewer timepoints than the counts file gave that acquisition every
-timepoint's yield.
+A yield belongs to one draw, so the same patient at d0 and d7 has two
+measurements. If the sheet has no timepoint row, the patient alone is used, and
+only where this is unambiguous: a patient with several acquisitions and one
+yield without a timepoint is reported as unmatched. A yield with a timepoint
+matches only an acquisition at that timepoint, also when the run holds a
+single acquisition of the patient.
 }
 \keyword{internal}

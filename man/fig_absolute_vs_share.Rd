@@ -31,10 +31,8 @@ than drawn against a column of NULL.}
 invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY BOTH PANELS AND NOT JUST THE ABSOLUTE ONE. The pair is the argument. A
-cluster that moves on the right panel and not the left is a compartment that
-changed size, which no share can show; one that moves on the left and not the
-right is a redistribution at constant size. Shown apart, either panel invites
-the wrong reading of the other.
+A cluster that changes in number but not in share belongs to a compartment
+that changed in size. One that changes in share but not in number stayed the
+same while other clusters changed.
 }
 \keyword{internal}

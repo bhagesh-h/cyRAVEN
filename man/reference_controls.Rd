@@ -26,7 +26,7 @@ character vector, sample id -> reason).
 }
 \description{
 A declared control is a tube kept out of the cohort statistics. That does
-not make it UNSTAINED, and only an unstained tube can be the reference whose
+not make it unstained, and only an unstained tube can be the reference whose
 99.5th percentile sets the cut for every unimodal marker in its panel. Two
 kinds of declared control are stained and are refused here:
 }

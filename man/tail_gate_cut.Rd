@@ -19,31 +19,21 @@ leave over 40\% of the parent above it.}
 the cut, or NA where no tail gate can be placed.
 }
 \description{
-Above the dominant mode, openCyto's default side, never below zero signal (a
-negative population ending below zero puts the cut at zero), and only where
-it leaves under 60\% of the parent above it (more means the dominant mode was
-not a negative one). NOTHING above the cut is an
-answer rather than a failure: a viability dye in a sample with no dead
-cells, a marker no cell in this sample carries. Shared by the default path
-of \code{\link[=resolve_threshold]{resolve_threshold()}} and the last resort of \code{\link[=best_threshold]{best_threshold()}}, so the
-two cannot disagree on where a tail goes.
+The cut lies above the dominant mode, as in openCyto by default, and never
+below zero. It is used only when less than 60\% of the parent lies above it,
+because a larger share means that the dominant mode was not a negative one. A
+cut with no cell above it is a valid result: a viability dye in a sample
+without dead cells, for example.
 }
 \details{
-WHY THE SIDE IS NOT GUESSED. A single mode does not say whether it is the
-marker's negative or positive population. Its distance from zero signal
-does not either: granulocyte autofluorescence and the spillover spread of
-bright cells put a NEGATIVE mode well above zero, and a per-marker cofactor
-small enough to resolve the negatives stretches that offset into many
-standard deviations. A version that cut below any mode lying 3.5 of its SDs
-above zero took the lower side 17 times in two runs on one 24-sample whole-blood cohort
-scored against manual gating, and was wrong every time it could be checked:
-Vd1, Vd2 and CD11c, all rare, called positive on 90-99\% of CD45+ cells,
-emptying CD4 and CD8 T cells (defined Vd1- Vd2-), and a CD16 cut below the
-bulk that took classical monocytes to 0\% and non-classical to 12\% (manual
-6.4\% and 0.1\%). openCyto takes the side from the analyst for this reason.
-A marker carried by most of its parent with no density minimum gets a cut
-above its mode, flagged \code{needs_review}, unless the analyst declares the
-other side, as openCyto's \code{side} argument does: \verb{thresholds: <marker>: \{tail: lower\}} in the configuration. A control, a fixed cut or a \verb{parent:}
-in which the marker separates are the alternatives.
+The side is not guessed. A single mode does not show whether it is the
+negative or the positive population, and its distance from zero does not
+either, because autofluorescence and spillover spreading move a negative mode
+above zero. A version that cut below modes far from zero did so 17 times in
+two runs on one whole-blood cohort, and was wrong every time it could be
+checked against manual gating. A marker carried by most of its parent
+therefore gets a cut above its mode that is flagged \code{needs_review}, unless the
+configuration declares the other side with \verb{thresholds: <marker>: \{tail: lower\}}, like openCyto's \code{side} argument. A control, a fixed cut, or a
+\verb{parent:} in which the marker separates are the alternatives.
 }
 \keyword{internal}

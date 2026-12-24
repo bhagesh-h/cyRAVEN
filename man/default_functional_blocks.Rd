@@ -12,19 +12,23 @@ populations they are read in, given by \code{require}, \code{populations} or
 \code{exclude}.
 }
 \description{
-Scope is expressed as a RULE, not a hardcoded population list, so that adding
-a population to the config automatically scores it under the right blocks:
-exclude  = populations to omit (everything else is included)
-require  = only populations whose definition requires this marker "above"
+The scope of a block is a rule, so a population added in the config is scored
+under the right blocks:
 }
 \details{
-Document rules, verbatim in intent:
-exhaustion (LAG-3/TIM-3/PD-1/CTLA-4) -- "in each cell subset except for
-monocytes CD14, CD16 and CD14 int CD16 int"
-homing (CCR5/CCR9/CXCR3)            -- "in CD3 pos subsets"
-activation (CD69/HLA-DR/CD25/CD57/CD38) -- "in CD3 pos subsets"
-monocyte (HLA-DR/BTN2A2/BTN3A1/2/3) -- "in CD14 pos, CD16 pos, and
-CD14 int CD16 int subsets"
+\itemize{
+\item \code{exclude}: populations to leave out;
+\item \code{require}: only populations whose definition needs this marker "above".
+}
+
+The default blocks are:
+\itemize{
+\item exhaustion (LAG-3, TIM-3, PD-1, CTLA-4): every population except the three
+monocyte subsets;
+\item homing (CCR5, CCR9, CXCR3): CD3+ populations;
+\item activation (CD69, HLA-DR, CD25, CD57, CD38): CD3+ populations;
+\item monocyte (HLA-DR, BTN2A2, BTN3A1/2/3): the three monocyte subsets.
+}
 }
 \examples{
 str(default_functional_blocks())

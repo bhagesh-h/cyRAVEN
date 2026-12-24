@@ -15,13 +15,9 @@ clin_epsilon2(h, n)
 one number between 0 and 1, or \code{NA}.
 }
 \description{
-WHY IT WAS ADDED. A three-level variable such as infection focus produced a
-p-value and nothing else, so it appeared in the heatmap as a grey tile: the
-reader could see that a test had been run and not whether it had found
-anything. Epsilon-squared is \code{H / (n - 1)}, the standard rank effect size for
-this test (Tomczak & Tomczak 2014), and is the proportion of rank variance the
-grouping accounts for. It is bounded 0 to 1 and UNSIGNED, because a variable
-with three levels has no single direction -- which is why it is carried in its
-own column and never coloured on the signed scale.
+\code{H / (n - 1)}, the share of the rank variance that the grouping explains
+(Tomczak & Tomczak 2014). It lies between 0 and 1 and has no sign, because a
+variable with three or more levels has no direction. It has its own column and
+is not drawn on the signed colour scale.
 }
 \keyword{internal}

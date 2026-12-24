@@ -1,29 +1,13 @@
-# SECTION 7d -- TIMEPOINT FIGURES
-# =============================================================================
+# Timepoint figures
 #
-# WHY THESE ARE NOT JUST "THE GROUP FIGURES WITH A DIFFERENT COLUMN". A
-# timepoint column is not a grouping in the sense the between-group figures
-# mean. d0, d3 and d7 come from the SAME patients, so the samples are paired,
-# not independent, and a boxplot per timepoint throws away the pairing -- the
-# only structure a longitudinal design has. Two cohorts can have identical
-# boxplots while every individual rises in one and falls in the other.
+# Samples at d0, d3 and d7 come from the same patients, so they are paired. A
+# box plot per timepoint does not show the pairing: two cohorts can have the
+# same box plots while every patient rises in one and falls in the other. The
+# figures therefore draw one line per patient with the summary of the group
+# above it, and read each timepoint against the patient's own baseline.
 #
-# The visualisation the longitudinal immune-monitoring literature settles on is
-# the per-subject trajectory: one line per patient across visits, with the group
-# summary drawn over it rather than instead of it. Time-series flow cytometry is
-# still recognised as methodologically unsettled at the modelling level
-# (Fukushima et al., CYBERTRACK, on population tracking across time), but on the
-# display question there is broad agreement: keep the subject visible, and read
-# each timepoint against that subject's own baseline rather than against the
-# cohort mean. Longitudinal clinical cohort work follows the same convention -- reporting
-# later visits against each patient's baseline -- because the between-patient spread is
-# larger than the within-patient change, so pooling hides the effect.
-#
-# WHAT IS DELIBERATELY NOT HERE. No p-values. On this cohort the timepoints are
-# 9/6/5 samples from 9 patients, and the tests that would be honest about the
-# pairing (mixed model, Friedman) need more complete triplets than exist. These
-# figures are descriptive, and `--no-group-tests` is set on the runs that write
-# them.
+# The figures are descriptive and contain no p-values. Tests for repeated
+# measures are in stats_paired_comparison().
 
 #' Per-patient trajectories across timepoints, one panel per population
 #'
@@ -76,10 +60,8 @@ fig_timepoint_trajectories <- function(freq, smap, outfile,
     ggplot2::geom_line(ggplot2::aes(group = patient_id, colour = patient_id),
                        alpha = 0.65, linewidth = 0.5) +
     ggplot2::geom_point(ggplot2::aes(colour = patient_id), size = 1.4, alpha = 0.85) +
-    # The cohort median is context, not the subject of the figure. Drawn in
-    # black at 1.1 it read as the primary series and the per-patient lines --
-    # the whole point of a paired view -- became its backdrop. Grey and thin
-    # enough to follow, light enough to stay behind them.
+    # The median of all patients, thin and grey so that the lines of the
+    # patients stay in front.
     ggplot2::geom_line(data = med, ggplot2::aes(group = 1), colour = "grey35",
                        linewidth = 0.7) +
     ggplot2::geom_point(data = med, colour = "grey35", size = 1.6) +
@@ -103,12 +85,9 @@ fig_timepoint_trajectories <- function(freq, smap, outfile,
 
 #' One population's two subsets against each other, per timepoint
 #'
-#' WHY A DEDICATED FIGURE. A pair of subsets that divide one compartment --
-#' Vd1 and Vd2 inside the gamma-delta compartment, CD4 and CD8 inside T cells --
-#' is read as a balance, not as two independent numbers, and the published
-#' comparisons report it that way: the subsets shift against each other while
-#' the compartment stays flat. Two separate panels make that shift hard to see,
-#' because the reader has to hold one panel in mind while looking at the other.
+#' For subsets that divide one compartment, such as Vd1 and Vd2 among gamma-delta
+#' T cells or CD4 and CD8 among T cells. Drawn together, a shift between them is
+#' visible even when the size of the compartment does not change.
 #'
 #' @param freq population_frequencies table.
 #' @param smap Sample map carrying `timepoint` and `patient_id`.
@@ -201,11 +180,8 @@ fig_marker_by_timepoint <- function(mfi, smap, outfile, max_pops = Inf,
   agg <- stats::aggregate(median_asinh ~ population + marker + timepoint, d,
                           stats::median)
 
-  # HOW MANY PATIENTS IS EACH COLUMN. A cohort median drawn without its n reads
-  # as though every visit were equally supported, and here they are not: the
-  # later visits carry fewer patients than d0 because not every patient was
-  # sampled at every timepoint. Counted as DONORS rather than acquisitions,
-  # because the donor is the unit of replication.
+  # Number of patients per column. Later visits often have fewer patients than
+  # d0. Donors are counted and not acquisitions.
   npt <- stats::aggregate(patient_id ~ timepoint,
                           unique(merge(d[, c("sample_id", "timepoint")],
                                        smap[, c("sample_id", "patient_id")],

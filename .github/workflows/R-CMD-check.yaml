@@ -1,13 +1,13 @@
 # R CMD check inside cyRAVEN's own image. About 5 minutes; stopped at 15.
 #
 # The image holds R, cyRAVEN and every package it uses, so nothing is installed
-# or compiled here, and no package mirror can slow the check down or break it.
+# or compiled here.
 #
-# A NEW DEPENDENCY in DESCRIPTION needs an image that has it: push the image
-# as `latest` first, then the commit.
+# When DESCRIPTION gets a new dependency, push an image that has it as `latest`
+# first, then the commit.
 #
-# Vignettes are built by pkgdown.yaml. r-universe (see release.yaml) checks the
-# package on Windows, macOS and Linux.
+# Vignettes are built by pkgdown.yaml. r-universe checks the package on Windows,
+# macOS and Linux.
 #
 # The same check on your own computer, from the package root:
 #   docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash \

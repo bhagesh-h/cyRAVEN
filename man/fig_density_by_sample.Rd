@@ -20,7 +20,7 @@ fig_density_by_sample(
 
 \item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
 
-\item{facet_by}{any column present in \code{cells} -- sample_id, cohort, or any
+\item{facet_by}{any column present in \code{cells}, sample_id, cohort, or any
 other covariate the patient table carried through.}
 
 \item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
@@ -32,11 +32,10 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-WHY: side-by-side 2D density of the SAME embedding shows where each sample
-or group gains or loses cells -- the comparison the shared embedding
-exists for. Called with \code{facet_by = "sample_id"} (the default) for
-per-sample QC, and again with the resolved group column when 2+ groups
-exist, so cohorts can be compared the same way sample_id already is.
+The two-dimensional density of the same embedding, side by side, shows where a
+sample or group has more or fewer cells. \code{facet_by = "sample_id"} (the
+default) gives the QC figure per sample; the group column gives the comparison
+of the groups.
 }
 \examples{
 set.seed(1)

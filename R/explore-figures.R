@@ -1,14 +1,9 @@
-# Figures for explore mode. All written into <outdir>/explore/.
-#
-# Deliberately a small set. An unsupervised run can generate a figure per marker
-# per grouping without limit, and most of them are never looked at. These are the
-# four that carry a decision:
-#
-#   clusters      what was found, and whether the clustering is cutting through
-#                 continuous structure rather than separating islands
-#   heatmap       what each cluster IS -- the one figure that names them
-#   by group      whether the cohorts occupy different regions
-#   markers       whether the map is organised by biology at all
+# Figures of the explore mode, written to <outdir>/explore/:
+# * clusters: what was found, and whether the clusters divide continuous
+#   structure
+# * heatmap: which markers each cluster expresses
+# * by group: whether the cohorts lie in different regions
+# * markers: whether the map follows the biology
 
 #' Figures for explore mode
 #'
@@ -32,12 +27,9 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
   cells$cluster <- natural_cluster_factor(cells$cluster)
   nk <- length(levels(cells$cluster))
 
-  # ---- 1. the embedding, coloured by cluster -------------------------------
-  # THE LEGEND IS SIZED TO THE FIGURE, not left to run off it. At --explore-k 30
-  # a single-column legend is 30 keys tall, which is taller than the 6.5in plot,
-  # so ggplot silently clipped it and the last third of the clusters -- k7
-  # onwards -- had no visible key at all. The number of columns is chosen so
-  # the legend fits the panel height, and the canvas widens to hold them.
+  # 1. The embedding coloured by cluster. The legend gets as many columns as it
+  #    needs to fit the height of the panel, and the figure is widened
+  #    accordingly. With 30 clusters a single column would be cut off.
   leg_ncol <- max(1L, ceiling(nk / 22L))
   f1 <- out_file(ex_dir, sprintf("explore_umap_clusters%s.png", tag))
   p1 <- ggplot2::ggplot(cells, ggplot2::aes(umap_1, umap_2, colour = cluster)) +
@@ -86,23 +78,14 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
     keep(f2)
   }
 
-  # ---- 2b. the same clusters as scaled median expression --------------------
+  # 2b. The same clusters as scaled median expression. The heatmap above shows
+  # the share of a cluster above each sample's own cut. The scaled median shows
+  # how bright a cluster is relative to the others and needs no threshold, as in
+  # cyCONDOR's cluster_marker_heatmap.png and FlowSOM's star plots. Together
+  # they show whether a cluster is dim or negative.
   #
-  # WHY BOTH THIS AND THE FRACTION-POSITIVE HEATMAP ABOVE. They answer different
-  # questions and disagree usefully. A fraction positive is "what share of this
-  # cluster is above its own sample's cut", which is the quantity a person reads
-  # a gate for, and it is the honest one when thresholds exist. A scaled median
-  # is "how bright is this cluster for this marker relative to the other
-  # clusters", which needs no threshold at all -- so it still says something
-  # when every threshold is a quantile fallback, and it is what an unsupervised
-  # tool with no gating step (cyCONDOR's cluster_marker_heatmap.png, FlowSOM's
-  # own star plots) shows. Reading one cohort through both is how you notice
-  # that a cluster is uniformly dim rather than genuinely negative.
-  #
-  # Rows and columns are ordered by hierarchical clustering rather than left in
-  # cluster-number order, because the point of the figure is which clusters
-  # resemble each other, and k7 and k19 being adjacent on the axis is otherwise
-  # invisible.
+  # Rows and columns are ordered by hierarchical clustering, so that similar
+  # clusters are adjacent.
   md <- prof[, grep("^median\\.", names(prof)), drop = FALSE]
   if (ncol(md) >= 2L && nrow(prof) >= 2L) {
     names(md) <- sub("^median\\.", "", names(md))
@@ -157,10 +140,9 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
   }
 
   # ---- 3b. each marker, split by group -------------------------------------
-  # The cross of figures 3 and 4: where a marker sits differently between
-  # groups, as opposed to how much of it there is. Readable only because one
-  # embedding covers every sample, and honest about density only because the
-  # cells were equalised per sample first.
+  # Figures 3 and 4 combined: where a marker lies in each group. The groups can
+  # be compared because all samples share one embedding with an equal number of
+  # cells per sample.
   if (!is.null(group_col) && group_col %in% names(cells) &&
       length(unique(stats::na.omit(cells[[group_col]]))) > 1L) {
     ng <- length(unique(stats::na.omit(cells[[group_col]])))
@@ -199,22 +181,15 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
     long <- do.call(rbind, lapply(mf, function(m) data.frame(
       umap_1 = cells$umap_1, umap_2 = cells$umap_2, marker = m,
       value = cells[[m]], stringsAsFactors = FALSE)))
-    # SQUARE-ISH GRID, not four columns. At 30 markers a 4-column grid is 8
-    # rows deep, so the figure came out 2244 x 4284 -- a strip twice as tall as
-    # it is wide. Scaled to fit any page or report pane that makes every panel
-    # tiny, which is what "squished" looks like. ceiling(sqrt(n)) is what
-    # fig_marker_grid() already uses for the declared equivalent, and it keeps
-    # the whole figure near 1:1 whatever the marker count.
+    # A grid close to square, ceiling(sqrt(n)) columns as in fig_marker_grid(),
+    # so that the panels stay readable for any number of markers.
     ncol_grid <- max(1L, ceiling(sqrt(length(mf))))
     nrow_grid <- ceiling(length(mf) / ncol_grid)
     f4 <- out_file(ex_dir, sprintf("explore_umap_markers%s.png", tag))
     p4 <- ggplot2::ggplot(long, ggplot2::aes(umap_1, umap_2, colour = value)) +
       ggplot2::geom_point(size = 0.15, alpha = 0.5) +
-      # scales = "fixed", not "free". Every panel is the SAME embedding, so a
-      # free scale gave each marker its own axis range and the clouds no longer
-      # lined up between panels -- the one thing this figure exists to let you
-      # do. It also made each panel a slightly different shape, which is most of
-      # why the grid looked squashed.
+      # fixed scales, because every panel shows the same embedding and the
+      # positions must be comparable between panels
       ggplot2::facet_wrap(~ marker, ncol = ncol_grid) +
       ggplot2::scale_colour_viridis_c(option = "C") +
       ggplot2::labs(title = "Explore: marker intensity on the UMAP",
@@ -222,10 +197,10 @@ explore_figures <- function(cells, feats, prof, ex_dir, tag = "",
                                      "by a different marker"),
                     x = "UMAP1", y = "UMAP2", colour = NULL) +
       theme_cyto() + theme_panel_borders() +
-      # aspect.ratio = 1 pins each PANEL square regardless of how the canvas is
+      # aspect.ratio = 1 pins each panel square regardless of how the canvas is
       # divided. Without it the panel takes whatever shape is left after the
       # strips, legend and margins, and a UMAP drawn into a wide-short box is
-      # stretched horizontally -- the clusters change shape between figures of
+      # stretched horizontally, the clusters change shape between figures of
       # the same embedding, which is exactly what must not happen.
       ggplot2::theme(axis.text = ggplot2::element_blank(),
                      axis.ticks = ggplot2::element_blank(),

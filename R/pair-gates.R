@@ -1,14 +1,10 @@
-# =============================================================================
-# cyRAVEN -- a cut on a diagonal of two markers
-# =============================================================================
+# A cut on a diagonal of two markers
 #
-# THE LIMIT THIS REMOVES. Every declared condition is a cut on one marker, so a
-# population is an axis-aligned rectangle. Two populations that overlap on
-# every single marker and separate only along a diagonal of two (monocyte
-# subsets on CD14 x CD16 are the usual example) cannot be told apart by any
-# rectangle: it either admits the neighbour or loses its own cells.
+# Cuts on single markers describe a rectangle. Two populations that overlap on
+# each marker and separate only along a diagonal, such as monocyte subsets on
+# CD14 x CD16, cannot be separated by a rectangle.
 #
-# WHAT A PAIR CONDITION IS. In the specification,
+# In the specification,
 #
 #   Classical monocytes:
 #     parent: Monocytes
@@ -16,34 +12,28 @@
 #       markers: [CD14, CD16]
 #       toward: [high, low]
 #
-# asks for the cells on the CD14-high, CD16-low side of a straight line in the
-# CD14 x CD16 plane, the line placed per sample where the data show a valley.
-# It is turned into an ordinary condition on a derived channel, the projection
-# of each cell onto the direction across that line, written
-# `pair(CD14,-CD16) in Monocytes: above` (without " in ..." when there is no
-# parent; the other side of the same line is `below`). From there everything a marker has applies to it
-# unchanged: the cut is a density valley with the usual fallbacks and flags
-# (resolve_threshold()), `parent:` derives it on the parent's cells, it is in
-# thresholds_used.csv, the gating QC draws its density, and the uncertainty
-# bootstrap resamples it.
+# selects the cells on the CD14-high, CD16-low side of a straight line in the
+# CD14 x CD16 plane, placed in each sample where the data show a valley. It
+# becomes a condition on a derived channel, the projection of each cell onto the
+# direction across the line, written `pair(CD14,-CD16) in Monocytes: above`
+# (without " in ..." when there is no parent; the other side is `below`). The
+# channel is then treated like a marker: the cut is a density valley with the
+# usual fallbacks and flags (resolve_threshold()), `parent:` derives it on the
+# cells of the parent, it is listed in thresholds_used.csv, drawn in the gating
+# QC and resampled for the uncertainty.
 #
-# WHERE THE LINE GOES. Per sample and per scope (the CD45+ cells, or the
-# parent's cells under `parent:`), each marker is centred on its median and
-# scaled by its median absolute deviation, so the angle does not depend on the
-# units of either. The direction declared by `toward` is 45 degrees in that
-# plane (high/low on CD14/CD16 points to CD14 up, CD16 down); directions within
-# `span` degrees of it are tried, the projection's density is searched for a
-# valley at each (density_valley()), and the direction whose valley is deepest
-# is kept. With no valley at any angle, the declared direction is used and the
-# cut falls back as a one-marker cut does, flagged for review.
+# Position of the line. Per sample and scope (the CD45+ cells, or the cells of
+# the parent), each marker is centred on its median and scaled by its MAD, so
+# the angle does not depend on the units. The direction given by `toward` is 45
+# degrees in that plane. Directions within `span` degrees of it are tried, each
+# projection is searched for a valley (density_valley()), and the direction with
+# the deepest valley is used. Without a valley the declared direction is used,
+# and the cut falls back as for one marker and is flagged for review.
 #
-# This angle search is cyRAVEN's own rule, not a published method. Per-sample
-# two-marker gates are established practice (openCyto's gate_flowclust_2d fits
-# a two-dimensional mixture per sample and gates the cluster nearest a declared
-# target); a mixture was not used here because a projection keeps every
-# downstream step of a one-marker cut, and the valley is the same evidence the
-# one-marker cuts rest on.
-# =============================================================================
+# The search over angles is specific to cyRAVEN and not a published method.
+# Gates on two markers per sample are established (openCyto's gate_flowclust_2d
+# fits a mixture; see contour-gates.R). The projection is used here because
+# every later step of a one-marker cut then applies.
 
 #' The derived channel name of a pair condition
 #'
@@ -207,7 +197,7 @@ pair_line <- function(pp, t) {
 #' alone, the tail of the projection lies beyond every cell, and every
 #' classical monocyte lands on the CD16+ side. Where the projection shows no
 #' valley, the cut is instead the line at the chosen angle through the corner
-#' where the two markers' CD45+ cuts meet -- the corner of the quadrant gate
+#' where the two markers' CD45+ cuts meet, the corner of the quadrant gate
 #' the two single-marker cuts would draw, turned to the declared diagonal. It
 #' is still flagged for review: no density minimum placed it.
 #' @param rr the cut resolved on the projection ([resolve_threshold()]).

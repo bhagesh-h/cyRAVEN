@@ -6,11 +6,8 @@
 ^\.github$
 ^results.*$
 ^README\.Rmd$
-# The full GPL-3 text. GitHub detects the licence from a file named LICENSE, so
-# it stays at that name in the repository -- but DESCRIPTION declares
-# "License: GPL (>= 3)" without "+ file LICENSE", and a LICENSE file inside the
-# tarball is then read as a licence stub that does not parse. Kept in the repo,
-# out of the build.
+# The GPL-3 text, for GitHub. DESCRIPTION declares "GPL (>= 3)" without
+# "+ file LICENSE", so the file stays out of the package.
 ^LICENSE$
 ^LICENSE\.md$
 ^\.Rhistory$
@@ -19,50 +16,29 @@
 ^codecov\.yml$
 ^\.lintr$
 ^benchmark$
-# The full-resolution logo masters. They stay in the repository as the source of
-# truth for the artwork, but shipping them would push the installed package over
-# the 5 MB size threshold for an image nothing in the package reads. The 250 px
-# man/figures/logo.png is the copy that ships, and is what the README and the
-# pkgdown site use.
+# The logo in full resolution. The package has a copy of 250 px in man/figures.
 ^logo$
-# GitHub reads CITATION.cff from the REPOSITORY to render the "Cite this
-# repository" box, never from the tarball, so shipping it gains nothing and
-# R CMD check lists any unrecognised top-level file as a non-standard one.
-# inst/CITATION is the copy that ships and is what citation("cyRAVEN") reads.
+# Read by GitHub only. The package has inst/CITATION.
 ^CITATION\.cff$
-# Docker build-context exclusions. Read by `docker build`, never by R, and
-# R CMD check reports any hidden top-level file as probably included in error.
+# Read by `docker build` only.
 ^\.dockerignore$
-# The Gallery chapter and its 20 rendered figures. pkgdown builds articles from
-# this source tree, so the published site carries them; the tarball does not,
-# because self-contained HTML embeds every image and would add about 5 MB to the
-# installed package for documentation nobody reads from an R session.
+# The gallery and its figures are on the website. They would add about 5 MB.
 ^vignettes/gallery\.Rmd$
 ^vignettes/figures$
-# Maintainer working files (backlog, release procedure, draft commit messages)
-# and the demonstration cohort from the README quick start, which is regenerated
-# by inst/scripts/demo_data.R.
+# Working files of the maintainer, and the demonstration data, which
+# inst/scripts/demo_data.R writes
 ^dev$
 ^demo$
-# The backlog. Untracked by git and not part of the package; listed here because
-# R CMD build reads the working directory rather than git, and any unrecognised
-# top-level file is reported by R CMD check as non-standard.
+# Task lists and notes, not tracked by git
 ^ToDo\.md$
-# The audit against published practice and its task list. Untracked, for the
-# same reason as the backlog above.
 ^comparison\.md$
 ^todo\.md$
 ^todo-archive-.*\.md$
 ^diff\.md$
-# The pipeline diagram, read on GitHub, where the mermaid code renders.
+# The pipeline diagram, read on GitHub
 ^PIPELINE\.md$
-# The concept illustrations. They are referenced by the vignettes and so are
-# built into the site, which is produced from this
-# repository rather than from the tarball. Shipping them took the package from
-# under a megabyte to 25 MB, five times CRAN's limit, for figures nobody reads
-# from an R session. Every chunk that draws one is guarded with file.exists(), so
-# a vignette built from the tarball renders without them rather than failing.
+# The illustrations of the articles, 25 MB. They are on the website; articles
+# built from the package leave them out.
 ^vignettes/images$
-# Editor working directory. Untracked by git, never read by R, and reported by
-# R CMD check as a hidden file probably included in error.
+# Folder of the editor
 ^\.vscode$

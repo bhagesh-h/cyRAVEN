@@ -13,14 +13,10 @@ rank_sum_p_floor(n1, n2)
 one number, or \code{NA} when a group is empty.
 }
 \description{
-WHY THIS MATTERS ON A SMALL COHORT. A Wilcoxon rank-sum test has
-\code{choose(n1 + n2, n1)} equally likely rank arrangements under the null, so the
-most extreme possible separation gives a two-sided p of
-\code{2 / choose(n1 + n2, n1)} and nothing smaller is reachable. At 4 against 5 that
-floor is 0.016; after correcting across a dozen populations, no population can
-reach 0.05 no matter how cleanly the groups separate. A reader looking at a
-volcano plot with an empty top has no way to tell "nothing differs" from "this
-design cannot produce a significant p", and those are opposite conclusions.
-Drawing the floor answers it on the figure.
+A Wilcoxon rank-sum test has \code{choose(n1 + n2, n1)} equally likely rank
+arrangements, so the smallest two-sided p is \code{2 / choose(n1 + n2, n1)}. For
+groups of 4 and 5 this is 0.016. After correction for a dozen populations no
+result can then reach 0.05, however clearly the groups differ. The volcano
+plot draws this limit.
 }
 \keyword{internal}

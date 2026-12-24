@@ -1,31 +1,28 @@
-# SECTION 1b -- A SPILLOVER MATRIX FROM SINGLE STAINS
-# =============================================================================
+# A spillover matrix from single stains
 #
-# WHAT THIS IS FOR. Conventional files normally carry the matrix the
-# acquisition software computed, and that matrix is used. Some files carry none.
-# With --compute-spillover the matrix is computed from the single stains given
-# to --single-stains. Off by default: without the option nothing here runs.
+# Conventional files normally carry the matrix of the acquisition software, and
+# that matrix is used. For files without one, --compute-spillover computes it
+# from the single stains given to --single-stains. It is off by default.
 #
-# HOW A COEFFICIENT IS ESTIMATED. In a single stain every detector other than
-# the dye's own receives a fixed share of the dye's signal, so the coefficient is
-# the slope of the receiver on the dye's own detector. It is fitted by robust
-# regression (Huber's M-estimator, MASS::rlm) with an intercept, on the linear
-# scale and on the main scatter population, as AutoSpill does (Roca et al. 2021,
-# Nat Commun 12:2890, doi:10.1038/s41467-021-23126-8). AutoSpill then
-# compensates the controls and refines the matrix; on four sets of conventional
-# controls that did not lower the error on events held out, so it is left out.
+# In a single stain every other detector receives a fixed share of the signal of
+# the dye, so the coefficient is the slope of the receiver on the detector of
+# the dye. It is fitted by robust regression (Huber's M-estimator, MASS::rlm)
+# with an intercept, on the linear scale and on the main scatter population, as
+# in AutoSpill (Roca et al. 2021, Nat Commun 12:2890,
+# doi:10.1038/s41467-021-23126-8). AutoSpill then compensates the controls and
+# refines the matrix. On four sets of conventional controls this did not lower
+# the error on held-out events and is left out.
 #
-# WHEN A CONTROL IS REFUSED. A dim control or one with several cell types gives a
-# number like any other, only a wrong one. Three estimates are compared:
-# regression on the main scatter population, regression on all events, and the
-# classic difference of the medians of positives and negatives. On 127 public
-# single stains with a known matrix (beads and cells, conventional files and raw
-# spectral files used as a numerical test), the 78 whose three estimates agreed
-# within 0.05 were all within 0.031 of the known values; among the 49 that did
-# not agree were errors of up to 0.49. Agreement does not show a control that is too
-# dim: noise on the dye's own detector lowers all three estimates alike, by its
-# share of the variance there. That share may be 5% at most. A refused control stops the run. Guessing a
-# coefficient would move cells across cuts without a trace.
+# A dim control, or one with several cell types, gives a wrong coefficient
+# without an error. Three estimates are therefore compared: regression on the
+# main scatter population, regression on all events, and the difference of the
+# medians of positives and negatives. On 127 public single stains with a known
+# matrix (beads and cells; conventional files, and raw spectral files used as a
+# numerical test), the 78 whose estimates agreed within 0.05 were all within
+# 0.031 of the known values. Among the other 49 were errors of up to 0.49. The
+# agreement does not show a control that is too dim, because noise on the
+# detector of the dye lowers all three estimates by its share of the variance
+# there. That share may be 5% at most. A refused control stops the run.
 
 #' The control's detector as its file name states it
 #'
@@ -124,7 +121,7 @@ spillover_slopes <- function(x, own) {
 #' The dye's own detector is the one the file name states, and otherwise the
 #' brightest (highest 99th percentile, less the unstained control's).
 #'
-#' @param stains named list of reads from [read_fcs_resolved()], NOT
+#' @param stains named list of reads from [read_fcs_resolved()], not
 #'   compensated, named by file.
 #' @param required detectors that need a control; NULL for every detector of the
 #'   controls.

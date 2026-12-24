@@ -1,44 +1,23 @@
-# The statistical methods catalogue, and the evidence for the ones chosen.
+# The catalogue of statistical methods
 #
-# WHY THIS EXISTS
+# Papers in immunophenotyping report t-tests, ANOVA with Tukey, Mann-Whitney,
+# Kruskal-Wallis with Dunn, and the diffcyt methods (edgeR, limma-voom, GLMM).
+# `statistical_methods.csv` lists each of them, whether this run computed it,
+# and the reason if not.
 #
-# Immunophenotyping papers report a small, well-known set of tests: Student's or
-# Welch's t-test, one-way and two-way ANOVA with Tukey, Mann-Whitney, Kruskal-
-# Wallis with Dunn, and in the cytometry-specific literature the diffcyt family
-# (edgeR, limma-voom, GLMM). A reader arriving at a cyRAVEN results folder
-# reasonably asks why they are seeing Wilcoxon and Kruskal-Wallis and not the
-# others.
+# One test per question is the primary result. Computing several tests and
+# choosing the smallest p-value would not be valid.
 #
-# `statistical_methods.csv` answers that in one table: every commonly reported
-# method, whether this run computed it, and where it did not, the reason.
-#
-# WHAT IS DELIBERATELY NOT DONE
-#
-# The obvious alternative is to run all of them and report every p-value. That
-# is worse than useless. With four to ten donors per group, running a t-test and
-# a Mann-Whitney and an ANOVA on the same data and reporting whichever is
-# smallest is p-hacking with extra steps, and a table of six p-values per
-# population invites exactly that. cyRAVEN computes one test per question and
-# says why it is that one.
-#
-# WHAT IS ADDED INSTEAD
-#
-# The evidence for the choice. `normality_tests.csv` carries a Shapiro-Wilk test
-# per population per group and a Brown-Forsythe test for equal variances across
-# groups. Those are the two assumptions a t-test or ANOVA rests on, so the
-# reader can check the rank test was the right call rather than taking it on
-# trust -- and can see the cases where it made no difference.
-#
-# Note what the normality table usually shows at these group sizes: Shapiro-Wilk
-# on 4 to 10 values has almost no power, so a non-significant result is NOT
-# evidence of normality. That is itself the argument for the rank test, and the
-# table says so in its own `interpretation` column rather than leaving a reader
-# to conclude "p > 0.05, so normal, so a t-test would have been fine".
+# `normality_tests.csv` holds a Shapiro-Wilk test per population and group and a
+# Brown-Forsythe test for equal variances, the two assumptions of a t-test or
+# ANOVA. With 4 to 10 values Shapiro-Wilk has almost no power, so a result that
+# is not significant is no evidence of normality. The `interpretation` column
+# says so.
 
 #' Brown-Forsythe test for equality of variances
 #'
 #' Levene's test computed on absolute deviations from the group MEDIAN rather
-#' than the mean, which is the variant that holds up when the data are skewed --
+#' than the mean, which is the variant that holds up when the data are skewed,
 #' the usual case for population frequencies bounded at zero.
 #'
 #' @param x Numeric values.
@@ -89,11 +68,10 @@ normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos",
   if (!nrow(d)) return(NULL)
 
   rows <- list()
-  # THE SCALE THE PARAMETRIC TESTS USE. parametric_group_tests() runs the t-test
-  # and ANOVA on the logit of the percentages (parametric_scale()), so their
-  # normality evidence has to be about logits too; Shapiro-Wilk is
-  # location-invariant, so per group this is the test of the within-group
-  # residuals. Median and IQR stay on the reported scale.
+  # Scale of the parametric tests. parametric_group_tests() uses the logit of
+  # the percentages (parametric_scale()), so normality is tested on logits too.
+  # Shapiro-Wilk does not depend on the location, so per group this tests the
+  # residuals within the group. Median and IQR are on the reported scale.
   absolute <- identical(value_col, "cells_per_ul") || grepl("absolute|per_ml", value_col)
   for (pop in sort(unique(d$population))) {
     dp <- d[d$population == pop, , drop = FALSE]
@@ -147,15 +125,13 @@ normality_report <- function(freq, group_of, value_col = "pct_of_cd45_pos",
 
 #' The methods catalogue
 #'
-#' Every commonly reported test in the immunophenotyping and cytometry
-#' literature, what this run did about it, and why. Written on every run so the
-#' reasoning travels with the numbers.
+#' Lists the tests that are commonly reported in immunophenotyping and cytometry,
+#' whether this run used them, and why. Written on every run.
 #'
-#' WHAT "USED" MEANS. A method is listed as used only where this run wrote its
-#' result, which `ran` records from the files actually written. The parametric
-#' tests are written by default beside the rank tests (parametric_tests.csv,
-#' posthoc_tests.csv), so they are used, as secondary results; listing them as
-#' not used, as this table once did, contradicted the run's own outputs.
+#' A method is listed as used only when this run wrote its result, which `ran`
+#' records from the files. The parametric tests are written by default beside the
+#' rank tests (parametric_tests.csv, posthoc_tests.csv) and are listed as
+#' secondary results.
 #'
 #' @param n_groups Number of group levels compared, or NA.
 #' @param paired Whether a paired comparison was written.
@@ -350,24 +326,13 @@ statistical_methods_table <- function(n_groups = NA_integer_, paired = FALSE,
   out
 }
 
-# design feasibility ---------------------------------------------------------
+# Feasibility of the design
 #
-# WHY THIS TABLE EXISTS. Two ways a between-group comparison fails are both
-# invisible in the output it produces.
-#
-# The first is a group too small to test. stats_group_comparison() skips it and
-# writes no row, so the reader sees a shorter table, not an explanation, and a
-# population that was never tested looks the same as one that was tested and
-# came out null.
-#
-# The second is worse, because the test RUNS. If the same donor contributes to
-# more than one group -- the usual case when the group column is a timepoint --
-# an unpaired test treats repeated measures on one person as independent
-# observations. Nothing downstream reveals it: the p-value is well formed, the
-# effect size is well formed, and both are answering a question nobody asked.
-#
-# This table states what will be tested, what would be defensible, and where the
-# two differ, before any of it is read.
+# Lists what will be tested and what the design allows. It covers two cases that
+# the results do not show. A group that is too small is skipped by
+# stats_group_comparison() and has no row. If a donor contributes to more than
+# one group, as with timepoints, an unpaired test treats repeated measures as
+# independent.
 
 #' Report which group comparisons can be made, and which cannot
 #'

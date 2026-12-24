@@ -1,22 +1,16 @@
-# Clinical variables: the tests, the effect sizes, and the intervals.
+# Clinical variables: tests, effect sizes and intervals
 #
-# WHY PLANTED STRUCTURE. Every fixture below has a known answer, so a test can
-# assert that the right population comes out on top rather than that a data frame
-# of the right shape came out. The association code is the kind that returns
-# plausible numbers when it is wrong: a rho computed against the wrong sample
-# order is still a rho in [-1, 1], still ranks the populations, and still writes a
-# heatmap that looks like a result.
+# The simulated data have a known association, so the tests check that the
+# right population comes first and not only the shape of the table.
 
-# One numeric variable built so that exactly one population tracks it, one
-# two-level variable that splits on the same population, and one three-level
-# variable that is pure noise. Everything is keyed on the sample ids
-# helper-synthetic.R uses.
+# One numeric variable that one population follows, one variable with two
+# levels that splits on the same population, and one with three levels that is
+# noise. The sample ids are those of helper-synthetic.R.
 clin_fixture <- function() {
   ids <- names(synth_groups())
   n <- length(ids)
   list(
-    # Ranks 1..n, so a population built as a monotone function of it correlates
-    # at rho = 1 exactly and any deviation is a bug rather than sampling noise.
+    # Ranks 1..n: a population that rises with them has rho = 1.
     severity = stats::setNames(seq_len(n), ids),
     outcome  = stats::setNames(rep(c("died", "survived"), length.out = n), ids),
     focus    = stats::setNames(rep(c("lung", "abdomen", "urine"),
@@ -45,8 +39,8 @@ test_that("the test follows the variable's type, and the effect follows the test
   expect_identical(unique(num$test), "Spearman")
   expect_identical(unique(num$effect), "rho")
   expect_true(all(num$signed))
-  # The planted population is a strictly increasing function of the variable, so
-  # its rank correlation is exactly 1 and it is the top row for that variable.
+  # The population increases strictly with the variable, so rho is 1 and it is
+  # in the first row.
   expect_identical(num$population[1], "CD4 T cells")
   expect_equal(num$estimate[num$population == "CD4 T cells"], 1, tolerance = 1e-8)
 
@@ -69,8 +63,8 @@ test_that("the test follows the variable's type, and the effect follows the test
 
 test_that("epsilon-squared is H over n minus 1, and stays in range", {
   expect_equal(clin_epsilon2(6, 13), 0.5)
-  # H cannot exceed n - 1, but a caller could pass anything; the bound is
-  # enforced rather than trusted so a figure cannot be handed 1.4.
+  # H cannot be larger than n - 1, but the function limits the value for any
+  # input.
   expect_equal(clin_epsilon2(40, 13), 1)
   expect_equal(clin_epsilon2(-1, 13), 0)
   expect_true(is.na(clin_epsilon2(NA, 13)))
@@ -97,8 +91,7 @@ test_that("the bootstrap interval brackets the estimate and is reproducible", {
 })
 
 test_that("no interval is claimed below the minimum sample count", {
-  # Quoting a width nobody should trust is worse than a blank, so the interval is
-  # suppressed rather than narrowed.
+  # With so few values no interval is given.
   expect_true(all(is.na(clin_boot_ci(function(i) 1, n = 4L))))
   expect_false(any(is.na(clin_boot_ci(function(i) stats::runif(1), n = 8L))))
 })
@@ -136,16 +129,15 @@ test_that("a two-level variable is coded 0/1 and named in the correlogram", {
   expect_true(file.exists(f))
   fig <- suppressMessages(fig_clinical_correlogram(clin_fixture(), f))
   expect_true(any(grepl("=1\\]", levels(fig$data$.a))))
-  # `focus` has three unordered levels, so it is excluded rather than coded 1/2/3.
+  # `focus` has three levels without an order, so it is left out.
   expect_false(any(grepl("^focus", levels(fig$data$.a))))
 })
 
 test_that("the smallest attainable rank-sum p is 2 over the arrangement count", {
   expect_equal(rank_sum_p_floor(4, 5), 2 / choose(9, 4))
   expect_equal(rank_sum_p_floor(6, 6), 2 / choose(12, 6))
-  # At 2 against 2 there are six arrangements, so a two-sided p can never fall
-  # below 1/3 -- the design cannot produce a significant result at all, which is
-  # the whole reason this line is drawn on the figure.
+  # With 2 against 2 there are six arrangements, so a two-sided p is at least
+  # 1/3. The line on the figure shows this limit.
   expect_equal(rank_sum_p_floor(2, 2), 2 / 6)
   expect_true(is.na(rank_sum_p_floor(0, 5)))
 })
@@ -191,9 +183,8 @@ test_that("the between-group volcano renders and separates its labels", {
   gs <- stats_group_comparison(synth_freq(), synth_groups(), reference = "HC")
   fig <- suppressMessages(fig_group_volcano(gs, f))
   expect_figure_contract(f, "fig_group_volcano")
-  # The label layer carries a nudged y. Two populations at the same p-value would
-  # otherwise print their names on top of each other, which is the one thing a
-  # label must not do.
+  # The labels are shifted, so that two populations with the same p value do not
+  # have their names on top of each other.
   lab <- fig$layers[[which(vapply(fig$layers,
     function(l) inherits(l$geom, "GeomText"), logical(1)))[1]]]$data
   expect_true(".ty" %in% names(lab))
@@ -227,14 +218,14 @@ pat_fixture <- function() {
 test_that("a patient-constant variable is tested per patient, not per sample", {
   ids <- names(synth_groups())
   pat <- pat_fixture()
-  # Constant within a patient, which is what an outcome flag looks like.
+  # constant within a patient, like an outcome
   outcome <- stats::setNames(rep(c("died", "lived"), each = 2, length.out = 16), ids)
   expect_identical(clin_variable_unit(outcome, pat), "patient")
 
   a <- clin_associate(planted_freq(), "population", "pct_of_cd45_pos",
                       list(outcome = outcome), patient_of = pat)
   expect_identical(unique(a$unit), "patient")
-  # 8 patients, not 16 samples. Getting this wrong is the whole point of the test.
+  # 8 patients, not 16 samples
   expect_true(all(a$n == 8L))
   expect_true(all(a$n_patients == 8L))
   expect_false(any(a$repeated_measures))
@@ -336,8 +327,8 @@ test_that("collapsing to the patient narrows nothing that was not already narrow
                             list(outcome = outcome), patient_of = pat)
   per_smp <- clin_associate(planted_freq(), "population", "pct_of_cd45_pos",
                             list(outcome = outcome), patient_of = NULL)
-  # Same populations, both directions of the effect preserved; the per-sample run
-  # simply claims twice the evidence for it.
+  # The same populations with the same direction of the effect; per sample the
+  # evidence is counted twice.
   expect_identical(sort(per_pat$population), sort(per_smp$population))
   expect_true(all(per_smp$n == 16L))
   expect_true(all(per_pat$n == 8L))
@@ -386,7 +377,7 @@ test_that("no interval is quoted when one arm has fewer than four patients", {
   expect_true(all(is.finite(a2$p_value[a2$kind == "two-level"])))
 })
 
-test_that("a categorical variable with single-subject levels is reported, not dropped silently", {
+test_that("a categorical variable with single-subject levels is reported", {
   # X6.
   ids <- names(synth_groups())
   bug <- stats::setNames(c("Type 1", "Type 2", "Type 3", "Type 4", "Type 5",

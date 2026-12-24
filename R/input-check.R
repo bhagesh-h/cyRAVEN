@@ -1,18 +1,10 @@
-# SECTION 2c -- INPUT VALIDATION WITHOUT ANALYSIS
-# =============================================================================
+# Checking the input without an analysis
 #
-# WHY THIS FILE EXISTS. Everything that makes an input wrong is knowable before
-# a single event is read: whether the sheet covers every file, whether the
-# specification names markers the panel contains, whether the declared group
-# column exists and has more than one level, whether a subject's rows agree.
-# None of that needs the data, yet all of it used to surface only partway
-# through a run that costs many minutes on a real cohort. A misspelt marker name
-# is the single most common cause of an empty frequency table, and the run
-# reports it after the reading stage rather than before it.
-#
-# --check reads FCS HEADERS only, which is a keyword block per file rather than
-# a matrix, and reports what the run would do. The point is that it is cheap
-# enough to run every time the sheet is edited.
+# --check reads only the FCS headers and reports what a run would do: whether
+# the sheet covers every file, whether the specification names markers of the
+# panel, whether the group column exists and has more than one level, and
+# whether the rows of a subject agree. A misspelt marker name is the most common
+# cause of an empty frequency table.
 
 #' Report what a run would do, from headers and metadata alone
 #'
@@ -35,14 +27,9 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
     if (is.null(kw)) { note("unreadable FCS header: ", basename(f)); return(NULL) }
     np <- suppressWarnings(as.integer(kw[["$PAR"]]))
     if (is.na(np)) return(character(0))
-    # Resolve the name the SAME WAY the run will, via marker_symbol(): a
-    # spectral $PnS reads "CD45 : SparkUV-387 - Area" and the run strips from
-    # " : " onward. Reporting the raw string here made --check announce that
-    # every population named a marker no file contained, on data where the run
-    # resolved all of them -- a false alarm from the one command whose purpose
-    # is to catch real ones.
-    # kw_value(), not kw[[...]]: the guard that used to be here could not fire.
-    # See kw_value() for why a missing $PnS aborted the command instead.
+    # The names are resolved as in a run, with marker_symbol(): a spectral $PnS
+    # reads "CD45 : SparkUV-387 - Area" and the run uses the text before " : ".
+    # kw_value() is used and not kw[[...]], which stops when $PnS is missing.
     s <- vapply(seq_len(np), function(i) kw_value(kw, i, "S"), character(1))
     n <- vapply(seq_len(np), function(i) kw_value(kw, i, "N"), character(1))
     if (is_mass_run(opt))
@@ -61,16 +48,11 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
     log_msg("  present in EVERY file (", length(shared), "): ",
             paste(sort(shared), collapse = ", "))
 
-  # ---- does the specification match the panel -------------------------------
-  # `any_of` is a RESERVED KEY holding a nested disjunction, not a marker name.
-  # score_populations() strips it before checking anything
-  # (R/populations.R:157), and its members carry weaker semantics: a missing
-  # DIRECT marker makes a population unavailable, whereas a disjunction survives
-  # as long as one member remains. Reading `names(req)` flat counted the literal
-  # key as a marker, so every specification carrying a disjunction -- the shipped
-  # inst/config/config_cohorts.yaml among them -- was reported as naming a marker
-  # no file contains, on a command that then ran to completion. Mirror the
-  # scorer's rule here instead of approximating it.
+  # Does the specification match the panel?
+  #
+  # `any_of` is a reserved key with a group of alternatives and not a marker
+  # name. As in score_populations(), a missing direct marker makes a population
+  # unavailable, while a group is available as long as one member remains.
   scatter   <- c("FSC-A", "FSC-H", "SSC-A", "SSC-H")
   # a pair: condition reads two markers through one derived channel
   direct_of <- function(req) expand_pair_markers(setdiff(names(req), "any_of"), spec)
@@ -85,45 +67,22 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
   need_any    <- setdiff(unique(unlist(lapply(spec, anyof_of))), scatter)
   need   <- unique(c(need_direct, need_any))
 
-  # WHAT THE RUN ACTUALLY MATCHES, WHICH IS NOT WHAT THE HEADER SAYS.
-  # read_fcs_resolved() makes each channel name syntactically valid the way R
-  # does, so a name holding a hyphen, a slash or a space is changed: PE-A becomes
-  # PE.A and "Blue B 710/50-A" becomes Blue.B.710.50.A. The scored matrix carries
-  # the changed names, while this check and --list-channels both read the
-  # original.
-  #
-  # Comparing the specification against the ORIGINAL therefore passed a config
-  # the run could not score. Observed on a panel with no $PnS labels, where every
-  # channel is a detector name: --check reported "every named marker is present",
-  # and the run then reported every population UNAVAILABLE, raised no error, and
-  # stopped several stages later for an unrelated-looking reason. A check that
-  # gives a false all-clear is worse than no check, so it compares against both
-  # spellings and distinguishes the two failures.
+  # Which spelling the run matches. read_fcs_resolved() can change channel names
+  # in the way of make.names(), so PE-A becomes PE.A and "Blue B 710/50-A"
+  # becomes Blue.B.710.50.A. The specification is compared with both spellings,
+  # and the two kinds of failure are reported separately.
   scorable <- make.names(markers)
-  # WHICH SPELLING THE RUN ACTUALLY MATCHES, established from the run path
-  # rather than assumed: score_populations() compares the specification's names
-  # against colnames(tmat), and pipeline.R sets those with
-  # `colnames(tmat) <- avail`, where avail comes from names(rd$marker_cols) --
-  # the resolved marker symbols, hyphens and all. make.names() is applied
-  # nowhere on the run path; it appears only in this file.
-  #
-  # So a hyphenated name in the config is CORRECT, and this check previously had
-  # the comparison the wrong way round: it flagged TCR-Vd1 and HLA-DR as
-  # unmatchable and told the user to write TCR.Vd1 and HLA.DR, which is the
-  # spelling that genuinely matches nothing. Following that advice would have
-  # broken a working configuration and reported every affected population
-  # UNAVAILABLE without raising an error -- the exact failure the message warns
-  # about, caused by the message. Verified against a reference run whose config
-  # uses TCR-Vd1 and which scores 10,783 Vd1 T cells.
-  #
-  # The real failure is the opposite one: a config written in R's syntactic
-  # form, which the run cannot match against the raw symbol.
+  # score_populations() compares the names of the specification with
+  # colnames(tmat), which are the resolved marker symbols with their hyphens. A
+  # name with a hyphen, such as TCR-Vd1 or HLA-DR, is therefore correct in the
+  # config. The failure to report is a config written in R's syntactic form
+  # (TCR.Vd1), which matches nothing.
   mis_spelled <- need_direct[!need_direct %in% markers & need_direct %in% scorable]
   # In neither spelling: genuinely not in these files.
   absent <- setdiff(need_direct, union(markers, scorable))
-  # A disjunction is only fatal when EVERY member is gone, so report those
-  # populations rather than the individual names. Members are matched against
-  # both spellings for the same reason as above.
+  # A group of alternatives fails only when every member is missing, so the
+  # populations are reported and not the single names. Both spellings are tried,
+  # as above.
   dead_any <- names(spec)[vapply(spec, function(req) {
     mem <- any_members(req)
     length(mem) > 0L && !any(vapply(mem, function(mk)
@@ -161,7 +120,7 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
   # a correctly written config look present-in-some-files-but-not-all.
   shared_ok <- unique(c(shared, make.names(shared)))
   # Partial loss inside a disjunction is survivable, so it is a note and not a
-  # problem -- the same distinction score_populations() makes when it logs
+  # problem, the same distinction score_populations() makes when it logs
   # "any_of reduced to ...".
   thin_any <- setdiff(intersect(need_any, union(markers, scorable)), shared_ok)
   if (length(thin_any))
@@ -197,18 +156,11 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
       log_msg("  ", sum(smap$is_control), " file(s) declared as controls")
   }
 
-  # WHERE THE STUDY COLUMNS LIVE DEPENDS ON THE ROUTE. On the one-sheet route
-  # (--samples) read_samplesheet() has already merged everything, so
-  # sheet$patients is populated by the time this runs. On the three-file route
-  # (--sample-map + --patient-table) `sheet` is NULL and the patient table is
-  # not read until STEP 5 -- long after --check returns -- so a group column
-  # living there looked absent and EVERY such run was told
-  # "--group-column 'cohort' is not a column of the sheet" on a command that
-  # then ran to completion and produced the comparison. Read it here.
-  #
-  # Defensively, and with the default maps: this is a validation stage, so a
-  # patient table that cannot be parsed must not stop the check from reporting
-  # everything else it found.
+  # Where the study columns are depends on the input. With one sheet
+  # (--samples), read_samplesheet() has merged everything into sheet$patients.
+  # With --sample-map and --patient-table, `sheet` is NULL and the patient table
+  # is normally read later, so it is read here to find the group column. A
+  # patient table that cannot be read must not stop the check.
   patients <- sheet$patients
   if (is.null(patients) && !is.null(opt$patient_table))
     patients <- tryCatch(load_patient_table(opt$patient_table),
@@ -274,14 +226,9 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
 
 #' One `$Pn*` keyword, or "" when the file does not carry it
 #'
-#' read.FCSHeader returns a NAMED CHARACTER VECTOR rather than a list, and `[[`
-#' on one raises "subscript out of bounds" for a name that is absent, where the
-#' same call on a list returns NULL. An `if (is.null(v))` guard therefore never
-#' runs: the error is raised before it is reached.
-#'
-#' A parameter with no `$PnS` is ordinary rather than exceptional. Time channels
-#' routinely carry none, and some instruments omit it for scatter. Reading a
-#' cohort containing one used to abort the whole command.
+#' read.FCSHeader returns a named character vector, and `[[` stops with an error
+#' for a name that is absent, so the name is checked first. A parameter without
+#' `$PnS` is common, for example a time channel.
 #'
 #' @param kw Keyword vector from [flowCore::read.FCSheader()].
 #' @param i Parameter index.
@@ -295,20 +242,11 @@ kw_value <- function(kw, i, suffix) {
   if (is.null(v) || is.na(v)) "" else trimws(as.character(v))
 }
 
-# --list-channels ------------------------------------------------------------
+# --list-channels
 #
-# WHY THIS IS A FLAG AND NOT A SNIPPET. Writing a specification requires knowing
-# the name to put in it, and on a spectral panel that name is not what the
-# instrument recorded: $PnS reads "CD45 : SparkUV-387 - Area" and the run uses
-# "CD45". Getting it wrong produces a full set of tables containing zeros, which
-# is the most common way a run fails.
-#
-# That left every user dumping the keyword block with an ad-hoc Rscript one-liner
-# against the FIRST file. Two things are wrong with that. It shows the raw
-# keyword rather than the name the run resolves, so it does not answer the
-# question being asked; and reading one file cannot detect the panel differing
-# between files, which is the failure worth catching before a run rather than
-# during one.
+# Lists the names to use in a specification. On a spectral panel $PnS reads
+# "CD45 : SparkUV-387 - Area" and the run uses "CD45". All files are read, so
+# differences of the panel between files are shown too.
 
 #' Is a channel an extracted autofluorescence or unmixing channel
 #'
@@ -440,18 +378,8 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluor
   usable <- sort(ref$symbol[startsWith(ref$role, "marker")])
   log_msg(length(usable), " marker name(s) to use in a specification:")
   log_msg("  ", paste(usable, collapse = ", "))
-  # THE NAME TO WRITE IS NOT ALWAYS THE NAME ABOVE. Channel names are made
-  # syntactically valid when the files are read, so anything but a letter, a
-  # digit or a dot becomes a dot. A specification written from the line above
-  # then matches nothing, reports every population UNAVAILABLE and raises no
-  # error. Panels labelled CD3, CD4, CD14 are unaffected, which is why this was
-  # not obvious; a panel with no $PnS labels, where every name is a detector, is
-  # affected throughout.
-  # Names carrying a hyphen, slash or space are matched VERBATIM by the run
-  # (see the note beside mis_spelled above), so the only thing to say about
-  # them is that they must be copied exactly and may need quoting in YAML.
-  # This previously told the user to rewrite them in R's syntactic form, which
-  # is the one spelling that matches nothing.
+  # Names with a hyphen, slash or space are matched exactly as written (see
+  # mis_spelled above). They must be copied exactly and may need quotes in YAML.
   .needs_quote <- usable[make.names(usable) != usable]
   if (length(.needs_quote)) {
     log_msg("  NOTE ", length(.needs_quote), " of those name(s) contain a hyphen, ",
@@ -501,21 +429,13 @@ list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluor
       }
       log_msg("A population naming a marker some files lack is UNAVAILABLE in ",
               "those files, not an error.")
-      # NAME THE FIX, NOT JUST THE SYMPTOM.
+      # Name the remedy as well. Files with different marker names become
+      # separate panels, each with its own cofactor, thresholds and embedding.
       #
-      # A differing panel is not itself the problem. The problem is what it
-      # causes: the fingerprint is the set of resolved marker names, so files
-      # that differ become separate panels, each with its own cofactor,
-      # thresholds and embedding, and a cohort quietly stops being one cohort.
-      # Twelve comparable files have become seven panels this way.
-      #
-      # A marker stained in only a minority of files is mechanical enough to
-      # detect without judgement, so it is named here with the exact flag that
-      # merges the cohort. It is legitimate, so the choice has to be made
-      # deliberately. Anything else is reported as a genuine panel difference
-      # and left alone, because that is a decision about the experiment rather
-      # than about the file format. Autofluorescence channels, whose number
-      # varies per acquisition, are set aside at reading and never get here.
+      # A marker that only a minority of the files contains is named here with
+      # the flag that merges the cohort. The user decides. Any other difference
+      # is reported as a difference of the panel. Autofluorescence channels,
+      # whose number varies, were set aside when the files were read.
       .all <- unique(unlist(others))
       .n_with <- vapply(.all, function(s)
         sum(vapply(others, function(x) s %in% x, logical(1))), integer(1))

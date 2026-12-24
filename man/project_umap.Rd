@@ -21,9 +21,8 @@ a matrix with the columns \code{umap_1} and \code{umap_2}, one row per row of
 \code{mat}, or \code{NULL} when the projection was refused; the reason is logged.
 }
 \description{
-Refuses rather than improvises when the feature sets differ: a model trained
-on 11 markers cannot place cells described by 9, and quietly filling the gap
-with zeros would produce coordinates that look plausible and mean nothing.
+Stops when a marker of the model is missing from the new cells. Filling the
+gap with zeros would give coordinates without a meaning.
 }
 \examples{
 set.seed(1)

@@ -34,26 +34,23 @@ data.frame; rows with population = NA carry the covariate-vs-cohort
 balance test, the rest carry covariate-vs-outcome association
 }
 \description{
-WHY RANK TESTS AND FISHER: the same reasoning as everywhere else here --
-small n, no free normality assumption. A Fisher exact test asks whether a
-categorical covariate is balanced across cohorts, which stays exact at the
-cell counts a 2x3 sex-by-cohort table produces where chi-squared does not; a
-numeric one gets Kruskal-Wallis.
+A categorical covariate is compared between cohorts with Fisher's exact test,
+which remains valid for the small counts of such tables, and a numeric one
+with Kruskal-Wallis.
 }
 \details{
-THE OUTCOME ASSOCIATION IS TAKEN WITHIN COHORTS. A confounder is associated
-with the exposure and with the outcome conditional on the exposure (Rothman,
-Greenland & Lash 2008, Modern Epidemiology, 3rd ed.). Tested across the
-pooled cohorts, a real group difference makes any unbalanced covariate track
-the outcome by itself: with two cohorts of ten, ages 30 and 55 and a group
-effect on the outcome with none of age, the pooled Spearman test called age a
-HIGH confounder risk in 199 of 200 simulated cohorts. So the association is a
-partial Spearman correlation controlling for cohort -- the ranks with each
-cohort's mean rank removed, tested on n - 2 - (k - 1) degrees of freedom, as
-ppcor does -- and, for a categorical covariate, a rank F test of the
-covariate after the cohort term. Where age and cohort barely overlap this has
-little power, which is the honest answer: the design cannot separate them, and
-the balance row already says the covariate is unbalanced.
+The association with the outcome is taken within cohorts, because a confounder
+is associated with the outcome conditional on the exposure (Rothman, Greenland
+& Lash 2008, Modern Epidemiology, 3rd ed.). Across the pooled cohorts every
+unbalanced covariate would follow a true group difference: in simulations with
+a group effect and no effect of age, the pooled Spearman test called age a
+confounder in 199 of 200 cohorts.
+
+For a numeric covariate it is a partial Spearman correlation: the ranks less
+the mean rank of each cohort, tested on n - 2 - (k - 1) degrees of freedom, as
+in ppcor. For a categorical covariate it is a rank F test of the covariate
+after the cohort term. Where a covariate and the cohort hardly overlap the test
+has little power, because the design cannot separate them.
 }
 \examples{
 set.seed(1)
