@@ -1,0 +1,899 @@
+# cyRAVEN
+
+cyRAVEN is an R package for automated gating of flow, spectral and mass
+cytometry data. It sets the gates of each sample from that sample’s
+marker distributions, counts the cell populations defined in a config
+file, and compares them between groups of samples. It writes tables,
+figures and an HTML report.
+
+## Installation
+
+cyRAVEN needs R 4.1 or later. Install it from GitHub; its Bioconductor
+and CRAN dependencies are installed with it:
+
+`if`` ``(``!`[`requireNamespace`](https://rdrr.io/r/base/ns-load.html)`(``"BiocManager"``, quietly ``=`` ``TRUE``)``)`` `` `[`install.packages`](https://rdrr.io/r/utils/install.packages.html)`(``"BiocManager"``)`` ``BiocManager``::`[`install`](https://bioconductor.github.io/BiocManager/reference/install.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``"remotes"``, ``"bhagesh-h/cyRAVEN"``)``)`
+
+Once it is part of Bioconductor, `BiocManager::install("cyRAVEN")`
+installs it.
+
+On Linux the installation can stop with
+`compilation failed for package 'cytolib'`. `cytolib`, which `flowCore`
+needs, does not compile with version 1.93 of the package `BH`. Install
+the version before it first:
+
+[`install.packages`](https://rdrr.io/r/utils/install.packages.html)`(``"BH"``, repos ``=`` ``"https://p3m.dev/cran/2026-12-01"``)`` ``BiocManager``::`[`install`](https://bioconductor.github.io/BiocManager/reference/install.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``"remotes"``, ``"bhagesh-h/cyRAVEN"``)``, update ``=`` ``FALSE``)`
+
+Some steps use further packages, for example clustering (`FlowSOM`) and
+count models (`edgeR`). To install these too:
+
+`BiocManager``::`[`install`](https://bioconductor.github.io/BiocManager/reference/install.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``"FlowSOM"``, ``"edgeR"``, ``"limma"``, ``"lme4"``, ``"PeacoQC"``,`` `` ``"SingleCellExperiment"``, ``"MASS"``, ``"hexbin"``, ``"readxl"``, ``"XML"``)``)`
+
+A [container](#command-line-and-container) with everything installed is
+available for computing clusters.
+
+## Quick start
+
+[`simulate_cohort()`](https://bhagesh-h.github.io/cyRAVEN/reference/simulate_cohort.md)
+writes FCS files, a sample sheet and a config file of a small simulated
+study with four controls and four patients.
+[`run_cyraven()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)
+analyses them in about a minute.
+
+[`library`](https://rdrr.io/r/base/library.html)`(`[`cyRAVEN`](https://bhagesh-h.github.io/cyRAVEN/)`)`` `` `[`set.seed`](https://rdrr.io/r/base/Random.html)`(``1``)`` ``study`` ``<-`` `[`simulate_cohort`](https://bhagesh-h.github.io/cyRAVEN/reference/simulate_cohort.md)`(``"study"``)`` `` ``res`` ``<-`` `[`run_cyraven`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)`(``study``$``fcs``,`` `` samples ``=`` ``study``$``samples``,`` `` config ``=`` ``study``$``config``,`` `` group_column ``=`` ``"cohort"``,`` `` reference_group ``=`` ``"control"``,`` `` outdir ``=`` ``"results"``)`
+
+The result is a `SummarizedExperiment` with one row per population and
+one column per sample:
+
+[`library`](https://rdrr.io/r/base/library.html)`(`[`SummarizedExperiment`](https://bioconductor.org/packages/SummarizedExperiment)`)`` `` ``res`` `[`round`](https://rdrr.io/r/base/Round.html)`(`[`assay`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``res``, ``"percent"``)``, ``1``)`` ``# percent of the CD45+ cells`` `[`colData`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``res``)`` ``# sample sheet and staining quality`` ``metadata``(``res``)``$``group_tests`` ``# comparison of the groups`` `` `[`browseURL`](https://rdrr.io/r/utils/browseURL.html)`(``metadata``(``res``)``$``report``)`` ``# figures and tables`
+
+All tables and figures are also written to `results/`.
+`read_results("results")` reads the results of an earlier run.
+
+For a real public data set, `write_demo_cohort("demo")` writes 35 small
+FCS files from five patients.
+
+## Your data
+
+A run needs three inputs:
+
+| Input | Option | Given as |
+|----|----|----|
+| FCS files | first argument | a folder, file names, or a `flowSet` |
+| Sample sheet, one row per FCS file | `samples` | a CSV file or a data frame |
+| Populations to count | `config` | a YAML file or a list |
+
+**FCS files.** Export FCS 3.0 or 3.1 with uncompensated channel values.
+The spillover matrix stays in the file (`$SPILLOVER`) and cyRAVEN
+applies it. Spectral data: export the unmixed values. Mass cytometry:
+use bead-normalised files and set `platform = "mass"` (see [Spectral and
+mass cytometry](#spectral-and-mass-cytometry)). Name each marker in the
+stain description (`$PnS`), for example `CD3`. Files whose path contains
+`compensation`, `single stain` or `comp control` are skipped
+(`exclude = ""` keeps them).
+
+The examples below use this folder:
+
+    data/
+      fcs/            FCS files, subfolders allowed
+      samples.csv     made in step 2
+      analysis.yaml   made in step 3
+
+### 1. List the marker names
+
+These are the names the config must use.
+
+[`run_cyraven`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)`(``"data/fcs"``, recursive ``=`` ``TRUE``, list_channels ``=`` ``TRUE``)`
+
+### 2. Make the sample sheet
+
+[`run_cyraven`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)`(``"data/fcs"``, recursive ``=`` ``TRUE``, write_samples ``=`` ``"data/samples.csv"``)`
+
+Fill in `patient_id`, `cohort` and any other column you have. Set
+`is_control` to `TRUE` for unstained and FMO tubes, and write the
+markers an FMO tube lacks in `fmo_for` (for example `CD25`). Absolute
+counts go into `count.<Population>` columns. Leave a column empty if you
+don’t have it.
+
+### 3. Make the config
+
+[`run_cyraven`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)`(``write_template ``=`` ``"data/analysis.yaml"``)`
+
+Replace the `populations:` section with your panel’s populations, using
+the names from step 1:
+
+``` yaml
+populations:
+  T cells:
+    CD3: above
+  CD4 T cells:
+    CD3: above
+    CD4: above
+    CD8: below
+  B cells:
+    CD3: below
+    CD19: above
+```
+
+Do not add `CD45: above`; every population is already counted inside the
+CD45+ gate.
+
+### 4. Check, then run
+
+[`run_cyraven`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)`(``"data/fcs"``, recursive ``=`` ``TRUE``,`` `` samples ``=`` ``"data/samples.csv"``,`` `` config ``=`` ``"data/analysis.yaml"``,`` `` check ``=`` ``TRUE``)`
+
+Fix what it reports until it ends with `no problems found`. Then run it
+with your groups:
+
+`res`` ``<-`` `[`run_cyraven`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)`(``"data/fcs"``, recursive ``=`` ``TRUE``,`` `` samples ``=`` ``"data/samples.csv"``,`` `` config ``=`` ``"data/analysis.yaml"``,`` `` group_column ``=`` ``"cohort"``,`` `` reference_group ``=`` ``"Healthy controls"``,`` `` outdir ``=`` ``"results"``)`
+
+It uses two threads; `threads = 8` uses eight. Without `outdir` the
+results go to a temporary folder, which R deletes when it closes.
+
+### Compensation
+
+Skip this if the files carry their own `$SPILLOVER` matrix; the log says
+`applying file $SPILLOVER`. Otherwise there are two ways:
+
+- `spillover = "data/spillover.csv"` applies one matrix to every file.
+  The CSV has one column per detector and ones on the diagonal (the
+  layout FlowJo and AutoSpill export).
+- `single_stains = "data/single_stains", compute_spillover = TRUE`
+  computes the matrix from single-stain controls of conventional data.
+  The run stops if a control cannot be trusted.
+
+## Use with other Bioconductor packages
+
+A `flowSet` can be the input. Read it without a transformation, because
+cyRAVEN compensates and transforms the values itself. Its `pData` is
+used as the sample sheet:
+
+`fs`` ``<-`` ``flowCore``::`[`read.flowSet`](https://rdrr.io/pkg/flowCore/man/read.flowSet.html)`(``path ``=`` ``"data/fcs"``, transformation ``=`` ``FALSE``,`` `` truncate_max_range ``=`` ``FALSE``)`` ``flowCore``::``pData``(``fs``)``$``cohort`` ``<-`` `[`c`](https://rdrr.io/r/base/c.html)`(``"control"``, ``"control"``, ``"patient"``, ``"patient"``)`` `` ``res`` ``<-`` `[`run_cyraven`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)`(``fs``, group_column ``=`` ``"cohort"``, reference_group ``=`` ``"control"``,`` `` config ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(``populations ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(`` `` ``"CD4 T cells"`` ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(``CD3 ``=`` ``"above"``, CD4 ``=`` ``"above"``)``,`` `` ``"CD8 T cells"`` ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(``CD3 ``=`` ``"above"``, CD8 ``=`` ``"above"``)``)``)``)`
+
+`assay(res, "counts")` can be passed to packages that test counts, such
+as `edgeR`. For the single cells, `export_catalyst = TRUE` writes a
+`SingleCellExperiment` for `CATALYST`, and
+[`as_sce()`](https://bhagesh-h.github.io/cyRAVEN/reference/as_sce.md)
+makes one from a matrix of gated cells.
+
+## Spectral and mass cytometry
+
+| Data | Add to the call | Then read |
+|----|----|----|
+| Spectral, unmixed files | nothing; with `reference_spectra = "folder"`, the panel is also compared with AutoSpectral’s dye spectra | `unmixing_qc.csv`, `residual_spillover_pairs.csv` |
+| Spectral, with the raw files | `raw_files = "data/raw"` | `unmixing_residual.png`: what the unmixing left unexplained |
+| Mass cytometry, bead-normalised | `platform = "mass"` | `mass_events.csv`, `mass_spillover_positive.csv` |
+| Mass cytometry, spillover measured on beads | `platform = "mass", spillover = "data/spill.csv"` | `mass_spillover_positive.csv` |
+
+## Options for common tasks
+
+| Task | Add to the call |
+|----|----|
+| Repeat visits of one patient | `paired_column = "patient_id", condition_column = "timepoint", mixed_model = TRUE` |
+| Correct batches with one donor measured in each | `anchor` column in the sample sheet, then `batch_column = "batch", correct_batch = TRUE, batch_method = "anchor"` |
+| Cytokine staining with an unstimulated well per donor | `background_sample` column in the sample sheet: each stimulated well’s row names its unstimulated well |
+| Cluster without a population list, beside the gates | `cluster = TRUE, explore = TRUE` |
+| Compare with your FlowJo gates, cell by cell | `manual_membership = "data/manual", manual_map = "data/map.csv"` ([how](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.html#comparing-with-a-flowjo-workspace-cell-by-cell)) |
+| Use the gated cells elsewhere | `export_catalyst`, `export_spectre`, `export_cycondor`, `flowjo_export`, `export_gates` (each `= TRUE`) |
+| Write the events left after every step as FCS files, not only the final cells | `export_filtered_fcs = "all"` |
+
+[Inputs and
+options](https://bhagesh-h.github.io/cyRAVEN/articles/options.md) lists
+all options. On the command line the same options are written with
+dashes: `group_column` is `--group-column`.
+
+## Adjust the gating
+
+Open `results/02_gating/png/gating_qc.png`. It draws every cut on its
+sample’s data. Then change the config or the call and run again.
+
+| What you see | Change |
+|----|----|
+| One sample’s cut is wrong | `sample_overrides:` in the config, below |
+| A marker is cut wrongly in every sample | `thresholds:` in the config, below |
+| A subset needs its cut inside its parent (Tregs in CD4 T cells) | `parent:` in the population, below |
+| Many cuts are `tailgate` or `quantile_fallback` in `thresholds_used.csv` | `adaptive_gates = TRUE`; or `transform = "logicle"`; or an FMO tube |
+| Some samples cannot place a cut the others can | `peer_cuts = TRUE` |
+| Several tissues in one run | a `tissue` column in the sample sheet: peer cuts and the live-share check then compare samples of the same tissue (peer cuts use the whole panel where a tissue has too few samples) |
+| A live or CD45 gate found no density minimum, so it keeps a fixed share | `auto_fix_gates = TRUE`: skips that gate (also turns on `peer_cuts`) |
+| Singlet gate too tight or too loose | `singlet_mad_k = 4` (default 3) |
+| Wrong viability channel | `viability_marker = "Zombie NIR"` |
+| Live-cell dye (calcein), bright on living cells | `viability_dead_side = "lower"` |
+| Few CD45+ cells by design, so samples fail staining QC | `min_cd45_pct = 2` (default 5) |
+| Extra channels split one cohort into panels | `ignore_channels = "Dump*"` (autofluorescence channels are set aside without it) |
+| A marker stained in only some files | `panel_optional_markers = "CD16"` |
+
+``` yaml
+# one sample, one marker
+sample_overrides:
+  PT-01_v1:
+    CD14:
+      threshold: 2.4
+      set_by: "your initials"
+      reason: "valley in the shoulder, see gating_qc.png"
+
+# one marker, every sample
+thresholds:
+  CD38:
+    threshold: 2.1    # fixed cut
+  CD127:
+    tail: lower       # the main peak is the positive cells
+
+# a cut inside a parent population
+populations:
+  Tregs:
+    parent: CD4 T cells
+    CD25: above
+    CD127: below
+```
+
+Cut values are on the scale of `gating_qc.png` and
+`thresholds_used.csv`, where these cuts are marked `manual` and
+`config`. Overrides are also listed in `run_manifest.txt`; changes by
+`auto_fix_gates` and `peer_cuts` in `gate_adjustments.csv`.
+
+## Read the results
+
+Files are in `results/<step>/<format>/`, for example
+`02_gating/csv/thresholds_used.csv`. The report and the `.rds`, `.gz`
+and `.uwot` files are at the top.
+
+| Open | For |
+|----|----|
+| `report.html` | all figures and tables |
+| `02_gating/png/gating_qc.png` | every cut in every sample; check this first |
+| `02_gating/csv/thresholds_used.csv` | each cut and how it was placed (`source`) |
+| `03_qc/csv/staining_qc.csv` | samples that failed QC, and why |
+| `04_populations/csv/population_frequencies.csv` | percent of CD45+ cells, with uncertainty |
+| `08_statistics/csv/group_comparison_stats.csv` | group tests, one value per sample, or per donor for repeated samples |
+| `10_filtered_fcs/fcs/06_cd45/` | the cells every result is based on, one FCS file per sample |
+
+A `tailgate` or `quantile_fallback` cut found no gap between negative
+and positive cells. Check that population before you report it.
+`population_frequencies.csv` names such cuts beside each value
+(`cuts_without_minimum`), and also cuts the resampling barely found
+(`cut_unstable`) and other lineages’ definitions that match the same
+cells (`overlaps_with`).
+
+## Command line and container
+
+The container holds R, cyRAVEN and all optional packages in fixed
+versions. It is for computing clusters, scripts, and results that must
+be reproduced exactly; other package versions can move gates and UMAP
+coordinates slightly.
+
+With [Docker](https://docs.docker.com/get-docker/):
+
+``` bash
+docker pull bhagesh/cyraven:0.99.0
+docker run --rm \
+  -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
+  bhagesh/cyraven:0.99.0 \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --group-column cohort \
+  --reference-group "Healthy controls" \
+  --outdir /results
+```
+
+With
+[Apptainer](https://apptainer.org/docs/admin/main/installation.html) or
+Singularity:
+
+``` bash
+apptainer pull cyraven.sif docker://bhagesh/cyraven:0.99.0
+mkdir -p results
+apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --group-column cohort \
+  --reference-group "Healthy controls" \
+  --outdir /results
+```
+
+[Inputs and
+options](https://bhagesh-h.github.io/cyRAVEN/articles/options.html#command-line-and-container)
+has the details, and the steps to build the container yourself.
+
+## Documentation
+
+| Page | Contents |
+|----|----|
+| [Worked example](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.md) | a complete analysis in R, and its main steps one at a time |
+| [Inputs and options](https://bhagesh-h.github.io/cyRAVEN/articles/options.md) | every input column, config section and option |
+| [About](https://bhagesh-h.github.io/cyRAVEN/articles/about.md) | how each step works and the reasons for the methods |
+| [Pipeline diagram](https://github.com/bhagesh-h/cyRAVEN/blob/source/PIPELINE.md) | the steps, the tools each uses, their inputs and the results folders |
+| [Advanced](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.md) | explore mode, diagnostics, every output file, statistics |
+| [Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.md) | every figure, and what to check in it |
+| [Limitations](https://bhagesh-h.github.io/cyRAVEN/articles/limitations.md) | known limitations and how to handle them |
+| [Reference](https://bhagesh-h.github.io/cyRAVEN/reference/index.md) | every exported R function |
+
+## Citation
+
+[`citation`](https://rdrr.io/r/utils/citation.html)`(``"cyRAVEN"``)`
+
+The DOI
+[10.5281/zenodo.25611718](https://doi.org/10.5281/zenodo.25611718)
+stands for all versions and leads to the newest one. Each release also
+has its own DOI on Zenodo.
+
+Also cite FlowSOM (Van Gassen et al., 2015, *Cytometry A* 87:636) if you
+use the clustering, and diffcyt (Weber et al., 2019, *Commun Biol*
+2:183) for the differential state tests. With `edger = TRUE`, also cite
+edgeR (Robinson et al., 2010, *Bioinformatics* 26:139); with
+`peacoqc = TRUE`, PeacoQC (Emmaneel et al., 2022, *Cytometry A*
+101:325).
+
+## Questions and errors
+
+If the documentation and the package disagree, or a run fails, please
+[open an issue](https://github.com/bhagesh-h/cyRAVEN/issues).
+
+## Licence
+
+GPL-3. See
+[LICENSE](https://github.com/bhagesh-h/cyRAVEN/blob/main/LICENSE).
+
+# Package index
+
+## Run the pipeline
+
+Runs the complete analysis. The functions in the sections below are its
+single steps and can also be called separately.
+
+- [`run_cyraven()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_cyraven.md)
+  : Run the complete analysis
+- [`read_results()`](https://bhagesh-h.github.io/cyRAVEN/reference/read_results.md)
+  : Read the results of a run into R
+
+## Reading and transformation
+
+Read FCS files, apply the compensation and transform the values. The
+parameters of the transformation are estimated once per panel, so that
+all samples of a panel are on the same scale.
+
+- [`read_fcs_resolved()`](https://bhagesh-h.github.io/cyRAVEN/reference/read_fcs_resolved.md)
+  : Read one FCS file and resolve marker symbols
+- [`fingerprint_panels()`](https://bhagesh-h.github.io/cyRAVEN/reference/fingerprint_panels.md)
+  : Group files into panels by their exact marker set
+- [`maybe_compensate()`](https://bhagesh-h.github.io/cyRAVEN/reference/maybe_compensate.md)
+  : Apply the spillover matrix if one is present
+- [`compensation_status()`](https://bhagesh-h.github.io/cyRAVEN/reference/compensation_status.md)
+  : Compensation status and spillover matrix of every file
+- [`read_spillover_file()`](https://bhagesh-h.github.io/cyRAVEN/reference/read_spillover_file.md)
+  : Read a spillover matrix from a CSV file
+- [`make_transform()`](https://bhagesh-h.github.io/cyRAVEN/reference/make_transform.md)
+  : Build the intensity transform of a run
+- [`derive_cofactor()`](https://bhagesh-h.github.io/cyRAVEN/reference/derive_cofactor.md)
+  : Derive the arcsinh cofactor from the data
+- [`derive_cofactor_pooled()`](https://bhagesh-h.github.io/cyRAVEN/reference/derive_cofactor_pooled.md)
+  : Derive the arcsinh cofactor of a panel from several samples
+- [`derive_logicle_pooled()`](https://bhagesh-h.github.io/cyRAVEN/reference/derive_logicle_pooled.md)
+  : Derive one set of transform parameters for a panel
+
+## Gating
+
+Derive the thresholds of each sample from its marker densities. Where a
+density has no minimum, an unstained or fluorescence-minus-one control
+can be the reference. The cut of a single sample can be corrected by
+hand, and the correction is recorded.
+
+- [`density_valley()`](https://bhagesh-h.github.io/cyRAVEN/reference/density_valley.md)
+  : Find the deepest density valley between two modes
+
+- [`resolve_threshold()`](https://bhagesh-h.github.io/cyRAVEN/reference/resolve_threshold.md)
+  : Resolve a threshold for one marker, recording where the value came
+  from
+
+- [`apply_gate_hierarchy()`](https://bhagesh-h.github.io/cyRAVEN/reference/apply_gate_hierarchy.md)
+  : Apply the full gate hierarchy to one file
+
+- [`staining_verdict()`](https://bhagesh-h.github.io/cyRAVEN/reference/staining_verdict.md)
+  : Staining QC verdict per file
+
+- [`sample_override()`](https://bhagesh-h.github.io/cyRAVEN/reference/sample_override.md)
+  : Look up a per-sample, per-marker threshold override
+
+- [`parse_fmo_map()`](https://bhagesh-h.github.io/cyRAVEN/reference/parse_fmo_map.md)
+  :
+
+  Parse the `fmo_for` column into a marker-to-file map
+
+- [`fmo_for_sample()`](https://bhagesh-h.github.io/cyRAVEN/reference/fmo_for_sample.md)
+  : Which FMO file, if any, controls a given marker for a given sample
+
+- [`control_cut()`](https://bhagesh-h.github.io/cyRAVEN/reference/control_cut.md)
+  : Check a control and derive a cut from it
+
+- [`fmo_agreement()`](https://bhagesh-h.github.io/cyRAVEN/reference/fmo_agreement.md)
+  : Distance between a derived cut and its FMO-anchored equivalent
+
+## Acquisition and panel quality
+
+Check whether the measurement was stable over time, whether the
+compensation or unmixing is correct, and how much spillover spreading
+each channel receives.
+
+- [`find_time_column()`](https://bhagesh-h.github.io/cyRAVEN/reference/find_time_column.md)
+  : Locate the Time channel in a read FCS file
+- [`detect_time_anomalies()`](https://bhagesh-h.github.io/cyRAVEN/reference/detect_time_anomalies.md)
+  : Flag acquisition intervals whose rate or signal departs from the
+  file
+- [`run_acquisition_qc()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_acquisition_qc.md)
+  : Run acquisition-time QC across a cohort
+- [`frequency_delta_if_cleaned()`](https://bhagesh-h.github.io/cyRAVEN/reference/frequency_delta_if_cleaned.md)
+  : Change of each frequency when flagged intervals are excluded
+- [`fig_acquisition_qc()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_acquisition_qc.md)
+  : Event rate across the acquisition, with the flagged intervals marked
+- [`spreading_pairs()`](https://bhagesh-h.github.io/cyRAVEN/reference/spreading_pairs.md)
+  : Spreading received by each marker from each other marker
+- [`run_spreading_report()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_spreading_report.md)
+  : Spillover spreading across a cohort
+- [`residual_spillover_pairs()`](https://bhagesh-h.github.io/cyRAVEN/reference/residual_spillover_pairs.md)
+  : Residual spillover screen for every ordered marker pair of one
+  sample
+- [`run_residual_spillover_report()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_residual_spillover_report.md)
+  : Residual spillover across a cohort
+- [`sample_unmixing_verdict()`](https://bhagesh-h.github.io/cyRAVEN/reference/sample_unmixing_verdict.md)
+  : Name the samples with sample-specific residual spillover
+- [`fig_unmixing_qc()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_unmixing_qc.md)
+  : Heatmap of each sample's slopes against the panel's
+- [`fig_unmixing_sample()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_unmixing_sample.md)
+  : Marker shifts of one flagged sample
+- [`spread_positive_check()`](https://bhagesh-h.github.io/cyRAVEN/reference/spread_positive_check.md)
+  : Positive cells that lie within the spreading they receive
+- [`unmixing_residual()`](https://bhagesh-h.github.io/cyRAVEN/reference/unmixing_residual.md)
+  : What ordinary least-squares unmixing left unexplained
+- [`run_unmixing_residual()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_unmixing_residual.md)
+  : Unmixing residuals of every sample with a raw file
+- [`autofluorescence_spill()`](https://bhagesh-h.github.io/cyRAVEN/reference/autofluorescence_spill.md)
+  : Markers that move with the extracted autofluorescence
+- [`autofluorescence_levels()`](https://bhagesh-h.github.io/cyRAVEN/reference/autofluorescence_levels.md)
+  : Autofluorescence per sample and population
+- [`autofluorescence_index()`](https://bhagesh-h.github.io/cyRAVEN/reference/autofluorescence_index.md)
+  : Cells per AutoSpectral autofluorescence spectrum
+- [`read_reference_spectra()`](https://bhagesh-h.github.io/cyRAVEN/reference/read_reference_spectra.md)
+  : Read AutoSpectral's reference spectra for one cytometer
+- [`panel_spectral_complexity()`](https://bhagesh-h.github.io/cyRAVEN/reference/panel_spectral_complexity.md)
+  : Expected spreading from the panel's reference spectra
+- [`spillover_spreading_matrix()`](https://bhagesh-h.github.io/cyRAVEN/reference/spillover_spreading_matrix.md)
+  : Spillover spreading matrix from single-stain controls
+- [`compute_spillover()`](https://bhagesh-h.github.io/cyRAVEN/reference/compute_spillover.md)
+  : Spillover matrix from single-stain controls
+
+## Calibration
+
+Convert intensities to standard units with calibration beads, so that
+values from different instruments can be compared.
+
+- [`bead_peaks()`](https://bhagesh-h.github.io/cyRAVEN/reference/bead_peaks.md)
+  : Locate bead populations in one channel
+- [`fit_bead_calibration()`](https://bhagesh-h.github.io/cyRAVEN/reference/fit_bead_calibration.md)
+  : Fit a channel-units to assigned-units calibration from a bead
+  acquisition
+- [`apply_bead_calibration()`](https://bhagesh-h.github.io/cyRAVEN/reference/apply_bead_calibration.md)
+  : Apply a fitted calibration to a sample's linear channel values
+
+## Uncertainty
+
+Estimate the uncertainty of each threshold by repeating the gating on
+resampled cells and with different settings, and carry it over to the
+population frequencies. The uncertainty from the number of counted cells
+is reported separately. The frequencies themselves do not change.
+
+- [`threshold_uncertainty()`](https://bhagesh-h.github.io/cyRAVEN/reference/threshold_uncertainty.md)
+  : Uncertainty in one per-sample threshold
+- [`counting_uncertainty()`](https://bhagesh-h.github.io/cyRAVEN/reference/counting_uncertainty.md)
+  : Counting uncertainty and detection limits for a population frequency
+- [`population_frequency_uncertainty()`](https://bhagesh-h.github.io/cyRAVEN/reference/population_frequency_uncertainty.md)
+  : Propagate threshold uncertainty into one sample's population
+  frequencies
+- [`run_gate_uncertainty()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_gate_uncertainty.md)
+  : Run the uncertainty analysis for all samples
+- [`annotate_gate_uncertainty()`](https://bhagesh-h.github.io/cyRAVEN/reference/annotate_gate_uncertainty.md)
+  : Compare a between-group difference against the gate uncertainty
+  behind it
+- [`valley_setting_grid()`](https://bhagesh-h.github.io/cyRAVEN/reference/valley_setting_grid.md)
+  : Gating settings used to estimate the method uncertainty
+
+## Populations
+
+Define populations and count their cells.
+
+- [`score_populations()`](https://bhagesh-h.github.io/cyRAVEN/reference/score_populations.md)
+  : Find the cells of each defined population in one file
+
+- [`resolve_population_parents()`](https://bhagesh-h.github.io/cyRAVEN/reference/resolve_population_parents.md)
+  :
+
+  Resolve `parent:` declarations in a population specification
+
+- [`derive_scoped_cuts()`](https://bhagesh-h.github.io/cyRAVEN/reference/derive_scoped_cuts.md)
+  : Derive the cuts a specification places within parent populations
+
+- [`default_population_spec()`](https://bhagesh-h.github.io/cyRAVEN/reference/default_population_spec.md)
+  : Default population definitions
+
+- [`default_functional_blocks()`](https://bhagesh-h.github.io/cyRAVEN/reference/default_functional_blocks.md)
+  : Default functional marker blocks
+
+- [`expected_positive_markers()`](https://bhagesh-h.github.io/cyRAVEN/reference/expected_positive_markers.md)
+  : Markers that the definition of a population requires to be positive
+
+- [`compute_population_ratios()`](https://bhagesh-h.github.io/cyRAVEN/reference/compute_population_ratios.md)
+  :
+
+  Derived abundance ratios (e.g. CD4:CD8), from the config's `ratios:`
+  block
+
+- [`immune_subset_spec()`](https://bhagesh-h.github.io/cyRAVEN/reference/immune_subset_spec.md)
+  : Immune subset definitions resolvable from a given marker panel
+
+## Absolute cell counts
+
+Calculate cell numbers from the frequencies and a total cell count
+measured separately. Frequencies add up to 100%, so a frequency can also
+rise because other populations have become smaller. Cell numbers show
+which is the case.
+
+- [`load_total_counts()`](https://bhagesh-h.github.io/cyRAVEN/reference/load_total_counts.md)
+  : Load, normalize, parse and sample-match a –total-counts input
+- [`attach_absolute_cells()`](https://bhagesh-h.github.io/cyRAVEN/reference/attach_absolute_cells.md)
+  : Attach absolute cell numbers to a per-sample abundance table
+
+## Embedding
+
+Calculate one UMAP per marker panel, save it, and place later samples on
+it.
+
+- [`select_umap_features()`](https://bhagesh-h.github.io/cyRAVEN/reference/select_umap_features.md)
+  : Choose the markers that define the embedding space
+- [`plan_subsample()`](https://bhagesh-h.github.io/cyRAVEN/reference/plan_subsample.md)
+  : Draw a size-balanced subsample of gated cells across samples
+- [`density_weights()`](https://bhagesh-h.github.io/cyRAVEN/reference/density_weights.md)
+  : Inverse-density sampling weights in marker space
+- [`draw_subsample_rare()`](https://bhagesh-h.github.io/cyRAVEN/reference/draw_subsample_rare.md)
+  : Draw a subsample that preserves sparse regions of marker space
+- [`run_umap()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_umap.md)
+  : Build the UMAP input matrix and run the embedding
+- [`save_umap_model()`](https://bhagesh-h.github.io/cyRAVEN/reference/save_umap_model.md)
+  : Save a trained UMAP model plus the scaling needed to reproduce its
+  input
+- [`load_umap_model()`](https://bhagesh-h.github.io/cyRAVEN/reference/load_umap_model.md)
+  : Load a saved UMAP model
+- [`project_umap()`](https://bhagesh-h.github.io/cyRAVEN/reference/project_umap.md)
+  : Project new cells into a saved embedding
+
+## Clustering
+
+Cluster cells without the population definitions, compare the clusters
+with the gated populations, and find subclusters within a population.
+
+- [`run_unsupervised_clusters()`](https://bhagesh-h.github.io/cyRAVEN/reference/run_unsupervised_clusters.md)
+  : Unsupervised clustering of the embedded cells
+- [`cluster_gate_agreement()`](https://bhagesh-h.github.io/cyRAVEN/reference/cluster_gate_agreement.md)
+  : Cross-tabulate unsupervised clusters against gate labels
+- [`subcluster_by_reference()`](https://bhagesh-h.github.io/cyRAVEN/reference/subcluster_by_reference.md)
+  : Split clusters into subclusters defined on the reference group
+- [`choose_subcluster_k()`](https://bhagesh-h.github.io/cyRAVEN/reference/choose_subcluster_k.md)
+  : Choose k per population from the reference group's cells
+- [`write_suggested_config()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_suggested_config.md)
+  : Write the declared specification plus a draft entry per uncovered
+  cluster
+
+## Learned gates
+
+Find gates on pairs of markers that select a given set of cells, for
+example a cluster that matches no defined population. The gates are
+suggestions and do not change the scored populations.
+
+- [`learn_convex_gate()`](https://bhagesh-h.github.io/cyRAVEN/reference/learn_convex_gate.md)
+  : Learn a convex two-marker gate for a labelled set of cells
+- [`explain_cluster()`](https://bhagesh-h.github.io/cyRAVEN/reference/explain_cluster.md)
+  : Learn a hierarchical gating strategy for one labelled population
+- [`explain_unmatched_clusters()`](https://bhagesh-h.github.io/cyRAVEN/reference/explain_unmatched_clusters.md)
+  : Propose gating strategies for clusters the spec does not describe
+- [`rank_gate_markers()`](https://bhagesh-h.github.io/cyRAVEN/reference/rank_gate_markers.md)
+  : Rank markers by how differently they are distributed in targets and
+  the rest
+- [`fig_gate_strategy()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_gate_strategy.md)
+  : Draw a proposed gating strategy, one panel per gate
+
+## Labels from another tool
+
+Read cell labels from another tool, for example cyCONDOR clusters, find
+gates that select them, and test these gates on donors that were not
+used to fit them.
+
+- [`read_external_labels()`](https://bhagesh-h.github.io/cyRAVEN/reference/read_external_labels.md)
+  : Read cell labels produced by another tool
+- [`join_external_labels()`](https://bhagesh-h.github.io/cyRAVEN/reference/join_external_labels.md)
+  : Attach external labels to the embedding cell table
+- [`explain_external_labels()`](https://bhagesh-h.github.io/cyRAVEN/reference/explain_external_labels.md)
+  : Learn and validate a gate for each externally supplied label
+- [`label_disagreement()`](https://bhagesh-h.github.io/cyRAVEN/reference/label_disagreement.md)
+  : Where a model trained on the other donors disagrees with a cell's
+  label
+- [`gate_transferability()`](https://bhagesh-h.github.io/cyRAVEN/reference/gate_transferability.md)
+  : Test a learned gate on donors it was not fitted to
+- [`apply_gate_strategy()`](https://bhagesh-h.github.io/cyRAVEN/reference/apply_gate_strategy.md)
+  : Apply a learned gating strategy to new cells
+
+## Gate export
+
+Write the gates as ISAC Gating-ML 2.0 and as a table of vertices, for
+use in other software or on a cell sorter.
+
+- [`write_gating_ml()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_gating_ml.md)
+  : Write learned gating strategies as a Gating-ML 2.0 document
+- [`write_declared_gating_ml()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_declared_gating_ml.md)
+  : Write one sample's declared populations as Gating-ML 2.0
+- [`polygons_linear_table()`](https://bhagesh-h.github.io/cyRAVEN/reference/polygons_linear_table.md)
+  : The same polygons as a plain table in linear units
+- [`polygon_to_linear()`](https://bhagesh-h.github.io/cyRAVEN/reference/polygon_to_linear.md)
+  : Subdivide polygon edges and return them in linear units
+
+## Statistics
+
+Compare groups, paired samples and repeated visits. All tests use one
+value per sample.
+
+- [`abundance_measure()`](https://bhagesh-h.github.io/cyRAVEN/reference/abundance_measure.md)
+  : Choose the abundance measure for the group tests
+- [`stats_group_comparison()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_group_comparison.md)
+  : Test each population's abundance between groups
+- [`fig_group_volcano()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_group_volcano.md)
+  : Between-group differences for every population in one figure
+- [`stats_marker_state()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_marker_state.md)
+  : Sample-level differential-state test: population x marker x group
+- [`stats_subcluster_shifts()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_subcluster_shifts.md)
+  : Marker shifts of each group against the reference, per subcluster
+- [`clr_frequencies()`](https://bhagesh-h.github.io/cyRAVEN/reference/clr_frequencies.md)
+  : Zero-safe centred log-ratio of each sample's population composition
+- [`exclusive_label_frequencies()`](https://bhagesh-h.github.io/cyRAVEN/reference/exclusive_label_frequencies.md)
+  : Each sample's composition by exclusive label
+- [`compositional_concordance()`](https://bhagesh-h.github.io/cyRAVEN/reference/compositional_concordance.md)
+  : Concordance between the raw-percentage test and the CLR test
+- [`stats_confounding()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_confounding.md)
+  : Test covariates for confounding with the study group
+- [`stats_rank_ancova()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_rank_ancova.md)
+  : Rank ANCOVA: group effect adjusted for covariates (exploratory)
+- [`stats_paired_comparison()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_paired_comparison.md)
+  : Paired / repeated-measures abundance test
+- [`stats_mixed_abundance()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_mixed_abundance.md)
+  : Mixed-effects abundance model for repeated measures
+
+## Clinical variables
+
+Test the association of populations and markers with clinical variables,
+such as severity scores, laboratory values or outcomes. Numeric
+variables are tested with Spearman’s correlation, variables with two
+levels with the Wilcoxon test, and variables with more levels with the
+Kruskal-Wallis test. p values are adjusted within each variable.
+Survival times are not modelled.
+
+- [`stats_clinical_association()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_clinical_association.md)
+  : Clinical variables against population frequencies and marker
+  intensities
+- [`fig_clinical_correlogram()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_correlogram.md)
+  : Spearman correlation between the clinical variables themselves
+- [`fig_clinical_landscape()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_landscape.md)
+  : Populations, samples and clinical variables in one figure
+- [`fig_clinical_forest()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_forest.md)
+  : Ordered effect sizes with bootstrap intervals for one clinical
+  variable
+- [`fig_clinical_trajectory()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_trajectory.md)
+  : Per-patient trajectories across timepoints, split by outcome
+
+## Batch structure
+
+Measure differences between batches and correct them on request. The
+correction is refused when batch and study group overlap so much that it
+would also remove differences between the groups.
+
+- [`acquisition_design()`](https://bhagesh-h.github.io/cyRAVEN/reference/acquisition_design.md)
+  : Samples per acquisition day, and the overlap of days and groups
+- [`drift_over_time()`](https://bhagesh-h.github.io/cyRAVEN/reference/drift_over_time.md)
+  : Drift of cuts, frequencies and intensities with acquisition date, in
+  one group
+- [`stats_shared_day_sensitivity()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_shared_day_sensitivity.md)
+  : Group differences restricted to acquisition days that hold both
+  groups
+- [`lisi_score()`](https://bhagesh-h.github.io/cyRAVEN/reference/lisi_score.md)
+  : Local Inverse Simpson's Index of a label over a neighbourhood graph
+- [`batch_mixing_report()`](https://bhagesh-h.github.io/cyRAVEN/reference/batch_mixing_report.md)
+  : Batch-mixing diagnostic with a permutation null and a confounding
+  check
+- [`marker_batch_drift()`](https://bhagesh-h.github.io/cyRAVEN/reference/marker_batch_drift.md)
+  : Per-marker distributional drift between acquisition batches
+- [`emd_1d()`](https://bhagesh-h.github.io/cyRAVEN/reference/emd_1d.md)
+  : One-dimensional Earth Mover's distance between two samples
+- [`correct_batch()`](https://bhagesh-h.github.io/cyRAVEN/reference/correct_batch.md)
+  : Correct batch effects in the transformed marker matrix
+
+## Diagnostics
+
+Test whether thresholds differ between groups, and write the run record
+and the report.
+
+- [`stats_threshold_drift()`](https://bhagesh-h.github.io/cyRAVEN/reference/stats_threshold_drift.md)
+  : Test whether thresholds differ between groups
+- [`write_run_manifest()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_run_manifest.md)
+  : Write the run manifest
+- [`write_miflowcyt()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_miflowcyt.md)
+  : Write a MIFlowCyt-structured report of the run
+- [`write_run_report()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_run_report.md)
+  : Write the HTML report of a run
+
+## Conformance across runs
+
+Compare a run with an earlier, accepted run. This shows shifts that
+affect all samples of a run, which a comparison within the run cannot
+show.
+
+- [`write_spec_baseline()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_spec_baseline.md)
+  : Write a conformance baseline from an accepted run
+- [`read_spec_baseline()`](https://bhagesh-h.github.io/cyRAVEN/reference/read_spec_baseline.md)
+  : Read a conformance baseline
+- [`specification_conformance()`](https://bhagesh-h.github.io/cyRAVEN/reference/specification_conformance.md)
+  : Test this run against a baseline
+- [`spec_fingerprint()`](https://bhagesh-h.github.io/cyRAVEN/reference/spec_fingerprint.md)
+  : Canonical text form of a population specification
+
+## Figures
+
+- [`fig_absolute_counts_qc()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_absolute_counts_qc.md)
+  : QC heatmap for –absolute-counts: one tile per sample x population
+- [`fig_acquisition_qc()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_acquisition_qc.md)
+  : Event rate across the acquisition, with the flagged intervals marked
+- [`fig_batch_diagnostic()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_batch_diagnostic.md)
+  : Batch diagnostic figure: the embedding coloured by batch, plus the
+  LISI distribution against its permutation null
+- [`fig_clinical_correlogram()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_correlogram.md)
+  : Spearman correlation between the clinical variables themselves
+- [`fig_clinical_detail()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_detail.md)
+  : Per-population detail against one clinical variable
+- [`fig_clinical_forest()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_forest.md)
+  : Ordered effect sizes with bootstrap intervals for one clinical
+  variable
+- [`fig_clinical_heatmap()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_heatmap.md)
+  : Heatmap of clinical association across populations or markers
+- [`fig_clinical_landscape()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_landscape.md)
+  : Populations, samples and clinical variables in one figure
+- [`fig_clinical_trajectory()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_clinical_trajectory.md)
+  : Per-patient trajectories across timepoints, split by outcome
+- [`fig_cohort_confusion()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_cohort_confusion.md)
+  : Cohort composition heatmap ("confusion matrix")
+- [`fig_density_by_sample()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_density_by_sample.md)
+  : Per-sample (or per-group) density comparison over the shared
+  embedding
+- [`fig_detection_limits()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_detection_limits.md)
+  : Number of samples in which each population can be measured
+- [`fig_frequency_uncertainty()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_frequency_uncertainty.md)
+  : Population frequencies with the uncertainty of the gate that
+  produced them
+- [`fig_functional_markers()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_functional_markers.md)
+  : Functional-marker positivity figure
+- [`fig_gate_strategy()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_gate_strategy.md)
+  : Draw a proposed gating strategy, one panel per gate
+- [`fig_gating_qc()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_gating_qc.md)
+  : Per-gate QC figure: every applied gate shown per sample with its
+  threshold
+- [`fig_group_comparison()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_group_comparison.md)
+  : Grouped abundance figure: one panel per population, bar + SD + every
+  sample
+- [`fig_group_volcano()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_group_volcano.md)
+  : Between-group differences for every population in one figure
+- [`fig_marker_grid()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_marker_grid.md)
+  : Marker-expression grid over the shared embedding
+- [`fig_marker_state()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_marker_state.md)
+  : Marker expression per population and group
+- [`fig_marker_umaps_by_group()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_marker_umaps_by_group.md)
+  : One UMAP per marker, pooled and split by every category present
+- [`fig_multigraph_overlay()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_multigraph_overlay.md)
+  : FlowJo-style Multigraph Overlay: every cluster x every marker, one
+  peak per group
+- [`fig_population_frequencies()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_population_frequencies.md)
+  : Population frequencies, one panel per population
+- [`fig_population_marker_heatmap()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_population_marker_heatmap.md)
+  : Population x marker phenotype heatmap
+- [`fig_population_ratios()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_population_ratios.md)
+  : Population ratios per group
+- [`fig_populations_by_batch()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_populations_by_batch.md)
+  : Population abundance per batch
+- [`fig_recon_diagnostics()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_recon_diagnostics.md)
+  : Scatter gate and main marker densities of every sample
+- [`fig_threshold_drift()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_threshold_drift.md)
+  : Threshold-drift figure: per-sample cut for every marker, coloured by
+  cohort
+- [`fig_umap_overview()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_umap_overview.md)
+  : Population + sample + covariate colouring panel set
+- [`fig_umap_overview_by_group()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_umap_overview_by_group.md)
+  : Combined + per-group UMAP small multiples
+- [`fig_uncertainty_budget()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_uncertainty_budget.md)
+  : Where each population's uncertainty comes from
+- [`fig_unmixing_qc()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_unmixing_qc.md)
+  : Heatmap of each sample's slopes against the panel's
+- [`fig_unmixing_sample()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_unmixing_sample.md)
+  : Marker shifts of one flagged sample
+- [`fig_unsupervised_clusters()`](https://bhagesh-h.github.io/cyRAVEN/reference/fig_unsupervised_clusters.md)
+  : Unsupervised-clustering figure: the embedding by cluster, next to
+  the same embedding by gate label
+- [`theme_cyto()`](https://bhagesh-h.github.io/cyRAVEN/reference/theme_cyto.md)
+  : Minimal theme of the figures
+- [`theme_panel_borders()`](https://bhagesh-h.github.io/cyRAVEN/reference/theme_panel_borders.md)
+  : Panel borders and gutters for any faceted figure
+- [`natural_cluster_factor()`](https://bhagesh-h.github.io/cyRAVEN/reference/natural_cluster_factor.md)
+  : Order cluster labels by their number
+
+## Inputs
+
+Write the demo data and the config template, and read the sample sheet.
+The sheet has one row per FCS file with its sample name, donor, study
+variables and measured cell counts. The same information can also be
+given in three separate files.
+
+- [`write_demo_cohort()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_demo_cohort.md)
+  : Write the demonstration cohort
+- [`write_config_template()`](https://bhagesh-h.github.io/cyRAVEN/reference/write_config_template.md)
+  : Write the annotated config template
+- [`read_samplesheet()`](https://bhagesh-h.github.io/cyRAVEN/reference/read_samplesheet.md)
+  : Read the unified sample sheet
+- [`samplesheet_columns()`](https://bhagesh-h.github.io/cyRAVEN/reference/samplesheet_columns.md)
+  : Reserved column names of the unified sample sheet
+- [`load_patient_table()`](https://bhagesh-h.github.io/cyRAVEN/reference/load_patient_table.md)
+  : Read, filter, rename and translate the patient table
+- [`load_sample_map()`](https://bhagesh-h.github.io/cyRAVEN/reference/load_sample_map.md)
+  : Read and validate the sample map
+- [`load_absolute_counts()`](https://bhagesh-h.github.io/cyRAVEN/reference/load_absolute_counts.md)
+  : Load, normalize, parse and sample-match an –absolute-counts input
+
+## Metadata and export
+
+- [`export_flowjo_fcs()`](https://bhagesh-h.github.io/cyRAVEN/reference/export_flowjo_fcs.md)
+  : Write UMAP-annotated FCS files for FlowJo
+- [`export_filtered_fcs()`](https://bhagesh-h.github.io/cyRAVEN/reference/export_filtered_fcs.md)
+  : Write the events left after each step as FCS files
+- [`export_single_cell()`](https://bhagesh-h.github.io/cyRAVEN/reference/export_single_cell.md)
+  : Write the gated cells for CATALYST, Spectre and cyCONDOR
+- [`as_sce()`](https://bhagesh-h.github.io/cyRAVEN/reference/as_sce.md)
+  : Build a SingleCellExperiment laid out as CATALYST expects
+- [`as_fcd()`](https://bhagesh-h.github.io/cyRAVEN/reference/as_fcd.md)
+  : Build the object cyCONDOR works on
+
+## Example data
+
+A small simulated study, used by the help pages and the worked example.
+
+- [`simulate_cohort()`](https://bhagesh-h.github.io/cyRAVEN/reference/simulate_cohort.md)
+  [`example_cohort()`](https://bhagesh-h.github.io/cyRAVEN/reference/simulate_cohort.md)
+  : A small simulated cohort
+
+## Appearance and session state
+
+- [`default_colors()`](https://bhagesh-h.github.io/cyRAVEN/reference/default_colors.md)
+  : Default colours of the figures
+- [`fcs_colors()`](https://bhagesh-h.github.io/cyRAVEN/reference/fcs_colors.md)
+  [`set_fcs_colors()`](https://bhagesh-h.github.io/cyRAVEN/reference/fcs_colors.md)
+  : The colour palette every figure draws with
+- [`reference_group()`](https://bhagesh-h.github.io/cyRAVEN/reference/reference_group.md)
+  [`set_reference_group()`](https://bhagesh-h.github.io/cyRAVEN/reference/reference_group.md)
+  : Reference group of all comparisons
+
+# Articles
+
+### The manual
+
+A worked example in R, input files and options, the methods, the output
+files, example figures and known limitations.
+
+- [A worked
+  example](https://bhagesh-h.github.io/cyRAVEN/articles/cyRAVEN.md):
+- [Inputs and
+  options](https://bhagesh-h.github.io/cyRAVEN/articles/options.md):
+- [About
+  cyRAVEN](https://bhagesh-h.github.io/cyRAVEN/articles/about.md):
+- [Advanced](https://bhagesh-h.github.io/cyRAVEN/articles/advanced.md):
+- [Gallery](https://bhagesh-h.github.io/cyRAVEN/articles/gallery.md):
+- [Limitations](https://bhagesh-h.github.io/cyRAVEN/articles/limitations.md):
