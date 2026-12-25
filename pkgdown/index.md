@@ -18,6 +18,15 @@ BiocManager::install(c("remotes", "bhagesh-h/cyRAVEN"))
 
 Once it is part of Bioconductor, `BiocManager::install("cyRAVEN")` installs it.
 
+On Linux the installation can stop with `compilation failed for package 'cytolib'`.
+`cytolib`, which `flowCore` needs, does not compile with version 1.93 of the
+package `BH`. Install the version before it first:
+
+```r
+install.packages("BH", repos = "https://p3m.dev/cran/2026-12-01")
+BiocManager::install(c("remotes", "bhagesh-h/cyRAVEN"), update = FALSE)
+```
+
 Some steps use further packages, for example clustering (`FlowSOM`) and count
 models (`edgeR`). To install these too:
 
