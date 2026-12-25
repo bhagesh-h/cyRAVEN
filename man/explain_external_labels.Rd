@@ -35,7 +35,8 @@ split}
 \item{...}{passed to \code{\link[=explain_cluster]{explain_cluster()}}}
 }
 \value{
-list(summary, polygons, transfer, transfer_summary, strategies), or NULL
+list(summary, polygons, transfer, transfer_summary, strategies), or
+NULL
 }
 \description{
 Only cells that carry a label are used. A cell without one was not seen by
@@ -50,8 +51,16 @@ label of their own in the label file (for example \code{removed}).
 set.seed(1)
 x <- example_cohort(n_donors = 4, n_cells = 600)
 # any labels work, for example clusters from another tool
-x$cells$external_label <- ifelse(x$cells$population_label == "B cells", "cluster 1", "rest")
-e <- explain_external_labels(x$cells, c("CD3", "CD4", "CD19"), max_labels = 1)
+x$cells$external_label <- ifelse(
+    x$cells$population_label == "B cells",
+    "cluster 1",
+    "rest"
+)
+e <- explain_external_labels(
+    x$cells,
+    c("CD3", "CD4", "CD19"),
+    max_labels = 1
+)
 e$summary
 e$transfer_summary
 }

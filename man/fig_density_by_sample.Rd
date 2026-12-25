@@ -14,28 +14,33 @@ fig_density_by_sample(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table: one row per cell, carrying \code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per marker.}
+\item{cells}{Embedded cell table: one row per cell, carrying
+\code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per
+marker.}
 
 \item{outfile}{Path to write the figure to.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
 \item{facet_by}{any column present in \code{cells}, sample_id, cohort, or any
 other covariate the patient table carried through.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-The two-dimensional density of the same embedding, side by side, shows where a
-sample or group has more or fewer cells. \code{facet_by = "sample_id"} (the
-default) gives the QC figure per sample; the group column gives the comparison
-of the groups.
+The two-dimensional density of the same embedding, side by side, shows where
+a sample or group has more or fewer cells. \code{facet_by = "sample_id"} (the
+default) gives the QC figure per sample; the group column gives the
+comparison of the groups.
 }
 \examples{
 set.seed(1)

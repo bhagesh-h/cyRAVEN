@@ -20,8 +20,9 @@ the name of the sample's FCS file; without it the sample's name is used}
 list of class \code{flow_cytometry_dataframe}
 }
 \description{
-A list of class \code{flow_cytometry_dataframe}, laid out as \code{cyCONDOR::prep_fcd()}
-returns it, with every cell in the same row of every table:
+A list of class \code{flow_cytometry_dataframe}, laid out as
+\code{cyCONDOR::prep_fcd()} returns it, with every cell in the same row of every
+table:
 \itemize{
 \item \code{expr$orig}: the transformed values, markers in columns.
 \item \code{anno$cell_anno}: \code{expfcs_filename}, the columns of \code{samples} and
@@ -39,13 +40,19 @@ Nothing from cyCONDOR is needed to build it.
 \examples{
 set.seed(1)
 x <- example_cohort()
-fcd <- as_fcd(t(as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])),
-              cells = data.frame(sample_id = x$cells$sample_id,
-                                 population = x$cells$population_label,
-                                 file_event = x$cells$event_index),
-              samples = data.frame(sample_id = x$samples$sample_id,
-                                   condition = x$samples$cohort,
-                                   patient_id = x$samples$patient_id))
+fcd <- as_fcd(
+    t(as.matrix(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")])),
+    cells = data.frame(
+        sample_id = x$cells$sample_id,
+        population = x$cells$population_label,
+        file_event = x$cells$event_index
+    ),
+    samples = data.frame(
+        sample_id = x$samples$sample_id,
+        condition = x$samples$cohort,
+        patient_id = x$samples$patient_id
+    )
+)
 class(fcd)
 names(fcd)
 }

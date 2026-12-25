@@ -32,6 +32,9 @@ size and granularity), the viability dye (technical variation), height and
 width channels (duplicates of area) and time.
 }
 \examples{
-select_umap_features(c(CD3 = 1, CD4 = 2, CD8 = 3, Viability = 4),
-                     prefer = c("CD3", "CD4", "CD8"), exclude = "Viability")
+select_umap_features(
+    c(CD3 = 1, CD4 = 2, CD8 = 3, Viability = 4),
+    prefer = c("CD3", "CD4", "CD8"),
+    exclude = "Viability"
+)
 }

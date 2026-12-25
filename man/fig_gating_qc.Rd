@@ -18,9 +18,11 @@ fig_gating_qc(
 
 \item{outfile}{Path to write the figure to.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{x_label}{Axis label naming the scale the cuts are on, e.g. the run's
 \code{transform$label}. Default \code{"transformed intensity"}.}
@@ -37,12 +39,12 @@ Draws every cut on the distribution it was derived from, so that the gating
 can be checked without running anything again.
 }
 \details{
-The density curves are computed here from every cell with stats::density() (512
-points, bandwidth \code{bw.nrd0}, as geom_density() uses), and only the curves are
-passed to ggplot. Passing the cells instead needs about ten million rows for
-25 samples and 13 markers and exhausts the memory. Drawing a subsample of
-5,000 cells changes the height of the curve by up to 21\% of its peak and
-usually hides a population of 2\%. No random numbers are used.
+The density curves are computed here from every cell with stats::density()
+(512 points, bandwidth \code{bw.nrd0}, as geom_density() uses), and only the
+curves are passed to ggplot. Passing the cells instead needs about ten
+million rows for 25 samples and 13 markers and exhausts the memory. Drawing a
+subsample of 5,000 cells changes the height of the curve by up to 21\% of its
+peak and usually hides a population of 2\%. No random numbers are used.
 }
 \examples{
 set.seed(1)

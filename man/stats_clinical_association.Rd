@@ -43,9 +43,13 @@ population_marker_mfi.csv where no functional block applies.
 \examples{
 set.seed(1)
 x <- example_cohort()
-clin <- list(age_years = setNames(x$samples$age_years, x$samples$sample_id),
-             crp = setNames(rnorm(8, 20 + 60 * (x$samples$cohort == "patient"), 8),
-                            x$samples$sample_id))
+clin <- list(
+    age_years = setNames(x$samples$age_years, x$samples$sample_id),
+    crp = setNames(
+        rnorm(8, 20 + 60 * (x$samples$cohort == "patient"), 8),
+        x$samples$sample_id
+    )
+)
 a <- stats_clinical_association(x$freq, x$mfi, clin)
 head(a$populations)
 }

@@ -15,11 +15,14 @@ choose_subcluster_k(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table: one row per cell, carrying \code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per marker.}
+\item{cells}{Embedded cell table: one row per cell, carrying
+\code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per
+marker.}
 
 \item{markers}{Character vector of marker names to use.}
 
-\item{group_col}{Name of the column holding the biological grouping (cohort). Default \code{"cohort"}.}
+\item{group_col}{Name of the column holding the biological grouping (cohort).
+Default \code{"cohort"}.}
 
 \item{reference}{The group every other group is compared against.}
 
@@ -27,7 +30,8 @@ choose_subcluster_k(
 
 \item{min_ref}{Minimum reference-group cells required to fit. Default \code{150L}.}
 
-\item{seed}{Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default \code{42L}.}
+\item{seed}{Random seed. The RNG stream is restored afterwards, so this
+cannot perturb later sampling. Default \code{42L}.}
 }
 \value{
 list(k = named integer population -> k, curve = data.frame of scores)
@@ -38,6 +42,10 @@ Choose k per population from the reference group's cells
 \examples{
 set.seed(1)
 x <- example_cohort()
-choose_subcluster_k(x$cells, c("CD3", "CD4", "CD8", "CD38"), reference = "control",
-                    k_range = 2:3)
+choose_subcluster_k(
+    x$cells,
+    c("CD3", "CD4", "CD8", "CD38"),
+    reference = "control",
+    k_range = 2:3
+)
 }

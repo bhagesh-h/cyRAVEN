@@ -13,7 +13,8 @@ residual_spillover_verdict(
 )
 }
 \arguments{
-\item{ssi}{Secondary Stain Index of the brightest segment (median over samples)}
+\item{ssi}{Secondary Stain Index of the brightest segment (median over
+samples)}
 
 \item{coverage}{residual-slope coverage (median over samples), or NA}
 

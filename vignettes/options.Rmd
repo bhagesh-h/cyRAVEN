@@ -1,20 +1,39 @@
 ---
 title: "Inputs and options"
-output: rmarkdown::html_vignette
+output:
+  BiocStyle::html_document:
+    toc: true
+    toc_depth: 2
 vignette: >
   %\VignetteIndexEntry{Inputs and options}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
+```{r setup, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(cyRAVEN.verbose = "inform", width = 90) # the articles are built in one session
 ```
 
-Input files, the config file and all command-line options. For a first analysis,
-see the [Quick start](../index.html#quick-start).
+Input files, the config file and all options of `run_cyraven()`. For a first
+analysis, see [A worked example](cyRAVEN.html).
 
-Every command below assumes this layout and these two mounts:
+## Installation
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+BiocManager::install("cyRAVEN")
+```
+
+Until the package is in Bioconductor, install it from GitHub with
+`BiocManager::install(c("remotes", "bhagesh-h/cyRAVEN"))`.
+
+## The call
+
+`run_cyraven()` takes the data as its first argument and every option by name. The
+examples on this page use the following folder:
 
 ```
 data/fcs/          FCS files
@@ -23,91 +42,52 @@ data/analysis.yaml config
 results/           output
 ```
 
-```bash
-docker run --rm \
-  -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
-  cyraven:0.99.0 \
-  --dir /data/fcs --recursive \
-  --samples /data/samples.csv \
-  --config /data/analysis.yaml \
-  --outdir /results
+```{r call, eval = FALSE}
+library(cyRAVEN)
+res <- run_cyraven(
+    "data/fcs",
+    recursive = TRUE,
+    samples = "data/samples.csv",
+    config = "data/analysis.yaml",
+    group_column = "cohort",
+    reference_group = "Healthy controls",
+    outdir = "results"
+)
 ```
 
-The same with Singularity or Apptainer (write `singularity` for `apptainer` if
-that is what your system has):
+**Options in R and on the command line.** They are the same. The tables on this page
+give the command-line spelling. In R, leave out the first two dashes and write the
+others as underscores:
 
-```bash
-mkdir -p results
-apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
-  --dir /data/fcs --recursive \
-  --samples /data/samples.csv \
-  --config /data/analysis.yaml \
-  --outdir /results
-```
-
-Every other command on these pages is written for Docker. To run it with
-Singularity, change only its start:
-
-| Docker | Singularity or Apptainer |
+| Command line | R |
 |---|---|
-| `docker run --rm` | `apptainer run` |
-| `-v "$PWD/data:/data"`, once per folder | `--bind "$PWD/data:/data"`, more folders after a comma |
-| `cyraven:0.99.0` | `cyraven.sif` |
-| `docker run --rm --entrypoint Rscript ... cyraven:0.99.0 -e '...'` | `apptainer exec ... cyraven.sif Rscript -e '...'` |
-| `-e NAME=value` | `--env NAME=value` |
+| `--group-column cohort` | `group_column = "cohort"` |
+| `--min-cd45-pct 2` | `min_cd45_pct = 2` |
+| `--peer-cuts` | `peer_cuts = TRUE` |
+| `--clinical-columns sofa,crp` | `clinical_columns = c("sofa", "crp")` |
 
-Paths in flags are paths inside the container. `--outdir` must be inside a
-mounted folder. In PowerShell write `${PWD}` and end continued lines with a
-backtick.
+Two defaults differ: a call from R uses two threads and writes to a temporary folder,
+the command line uses all cores and writes to `results`.
 
-## Setup
+`check = TRUE` reads the inputs and reports problems without an analysis. Here it is
+on a small simulated study:
 
-### Docker
-
-```bash
-docker pull bhagesh/cyraven:0.99.0
-docker tag bhagesh/cyraven:0.99.0 cyraven:0.99.0
+```{r check}
+library(cyRAVEN)
+set.seed(1)
+study <- simulate_cohort(tempfile("study"), n_donors = 4, n_cells = 500)
+run_cyraven(
+    study$fcs,
+    samples = study$samples,
+    config = study$config,
+    group_column = "cohort",
+    reference_group = "control",
+    check = TRUE
+)
 ```
 
-To build the image from source (15 to 30 minutes):
-
-```bash
-git clone -b source https://github.com/bhagesh-h/cyRAVEN
-cd cyRAVEN
-docker build -t cyraven:0.99.0 -f inst/scripts/Dockerfile .
-```
-
-### Singularity or Apptainer
-
-For clusters without Docker. Convert the Docker image:
-
-```bash
-apptainer pull cyraven.sif docker://bhagesh/cyraven:0.99.0
-```
-
-Or build the container from its definition file, without the Docker image
-(15 to 30 minutes, about 10 GB of temporary space):
-
-```bash
-git clone -b source https://github.com/bhagesh-h/cyRAVEN
-cd cyRAVEN
-apptainer build cyraven.sif inst/scripts/cyraven.def
-```
-
-- You run as yourself. Your home and the current folder are visible without
-  `--bind`, so paths of your own system work too:
-  `--dir "$PWD/data/fcs" --outdir "$PWD/results"`.
-- The results folder has to exist before it can be bound.
-- R packages, `.Rprofile` and `.Renviron` in your home are ignored.
-- It uses 4 threads unless you set `OMP_NUM_THREADS` or `--threads`.
-- In a batch job, ask for the memory the run needs: a run stopped for memory
-  writes no report.
-
-### What is in it
-
-Both hold R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20 and the reference
-spectra for spectral panels. A run reads only the files you give it and needs no
-network.
+The command line and the container are described [at the end of this
+page](#command-line-and-container).
 
 ## FCS files
 
@@ -123,9 +103,8 @@ network.
 
 List the names the config must use:
 
-```bash
-docker run --rm -v "$PWD/data:/data:ro" \
-  cyraven:0.99.0 --dir /data/fcs --recursive --list-channels
+```{r channels, eval = FALSE}
+run_cyraven("data/fcs", recursive = TRUE, list_channels = TRUE)
 ```
 
 | Situation | Option |
@@ -142,11 +121,11 @@ cofactor, thresholds and UMAP.
 
 ## Sample sheet
 
-```bash
-docker run --rm -v "$PWD/data:/data" \
-  cyraven:0.99.0 --dir /data/fcs --recursive \
-  --write-samples /data/samples.csv
+```{r write-samples, eval = FALSE}
+run_cyraven("data/fcs", recursive = TRUE, write_samples = "data/samples.csv")
 ```
+
+A data frame with the same columns can be given instead of a file.
 
 One row per FCS file. Only `file` is required; an absent column turns off what
 needs it.
@@ -210,13 +189,15 @@ The older three-file input still works and cannot be combined with
 
 ## Config
 
-```bash
-docker run --rm -v "$PWD/data:/data" \
-  cyraven:0.99.0 --write-template /data/analysis.yaml
+```{r write-template, eval = FALSE}
+run_cyraven(write_template = "data/analysis.yaml")
 ```
 
+A list with the same structure can be given instead of a file, for example
+`config = list(populations = list("T cells" = list(CD3 = "above")))`.
+
 Only `populations:` is required. A section left out uses its default, which
-the run log names. A command-line flag wins over the same setting in the
+the run log names. An option of the call wins over the same setting in the
 config.
 
 | Section | Holds |
@@ -420,12 +401,11 @@ The file's `$SPILLOVER` matrix is applied by default; the log line says
 `applying file $SPILLOVER`. Files without one are used as stored (spectral,
 unmixed). To apply another matrix to every file, give a CSV:
 
-```bash
-docker run --rm -v "$PWD/data:/data" --entrypoint Rscript cyraven:0.99.0 -e '
-f  <- list.files("/data/fcs", "[.]fcs$", full.names = TRUE, recursive = TRUE)[1]
+```{r export-spillover, eval = FALSE}
+f <- list.files("data/fcs", "[.]fcs$", full.names = TRUE, recursive = TRUE)[1]
 ff <- flowCore::read.FCS(f, transformation = FALSE)
 sp <- Filter(Negate(is.null), flowCore::spillover(ff))[[1]]
-write.csv(sp, "/data/spillover.csv", row.names = FALSE)'
+write.csv(sp, "data/spillover.csv", row.names = FALSE)
 ```
 
 ```
@@ -438,7 +418,7 @@ write.csv(sp, "/data/spillover.csv", row.names = FALSE)'
 One column per detector (`$PnN`), row *i* the spillover of detector *i*'s dye
 into each detector, ones on the diagonal. A first column of row names is
 allowed. The inverse (a compensation matrix) is refused. Then add
-`--spillover /data/spillover.csv`.
+`spillover = "data/spillover.csv"` to the call.
 
 | Option | Effect |
 |---|---|
@@ -451,8 +431,15 @@ allowed. The inverse (a compensation matrix) is refused. Then add
 
 For conventional files without a matrix, or to check the one they have:
 
-```bash
---single-stains /data/single_stains --compute-spillover
+```{r single-stains, eval = FALSE}
+run_cyraven(
+    "data/fcs",
+    samples = "data/samples.csv",
+    config = "data/analysis.yaml",
+    single_stains = "data/single_stains",
+    compute_spillover = TRUE,
+    outdir = "results"
+)
 ```
 
 The folder holds the single stains and, if there is one, the unstained control,
@@ -488,14 +475,15 @@ some refused ones are usable. How it works:
 
 ### Calibration beads
 
-```bash
-docker run --rm \
-  -v "$PWD/data:/data:ro" -v "$PWD/results:/results" -v "$PWD/beads:/beads:ro" \
-  cyraven:0.99.0 \
-  --dir /data/fcs --samples /data/samples.csv --config /data/analysis.yaml \
-  --calibration-beads /beads/rainbow.fcs \
-  --calibration-values /beads/lot.csv \
-  --outdir /results
+```{r beads, eval = FALSE}
+run_cyraven(
+    "data/fcs",
+    samples = "data/samples.csv",
+    config = "data/analysis.yaml",
+    calibration_beads = "beads/rainbow.fcs",
+    calibration_values = "beads/lot.csv",
+    outdir = "results"
+)
 ```
 
 `lot.csv`: a `marker` column and one column per bead peak, or long form
@@ -529,8 +517,8 @@ each cut was placed:
 cut with the other samples of its panel; `scale_outlier` (z > 3.5) is the
 first to look at.
 
-The common fixes, with the config entries, are in the Quick start under
-*Adjust the gating*. All gating options:
+The common fixes, with the config entries, are on the
+[home page](https://bhagesh-h.github.io/cyRAVEN/#adjust-the-gating). All gating options:
 
 | Option | Default | Effect |
 |---|---|---|
@@ -553,54 +541,41 @@ The common fixes, with the config entries, are in the Quick start under
 | `--keep-margin-events` | off | keep saturated events (capped at the declared range) instead of removing them; `margin_events.csv` counts them |
 | `--fmo-sets-cut` | off | see Controls |
 
-## Commands for common tasks
+## Options for common tasks
 
-Each is the base command above plus these flags.
+Add these to the call.
 
-| Task | Flags |
+| Task | Add |
 |---|---|
-| Compare groups | `--group-column cohort --reference-group "Healthy controls"` |
-| Repeat samples per patient | `--paired-column patient_id --condition-column timepoint` (both required) |
-| Clinical scores and outcomes | `--clinical-columns sofa,survival_28d,crp` |
-| Adjust for covariates | `--covariates age,sex --reference-date 2025-01-01 --rank-ancova` |
-| Several acquisition days | `--batch-column acquisition_date` |
-| Correct the batch (embedding only) | `--batch-column acquisition_date --correct-batch` |
-| The same with one donor measured in every batch | `--batch-column acquisition_date --correct-batch --batch-method anchor` |
-| Every figure per visit | `--split-by-timepoint` |
-| Donors with missing visits | `--paired-column patient_id --condition-column timepoint --mixed-model` |
-| Mass cytometry | `--platform mass`, with `--spillover /data/spill.csv` for a matrix measured on beads |
-| Check the unmixing against the raw files | `--raw-files /data/raw` |
-| Compare with FlowJo gates cell by cell | `--manual-membership /data/manual --manual-map /data/map.csv` |
-| Populations the config does not list | `--cluster --explain-clusters` |
-| Unsupervised analysis beside the declared one | `--cluster --explore` (output in `results/11_explore/` and `results/explore_report.html`) |
-| Let the two inform each other | `--cluster --explore --maybe-learn` |
-| No config yet | `--explore-only`, no `--samples` or `--config` |
-| Rare populations in the UMAP | `--subsample rare` |
-| Gates for FlowJo or the instrument | `--export-gates --flowjo-export` |
-| The cells left after each step, as FCS files | `--export-filtered-fcs all`, or only some: `singlets,live,cd45`. The final CD45+ cells are written without the option |
-| The gated cells in CATALYST, Spectre or cyCONDOR | `--export-catalyst`, `--export-spectre`, `--export-cycondor` |
-| Labels from another tool | `--external-labels /data/labels.csv --export-gates` |
-| Count-model test beside the rank tests | `--edger` |
-| Less memory | `--max-events-per-file 300000 --cells-per-sample 6000 --max-cells 150000 --no-session --export-filtered-fcs none` |
-| Faster | `--threads 8 --read-threads 4 --no-session --umap-fast --export-filtered-fcs none` |
-| Record a reference run | `--write-baseline /results/baseline.rds` |
-| Test a later run against it | `--baseline /prev/baseline.rds --fail-on-drift` (mount the earlier results at `/prev`) |
-| Work on the source | `-v "$PWD:/src:ro" -e CYRAVEN_SOURCE=/src` before the image name |
+| Compare groups | `group_column = "cohort", reference_group = "Healthy controls"` |
+| Repeat samples per patient | `paired_column = "patient_id", condition_column = "timepoint"` (both required) |
+| Clinical scores and outcomes | `clinical_columns = c("sofa", "survival_28d", "crp")` |
+| Adjust for covariates | `covariates = c("age", "sex"), reference_date = "2025-01-01", rank_ancova = TRUE` |
+| Several acquisition days | `batch_column = "acquisition_date"` |
+| Correct the batch (embedding only) | `batch_column = "acquisition_date", correct_batch = TRUE` |
+| The same with one donor measured in every batch | `batch_column = "acquisition_date", correct_batch = TRUE, batch_method = "anchor"` |
+| Every figure per visit | `split_by_timepoint = TRUE` |
+| Donors with missing visits | `paired_column = "patient_id", condition_column = "timepoint", mixed_model = TRUE` |
+| Mass cytometry | `platform = "mass"`, with `spillover = "data/spill.csv"` for a matrix measured on beads |
+| Check the unmixing against the raw files | `raw_files = "data/raw"` |
+| Compare with FlowJo gates cell by cell | `manual_membership = "data/manual", manual_map = "data/map.csv"` |
+| Populations the config does not list | `cluster = TRUE, explain_clusters = TRUE` |
+| Unsupervised analysis beside the declared one | `cluster = TRUE, explore = TRUE` (output in `results/11_explore/` and `results/explore_report.html`) |
+| Let the two inform each other | `cluster = TRUE, explore = TRUE, maybe_learn = TRUE` |
+| No config yet | `explore_only = TRUE`, without `samples` and `config` |
+| Rare populations in the UMAP | `subsample = "rare"` |
+| Gates for FlowJo or the instrument | `export_gates = TRUE, flowjo_export = TRUE` |
+| The cells left after each step, as FCS files | `export_filtered_fcs = "all"`, or only some: `singlets,live,cd45`. The final CD45+ cells are written without the option |
+| The gated cells in CATALYST, Spectre or cyCONDOR | `export_catalyst = TRUE`, `export_spectre = TRUE`, `export_cycondor = TRUE` |
+| Labels from another tool | `external_labels = "data/labels.csv", export_gates = TRUE` |
+| Count-model test beside the rank tests | `edger = TRUE` |
+| Less memory | `max_events_per_file = 300000, cells_per_sample = 6000, max_cells = 150000, no_session = TRUE, export_filtered_fcs = "none"` |
+| Faster | `threads = 8, read_threads = 4, no_session = TRUE, umap_fast = TRUE, export_filtered_fcs = "none"` |
+| Record a reference run | `write_baseline = "results/baseline.rds"` |
+| Test a later run against it | `baseline = "previous/baseline.rds", fail_on_drift = TRUE` |
 
-Run one analysis at a time. A run killed for memory exits 137 and writes no
-report.
-
-From R, the same options are list elements with `_` for `-`:
-
-```r
-library(cyRAVEN)
-run_cyraven(list(
-  dir = "data/fcs", recursive = TRUE, outdir = "results",
-  samples = "data/samples.csv", config = "data/analysis.yaml",
-  group_column = "cohort", reference_group = "Healthy controls"))
-```
-
-`check_only = TRUE` is `--check`.
+Run one analysis at a time. A run that is killed because the memory is full
+writes no report.
 
 ## Options that change reported numbers
 
@@ -621,7 +596,7 @@ a result.
 
 ## Every option
 
-`docker run --rm cyraven:0.99.0 --help` prints them for the installed version.
+In command-line spelling, see [The call](#the-call).
 
 ### Input and templates
 
@@ -793,3 +768,102 @@ See [Adjust the gating](#adjust-the-gating).
 
 Logging: `options(cyRAVEN.verbose = "none")`, `"inform"` (default) or
 `"debug"`.
+
+## Command line and container
+
+The container holds R 4.4.3, a dated CRAN snapshot, Bioconductor 3.20, cyRAVEN with all
+optional packages, and the reference spectra for spectral panels. A run reads only the
+files you give it and needs no network. Its command takes the options in the
+spelling of the tables above; `--help` lists them. After the setup
+[below](#docker):
+
+```bash
+docker run --rm \
+  -v "$PWD/data:/data:ro" -v "$PWD/results:/results" \
+  cyraven:0.99.0 \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --outdir /results
+```
+
+The same with Singularity or Apptainer (write `singularity` for `apptainer` if
+that is what your system has):
+
+```bash
+mkdir -p results
+apptainer run --bind "$PWD/data:/data:ro,$PWD/results:/results" cyraven.sif \
+  --dir /data/fcs --recursive \
+  --samples /data/samples.csv \
+  --config /data/analysis.yaml \
+  --outdir /results
+```
+
+Only the start of a command differs:
+
+| Docker | Singularity or Apptainer |
+|---|---|
+| `docker run --rm` | `apptainer run` |
+| `-v "$PWD/data:/data"`, once per folder | `--bind "$PWD/data:/data"`, more folders after a comma |
+| `cyraven:0.99.0` | `cyraven.sif` |
+| `docker run --rm --entrypoint Rscript ... cyraven:0.99.0 -e '...'` | `apptainer exec ... cyraven.sif Rscript -e '...'` |
+| `-e NAME=value` | `--env NAME=value` |
+
+Paths in flags are paths inside the container. `--outdir` must be inside a
+mounted folder. In PowerShell write `${PWD}` and end continued lines with a
+backtick.
+
+### Docker
+
+```bash
+docker pull bhagesh/cyraven:0.99.0
+docker tag bhagesh/cyraven:0.99.0 cyraven:0.99.0   # a shorter name
+```
+
+To build the image from source (15 to 30 minutes):
+
+```bash
+git clone -b source https://github.com/bhagesh-h/cyRAVEN
+cd cyRAVEN
+docker build -t cyraven:0.99.0 -f inst/scripts/Dockerfile .
+```
+
+### Singularity or Apptainer
+
+For clusters without Docker. Convert the Docker image:
+
+```bash
+apptainer pull cyraven.sif docker://bhagesh/cyraven:0.99.0
+```
+
+Or build the container from its definition file, without the Docker image
+(15 to 30 minutes, about 10 GB of temporary space):
+
+```bash
+git clone -b source https://github.com/bhagesh-h/cyRAVEN
+cd cyRAVEN
+apptainer build cyraven.sif inst/scripts/cyraven.def
+```
+
+- You run as yourself. Your home and the current folder are visible without
+  `--bind`, so paths of your own system work too:
+  `--dir "$PWD/data/fcs" --outdir "$PWD/results"`.
+- The results folder has to exist before it can be bound.
+- R packages, `.Rprofile` and `.Renviron` in your home are ignored.
+- It uses 4 threads unless you set `OMP_NUM_THREADS` or `--threads`.
+- In a batch job, ask for the memory the run needs: a run stopped for memory
+  writes no report.
+
+### Without a container
+
+An installed package has the same command:
+
+```bash
+Rscript "$(Rscript -e 'cat(system.file("scripts", "cyraven.R", package = "cyRAVEN"))')" --help
+```
+
+## Session information
+
+```{r session}
+sessionInfo()
+```

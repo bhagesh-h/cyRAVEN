@@ -24,7 +24,7 @@ limited by the height of the panel. The keys of \code{\link[=fig_functional_mark
 ("block: population, marker") can be longer than that.
 }
 \details{
-The number of lines is chosen first and the text is then divided into lines of
-similar length.
+The number of lines is chosen first and the text is then divided into lines
+of similar length.
 }
 \keyword{internal}

@@ -12,7 +12,7 @@ set -euo pipefail
 src=$(git rev-parse --verify "$1^{commit}")
 
 # Folders and files at the top level that belong to the package.
-package=" .Rbuildignore .gitignore DESCRIPTION LICENSE NAMESPACE NEWS.md R README.md data inst man src tests vignettes "
+package=" .BBSoptions .Rbuildignore .gitignore DESCRIPTION LICENSE NAMESPACE NEWS.md R README.md data inst longtests man src tests vignettes "
 
 # Left out: the website, the workflows, and the files that build the container.
 left_out=(
@@ -21,6 +21,7 @@ left_out=(
   CITATION.cff
   PIPELINE.md
   _pkgdown.yml
+  air.toml
   logo
   pkgdown
   vignettes/figures

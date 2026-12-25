@@ -16,7 +16,8 @@ spreading_pairs(tmat, thr, parent = NULL, min_cells = 200L)
 \item{min_cells}{smallest group of cells that can support a spread estimate}
 }
 \value{
-a data.frame with one row per ordered (source, receiver) pair, or NULL
+a data.frame with one row per ordered (source, receiver) pair, or
+NULL
 }
 \description{
 Spreading received by each marker from each other marker

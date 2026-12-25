@@ -25,15 +25,18 @@ and the resolved group column.}
 Returns NULL (writes nothing) when it resolves to fewer than 2 groups,
 there is nothing to compare side by side.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
 \item{covariates}{Column names in the patient table to screen as confounders.}
 
 \item{feature_cols}{The feature cols. Default \code{character(0)}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was

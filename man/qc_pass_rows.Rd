@@ -19,10 +19,10 @@ Drops unstained controls and staining-QC failures from a table before it
 reaches a figure or a test.
 }
 \details{
-Both columns are needed. Population scoring runs for every gated sample, and
-the tables keep controls and failed samples. A sample whose staining failed has
-\code{is_control = FALSE} and \code{qc_status = "failed"}; without the second check it
-would enter every figure and test. \code{--include-qc-failed} sets the \code{qc_status}
-of such a sample to \code{"pass"}.
+Both columns are needed. Population scoring runs for every gated
+sample, and the tables keep controls and failed samples. A sample whose
+staining failed has \code{is_control = FALSE} and \code{qc_status = "failed"}; without
+the second check it would enter every figure and test. \code{--include-qc-failed}
+sets the \code{qc_status} of such a sample to \code{"pass"}.
 }
 \keyword{internal}

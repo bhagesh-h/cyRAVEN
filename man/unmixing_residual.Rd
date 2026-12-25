@@ -51,6 +51,6 @@ r$status
 r$dyes
 }
 \references{
-Kmet R, Novo D (2026), https://doi.org/10.1002/cytoa.70005, the recovery
-of the matrix from the two files.
+Kmet R, Novo D (2026), https://doi.org/10.1002/cytoa.70005, the
+recovery of the matrix from the two files.
 }

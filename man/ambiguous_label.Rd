@@ -2,7 +2,8 @@
 % Please edit documentation in R/populations.R
 \name{ambiguous_label}
 \alias{ambiguous_label}
-\title{The label for cells matching two definitions neither of which contains the other}
+\title{The label for cells matching two definitions neither of which contains the
+other}
 \usage{
 ambiguous_label()
 }
@@ -10,6 +11,7 @@ ambiguous_label()
 A single string.
 }
 \description{
-The label for cells matching two definitions neither of which contains the other
+The label for cells matching two definitions neither of which contains the
+other
 }
 \keyword{internal}

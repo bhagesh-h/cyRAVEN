@@ -40,29 +40,55 @@ is_af_index <- function(x) grepl("index", x, ignore.case = TRUE)
 #' x <- example_cohort()
 #' # a spectral file has its autofluorescence channel in `af`
 #' reads <- lapply(x$reads, function(r) {
-#'   r$af <- cbind("AF color 1" = rnorm(nrow(r$exprs), 500, 100)); r
+#'     r$af <- cbind("AF color 1" = rnorm(nrow(r$exprs), 500, 100))
+#'     r
 #' })
 #' head(autofluorescence_levels(reads, x$gates, x$pops))
 #' @export
 autofluorescence_levels <- function(reads, gates, pops, dates = NULL) {
-  rows <- list()
-  for (s in intersect(names(pops), names(gates))) {
-    af <- reads[[s]][["af"]]; cd45 <- gates[[s]]$masks$cd45_pos
-    if (is.null(af) || nrow(af) != length(cd45)) next
-    sets <- c(list(`CD45+` = cd45), lapply(pops[[s]]$scored$masks, function(m) m & cd45))
-    for (ch in colnames(af)[!is_af_index(colnames(af))]) for (p in names(sets)) {
-      v <- af[which(sets[[p]]), ch]; v <- v[is.finite(v)]
-      rows[[length(rows) + 1L]] <- data.frame(
-        sample_id = s, channel = ch, population = p, n_cells = length(v),
-        median_af = if (length(v)) signif(stats::median(v), 5) else NA_real_,
-        p95_af = if (length(v) >= 20L) signif(stats::quantile(v, 0.95, names = FALSE), 5) else NA_real_,
-        stringsAsFactors = FALSE)
+    rows <- list()
+    for (s in intersect(names(pops), names(gates))) {
+        af <- reads[[s]][["af"]]
+        cd45 <- gates[[s]]$masks$cd45_pos
+        if (is.null(af) || nrow(af) != length(cd45)) {
+            next
+        }
+        sets <- c(
+            list(`CD45+` = cd45),
+            lapply(pops[[s]]$scored$masks, function(m) m & cd45)
+        )
+        for (ch in colnames(af)[!is_af_index(colnames(af))]) {
+            for (p in names(sets)) {
+                v <- af[which(sets[[p]]), ch]
+                v <- v[is.finite(v)]
+                rows[[length(rows) + 1L]] <- data.frame(
+                    sample_id = s,
+                    channel = ch,
+                    population = p,
+                    n_cells = length(v),
+                    median_af = if (length(v)) {
+                        signif(stats::median(v), 5)
+                    } else {
+                        NA_real_
+                    },
+                    p95_af = if (length(v) >= 20L) {
+                        signif(stats::quantile(v, 0.95, names = FALSE), 5)
+                    } else {
+                        NA_real_
+                    },
+                    stringsAsFactors = FALSE
+                )
+            }
+        }
     }
-  }
-  if (!length(rows)) return(NULL)
-  out <- do.call(rbind, rows)
-  if (!is.null(dates)) out$acquisition_date <- format(dates[out$sample_id])
-  out
+    if (!length(rows)) {
+        return(NULL)
+    }
+    out <- do.call(rbind, rows)
+    if (!is.null(dates)) {
+        out$acquisition_date <- format(dates[out$sample_id])
+    }
+    out
 }
 
 #' Markers that move with the extracted autofluorescence
@@ -81,71 +107,170 @@ autofluorescence_levels <- function(reads, gates, pops, dates = NULL) {
 #' # a spectral file has its autofluorescence channel in `af`; here CD38 keeps
 #' # 1% of it
 #' for (s in names(x$reads)) {
-#'   af <- rlnorm(nrow(x$reads[[s]]$exprs), log(3000), 0.9)
-#'   x$reads[[s]]$af <- cbind("AF color 1" = af)
-#'   cd38 <- x$transform$inv(x$pops[[s]]$tmat[, "CD38"], "CD38")
-#'   x$pops[[s]]$tmat[, "CD38"] <- x$transform$fn(cd38 + 0.01 * af, "CD38")
+#'     af <- rlnorm(nrow(x$reads[[s]]$exprs), log(3000), 0.9)
+#'     x$reads[[s]]$af <- cbind("AF color 1" = af)
+#'     cd38 <- x$transform$inv(x$pops[[s]]$tmat[, "CD38"], "CD38")
+#'     x$pops[[s]]$tmat[, "CD38"] <- x$transform$fn(cd38 + 0.01 * af, "CD38")
 #' }
-#' s <- autofluorescence_spill(x$reads, x$gates, x$pops, list(panel_1 = x$transform),
-#'                             x$panel_of, list(panel_1 = x$transform$params$cofactor))
+#' s <- autofluorescence_spill(
+#'     x$reads,
+#'     x$gates,
+#'     x$pops,
+#'     list(panel_1 = x$transform),
+#'     x$panel_of,
+#'     list(panel_1 = x$transform$params$cofactor)
+#' )
 #' s$pairs[, c("marker", "median_ssi", "median_trend_z", "verdict")]
 #' @export
-autofluorescence_spill <- function(reads, gates, pops, transforms, panel_of, cofactors,
-                                   exclude = character(0), cores = 1L) {
-  ids <- setdiff(intersect(names(pops), names(gates)), exclude)
-  ids <- ids[vapply(ids, function(s) !is.null(reads[[s]][["af"]]) &&
-                      any(!is_af_index(colnames(reads[[s]][["af"]]))), logical(1))]
-  if (!length(ids)) return(NULL)
-  one <- function(s) {
-    P <- pops[[s]]; pn <- panel_of[[s]]; cf <- as.numeric(cofactors[[pn]])
-    cd45 <- gates[[s]]$masks$cd45_pos
-    if (is.null(P$tmat) || nrow(reads[[s]][["af"]]) != length(cd45) || sum(cd45) < 200L) return(NULL)
-    af <- reads[[s]][["af"]]
-    af <- asinh(af[, !is_af_index(colnames(af)), drop = FALSE] / cf)
-    thr <- c(unlist(P$thresholds), apply(af[cd45, , drop = FALSE], 2, stats::quantile, 0.95,
-                                         names = FALSE, na.rm = TRUE))
-    names(thr) <- c(names(P$thresholds), colnames(af))
-    tr <- transforms[[pn]]
-    inv <- function(y, m) if (m %in% colnames(af)) sinh(y) * cf else tr$inv(y, m)
-    r <- tryCatch(residual_spillover_pairs(cbind(P$tmat, af), thr, cd45, inv = inv,
-                                           sources = colnames(af)), error = function(e) NULL)
-    if (is.null(r) || !nrow(r)) return(NULL)
-    cbind(sample_id = s, panel = pn, r, stringsAsFactors = FALSE)
-  }
-  cores <- if (identical(.Platform$OS.type, "windows")) 1L else max(1L, as.integer(cores))
-  rows <- if (cores > 1L && length(ids) > 1L)
-    parallel::mclapply(ids, one, mc.cores = memory_safe_cores(min(cores, length(ids)), "autofluorescence QC")) else lapply(ids, one)
-  rows <- rows[vapply(rows, is.data.frame, logical(1))]
-  if (!length(rows)) return(NULL)
-  d <- do.call(rbind, rows)
-  d$trend_z <- round(d$slope_within_positives / d$slope_within_positives_se, 2)
-  verdict <- function(ssi, cover, z) {
-    v <- residual_spillover_verdict(ssi, cover, z)
-    out <- rep("no shift", length(v))
-    out[v == "too much subtracted"] <- "falls with autofluorescence: subtracted in excess"
-    out[grepl("too little|not identifiable", v)] <-
-      "rises with autofluorescence: left in the marker, or expressed by these cells"
-    out[grepl("without a trend", v)] <- "differs in high-autofluorescence cells without a trend: cell type"
-    out[v == "not measurable"] <- "not measurable"
-    out
-  }
-  d$verdict <- verdict(d$ssi_last_segment, d$coverage, d$trend_z)
-  med <- function(v) { v <- v[is.finite(v)]; if (length(v)) stats::median(v) else NA_real_ }
-  p <- do.call(rbind, lapply(split(d, paste(d$panel, d$source, d$receiver, sep = "\r")), function(x)
-    data.frame(panel = x$panel[1], af_channel = x$source[1], marker = x$receiver[1],
-               n_samples = sum(is.finite(x$ssi_last_segment)),
-               median_ssi = round(med(x$ssi_last_segment), 3),
-               median_slope = signif(med(x$slope_within_positives), 4),
-               median_trend_z = round(med(x$trend_z), 2),
-               median_coverage = round(med(x$coverage), 3),
-               n_samples_falling = sum(grepl("^falls", x$verdict)),
-               n_samples_rising = sum(grepl("^rises", x$verdict)), stringsAsFactors = FALSE)))
-  p$verdict <- verdict(p$median_ssi, p$median_coverage, p$median_trend_z)
-  p <- p[order(match(substr(p$verdict, 1, 5), c("falls", "rises", "diffe", "no sh", "not m")),
-               -abs(p$median_ssi)), , drop = FALSE]
-  rownames(p) <- NULL
-  names(d)[names(d) %in% c("source", "receiver")] <- c("af_channel", "marker")
-  list(pairs = p, per_sample = d[, setdiff(names(d), "band")])
+autofluorescence_spill <- function(
+    reads,
+    gates,
+    pops,
+    transforms,
+    panel_of,
+    cofactors,
+    exclude = character(0),
+    cores = 1L
+) {
+    ids <- setdiff(intersect(names(pops), names(gates)), exclude)
+    ids <- ids[vapply(
+        ids,
+        function(s) {
+            !is.null(reads[[s]][["af"]]) &&
+                any(!is_af_index(colnames(reads[[s]][["af"]])))
+        },
+        logical(1)
+    )]
+    if (!length(ids)) {
+        return(NULL)
+    }
+    one <- function(s) {
+        P <- pops[[s]]
+        pn <- panel_of[[s]]
+        cf <- as.numeric(cofactors[[pn]])
+        cd45 <- gates[[s]]$masks$cd45_pos
+        if (
+            is.null(P$tmat) ||
+                nrow(reads[[s]][["af"]]) != length(cd45) ||
+                sum(cd45) < 200L
+        ) {
+            return(NULL)
+        }
+        af <- reads[[s]][["af"]]
+        af <- asinh(af[, !is_af_index(colnames(af)), drop = FALSE] / cf)
+        thr <- c(
+            unlist(P$thresholds),
+            apply(
+                af[cd45, , drop = FALSE],
+                2,
+                stats::quantile,
+                0.95,
+                names = FALSE,
+                na.rm = TRUE
+            )
+        )
+        names(thr) <- c(names(P$thresholds), colnames(af))
+        tr <- transforms[[pn]]
+        inv <- function(y, m) {
+            if (m %in% colnames(af)) sinh(y) * cf else tr$inv(y, m)
+        }
+        r <- tryCatch(
+            residual_spillover_pairs(
+                cbind(P$tmat, af),
+                thr,
+                cd45,
+                inv = inv,
+                sources = colnames(af)
+            ),
+            error = function(e) NULL
+        )
+        if (is.null(r) || !nrow(r)) {
+            return(NULL)
+        }
+        cbind(sample_id = s, panel = pn, r, stringsAsFactors = FALSE)
+    }
+    cores <- if (identical(.Platform$OS.type, "windows")) {
+        1L
+    } else {
+        max(1L, as.integer(cores))
+    }
+    rows <- if (cores > 1L && length(ids) > 1L) {
+        parallel::mclapply(
+            ids,
+            one,
+            mc.cores = memory_safe_cores(
+                min(cores, length(ids)),
+                "autofluorescence QC"
+            )
+        )
+    } else {
+        lapply(ids, one)
+    }
+    rows <- rows[vapply(rows, is.data.frame, logical(1))]
+    if (!length(rows)) {
+        return(NULL)
+    }
+    d <- do.call(rbind, rows)
+    d$trend_z <- round(
+        d$slope_within_positives / d$slope_within_positives_se,
+        2
+    )
+    verdict <- function(ssi, cover, z) {
+        v <- residual_spillover_verdict(ssi, cover, z)
+        out <- rep("no shift", length(v))
+        out[
+            v == "too much subtracted"
+        ] <- "falls with autofluorescence: subtracted in excess"
+        out[grepl("too little|not identifiable", v)] <-
+            "rises with autofluorescence: left in the marker, or expressed by these cells"
+        out[grepl(
+            "without a trend",
+            v
+        )] <- "differs in high-autofluorescence cells without a trend: cell type"
+        out[v == "not measurable"] <- "not measurable"
+        out
+    }
+    d$verdict <- verdict(d$ssi_last_segment, d$coverage, d$trend_z)
+    med <- function(v) {
+        v <- v[is.finite(v)]
+        if (length(v)) stats::median(v) else NA_real_
+    }
+    p <- do.call(
+        rbind,
+        lapply(
+            split(d, paste(d$panel, d$source, d$receiver, sep = "\r")),
+            function(x) {
+                data.frame(
+                    panel = x$panel[1],
+                    af_channel = x$source[1],
+                    marker = x$receiver[1],
+                    n_samples = sum(is.finite(x$ssi_last_segment)),
+                    median_ssi = round(med(x$ssi_last_segment), 3),
+                    median_slope = signif(med(x$slope_within_positives), 4),
+                    median_trend_z = round(med(x$trend_z), 2),
+                    median_coverage = round(med(x$coverage), 3),
+                    n_samples_falling = sum(grepl("^falls", x$verdict)),
+                    n_samples_rising = sum(grepl("^rises", x$verdict)),
+                    stringsAsFactors = FALSE
+                )
+            }
+        )
+    )
+    p$verdict <- verdict(p$median_ssi, p$median_coverage, p$median_trend_z)
+    p <- p[
+        order(
+            match(
+                substr(p$verdict, 1, 5),
+                c("falls", "rises", "diffe", "no sh", "not m")
+            ),
+            -abs(p$median_ssi)
+        ),
+        ,
+        drop = FALSE
+    ]
+    rownames(p) <- NULL
+    names(d)[names(d) %in% c("source", "receiver")] <- c("af_channel", "marker")
+    list(pairs = p, per_sample = d[, setdiff(names(d), "band")])
 }
 
 #' Cells per AutoSpectral autofluorescence spectrum
@@ -158,23 +283,39 @@ autofluorescence_spill <- function(reads, gates, pops, transforms, panel_of, cof
 #' x <- example_cohort()
 #' # AutoSpectral writes the number of the spectrum it used for each cell
 #' reads <- lapply(x$reads, function(r) {
-#'   r$af <- cbind("AF Index" = sample(1:3, nrow(r$exprs), TRUE)); r
+#'     r$af <- cbind("AF Index" = sample(1:3, nrow(r$exprs), TRUE))
+#'     r
 #' })
 #' head(autofluorescence_index(reads, x$gates, x$pops))
 #' @export
 autofluorescence_index <- function(reads, gates, pops) {
-  rows <- list()
-  for (s in intersect(names(pops), names(gates))) {
-    af <- reads[[s]][["af"]]; cd45 <- gates[[s]]$masks$cd45_pos
-    if (is.null(af) || nrow(af) != length(cd45)) next
-    sets <- c(list(`CD45+` = cd45), lapply(pops[[s]]$scored$masks, function(m) m & cd45))
-    for (ch in colnames(af)[is_af_index(colnames(af))]) for (p in names(sets)) {
-      t <- table(round(af[which(sets[[p]]), ch]))
-      if (!length(t)) next
-      rows[[length(rows) + 1L]] <- data.frame(
-        sample_id = s, population = p, af_index = as.integer(names(t)), n_cells = as.integer(t),
-        pct_of_population = round(100 * as.numeric(t) / sum(t), 2), stringsAsFactors = FALSE)
+    rows <- list()
+    for (s in intersect(names(pops), names(gates))) {
+        af <- reads[[s]][["af"]]
+        cd45 <- gates[[s]]$masks$cd45_pos
+        if (is.null(af) || nrow(af) != length(cd45)) {
+            next
+        }
+        sets <- c(
+            list(`CD45+` = cd45),
+            lapply(pops[[s]]$scored$masks, function(m) m & cd45)
+        )
+        for (ch in colnames(af)[is_af_index(colnames(af))]) {
+            for (p in names(sets)) {
+                t <- table(round(af[which(sets[[p]]), ch]))
+                if (!length(t)) {
+                    next
+                }
+                rows[[length(rows) + 1L]] <- data.frame(
+                    sample_id = s,
+                    population = p,
+                    af_index = as.integer(names(t)),
+                    n_cells = as.integer(t),
+                    pct_of_population = round(100 * as.numeric(t) / sum(t), 2),
+                    stringsAsFactors = FALSE
+                )
+            }
+        }
     }
-  }
-  if (length(rows)) do.call(rbind, rows) else NULL
+    if (length(rows)) do.call(rbind, rows) else NULL
 }

@@ -20,20 +20,20 @@ statistical_methods_table(
 
 \item{ran}{Named list of logicals saying which analyses wrote output:
 \code{group_tests}, \code{parametric}, \code{compositional}, \code{uncertainty}, \code{normality},
-\code{batch}, \code{confounding}, \code{rank_ancova}, \code{edger}, \code{shared_day}, \code{mixed}. An absent entry takes the value a
-grouped run with the default options has.}
+\code{batch}, \code{confounding}, \code{rank_ancova}, \code{edger}, \code{shared_day}, \code{mixed}. An
+absent entry takes the value a grouped run with the default options has.}
 }
 \value{
 data.frame.
 }
 \description{
-Lists the tests that are commonly reported in immunophenotyping and cytometry,
-whether this run used them, and why. Written on every run.
+Lists the tests that are commonly reported in immunophenotyping and
+cytometry, whether this run used them, and why. Written on every run.
 }
 \details{
 A method is listed as used only when this run wrote its result, which \code{ran}
-records from the files. The parametric tests are written by default beside the
-rank tests (parametric_tests.csv, posthoc_tests.csv) and are listed as
+records from the files. The parametric tests are written by default beside
+the rank tests (parametric_tests.csv, posthoc_tests.csv) and are listed as
 secondary results.
 }
 \keyword{internal}

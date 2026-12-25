@@ -20,8 +20,8 @@ residual_spillover_pairs(
 
 \item{parent}{logical mask of the cells to use, normally CD45+}
 
-\item{inv}{inverse transform, \verb{function(y, marker)}, to the linear scale; NULL
-skips the residual slope}
+\item{inv}{inverse transform, \verb{function(y, marker)}, to the linear scale;
+NULL skips the residual slope}
 
 \item{min_events}{see \code{\link[=ssi_pair]{ssi_pair()}}}
 
@@ -40,9 +40,14 @@ x <- example_cohort()
 p <- x$pops$S01
 # 3\% of CD8 is left in the CD38 channel
 tmat <- p$tmat
-cd38 <- x$transform$inv(tmat[, "CD38"], "CD38") + 0.03 * x$transform$inv(tmat[, "CD8"], "CD8")
+cd38 <- x$transform$inv(tmat[, "CD38"], "CD38") +
+    0.03 * x$transform$inv(tmat[, "CD8"], "CD8")
 tmat[, "CD38"] <- x$transform$fn(cd38, "CD38")
-r <- residual_spillover_pairs(tmat, p$thresholds, x$gates$S01$masks$cd45_pos,
-                              inv = x$transform$inv)
+r <- residual_spillover_pairs(
+    tmat,
+    p$thresholds,
+    x$gates$S01$masks$cd45_pos,
+    inv = x$transform$inv
+)
 r[r$source == "CD8", ]
 }

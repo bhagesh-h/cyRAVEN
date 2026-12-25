@@ -130,14 +130,14 @@ of robust standard deviations above the dominant mode, so a sample without
 positive cells reports almost none. It serves the same case as openCyto's
 \code{gate_tail}, one mode with a positive tail (Finak et al. 2014), with a
 different rule; see \code{\link[=tail_threshold]{tail_threshold()}}. It assumes that the dominant mode is
-negative, which one mode cannot confirm (see \code{\link[=tail_gate_cut]{tail_gate_cut()}}), so the cut is
-flagged for review. The quantile remains for distributions without a
+negative, which one mode cannot confirm (see \code{\link[=tail_gate_cut]{tail_gate_cut()}}), so the cut
+is flagged for review. The quantile remains for distributions without a
 measurable spread.
 
 An override (0) changes the cut of one sample, while a value under
-\verb{thresholds:} (1) changes it for every sample. The two have different \code{source}
-values: \code{manual} is a cut that a person moved in one sample, with a recorded
-reason, and \code{config} a cut declared for the assay.
+\verb{thresholds:} (1) changes it for every sample. The two have different
+\code{source} values: \code{manual} is a cut that a person moved in one sample, with a
+recorded reason, and \code{config} a cut declared for the assay.
 }
 \examples{
 set.seed(1)

@@ -48,15 +48,18 @@ written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
 One line per patient. Box plots per timepoint would hide the direction in
-which each patient changes: two patients that rise and two that fall look like
-no change. The figure is descriptive; the test for repeated measures is in
-\code{paired_comparison_stats.csv}.
+which each patient changes: two patients that rise and two that fall look
+like no change. The figure is descriptive; the test for repeated measures is
+in \code{paired_comparison_stats.csv}.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
 # read the eight samples as four patients, each sampled on two days
-patient_of <- setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), x$samples$sample_id)
+patient_of <- setNames(
+    rep(c("P1", "P2", "P3", "P4"), each = 2),
+    x$samples$sample_id
+)
 time_of <- setNames(rep(c("d0", "d7"), 4), x$samples$sample_id)
 out <- tempfile(fileext = ".png")
 fig_clinical_trajectory(x$freq, time_of, patient_of, out, dpi = 100)

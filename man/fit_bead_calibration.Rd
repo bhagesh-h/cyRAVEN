@@ -30,15 +30,24 @@ a data.frame, one row per channel
 \description{
 Beads carry no antibody, so the channels of a bead file have detector names
 (\code{FITC-A}) and not marker names (\code{CD3}). The table of assigned values may use
-either. With \code{channel_names} supplied, a detector name is looked up there, and
-the detector of each row is returned in \code{channel}, so that the fit is applied
-to the samples by detector (\verb{$PnN}, Spidlen et al. 2010).
+either. With \code{channel_names} supplied, a detector name is looked up there,
+and the detector of each row is returned in \code{channel}, so that the fit is
+applied to the samples by detector (\verb{$PnN}, Spidlen et al. 2010).
 }
 \examples{
 set.seed(1)
 # five bead populations with known values, on a detector with gain 20
 assigned <- c(100, 1000, 5000, 20000, 80000)
-beads <- cbind(PE = unlist(lapply(assigned * 20, function(m) rnorm(400, m, m * 0.03))))
-known <- data.frame(marker = "CD8", p1 = 100, p2 = 1000, p3 = 5000, p4 = 20000, p5 = 80000)
+beads <- cbind(
+    PE = unlist(lapply(assigned * 20, function(m) rnorm(400, m, m * 0.03)))
+)
+known <- data.frame(
+    marker = "CD8",
+    p1 = 100,
+    p2 = 1000,
+    p3 = 5000,
+    p4 = 20000,
+    p5 = 80000
+)
 fit_bead_calibration(beads, c(CD8 = 1L), known)
 }

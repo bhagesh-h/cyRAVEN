@@ -21,20 +21,23 @@
 #' order of the run.
 #' @return named character vector, short key to folder name.
 #' @keywords internal
-output_steps <- function() c(
-  run         = "00_run",
-  input       = "01_input",
-  gating      = "02_gating",
-  qc          = "03_qc",
-  populations = "04_populations",
-  clinical    = "05_clinical",
-  embedding   = "06_embedding",
-  counts      = "07_counts",
-  statistics  = "08_statistics",
-  exports     = "09_exports",
-  filtered    = "10_filtered_fcs",
-  explore     = "11_explore",
-  timepoints  = "12_by_timepoint")
+output_steps <- function() {
+    c(
+        run = "00_run",
+        input = "01_input",
+        gating = "02_gating",
+        qc = "03_qc",
+        populations = "04_populations",
+        clinical = "05_clinical",
+        embedding = "06_embedding",
+        counts = "07_counts",
+        statistics = "08_statistics",
+        exports = "09_exports",
+        filtered = "10_filtered_fcs",
+        explore = "11_explore",
+        timepoints = "12_by_timepoint"
+    )
+}
 
 #' Which step a file name belongs to
 #'
@@ -45,41 +48,121 @@ output_steps <- function() c(
 #'   [output_steps()]), in order of precedence.
 #' @keywords internal
 output_step_patterns <- function() {
-  p <- function(step, ...) data.frame(pattern = c(...), step = step,
-                                       stringsAsFactors = FALSE)
-  rbind(
-    p("run", "^run_manifest[.]txt$", "^run_outputs[.]txt$", "^miflowcyt[.]md$",
-      "^suggested_config_next_run[.]yaml$", "^spec_gaps[.]csv$",
-      "^specification_changes[.]csv$", "^column_descriptions[.]txt$"),
-    p("exports", "[.]gatingml[.]xml$"),
-    p("counts", "^total_counts", "^absolute_counts", "^absolute_vs_share",
-      "^calibration[.]csv$"),
-    p("input", "^acquisition_", "^compensation_status", "^detector_settings",
-      "^scatter_core", "^margin_", "^mass_events", "^panel_",
-      "^fluorophore_database", "^single_stain_controls",
-      "^spillover_(matrix|check|controls)", "^unmixing_",
-      "^autofluorescence_", "^residual_spillover_", "^peacoqc_",
-      "_spectral_reference_library[.]csv$"),
-    p("gating", "^thresholds_", "^threshold_", "^gate_", "^gating_qc",
-      "^recon_diagnostics", "^pair_(cuts|gates)", "^contour_(cuts|gates)",
-      "^mass_cuts", "^mass_spillover_", "^spreading_", "^spread_positive",
-      "^spillover_spreading", "^fmo_agreement", "^controls_refused",
-      "^uncertainty_budget", "^frequency_uncertainty", "^detection_limits"),
-    p("qc", "^staining_qc", "^lineage_", "^population_purity",
-      "^unlabelled_cells", "^drift_over_time", "^batch_", "^marker_batch_drift",
-      "^populations_by_batch", "^confounding_", "^anchor_", "^sample_ordination",
-      "^shared_day_sensitivity", "^label_disagreement", "^manual_agreement",
-      "^specification_conformance", "^design_feasibility"),
-    p("statistics", "_stats(_[A-Za-z0-9]+)*[.](csv|png)$", "^statistical_methods",
-      "^group_comparison", "^group_differences", "^normality_tests",
-      "^parametric_tests", "^posthoc_tests", "^compositional_",
-      "^paired_comparison", "^timepoint_", "^population_trajectories",
-      "^clinical_association", "^clinical_variables_not_tested"),
-    p("clinical", "^clinical_", "^patient_metadata"),
-    p("embedding", "^cells_umap", "^umap_", "^unsupervised_clusters",
-      "^cluster_gate", "^subcluster_", "^external_label_"),
-    p("populations", "^population", "^definition_overlaps", "^overlap_resolution",
-      "^functional_markers", "^marker_state", "^cohort_composition"))
+    p <- function(step, ...) {
+        data.frame(pattern = c(...), step = step, stringsAsFactors = FALSE)
+    }
+    rbind(
+        p(
+            "run",
+            "^run_manifest[.]txt$",
+            "^run_outputs[.]txt$",
+            "^miflowcyt[.]md$",
+            "^suggested_config_next_run[.]yaml$",
+            "^spec_gaps[.]csv$",
+            "^specification_changes[.]csv$",
+            "^column_descriptions[.]txt$"
+        ),
+        p("exports", "[.]gatingml[.]xml$"),
+        p(
+            "counts",
+            "^total_counts",
+            "^absolute_counts",
+            "^absolute_vs_share",
+            "^calibration[.]csv$"
+        ),
+        p(
+            "input",
+            "^acquisition_",
+            "^compensation_status",
+            "^detector_settings",
+            "^scatter_core",
+            "^margin_",
+            "^mass_events",
+            "^panel_",
+            "^fluorophore_database",
+            "^single_stain_controls",
+            "^spillover_(matrix|check|controls)",
+            "^unmixing_",
+            "^autofluorescence_",
+            "^residual_spillover_",
+            "^peacoqc_",
+            "_spectral_reference_library[.]csv$"
+        ),
+        p(
+            "gating",
+            "^thresholds_",
+            "^threshold_",
+            "^gate_",
+            "^gating_qc",
+            "^recon_diagnostics",
+            "^pair_(cuts|gates)",
+            "^contour_(cuts|gates)",
+            "^mass_cuts",
+            "^mass_spillover_",
+            "^spreading_",
+            "^spread_positive",
+            "^spillover_spreading",
+            "^fmo_agreement",
+            "^controls_refused",
+            "^uncertainty_budget",
+            "^frequency_uncertainty",
+            "^detection_limits"
+        ),
+        p(
+            "qc",
+            "^staining_qc",
+            "^lineage_",
+            "^population_purity",
+            "^unlabelled_cells",
+            "^drift_over_time",
+            "^batch_",
+            "^marker_batch_drift",
+            "^populations_by_batch",
+            "^confounding_",
+            "^anchor_",
+            "^sample_ordination",
+            "^shared_day_sensitivity",
+            "^label_disagreement",
+            "^manual_agreement",
+            "^specification_conformance",
+            "^design_feasibility"
+        ),
+        p(
+            "statistics",
+            "_stats(_[A-Za-z0-9]+)*[.](csv|png)$",
+            "^statistical_methods",
+            "^group_comparison",
+            "^group_differences",
+            "^normality_tests",
+            "^parametric_tests",
+            "^posthoc_tests",
+            "^compositional_",
+            "^paired_comparison",
+            "^timepoint_",
+            "^population_trajectories",
+            "^clinical_association",
+            "^clinical_variables_not_tested"
+        ),
+        p("clinical", "^clinical_", "^patient_metadata"),
+        p(
+            "embedding",
+            "^cells_umap",
+            "^umap_",
+            "^unsupervised_clusters",
+            "^cluster_gate",
+            "^subcluster_",
+            "^external_label_"
+        ),
+        p(
+            "populations",
+            "^population",
+            "^definition_overlaps",
+            "^overlap_resolution",
+            "^functional_markers",
+            "^marker_state",
+            "^cohort_composition"
+        )
+    )
 }
 
 #' Folders a run writes into, and where each goes
@@ -92,17 +175,50 @@ output_step_patterns <- function() {
 #'   another program reads as it is (CATALYST, Spectre, cyCONDOR, FlowJo).
 #' @return data.frame of `dir`, `step`, `mode`.
 #' @keywords internal
-output_dir_rules <- function() data.frame(
-  dir  = c("gating_qc", "unmixing_qc", "marker_umaps_by_group", "declared_gates",
-           "filtered_fcs", "explore", "by_timepoint",
-           "catalyst", "spectre", "cycondor", "flowjo"),
-  step = c("gating", "input", "embedding", "exports",
-           "filtered", "explore", "timepoints",
-           "exports", "exports", "exports", "exports"),
-  mode = c("grouped", "grouped", "grouped", "grouped",
-           "own", "own", "own",
-           "bundle", "bundle", "bundle", "bundle"),
-  stringsAsFactors = FALSE)
+output_dir_rules <- function() {
+    data.frame(
+        dir = c(
+            "gating_qc",
+            "unmixing_qc",
+            "marker_umaps_by_group",
+            "declared_gates",
+            "filtered_fcs",
+            "explore",
+            "by_timepoint",
+            "catalyst",
+            "spectre",
+            "cycondor",
+            "flowjo"
+        ),
+        step = c(
+            "gating",
+            "input",
+            "embedding",
+            "exports",
+            "filtered",
+            "explore",
+            "timepoints",
+            "exports",
+            "exports",
+            "exports",
+            "exports"
+        ),
+        mode = c(
+            "grouped",
+            "grouped",
+            "grouped",
+            "grouped",
+            "own",
+            "own",
+            "own",
+            "bundle",
+            "bundle",
+            "bundle",
+            "bundle"
+        ),
+        stringsAsFactors = FALSE
+    )
+}
 
 #' Which folder rule a flat folder name falls under
 #'
@@ -112,7 +228,7 @@ output_dir_rules <- function() data.frame(
 #' @return row numbers in [output_dir_rules()], NA for none.
 #' @keywords internal
 output_dir_rule <- function(name) {
-  match(sub("_panel_[0-9]+$", "", name), output_dir_rules()$dir)
+    match(sub("_panel_[0-9]+$", "", name), output_dir_rules()$dir)
 }
 
 #' Whether a file stays at the top of the results folder
@@ -122,8 +238,9 @@ output_dir_rule <- function(name) {
 #' @return a logical vector, one value per element of `name`.
 #' @keywords internal
 output_stays_on_top <- function(name) {
-  name %in% c("report.html", "explore_report.html") |
-    grepl("[.](rds|gz|uwot|RData)$", name, ignore.case = TRUE)
+    name %in%
+        c("report.html", "explore_report.html") |
+        grepl("[.](rds|gz|uwot|RData)$", name, ignore.case = TRUE)
 }
 
 #' The format folder of a file: its extension, lower case
@@ -131,10 +248,10 @@ output_stays_on_top <- function(name) {
 #' @return a character vector of folder names.
 #' @keywords internal
 output_format <- function(name) {
-  e <- tolower(sub("^.*[.]", "", name))
-  e[!grepl(".", name, fixed = TRUE)] <- "other"
-  e[e == "yml"] <- "yaml"
-  e
+    e <- tolower(sub("^.*[.]", "", name))
+    e[!grepl(".", name, fixed = TRUE)] <- "other"
+    e[e == "yml"] <- "yaml"
+    e
 }
 
 #' Where a file of a flat results folder goes in the layout
@@ -145,33 +262,60 @@ output_format <- function(name) {
 #'   name no rule covers, are returned unchanged.
 #' @keywords internal
 output_relpath <- function(rel) {
-  steps <- output_steps()
-  pats <- output_step_patterns()
-  dirs <- output_dir_rules()
-  vapply(rel, function(r) {
-    parts <- strsplit(r, "/", fixed = TRUE)[[1]]
-    parts <- parts[nzchar(parts)]
-    if (!length(parts)) return(r)
-    nm <- parts[length(parts)]
-    if (grepl("^[0-9]{2}_", parts[1]) && parts[1] %in% steps) return(r)
-    if (length(parts) == 1L) {
-      # a folder of its own (gating_qc, explore, ...), not a file
-      if (!is.na(output_dir_rule(nm))) return(r)
-      if (output_stays_on_top(nm)) return(r)
-      hit <- which(vapply(pats$pattern, grepl, logical(1), x = nm))
-      if (!length(hit)) return(r)
-      return(paste(steps[[pats$step[hit[1]]]], output_format(nm), nm, sep = "/"))
-    }
-    k <- output_dir_rule(parts[1])
-    if (is.na(k)) return(r)
-    st <- steps[[dirs$step[k]]]
-    rest <- paste(parts[-1], collapse = "/")
-    switch(dirs$mode[k],
-      bundle = paste(st, r, sep = "/"),
-      own = if (output_stays_on_top(nm)) nm
-            else paste(st, output_format(nm), rest, sep = "/"),
-      paste(st, output_format(nm), r, sep = "/"))
-  }, character(1), USE.NAMES = FALSE)
+    steps <- output_steps()
+    pats <- output_step_patterns()
+    dirs <- output_dir_rules()
+    vapply(
+        rel,
+        function(r) {
+            parts <- strsplit(r, "/", fixed = TRUE)[[1]]
+            parts <- parts[nzchar(parts)]
+            if (!length(parts)) {
+                return(r)
+            }
+            nm <- parts[length(parts)]
+            if (grepl("^[0-9]{2}_", parts[1]) && parts[1] %in% steps) {
+                return(r)
+            }
+            if (length(parts) == 1L) {
+                # a folder of its own (gating_qc, explore, ...), not a file
+                if (!is.na(output_dir_rule(nm))) {
+                    return(r)
+                }
+                if (output_stays_on_top(nm)) {
+                    return(r)
+                }
+                hit <- which(vapply(pats$pattern, grepl, logical(1), x = nm))
+                if (!length(hit)) {
+                    return(r)
+                }
+                return(paste(
+                    steps[[pats$step[hit[1]]]],
+                    output_format(nm),
+                    nm,
+                    sep = "/"
+                ))
+            }
+            k <- output_dir_rule(parts[1])
+            if (is.na(k)) {
+                return(r)
+            }
+            st <- steps[[dirs$step[k]]]
+            rest <- paste(parts[-1], collapse = "/")
+            switch(
+                dirs$mode[k],
+                bundle = paste(st, r, sep = "/"),
+                own = if (output_stays_on_top(nm)) {
+                    nm
+                } else {
+                    paste(st, output_format(nm), rest, sep = "/")
+                },
+                paste(st, output_format(nm), r, sep = "/")
+            )
+        },
+        character(1),
+        USE.NAMES = FALSE
+    )
 }
 
 #' The flat path a file in the layout was written under
@@ -182,18 +326,29 @@ output_relpath <- function(rel) {
 #' @return a character vector of relative paths.
 #' @keywords internal
 output_flat_relpath <- function(phys) {
-  steps <- output_steps()
-  dirs <- output_dir_rules()
-  vapply(phys, function(p) {
-    parts <- strsplit(p, "/", fixed = TRUE)[[1]]
-    if (length(parts) < 3L || !parts[1] %in% steps) return(p)
-    key <- names(steps)[match(parts[1], steps)]
-    if (key == "exports" && parts[2] %in% dirs$dir[dirs$mode == "bundle"])
-      return(paste(parts[-1], collapse = "/"))
-    own <- dirs$dir[dirs$mode == "own" & dirs$step == key]
-    rest <- paste(parts[-(1:2)], collapse = "/")
-    if (length(own)) paste(own[1], rest, sep = "/") else rest
-  }, character(1), USE.NAMES = FALSE)
+    steps <- output_steps()
+    dirs <- output_dir_rules()
+    vapply(
+        phys,
+        function(p) {
+            parts <- strsplit(p, "/", fixed = TRUE)[[1]]
+            if (length(parts) < 3L || !parts[1] %in% steps) {
+                return(p)
+            }
+            key <- names(steps)[match(parts[1], steps)]
+            if (
+                key == "exports" &&
+                    parts[2] %in% dirs$dir[dirs$mode == "bundle"]
+            ) {
+                return(paste(parts[-1], collapse = "/"))
+            }
+            own <- dirs$dir[dirs$mode == "own" & dirs$step == key]
+            rest <- paste(parts[-(1:2)], collapse = "/")
+            if (length(own)) paste(own[1], rest, sep = "/") else rest
+        },
+        character(1),
+        USE.NAMES = FALSE
+    )
 }
 
 #' Find a file of a results folder, moved into the layout or not
@@ -204,9 +359,11 @@ output_flat_relpath <- function(phys) {
 #'   there, otherwise `rel` unchanged (which may not exist).
 #' @keywords internal
 output_find <- function(outdir, rel) {
-  if (!length(rel)) return(character(0))
-  o <- output_relpath(rel)
-  ifelse(o != rel & file.exists(file.path(outdir, o)), o, rel)
+    if (!length(rel)) {
+        return(character(0))
+    }
+    o <- output_relpath(rel)
+    ifelse(o != rel & file.exists(file.path(outdir, o)), o, rel)
 }
 
 #' The full path of a results file, moved into the layout or not
@@ -229,16 +386,22 @@ output_path <- function(outdir, rel) file.path(outdir, output_find(outdir, rel))
 #' @return flat relative paths below `dir`, sorted.
 #' @keywords internal
 output_list <- function(outdir, pattern = NULL, dir = NULL, recursive = FALSE) {
-  if (!dir.exists(outdir)) return(character(0))
-  phys <- list.files(outdir, recursive = TRUE)
-  flat <- unique(output_flat_relpath(phys))
-  if (!is.null(dir)) {
-    pre <- paste0(sub("/+$", "", dir), "/")
-    flat <- substring(flat[startsWith(flat, pre)], nchar(pre) + 1L)
-  }
-  if (!recursive) flat <- flat[!grepl("/", flat, fixed = TRUE)]
-  if (!is.null(pattern)) flat <- flat[grepl(pattern, basename(flat))]
-  sort(flat)
+    if (!dir.exists(outdir)) {
+        return(character(0))
+    }
+    phys <- list.files(outdir, recursive = TRUE)
+    flat <- unique(output_flat_relpath(phys))
+    if (!is.null(dir)) {
+        pre <- paste0(sub("/+$", "", dir), "/")
+        flat <- substring(flat[startsWith(flat, pre)], nchar(pre) + 1L)
+    }
+    if (!recursive) {
+        flat <- flat[!grepl("/", flat, fixed = TRUE)]
+    }
+    if (!is.null(pattern)) {
+        flat <- flat[grepl(pattern, basename(flat))]
+    }
+    sort(flat)
 }
 
 #' The flat subfolders of a flat folder, as list.dirs(recursive = FALSE)
@@ -246,9 +409,9 @@ output_list <- function(outdir, pattern = NULL, dir = NULL, recursive = FALSE) {
 #' @return a character vector of folder names.
 #' @keywords internal
 output_list_dirs <- function(outdir, dir) {
-  f <- output_list(outdir, dir = dir, recursive = TRUE)
-  f <- f[grepl("/", f, fixed = TRUE)]
-  sort(unique(sub("/.*$", "", f)))
+    f <- output_list(outdir, dir = dir, recursive = TRUE)
+    f <- f[grepl("/", f, fixed = TRUE)]
+    sort(unique(sub("/.*$", "", f)))
 }
 
 #' Move the files of a results folder into the layout
@@ -267,42 +430,56 @@ output_list_dirs <- function(outdir, dir) {
 #' @return the flat paths moved, invisibly.
 #' @keywords internal
 organise_outputs <- function(outdir, only = NULL, since = NULL) {
-  if (!dir.exists(outdir)) return(invisible(character(0)))
-  rel <- list.files(outdir, recursive = TRUE)
-  steps <- output_steps()
-  rel <- rel[!sub("/.*$", "", rel) %in% steps]
-  if (!is.null(only)) rel <- rel[startsWith(rel, paste0(only, "/"))]
-  if (!is.null(since)) {
-    mt <- file.mtime(file.path(outdir, rel))
-    rel <- rel[!is.na(mt) & mt >= since]
-  }
-  to <- output_relpath(rel)
-  mv <- to != rel
-  moved <- character(0)
-  for (i in which(mv)) {
-    dst <- file.path(outdir, to[i])
-    dir.create(dirname(dst), recursive = TRUE, showWarnings = FALSE)
-    ok <- file.rename(file.path(outdir, rel[i]), dst)
-    if (!ok) ok <- file.copy(file.path(outdir, rel[i]), dst, overwrite = TRUE,
-                             copy.date = TRUE) && file.remove(file.path(outdir, rel[i]))
-    if (ok) moved <- c(moved, rel[i])
-  }
-  # Folders the moves emptied, deepest first.
-  d <- unique(dirname(moved))
-  d <- d[d != "."]
-  while (length(d)) {
-    d <- unique(d[order(-nchar(d))])
-    nxt <- character(0)
-    for (x in d) {
-      fd <- file.path(outdir, x)
-      if (dir.exists(fd) && !length(list.files(fd, all.files = TRUE, no.. = TRUE))) {
-        unlink(fd, recursive = TRUE)
-        if (dirname(x) != ".") nxt <- c(nxt, dirname(x))
-      }
+    if (!dir.exists(outdir)) {
+        return(invisible(character(0)))
     }
-    d <- nxt
-  }
-  invisible(moved)
+    rel <- list.files(outdir, recursive = TRUE)
+    steps <- output_steps()
+    rel <- rel[!sub("/.*$", "", rel) %in% steps]
+    if (!is.null(only)) {
+        rel <- rel[startsWith(rel, paste0(only, "/"))]
+    }
+    if (!is.null(since)) {
+        mt <- file.mtime(file.path(outdir, rel))
+        rel <- rel[!is.na(mt) & mt >= since]
+    }
+    to <- output_relpath(rel)
+    mv <- to != rel
+    moved <- character(0)
+    for (i in which(mv)) {
+        dst <- file.path(outdir, to[i])
+        dir.create(dirname(dst), recursive = TRUE, showWarnings = FALSE)
+        ok <- file.rename(file.path(outdir, rel[i]), dst)
+        if (!ok) {
+            ok <- file.copy(
+                file.path(outdir, rel[i]),
+                dst,
+                overwrite = TRUE,
+                copy.date = TRUE
+            ) &&
+                file.remove(file.path(outdir, rel[i]))
+        }
+        if (ok) moved <- c(moved, rel[i])
+    }
+    # Folders the moves emptied, deepest first.
+    d <- unique(dirname(moved))
+    d <- d[d != "."]
+    while (length(d)) {
+        d <- unique(d[order(-nchar(d))])
+        nxt <- character(0)
+        for (x in d) {
+            fd <- file.path(outdir, x)
+            if (
+                dir.exists(fd) &&
+                    !length(list.files(fd, all.files = TRUE, no.. = TRUE))
+            ) {
+                unlink(fd, recursive = TRUE)
+                if (dirname(x) != ".") nxt <- c(nxt, dirname(x))
+            }
+        }
+        d <- nxt
+    }
+    invisible(moved)
 }
 
 #' A path in the results folder, in its place in the layout
@@ -316,22 +493,28 @@ organise_outputs <- function(outdir, only = NULL, since = NULL) {
 #' @return the paths.
 #' @keywords internal
 out_file <- function(...) {
-  p <- file.path(...)
-  root <- getOption("cyraven.output_root")
-  if (is.null(root) || !length(p)) return(p)
-  pre <- paste0(root, "/")
-  q <- gsub("/+", "/", p)
-  hit <- startsWith(q, pre)
-  if (!any(hit)) return(p)
-  rel <- substring(q[hit], nchar(pre) + 1L)
-  to <- output_relpath(rel)
-  ch <- to != rel
-  if (any(ch)) {
-    np <- file.path(root, to[ch])
-    for (d in unique(dirname(np))) dir.create(d, recursive = TRUE, showWarnings = FALSE)
-    p[which(hit)[ch]] <- np
-  }
-  p
+    p <- file.path(...)
+    root <- getOption("cyraven.output_root")
+    if (is.null(root) || !length(p)) {
+        return(p)
+    }
+    pre <- paste0(root, "/")
+    q <- gsub("/+", "/", p)
+    hit <- startsWith(q, pre)
+    if (!any(hit)) {
+        return(p)
+    }
+    rel <- substring(q[hit], nchar(pre) + 1L)
+    to <- output_relpath(rel)
+    ch <- to != rel
+    if (any(ch)) {
+        np <- file.path(root, to[ch])
+        for (d in unique(dirname(np))) {
+            dir.create(d, recursive = TRUE, showWarnings = FALSE)
+        }
+        p[which(hit)[ch]] <- np
+    }
+    p
 }
 
 #' A folder of the results folder that holds files of one format
@@ -346,19 +529,23 @@ out_file <- function(...) {
 #' @return the folder's path.
 #' @keywords internal
 out_dir <- function(..., format = NULL) {
-  p <- file.path(...)
-  root <- getOption("cyraven.output_root")
-  if (is.null(root)) return(p)
-  if (!length(p)) return(p)
-  probe <- file.path(p, paste0(".probe.", format %||% "x"))
-  pre <- paste0(root, "/")
-  q <- gsub("/+", "/", probe)
-  hit <- startsWith(q, pre)
-  if (any(hit)) {
-    to <- output_relpath(substring(q[hit], nchar(pre) + 1L))
-    p[hit] <- file.path(root, dirname(to))
-  }
-  p
+    p <- file.path(...)
+    root <- getOption("cyraven.output_root")
+    if (is.null(root)) {
+        return(p)
+    }
+    if (!length(p)) {
+        return(p)
+    }
+    probe <- file.path(p, paste0(".probe.", format %||% "x"))
+    pre <- paste0(root, "/")
+    q <- gsub("/+", "/", probe)
+    hit <- startsWith(q, pre)
+    if (any(hit)) {
+        to <- output_relpath(substring(q[hit], nchar(pre) + 1L))
+        p[hit] <- file.path(root, dirname(to))
+    }
+    p
 }
 
 #' Set the results folder for out_file() for the rest of the calling function
@@ -367,9 +554,13 @@ out_dir <- function(..., format = NULL) {
 #' @return invisibly, the previous options.
 #' @keywords internal
 local_output_root <- function(outdir, envir = parent.frame()) {
-  old <- options(cyraven.output_root = sub("/+$", "", gsub("/+", "/", outdir)))
-  do.call(on.exit, list(substitute(options(o), list(o = old)), add = TRUE),
-          envir = envir)
-  invisible(old)
+    old <- options(
+        cyraven.output_root = sub("/+$", "", gsub("/+", "/", outdir))
+    )
+    do.call(
+        on.exit,
+        list(substitute(options(o), list(o = old)), add = TRUE),
+        envir = envir
+    )
+    invisible(old)
 }
-

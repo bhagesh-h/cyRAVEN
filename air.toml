@@ -1,0 +1,5 @@
+# Format of the R code: air format . (https://posit-dev.github.io/air/)
+[format]
+line-width = 80
+indent-width = 4
+indent-style = "space"

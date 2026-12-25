@@ -20,7 +20,8 @@ derive_cofactor_pooled(
 
 \item{max_samples}{Ceiling on the number of samples used. Default \code{8L}.}
 
-\item{warn_ratio}{Ratio of per-sample values above which a warning is emitted. Default \code{2}.}
+\item{warn_ratio}{Ratio of per-sample values above which a warning is
+emitted. Default \code{2}.}
 
 \item{cells}{When \code{TRUE} (default) each sample's cofactor is estimated on its
 scatter-gated single cells (see \code{\link[=cofactor_rows]{cofactor_rows()}}); \code{FALSE} uses every
@@ -35,12 +36,13 @@ negative-population cofactor (see \code{\link[=derive_cofactor]{derive_cofactor(
 }
 \description{
 Derives the cofactor on up to \code{max_samples} samples and takes the median, so
-that one unstained or unusual sample does not set the scale of the whole panel.
+that one unstained or unusual sample does not set the scale of the whole
+panel.
 }
 \details{
-The spread is reported as well. If the cofactors of the samples differ by more
-than \code{warn_ratio}, the samples do not share one background, often because a
-gain or another instrument setting changed.
+The spread is reported as well. If the cofactors of the samples differ by
+more than \code{warn_ratio}, the samples do not share one background, often
+because a gain or another instrument setting changed.
 
 \code{--cofactor-from-first-sample} uses the first sample only.
 }

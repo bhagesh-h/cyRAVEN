@@ -54,9 +54,9 @@ list(u_sampling, u_method, u_combined, rel_depth, valley_rate,
 n_events, basis)
 }
 \description{
-Returns the standard uncertainty of the cut in the units of \code{x}: the component
-from finite sampling, the component from the settings of the placement, and
-their quadrature sum.
+Returns the standard uncertainty of the cut in the units of \code{x}: the
+component from finite sampling, the component from the settings of the
+placement, and their quadrature sum.
 }
 \details{
 \code{source} is the string that \code{\link[=resolve_threshold]{resolve_threshold()}} recorded for the threshold:
@@ -64,11 +64,12 @@ their quadrature sum.
 \item \code{config}: the value was declared and not estimated, so its uncertainty is
 zero.
 \item \code{valley}: both components are computed.
-\item \code{quantile_fallback}: the sampling uncertainty is the bootstrap spread of the
-quantile. The method component varies the quantile itself and is usually
-large, because the choice of 0.90 is arbitrary.
+\item \code{quantile_fallback}: the sampling uncertainty is the bootstrap spread of
+the quantile. The method component varies the quantile itself and is
+usually large, because the choice of 0.90 is arbitrary.
 \item \code{control_q995} and \code{control_q995_valley_rejected}: the cut comes from a
-control tube that is not passed here. Both components are NA, with a reason.
+control tube that is not passed here. Both components are NA, with a
+reason.
 \item \code{tailgate}: the sampling uncertainty is the bootstrap spread of the tail
 cut. The method component varies the multiple of the robust SD.
 \item \code{peer_median}: \code{--auto-fix-gates} took the cut from the other samples (see

@@ -47,19 +47,19 @@ list with \code{polygon}, \code{hull}, \code{metrics}, \code{metrics_hull},
 be fitted
 }
 \description{
-Fits an intersection of half-planes that separates the \code{y == 1} cells from the
-rest in the plane of two markers, and reports how well it does on held-out
-cells.
+Fits an intersection of half-planes that separates the \code{y == 1} cells from
+the rest in the plane of two markers, and reports how well it does on
+held-out cells.
 }
 \details{
 The tightness \code{lambda} is chosen by the function: it fits at each value of
 \code{lambda_grid}, scores every fit on held-out cells, keeps the best and refines
 once around it.
 
-Two polygons are returned. \code{polygon} is the fitted intersection. \code{hull} is the
-convex hull of the target cells inside it: tighter and usually more precise,
-but it follows the training cells more closely. Both have their own held-out
-metrics.
+Two polygons are returned. \code{polygon} is the fitted intersection. \code{hull} is
+the convex hull of the target cells inside it: tighter and usually more
+precise, but it follows the training cells more closely. Both have their own
+held-out metrics.
 }
 \examples{
 set.seed(1)

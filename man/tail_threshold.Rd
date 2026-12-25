@@ -20,9 +20,9 @@ whose dominant mode is itself the positive population.}
 the cut.
 }
 \description{
-The conventional positivity rule, the centre of the negative population plus k
-standard deviations, with robust estimates. The centre is the dominant mode.
-Its spread is estimated twice and the smaller value is used, since
+The conventional positivity rule, the centre of the negative population plus
+k standard deviations, with robust estimates. The centre is the dominant
+mode. Its spread is estimated twice and the smaller value is used, since
 contamination only widens a spread:
 }
 \details{
@@ -42,7 +42,7 @@ samples. For a single normal negative population the two estimates agree.
 This is not the rule of openCyto's \code{gate_tail}, which cuts where the slope of
 the density falls below a tolerance. On a normal negative mode the two cuts
 are close. The slope rule depends on the units of the data (with the default
-\code{tol}) and on the bandwidth, and was not adopted: on the PBMC cohort it called
-55\% of one sample's cells Vd2+.
+\code{tol}) and on the bandwidth, and was not adopted: on the PBMC cohort it
+called 55\% of one sample's cells Vd2+.
 }
 \keyword{internal}

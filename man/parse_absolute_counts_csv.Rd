@@ -2,7 +2,8 @@
 % Please edit documentation in R/absolute-counts.R
 \name{parse_absolute_counts_csv}
 \alias{parse_absolute_counts_csv}
-\title{Parse the normalized CSV into long format: sample_raw, population, cells_per_ul}
+\title{Parse the normalized CSV into long format: sample_raw, population,
+cells_per_ul}
 \usage{
 parse_absolute_counts_csv(csv_path)
 }
@@ -16,7 +17,7 @@ a data.frame with \code{sample_raw}, \code{population} and \code{cells_per_ul}.
 A column holds counts when it has header text and at least one number below
 it. A column with header text and no numbers (for example "in 1 mL blood") is
 read as the unit, and counts per mL are converted to cells per microlitre.
-Without a unit the values are taken as cells per microlitre, with a message in
-the log.
+Without a unit the values are taken as cells per microlitre, with a message
+in the log.
 }
 \keyword{internal}

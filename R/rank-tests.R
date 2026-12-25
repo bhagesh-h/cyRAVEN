@@ -25,23 +25,34 @@
 #' @return two-sided p-value, or NA when either group is empty.
 #' @keywords internal
 rank_sum_p <- function(a, b, max_n = 60L) {
-  a <- a[is.finite(a)]; b <- b[is.finite(b)]
-  n1 <- length(a); n <- n1 + length(b)
-  if (!n1 || n1 == n) return(NA_real_)
-  if (n > max_n)
-    return(suppressWarnings(stats::wilcox.test(a, b, exact = FALSE)$p.value))
-  s <- as.integer(round(2 * rank(c(a, b))))
-  tot <- sum(s)
-  # dp[k + 1, w + 1]: the number of k-element subsets whose scores sum to w
-  dp <- matrix(0, n1 + 1L, tot + 1L)
-  dp[1L, 1L] <- 1
-  for (i in seq_len(n)) {
-    si <- s[i]
-    for (k in min(i, n1):1L)
-      dp[k + 1L, (si + 1L):(tot + 1L)] <- dp[k + 1L, (si + 1L):(tot + 1L)] +
-        dp[k, seq_len(tot + 1L - si)]
-  }
-  two_sided_p(dp[n1 + 1L, ], sum(s[seq_len(n1)]))
+    a <- a[is.finite(a)]
+    b <- b[is.finite(b)]
+    n1 <- length(a)
+    n <- n1 + length(b)
+    if (!n1 || n1 == n) {
+        return(NA_real_)
+    }
+    if (n > max_n) {
+        return(suppressWarnings(
+            stats::wilcox.test(a, b, exact = FALSE)$p.value
+        ))
+    }
+    s <- as.integer(round(2 * rank(c(a, b))))
+    tot <- sum(s)
+    # dp[k + 1, w + 1]: the number of k-element subsets whose scores sum to w
+    dp <- matrix(0, n1 + 1L, tot + 1L)
+    dp[1L, 1L] <- 1
+    for (i in seq_len(n)) {
+        si <- s[i]
+        for (k in min(i, n1):1L) {
+            dp[k + 1L, (si + 1L):(tot + 1L)] <- dp[
+                k + 1L,
+                (si + 1L):(tot + 1L)
+            ] +
+                dp[k, seq_len(tot + 1L - si)]
+        }
+    }
+    two_sided_p(dp[n1 + 1L, ], sum(s[seq_len(n1)]))
 }
 
 #' Exact Wilcoxon signed-rank p-value for paired differences, ties included
@@ -54,17 +65,22 @@ rank_sum_p <- function(a, b, max_n = 60L) {
 #' @return two-sided p-value, or NA when no difference is non-zero.
 #' @keywords internal
 signed_rank_p <- function(d, max_n = 60L) {
-  d <- d[is.finite(d) & d != 0]
-  n <- length(d)
-  if (!n) return(NA_real_)
-  if (n > max_n)
-    return(suppressWarnings(stats::wilcox.test(d, exact = FALSE)$p.value))
-  s <- as.integer(round(2 * rank(abs(d))))
-  tot <- sum(s)
-  # each score enters the positive sum or does not, with equal probability
-  dist <- c(1, numeric(tot))
-  for (si in s) dist <- dist + c(numeric(si), dist[seq_len(tot + 1L - si)])
-  two_sided_p(dist, sum(s[d > 0]))
+    d <- d[is.finite(d) & d != 0]
+    n <- length(d)
+    if (!n) {
+        return(NA_real_)
+    }
+    if (n > max_n) {
+        return(suppressWarnings(stats::wilcox.test(d, exact = FALSE)$p.value))
+    }
+    s <- as.integer(round(2 * rank(abs(d))))
+    tot <- sum(s)
+    # each score enters the positive sum or does not, with equal probability
+    dist <- c(1, numeric(tot))
+    for (si in s) {
+        dist <- dist + c(numeric(si), dist[seq_len(tot + 1L - si)])
+    }
+    two_sided_p(dist, sum(s[d > 0]))
 }
 
 #' Two-sided p-value from a counted null distribution
@@ -73,9 +89,9 @@ signed_rank_p <- function(d, max_n = 60L) {
 #' @return twice the smaller tail probability, at most 1.
 #' @keywords internal
 two_sided_p <- function(counts, obs) {
-  w <- seq_along(counts) - 1L
-  pr <- counts / sum(counts)
-  min(1, 2 * min(sum(pr[w <= obs]), sum(pr[w >= obs])))
+    w <- seq_along(counts) - 1L
+    pr <- counts / sum(counts)
+    min(1, 2 * min(sum(pr[w <= obs]), sum(pr[w >= obs])))
 }
 
 #' Spearman correlation test, exact where the sample is small
@@ -102,29 +118,60 @@ two_sided_p <- function(counts, obs) {
 #' @return list(estimate = Spearman's rho, p.value = two-sided p).
 #' @keywords internal
 spearman_p <- function(x, y, max_n = 60L, B = 20000L, seed = 42L) {
-  n <- length(x)
-  rx <- rank(x); ry <- rank(y)
-  rho <- suppressWarnings(stats::cor(rx, ry))
-  if (!is.finite(rho)) return(list(estimate = NA_real_, p.value = NA_real_))
-  ties <- anyDuplicated(x) > 0L || anyDuplicated(y) > 0L
-  if (n > max_n)
-    return(list(estimate = rho, p.value = suppressWarnings(
-      stats::cor.test(x, y, method = "spearman", exact = FALSE)$p.value)))
-  if (!ties)
-    return(list(estimate = rho, p.value = suppressWarnings(
-      stats::cor.test(x, y, method = "spearman", exact = TRUE)$p.value)))
-  obs <- abs(rho) - 1e-12
-  if (n <= 8L) {
-    perms <- function(v) if (length(v) <= 1L) list(v) else
-      unlist(lapply(seq_along(v), function(i) lapply(perms(v[-i]), function(p) c(v[i], p))),
-             recursive = FALSE)
-    r <- vapply(perms(ry), function(p) stats::cor(rx, p), numeric(1))
-    return(list(estimate = rho, p.value = mean(abs(r) >= obs)))
-  }
-  r <- withr::with_seed(seed, {
-    vapply(seq_len(B), function(i) stats::cor(rx, ry[sample.int(n)]), numeric(1))
-  })
-  list(estimate = rho, p.value = (sum(abs(r) >= obs) + 1) / (B + 1))
+    n <- length(x)
+    rx <- rank(x)
+    ry <- rank(y)
+    rho <- suppressWarnings(stats::cor(rx, ry))
+    if (!is.finite(rho)) {
+        return(list(estimate = NA_real_, p.value = NA_real_))
+    }
+    ties <- anyDuplicated(x) > 0L || anyDuplicated(y) > 0L
+    if (n > max_n) {
+        return(list(
+            estimate = rho,
+            p.value = suppressWarnings(
+                stats::cor.test(
+                    x,
+                    y,
+                    method = "spearman",
+                    exact = FALSE
+                )$p.value
+            )
+        ))
+    }
+    if (!ties) {
+        return(list(
+            estimate = rho,
+            p.value = suppressWarnings(
+                stats::cor.test(x, y, method = "spearman", exact = TRUE)$p.value
+            )
+        ))
+    }
+    obs <- abs(rho) - 1e-12
+    if (n <= 8L) {
+        perms <- function(v) {
+            if (length(v) <= 1L) {
+                list(v)
+            } else {
+                unlist(
+                    lapply(seq_along(v), function(i) {
+                        lapply(perms(v[-i]), function(p) c(v[i], p))
+                    }),
+                    recursive = FALSE
+                )
+            }
+        }
+        r <- vapply(perms(ry), function(p) stats::cor(rx, p), numeric(1))
+        return(list(estimate = rho, p.value = mean(abs(r) >= obs)))
+    }
+    r <- withr::with_seed(seed, {
+        vapply(
+            seq_len(B),
+            function(i) stats::cor(rx, ry[sample.int(n)]),
+            numeric(1)
+        )
+    })
+    list(estimate = rho, p.value = (sum(abs(r) >= obs) + 1) / (B + 1))
 }
 
 #' Kruskal-Wallis p-value, by permutation where the chi-square is poor
@@ -150,32 +197,64 @@ spearman_p <- function(x, y, max_n = 60L, B = 20000L, seed = 42L) {
 #' @param seed seed for the local RNG stream. Default 42L.
 #' @return list(statistic = H with the tie correction, p.value, method).
 #' @keywords internal
-kruskal_p <- function(x, g, min_group = 5L, max_n = 60L, B = 20000L, seed = 42L) {
-  ok <- is.finite(x) & !is.na(g)
-  x <- x[ok]; g <- as.character(g[ok])
-  ng <- table(g)
-  if (length(ng) < 2L)
-    return(list(statistic = NA_real_, p.value = NA_real_, method = NA_character_))
-  kt <- tryCatch(stats::kruskal.test(x, factor(g)), error = function(e) NULL)
-  H <- if (is.null(kt)) NA_real_ else unname(kt$statistic)
-  if (min(ng) >= min_group || length(x) > max_n)
-    return(list(statistic = H, p.value = if (is.null(kt)) NA_real_ else kt$p.value,
-                method = "Kruskal-Wallis (chi-square)"))
-  r <- rank(x)
-  if (stats::var(r) == 0)
-    return(list(statistic = H, p.value = 1, method = "Kruskal-Wallis (permutation)"))
-  lev <- names(ng); n <- length(r)
-  stat <- function(rs) sum(vapply(lev, function(l) sum(rs[g == l])^2 / ng[[l]], numeric(1)))
-  obs <- stat(r)
-  # positions of each group, for the permuted rank matrix
-  pos <- lapply(lev, function(l) which(g == l))
-  sims <- withr::with_seed(seed, {
-    R <- vapply(seq_len(B), function(i) r[sample.int(n)], numeric(n))
-    Reduce(`+`, lapply(seq_along(lev), function(j)
-      colSums(R[pos[[j]], , drop = FALSE])^2 / length(pos[[j]])))
-  })
-  list(statistic = H, p.value = (sum(sims >= obs - 1e-9 * abs(obs)) + 1) / (B + 1),
-       method = "Kruskal-Wallis (permutation)")
+kruskal_p <- function(
+    x,
+    g,
+    min_group = 5L,
+    max_n = 60L,
+    B = 20000L,
+    seed = 42L
+) {
+    ok <- is.finite(x) & !is.na(g)
+    x <- x[ok]
+    g <- as.character(g[ok])
+    ng <- table(g)
+    if (length(ng) < 2L) {
+        return(list(
+            statistic = NA_real_,
+            p.value = NA_real_,
+            method = NA_character_
+        ))
+    }
+    kt <- tryCatch(stats::kruskal.test(x, factor(g)), error = function(e) NULL)
+    H <- if (is.null(kt)) NA_real_ else unname(kt$statistic)
+    if (min(ng) >= min_group || length(x) > max_n) {
+        return(list(
+            statistic = H,
+            p.value = if (is.null(kt)) NA_real_ else kt$p.value,
+            method = "Kruskal-Wallis (chi-square)"
+        ))
+    }
+    r <- rank(x)
+    if (stats::var(r) == 0) {
+        return(list(
+            statistic = H,
+            p.value = 1,
+            method = "Kruskal-Wallis (permutation)"
+        ))
+    }
+    lev <- names(ng)
+    n <- length(r)
+    stat <- function(rs) {
+        sum(vapply(lev, function(l) sum(rs[g == l])^2 / ng[[l]], numeric(1)))
+    }
+    obs <- stat(r)
+    # positions of each group, for the permuted rank matrix
+    pos <- lapply(lev, function(l) which(g == l))
+    sims <- withr::with_seed(seed, {
+        R <- vapply(seq_len(B), function(i) r[sample.int(n)], numeric(n))
+        Reduce(
+            `+`,
+            lapply(seq_along(lev), function(j) {
+                colSums(R[pos[[j]], , drop = FALSE])^2 / length(pos[[j]])
+            })
+        )
+    })
+    list(
+        statistic = H,
+        p.value = (sum(sims >= obs - 1e-9 * abs(obs)) + 1) / (B + 1),
+        method = "Kruskal-Wallis (permutation)"
+    )
 }
 
 #' Percentile bootstrap interval for Cliff's delta, stratified by group
@@ -193,15 +272,23 @@ kruskal_p <- function(x, g, min_group = 5L, max_n = 60L, B = 20000L, seed = 42L)
 #' @return c(low, high), the 2.5th and 97.5th percentiles, or NAs.
 #' @keywords internal
 cliff_delta_ci <- function(a, b, B = 2000L, min_arm = 4L, seed = 42L) {
-  a <- a[is.finite(a)]; b <- b[is.finite(b)]
-  if (min(length(a), length(b)) < min_arm) return(c(NA_real_, NA_real_))
-  na <- length(a); nb <- length(b)
-  v <- withr::with_seed(seed, {
-    vapply(seq_len(as.integer(B)), function(i) {
-      aa <- a[sample.int(na, na, replace = TRUE)]
-      bb <- b[sample.int(nb, nb, replace = TRUE)]
-      mean(outer(bb, aa, ">")) - mean(outer(bb, aa, "<"))
-    }, numeric(1))
-  })
-  unname(stats::quantile(v, c(0.025, 0.975)))
+    a <- a[is.finite(a)]
+    b <- b[is.finite(b)]
+    if (min(length(a), length(b)) < min_arm) {
+        return(c(NA_real_, NA_real_))
+    }
+    na <- length(a)
+    nb <- length(b)
+    v <- withr::with_seed(seed, {
+        vapply(
+            seq_len(as.integer(B)),
+            function(i) {
+                aa <- a[sample.int(na, na, replace = TRUE)]
+                bb <- b[sample.int(nb, nb, replace = TRUE)]
+                mean(outer(bb, aa, ">")) - mean(outer(bb, aa, "<"))
+            },
+            numeric(1)
+        )
+    })
+    unname(stats::quantile(v, c(0.025, 0.975)))
 }

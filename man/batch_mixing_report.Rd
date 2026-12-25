@@ -31,10 +31,12 @@ the runtime of the whole pipeline}
 
 \item{n_perm}{permutations for the null}
 
-\item{seed}{Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default \code{42L}.}
+\item{seed}{Random seed. The RNG stream is restored afterwards, so this
+cannot perturb later sampling. Default \code{42L}.}
 }
 \value{
-list(summary = data.frame, per_cell = numeric, confounding = data.frame)
+list(summary = data.frame, per_cell = numeric, confounding =
+data.frame)
 }
 \description{
 Batch-mixing diagnostic with a permutation null and a confounding check
@@ -42,7 +44,12 @@ Batch-mixing diagnostic with a permutation null and a confounding check
 \examples{
 set.seed(1)
 x <- example_cohort()
-r <- batch_mixing_report(x$cells, batch_col = "day", max_cells = 1000, n_perm = 5)
+r <- batch_mixing_report(
+    x$cells,
+    batch_col = "day",
+    max_cells = 1000,
+    n_perm = 5
+)
 r$summary
 r$confounding
 }

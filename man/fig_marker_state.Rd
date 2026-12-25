@@ -27,17 +27,22 @@ fig_marker_state(
 
 \item{group_of}{Named character vector mapping sample_id to group label.}
 
-\item{stats}{Statistics table from the matching stats_ function, used to annotate the figure.}
+\item{stats}{Statistics table from the matching stats_ function, used to
+annotate the figure.}
 
 \item{reference}{The group every other group is compared against.}
 
-\item{p_source}{Which p-value the figure annotates: raw or BH-adjusted. Default \code{c("raw", "BH")}.}
+\item{p_source}{Which p-value the figure annotates: raw or BH-adjusted.
+Default \code{c("raw", "BH")}.}
 
-\item{min_cells}{Minimum cells a sample must contribute before it is used. Default \code{20L}.}
+\item{min_cells}{Minimum cells a sample must contribute before it is used.
+Default \code{20L}.}
 
-\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas roughly square.}
+\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas
+roughly square.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
 \item{max_panels}{Ceiling on the population x marker panel count. Populations
 over it are dropped rarest-first, on abundance alone, before any test is
@@ -46,9 +51,11 @@ in the log. Without a bound this figure grows as the product of two
 independently growing numbers and can exceed what the renderer can build.
 Default \code{400L}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{scale_label}{Name of the scale the intensities are on, the run's
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
@@ -73,7 +80,13 @@ set.seed(1)
 x <- example_cohort()
 s <- stats_marker_state(x$mfi, x$group_of, reference = "control")
 out <- tempfile(fileext = ".png")
-fig_marker_state(x$mfi[x$mfi$marker == "CD38", ], out, group_of = x$group_of,
-                 stats = s, reference = "control", dpi = 100)
+fig_marker_state(
+    x$mfi[x$mfi$marker == "CD38", ],
+    out,
+    group_of = x$group_of,
+    stats = s,
+    reference = "control",
+    dpi = 100
+)
 file.exists(out)
 }

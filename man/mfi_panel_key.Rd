@@ -15,6 +15,7 @@ mfi_panel_key(mfi)
 \description{
 fig_group_comparison() draws one panel per \code{population}. The intensity of a
 marker is read within one population, so the panel here is the pair of
-population and marker. fx_panel_key() does the same for the functional blocks.
+population and marker. fx_panel_key() does the same for the functional
+blocks.
 }
 \keyword{internal}

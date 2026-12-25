@@ -4,7 +4,6 @@
 #
 # They are run beside the primary abundance test, and each writes its own table.
 
-
 # Compositional frequencies
 #
 # The percentages of a sample sum to 100, so an increase of the granulocytes
@@ -28,12 +27,13 @@
 
 #' Zero-safe centred log-ratio of each sample's population composition
 #'
-#' Rare subsets often have no cell in a small sample, and the logarithm of zero is
-#' not defined. Each zero is therefore replaced by a small delta and the other
-#' parts are scaled down so that the total is kept (multiplicative replacement,
-#' Martin-Fernandez et al. 2003). Delta is 65% of the detection limit, which is
-#' one event in the parent of the sample, `100 / n_parent_events` percent. In a
-#' table without `n_parent_events`, delta is 65% of the smallest non-zero part.
+#' Rare subsets often have no cell in a small sample, and the logarithm of zero
+#' is not defined. Each zero is therefore replaced by a small delta and the
+#' other parts are scaled down so that the total is kept (multiplicative
+#' replacement, Martin-Fernandez et al. 2003). Delta is 65% of the detection
+#' limit, which is one event in the parent of the sample,
+#' `100 / n_parent_events` percent. In a table without `n_parent_events`, delta
+#' is 65% of the smallest non-zero part.
 #'
 #' The geometric mean is taken within each sample, because the shares of one
 #' sample sum to 100.
@@ -51,42 +51,69 @@
 #' x <- example_cohort()
 #' head(clr_frequencies(x$freq))
 #' @export
-clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
-                            populations = NULL, delta_frac = 0.65) {
-  if (is.null(freq) || !nrow(freq) || !value_col %in% names(freq)) return(NULL)
-  d <- freq[is.finite(freq[[value_col]]), , drop = FALSE]
-  if (!is.null(populations)) d <- d[d$population %in% populations, , drop = FALSE]
-  if (!nrow(d)) return(NULL)
-
-  pos <- d[[value_col]][d[[value_col]] > 0]
-  if (!length(pos)) return(NULL)
-  delta_all <- delta_frac * min(pos)
-  per_sample_dl <- "n_parent_events" %in% names(d)
-  n_zero <- sum(d[[value_col]] == 0, na.rm = TRUE)
-
-  parts <- split(seq_len(nrow(d)), d$sample_id)
-  d$clr <- NA_real_
-  for (idx in parts) {
-    x <- d[[value_col]][idx]
-    if (length(x) < 2L) next            # a composition of one part says nothing
-    nz <- x > 0
-    if (!any(nz)) next
-    if (any(!nz)) {
-      np <- if (per_sample_dl) suppressWarnings(max(d$n_parent_events[idx], na.rm = TRUE)) else NA
-      delta <- if (is.finite(np) && np > 0) delta_frac * 100 / np else delta_all
-      tot <- sum(x)
-      x[!nz] <- delta
-      x[nz]  <- x[nz] * (1 - sum(!nz) * delta / max(tot, .Machine$double.eps))
-      x[x <= 0] <- delta
+clr_frequencies <- function(
+    freq,
+    value_col = "pct_of_cd45_pos",
+    populations = NULL,
+    delta_frac = 0.65
+) {
+    if (is.null(freq) || !nrow(freq) || !value_col %in% names(freq)) {
+        return(NULL)
     }
-    lg <- log(x)
-    d$clr[idx] <- lg - mean(lg)
-  }
-  d <- d[is.finite(d$clr), , drop = FALSE]
-  if (!nrow(d)) return(NULL)
-  attr(d, "clr_delta") <- if (per_sample_dl) NA_real_ else delta_all
-  attr(d, "clr_n_zeros") <- n_zero
-  d
+    d <- freq[is.finite(freq[[value_col]]), , drop = FALSE]
+    if (!is.null(populations)) {
+        d <- d[d$population %in% populations, , drop = FALSE]
+    }
+    if (!nrow(d)) {
+        return(NULL)
+    }
+
+    pos <- d[[value_col]][d[[value_col]] > 0]
+    if (!length(pos)) {
+        return(NULL)
+    }
+    delta_all <- delta_frac * min(pos)
+    per_sample_dl <- "n_parent_events" %in% names(d)
+    n_zero <- sum(d[[value_col]] == 0, na.rm = TRUE)
+
+    parts <- split(seq_len(nrow(d)), d$sample_id)
+    d$clr <- NA_real_
+    for (idx in parts) {
+        x <- d[[value_col]][idx]
+        if (length(x) < 2L) {
+            next
+        } # a composition of one part says nothing
+        nz <- x > 0
+        if (!any(nz)) {
+            next
+        }
+        if (any(!nz)) {
+            np <- if (per_sample_dl) {
+                suppressWarnings(max(d$n_parent_events[idx], na.rm = TRUE))
+            } else {
+                NA
+            }
+            delta <- if (is.finite(np) && np > 0) {
+                delta_frac * 100 / np
+            } else {
+                delta_all
+            }
+            tot <- sum(x)
+            x[!nz] <- delta
+            x[nz] <- x[nz] *
+                (1 - sum(!nz) * delta / max(tot, .Machine$double.eps))
+            x[x <= 0] <- delta
+        }
+        lg <- log(x)
+        d$clr[idx] <- lg - mean(lg)
+    }
+    d <- d[is.finite(d$clr), , drop = FALSE]
+    if (!nrow(d)) {
+        return(NULL)
+    }
+    attr(d, "clr_delta") <- if (per_sample_dl) NA_real_ else delta_all
+    attr(d, "clr_n_zeros") <- n_zero
+    d
 }
 
 #' Each sample's composition by exclusive label
@@ -109,80 +136,137 @@ clr_frequencies <- function(freq, value_col = "pct_of_cd45_pos",
 #' x <- example_cohort()
 #' head(exclusive_label_frequencies(x$pops, x$gates, x$verdicts, x$panel_of))
 #' @export
-exclusive_label_frequencies <- function(pops, gates, verdicts = NULL, panel_of = NULL) {
-  per <- lapply(names(pops), function(s) {
-    lab <- pops[[s]]$scored$labels
-    m <- gates[[s]]$masks$cd45_pos
-    if (is.null(lab) || is.null(m) || length(lab) != length(m)) return(NULL)
-    tb <- table(lab[m & !is.na(lab)])
-    list(s = s, tb = tb, n = sum(m))
-  })
-  per <- per[!vapply(per, is.null, logical(1))]
-  if (!length(per)) return(NULL)
-  labs <- sort(unique(unlist(lapply(per, function(p) names(p$tb)))))
-  do.call(rbind, lapply(per, function(p) {
-    k <- as.integer(p$tb[labs]); k[is.na(k)] <- 0L
-    data.frame(sample_id = p$s,
-               panel = if (is.null(panel_of)) NA_character_ else
-                 as.character(panel_of[[p$s]] %||% NA_character_),
-               population = labs, count = k,
-               pct_of_cd45_pos = 100 * k / max(1L, p$n),
-               n_parent_events = as.integer(p$n),
-               is_control = isTRUE(verdicts[[p$s]]$is_control),
-               qc_status = verdicts[[p$s]]$qc_status %||% "pass",
-               row.names = NULL, stringsAsFactors = FALSE)
-  }))
+exclusive_label_frequencies <- function(
+    pops,
+    gates,
+    verdicts = NULL,
+    panel_of = NULL
+) {
+    per <- lapply(names(pops), function(s) {
+        lab <- pops[[s]]$scored$labels
+        m <- gates[[s]]$masks$cd45_pos
+        if (is.null(lab) || is.null(m) || length(lab) != length(m)) {
+            return(NULL)
+        }
+        tb <- table(lab[m & !is.na(lab)])
+        list(s = s, tb = tb, n = sum(m))
+    })
+    per <- per[!vapply(per, is.null, logical(1))]
+    if (!length(per)) {
+        return(NULL)
+    }
+    labs <- sort(unique(unlist(lapply(per, function(p) names(p$tb)))))
+    do.call(
+        rbind,
+        lapply(per, function(p) {
+            k <- as.integer(p$tb[labs])
+            k[is.na(k)] <- 0L
+            data.frame(
+                sample_id = p$s,
+                panel = if (is.null(panel_of)) {
+                    NA_character_
+                } else {
+                    as.character(panel_of[[p$s]] %||% NA_character_)
+                },
+                population = labs,
+                count = k,
+                pct_of_cd45_pos = 100 * k / max(1L, p$n),
+                n_parent_events = as.integer(p$n),
+                is_control = isTRUE(verdicts[[p$s]]$is_control),
+                qc_status = verdicts[[p$s]]$qc_status %||% "pass",
+                row.names = NULL,
+                stringsAsFactors = FALSE
+            )
+        })
+    )
 }
 
 #' Concordance between the raw-percentage test and the CLR test
 #'
-#' For every population and comparison, whether the conclusion is the same for the
-#' percentages and for the centred log-ratios. One word names which of the four
-#' possible cases applies.
+#' For every population and comparison, whether the conclusion is the same for
+#' the percentages and for the centred log-ratios. One word names which of the
+#' four possible cases applies.
 #' @param raw_stats The raw stats.
 #' @param clr_stats The clr stats.
 #' @param alpha Significance threshold. Default `0.05`.
-#' @param p_col Which p-value column to compare on. Default `c("p_value", "p_adj_BH")`.
+#' @param p_col Which p-value column to compare on. Default
+#'   `c("p_value", "p_adj_BH")`.
 #' @return a data.frame with one row per population and comparison tested in
-#'   both tables: the two p-values, the two effect sizes, the group medians and a
-#'   `verdict`. `NULL` when the tables share no comparison.
+#'   both tables: the two p-values, the two effect sizes, the group medians and
+#'   a `verdict`. `NULL` when the tables share no comparison.
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
 #' clr <- clr_frequencies(x$freq)
-#' raw_stats <- stats_group_comparison(x$freq, x$group_of, reference = "control")
-#' clr_stats <- stats_group_comparison(clr, x$group_of, reference = "control", value_col = "clr")
+#' raw_stats <- stats_group_comparison(
+#'     x$freq,
+#'     x$group_of,
+#'     reference = "control"
+#' )
+#' clr_stats <- stats_group_comparison(
+#'     clr,
+#'     x$group_of,
+#'     reference = "control",
+#'     value_col = "clr"
+#' )
 #' compositional_concordance(raw_stats, clr_stats)
 #' @export
-compositional_concordance <- function(raw_stats, clr_stats, alpha = 0.05,
-                                      p_col = c("p_value", "p_adj_BH")) {
-  p_col <- match.arg(p_col)
-  if (is.null(raw_stats) || is.null(clr_stats)) return(NULL)
-  if (!all(c("population", "comparison_group") %in% names(raw_stats))) return(NULL)
-  if (!all(c("population", "comparison_group") %in% names(clr_stats))) return(NULL)
-  kf <- function(x) paste(x$population, x$comparison_group, sep = "\r")
-  a <- data.frame(k = kf(raw_stats), population = raw_stats$population,
-                  comparison_group = raw_stats$comparison_group,
-                  p_raw = raw_stats[[p_col]],
-                  median_reference = raw_stats$median_reference,
-                  median_comparison = raw_stats$median_comparison,
-                  cliffs_delta_raw = raw_stats$cliffs_delta,
-                  stringsAsFactors = FALSE)
-  b <- data.frame(k = kf(clr_stats), p_clr = clr_stats[[p_col]],
-                  cliffs_delta_clr = clr_stats$cliffs_delta,
-                  stringsAsFactors = FALSE)
-  m <- merge(a, b, by = "k", all = FALSE)
-  if (!nrow(m)) return(NULL)
-  m$k <- NULL
-  sig_raw <- !is.na(m$p_raw) & m$p_raw < alpha
-  sig_clr <- !is.na(m$p_clr) & m$p_clr < alpha
-  m$verdict <- ifelse(sig_raw & sig_clr,  "robust_to_composition",
-               ifelse(sig_raw & !sig_clr, "raw_only__possible_composition_artefact",
-               ifelse(!sig_raw & sig_clr, "clr_only__was_masked_by_composition",
-                                          "not_significant_either")))
-  m$p_column <- p_col
-  m$alpha <- alpha
-  m[order(m$verdict, m$p_clr), , drop = FALSE]
+compositional_concordance <- function(
+    raw_stats,
+    clr_stats,
+    alpha = 0.05,
+    p_col = c("p_value", "p_adj_BH")
+) {
+    p_col <- match.arg(p_col)
+    if (is.null(raw_stats) || is.null(clr_stats)) {
+        return(NULL)
+    }
+    if (!all(c("population", "comparison_group") %in% names(raw_stats))) {
+        return(NULL)
+    }
+    if (!all(c("population", "comparison_group") %in% names(clr_stats))) {
+        return(NULL)
+    }
+    kf <- function(x) paste(x$population, x$comparison_group, sep = "\r")
+    a <- data.frame(
+        k = kf(raw_stats),
+        population = raw_stats$population,
+        comparison_group = raw_stats$comparison_group,
+        p_raw = raw_stats[[p_col]],
+        median_reference = raw_stats$median_reference,
+        median_comparison = raw_stats$median_comparison,
+        cliffs_delta_raw = raw_stats$cliffs_delta,
+        stringsAsFactors = FALSE
+    )
+    b <- data.frame(
+        k = kf(clr_stats),
+        p_clr = clr_stats[[p_col]],
+        cliffs_delta_clr = clr_stats$cliffs_delta,
+        stringsAsFactors = FALSE
+    )
+    m <- merge(a, b, by = "k", all = FALSE)
+    if (!nrow(m)) {
+        return(NULL)
+    }
+    m$k <- NULL
+    sig_raw <- !is.na(m$p_raw) & m$p_raw < alpha
+    sig_clr <- !is.na(m$p_clr) & m$p_clr < alpha
+    m$verdict <- ifelse(
+        sig_raw & sig_clr,
+        "robust_to_composition",
+        ifelse(
+            sig_raw & !sig_clr,
+            "raw_only__possible_composition_artefact",
+            ifelse(
+                !sig_raw & sig_clr,
+                "clr_only__was_masked_by_composition",
+                "not_significant_either"
+            )
+        )
+    )
+    m$p_column <- p_col
+    m$alpha <- alpha
+    m[order(m$verdict, m$p_clr), , drop = FALSE]
 }
 
 
@@ -210,19 +294,27 @@ compositional_concordance <- function(raw_stats, clr_stats, alpha = 0.05,
 #' @return list(rho, p), NA where it cannot be estimated.
 #' @keywords internal
 partial_spearman_within <- function(x, y, g) {
-  na <- list(rho = NA_real_, p = NA_real_)
-  g <- factor(g)
-  rx <- rank(x); ry <- rank(y)
-  if (nlevels(g) > 1L) {
-    rx <- rx - stats::ave(rx, g); ry <- ry - stats::ave(ry, g)
-  }
-  df <- length(x) - 2L - (max(nlevels(g), 1L) - 1L)
-  if (df < 1L || stats::sd(rx) <= 0 || stats::sd(ry) <= 0) return(na)
-  rho <- stats::cor(rx, ry)
-  if (!is.finite(rho)) return(na)
-  if (abs(rho) >= 1) return(list(rho = rho, p = 0))
-  t <- rho * sqrt(df / (1 - rho^2))
-  list(rho = rho, p = 2 * stats::pt(-abs(t), df))
+    na <- list(rho = NA_real_, p = NA_real_)
+    g <- factor(g)
+    rx <- rank(x)
+    ry <- rank(y)
+    if (nlevels(g) > 1L) {
+        rx <- rx - stats::ave(rx, g)
+        ry <- ry - stats::ave(ry, g)
+    }
+    df <- length(x) - 2L - (max(nlevels(g), 1L) - 1L)
+    if (df < 1L || stats::sd(rx) <= 0 || stats::sd(ry) <= 0) {
+        return(na)
+    }
+    rho <- stats::cor(rx, ry)
+    if (!is.finite(rho)) {
+        return(na)
+    }
+    if (abs(rho) >= 1) {
+        return(list(rho = rho, p = 0))
+    }
+    t <- rho * sqrt(df / (1 - rho^2))
+    list(rho = rho, p = 2 * stats::pt(-abs(t), df))
 }
 
 #' Rank F test of a categorical covariate after a grouping term
@@ -236,23 +328,38 @@ partial_spearman_within <- function(x, y, g) {
 #' @return the p-value, or NA where the model cannot be fitted.
 #' @keywords internal
 rank_f_within <- function(y, f, g) {
-  d <- data.frame(.y = rank(y), f = factor(f), g = factor(g))
-  if (nlevels(d$f) < 2L) return(NA_real_)
-  base <- if (nlevels(d$g) > 1L) ".y ~ g" else ".y ~ 1"
-  r <- try({
-    m0 <- stats::lm(stats::as.formula(base), data = d)
-    m1 <- stats::lm(stats::as.formula(paste(base, "+ f")), data = d)
-    df1 <- stats::df.residual(m0) - stats::df.residual(m1)
-    df2 <- stats::df.residual(m1)
-    rss0 <- sum(stats::residuals(m0)^2); rss1 <- sum(stats::residuals(m1)^2)
-    # A covariate that explains nothing leaves the sums of squares equal to
-    # rounding, where anova() reports no p-value; the answer there is 1.
-    if (df1 < 1L || df2 < 1L || rss1 <= 0) NA_real_
-    else if (rss0 - rss1 <= 1e-10 * rss0) 1
-    else stats::pf(((rss0 - rss1) / df1) / (rss1 / df2), df1, df2,
-                   lower.tail = FALSE)
-  }, silent = TRUE)
-  if (inherits(r, "try-error") || !length(r)) NA_real_ else as.numeric(r)
+    d <- data.frame(.y = rank(y), f = factor(f), g = factor(g))
+    if (nlevels(d$f) < 2L) {
+        return(NA_real_)
+    }
+    base <- if (nlevels(d$g) > 1L) ".y ~ g" else ".y ~ 1"
+    r <- try(
+        {
+            m0 <- stats::lm(stats::as.formula(base), data = d)
+            m1 <- stats::lm(stats::as.formula(paste(base, "+ f")), data = d)
+            df1 <- stats::df.residual(m0) - stats::df.residual(m1)
+            df2 <- stats::df.residual(m1)
+            rss0 <- sum(stats::residuals(m0)^2)
+            rss1 <- sum(stats::residuals(m1)^2)
+            # A covariate that explains nothing leaves the sums of squares equal
+            # to rounding, where anova() reports no p-value; the answer there
+            # is 1.
+            if (df1 < 1L || df2 < 1L || rss1 <= 0) {
+                NA_real_
+            } else if (rss0 - rss1 <= 1e-10 * rss0) {
+                1
+            } else {
+                stats::pf(
+                    ((rss0 - rss1) / df1) / (rss1 / df2),
+                    df1,
+                    df2,
+                    lower.tail = FALSE
+                )
+            }
+        },
+        silent = TRUE
+    )
+    if (inherits(r, "try-error") || !length(r)) NA_real_ else as.numeric(r)
 }
 
 #' Test covariates for confounding with the study group
@@ -261,18 +368,18 @@ rank_f_within <- function(y, f, g) {
 #' which remains valid for the small counts of such tables, and a numeric one
 #' with Kruskal-Wallis.
 #'
-#' The association with the outcome is taken within cohorts, because a confounder
-#' is associated with the outcome conditional on the exposure (Rothman, Greenland
-#' & Lash 2008, Modern Epidemiology, 3rd ed.). Across the pooled cohorts every
-#' unbalanced covariate would follow a true group difference: in simulations with
-#' a group effect and no effect of age, the pooled Spearman test called age a
-#' confounder in 199 of 200 cohorts.
+#' The association with the outcome is taken within cohorts, because a
+#' confounder is associated with the outcome conditional on the exposure
+#' (Rothman, Greenland & Lash 2008, Modern Epidemiology, 3rd ed.). Across the
+#' pooled cohorts every unbalanced covariate would follow a true group
+#' difference: in simulations with a group effect and no effect of age, the
+#' pooled Spearman test called age a confounder in 199 of 200 cohorts.
 #'
 #' For a numeric covariate it is a partial Spearman correlation: the ranks less
-#' the mean rank of each cohort, tested on n - 2 - (k - 1) degrees of freedom, as
-#' in ppcor. For a categorical covariate it is a rank F test of the covariate
-#' after the cohort term. Where a covariate and the cohort hardly overlap the test
-#' has little power, because the design cannot separate them.
+#' the mean rank of each cohort, tested on n - 2 - (k - 1) degrees of freedom,
+#' as in ppcor. For a categorical covariate it is a rank F test of the covariate
+#' after the cohort term. Where a covariate and the cohort hardly overlap the
+#' test has little power, because the design cannot separate them.
 #'
 #' @param freq population_frequencies table
 #' @param patients patient table (patient_id + the covariates)
@@ -280,145 +387,251 @@ rank_f_within <- function(y, f, g) {
 #' @param group_of named vector sample_id -> cohort
 #' @param covariates column names in `patients` to examine
 #' @param value_col outcome column in `freq`; defaults to the abundance measure
-#' @param min_n Minimum samples per group before a test is attempted. Default `3L`.
+#' @param min_n Minimum samples per group before a test is attempted. Default
+#'   `3L`.
 #' @return data.frame; rows with population = NA carry the covariate-vs-cohort
 #'   balance test, the rest carry covariate-vs-outcome association
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
-#' patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years,
-#'                        sex = x$samples$sex)
+#' patients <- data.frame(
+#'     patient_id = x$samples$patient_id,
+#'     age = x$samples$age_years,
+#'     sex = x$samples$sex
+#' )
 #' s <- stats_confounding(x$freq, patients, x$samples, x$group_of)
 #' head(s)
 #' @export
-stats_confounding <- function(freq, patients, smap, group_of,
-                              covariates = c("age", "sex"),
-                              value_col = NULL, min_n = 3L) {
-  if (is.null(freq) || !nrow(freq) || is.null(patients) || is.null(smap)) return(NULL)
-  if (is.null(value_col)) value_col <- abundance_measure(freq)$col
-  if (!value_col %in% names(freq)) return(NULL)
-  covariates <- intersect(covariates, names(patients))
-  if (!length(covariates)) return(NULL)
-  if (!all(c("sample_id", "patient_id") %in% names(smap))) return(NULL)
-  if (!"patient_id" %in% names(patients)) return(NULL)
-
-  # sample -> patient -> covariate, joined with norm_id() on both sides because
-  # the sample map is hand-typed and the patient table is clinically exported,
-  # the same normalisation the baseline uses everywhere these two tables meet.
-  pid  <- setNames(norm_id(smap$patient_id), smap$sample_id)
-  prow <- match(pid, norm_id(patients$patient_id))
-  cov_of <- setNames(lapply(covariates, function(cv)
-    setNames(patients[[cv]][prow], names(pid))), covariates)
-
-  d <- qc_pass_rows(freq)
-  d <- d[is.finite(d[[value_col]]), , drop = FALSE]
-  d$group <- unname(group_of[d$sample_id])
-  d <- d[!is.na(d$group), , drop = FALSE]
-  if (!nrow(d)) return(NULL)
-
-  is_numeric_cov <- function(v) {
-    v <- v[!is.na(v)]
-    if (!length(v)) return(FALSE)
-    if (is.numeric(v)) return(TRUE)
-    suppressWarnings(all(!is.na(as.numeric(as.character(v)))))
-  }
-
-  rows <- list()
-  for (cv in covariates) {
-    v_all <- cov_of[[cv]]
-    numeric_cov <- is_numeric_cov(v_all)
-
-    # ---- (a) covariate vs cohort: unbalanced across groups? ------------------
-    one <- d[!duplicated(d$sample_id), c("sample_id", "group"), drop = FALSE]
-    one$cov <- v_all[one$sample_id]
-    one <- one[!is.na(one$cov), , drop = FALSE]
-    p_bal <- NA_real_; bal_test <- NA_character_; summ <- "n/a"
-    if (nrow(one) >= 2L * min_n && length(unique(one$group)) > 1L) {
-      if (numeric_cov) {
-        one$cov_n <- suppressWarnings(as.numeric(as.character(one$cov)))
-        one <- one[is.finite(one$cov_n), , drop = FALSE]
-        if (nrow(one) >= 2L * min_n) {
-          kw <- try(kruskal_p(one$cov_n, one$group), silent = TRUE)
-          if (!inherits(kw, "try-error")) {
-            p_bal <- kw$p.value; bal_test <- "Kruskal-Wallis"
-          }
-          sp <- split(one$cov_n, one$group)
-          summ <- paste(sprintf("%s=%.1f", names(sp),
-                                vapply(sp, stats::median, numeric(1))),
-                        collapse = " / ")
-        }
-      } else {
-        tb <- table(as.character(one$cov), one$group)
-        if (nrow(tb) > 1L && ncol(tb) > 1L) {
-          ft <- try(stats::fisher.test(tb, simulate.p.value = TRUE, B = 20000),
-                    silent = TRUE)
-          if (!inherits(ft, "try-error")) {
-            p_bal <- ft$p.value; bal_test <- "Fisher exact (simulated)"
-          }
-          summ <- paste(colnames(tb), apply(tb, 2, paste, collapse = ":"),
-                        sep = "=", collapse = " / ")
-        }
-      }
+stats_confounding <- function(
+    freq,
+    patients,
+    smap,
+    group_of,
+    covariates = c("age", "sex"),
+    value_col = NULL,
+    min_n = 3L
+) {
+    if (is.null(freq) || !nrow(freq) || is.null(patients) || is.null(smap)) {
+        return(NULL)
     }
-    rows[[length(rows) + 1L]] <- data.frame(
-      covariate = cv, population = NA_character_,
-      comparison = "covariate vs cohort", test = bal_test,
-      rho = NA_real_, p_value = p_bal, n = nrow(one),
-      note = paste0("by cohort: ", summ), stringsAsFactors = FALSE)
-
-    # ---- (b) covariate vs outcome, per population ---------------------------
-    for (pop in sort(unique(d$population))) {
-      dp <- d[d$population == pop, , drop = FALSE]
-      dp$cov <- v_all[dp$sample_id]
-      dp <- dp[!is.na(dp$cov), , drop = FALSE]
-      if (nrow(dp) < 2L * min_n) next
-      if (numeric_cov) {
-        cn <- suppressWarnings(as.numeric(as.character(dp$cov)))
-        keep <- is.finite(cn) & is.finite(dp[[value_col]])
-        if (sum(keep) < 2L * min_n) next
-        pc <- partial_spearman_within(cn[keep], dp[[value_col]][keep],
-                                      dp$group[keep])
-        if (!is.finite(pc$p)) next
-        rows[[length(rows) + 1L]] <- data.frame(
-          covariate = cv, population = pop, comparison = "covariate vs outcome",
-          test = "partial Spearman, within cohort", rho = round(pc$rho, 3),
-          p_value = pc$p, n = sum(keep),
-          note = paste0("outcome = ", value_col, "; cohort held fixed"),
-          stringsAsFactors = FALSE)
-      } else {
-        f <- factor(as.character(dp$cov))
-        if (nlevels(f) < 2L || min(table(f)) < min_n) next
-        p_f <- rank_f_within(dp[[value_col]], f, dp$group)
-        if (!is.finite(p_f)) next
-        rows[[length(rows) + 1L]] <- data.frame(
-          covariate = cv, population = pop, comparison = "covariate vs outcome",
-          test = "rank F test, within cohort", rho = NA_real_, p_value = p_f,
-          n = nrow(dp), note = paste0("outcome = ", value_col, "; cohort held fixed"),
-          stringsAsFactors = FALSE)
-      }
+    if (is.null(value_col)) {
+        value_col <- abundance_measure(freq)$col
     }
-  }
-  if (!length(rows)) return(NULL)
-  out <- do.call(rbind, rows)
-  out$p_adj_BH <- stats::p.adjust(out$p_value, method = "BH")
-  # A covariate is a confounder for a population only when it is both unbalanced
-  # across the cohorts and associated with the abundance of that population
-  # within the cohorts.
-  unbal_cov <- unique(out$covariate[out$comparison == "covariate vs cohort" &
-                                    !is.na(out$p_value) & out$p_value < 0.05])
-  out$confounder_risk <- ifelse(
-    out$comparison == "covariate vs outcome" & out$covariate %in% unbal_cov &
-      !is.na(out$p_value) & out$p_value < 0.05,
-    "HIGH - unbalanced across cohorts AND associated with this population within cohorts",
-    ifelse(out$comparison == "covariate vs outcome" & out$covariate %in% unbal_cov,
-           "covariate unbalanced across cohorts, but not associated here within cohorts", ""))
-  out[order(out$comparison, out$covariate, out$p_value), , drop = FALSE]
+    if (!value_col %in% names(freq)) {
+        return(NULL)
+    }
+    covariates <- intersect(covariates, names(patients))
+    if (!length(covariates)) {
+        return(NULL)
+    }
+    if (!all(c("sample_id", "patient_id") %in% names(smap))) {
+        return(NULL)
+    }
+    if (!"patient_id" %in% names(patients)) {
+        return(NULL)
+    }
+
+    # sample -> patient -> covariate, joined with norm_id() on both sides
+    # because the sample map is hand-typed and the patient table is clinically
+    # exported, the same normalisation the baseline uses everywhere these two
+    # tables meet.
+    pid <- setNames(norm_id(smap$patient_id), smap$sample_id)
+    prow <- match(pid, norm_id(patients$patient_id))
+    cov_of <- setNames(
+        lapply(covariates, function(cv) {
+            setNames(patients[[cv]][prow], names(pid))
+        }),
+        covariates
+    )
+
+    d <- qc_pass_rows(freq)
+    d <- d[is.finite(d[[value_col]]), , drop = FALSE]
+    d$group <- unname(group_of[d$sample_id])
+    d <- d[!is.na(d$group), , drop = FALSE]
+    if (!nrow(d)) {
+        return(NULL)
+    }
+
+    is_numeric_cov <- function(v) {
+        v <- v[!is.na(v)]
+        if (!length(v)) {
+            return(FALSE)
+        }
+        if (is.numeric(v)) {
+            return(TRUE)
+        }
+        suppressWarnings(all(!is.na(as.numeric(as.character(v)))))
+    }
+
+    rows <- list()
+    for (cv in covariates) {
+        v_all <- cov_of[[cv]]
+        numeric_cov <- is_numeric_cov(v_all)
+
+        # ---- (a) covariate vs cohort: unbalanced across groups? --------------
+        one <- d[
+            !duplicated(d$sample_id),
+            c("sample_id", "group"),
+            drop = FALSE
+        ]
+        one$cov <- v_all[one$sample_id]
+        one <- one[!is.na(one$cov), , drop = FALSE]
+        p_bal <- NA_real_
+        bal_test <- NA_character_
+        summ <- "n/a"
+        if (nrow(one) >= 2L * min_n && length(unique(one$group)) > 1L) {
+            if (numeric_cov) {
+                one$cov_n <- suppressWarnings(as.numeric(as.character(one$cov)))
+                one <- one[is.finite(one$cov_n), , drop = FALSE]
+                if (nrow(one) >= 2L * min_n) {
+                    kw <- try(kruskal_p(one$cov_n, one$group), silent = TRUE)
+                    if (!inherits(kw, "try-error")) {
+                        p_bal <- kw$p.value
+                        bal_test <- "Kruskal-Wallis"
+                    }
+                    sp <- split(one$cov_n, one$group)
+                    summ <- paste(
+                        sprintf(
+                            "%s=%.1f",
+                            names(sp),
+                            vapply(sp, stats::median, numeric(1))
+                        ),
+                        collapse = " / "
+                    )
+                }
+            } else {
+                tb <- table(as.character(one$cov), one$group)
+                if (nrow(tb) > 1L && ncol(tb) > 1L) {
+                    ft <- try(
+                        stats::fisher.test(
+                            tb,
+                            simulate.p.value = TRUE,
+                            B = 20000
+                        ),
+                        silent = TRUE
+                    )
+                    if (!inherits(ft, "try-error")) {
+                        p_bal <- ft$p.value
+                        bal_test <- "Fisher exact (simulated)"
+                    }
+                    summ <- paste(
+                        colnames(tb),
+                        apply(tb, 2, paste, collapse = ":"),
+                        sep = "=",
+                        collapse = " / "
+                    )
+                }
+            }
+        }
+        rows[[length(rows) + 1L]] <- data.frame(
+            covariate = cv,
+            population = NA_character_,
+            comparison = "covariate vs cohort",
+            test = bal_test,
+            rho = NA_real_,
+            p_value = p_bal,
+            n = nrow(one),
+            note = paste0("by cohort: ", summ),
+            stringsAsFactors = FALSE
+        )
+
+        # ---- (b) covariate vs outcome, per population ------------------------
+        for (pop in sort(unique(d$population))) {
+            dp <- d[d$population == pop, , drop = FALSE]
+            dp$cov <- v_all[dp$sample_id]
+            dp <- dp[!is.na(dp$cov), , drop = FALSE]
+            if (nrow(dp) < 2L * min_n) {
+                next
+            }
+            if (numeric_cov) {
+                cn <- suppressWarnings(as.numeric(as.character(dp$cov)))
+                keep <- is.finite(cn) & is.finite(dp[[value_col]])
+                if (sum(keep) < 2L * min_n) {
+                    next
+                }
+                pc <- partial_spearman_within(
+                    cn[keep],
+                    dp[[value_col]][keep],
+                    dp$group[keep]
+                )
+                if (!is.finite(pc$p)) {
+                    next
+                }
+                rows[[length(rows) + 1L]] <- data.frame(
+                    covariate = cv,
+                    population = pop,
+                    comparison = "covariate vs outcome",
+                    test = "partial Spearman, within cohort",
+                    rho = round(pc$rho, 3),
+                    p_value = pc$p,
+                    n = sum(keep),
+                    note = paste0(
+                        "outcome = ",
+                        value_col,
+                        "; cohort held fixed"
+                    ),
+                    stringsAsFactors = FALSE
+                )
+            } else {
+                f <- factor(as.character(dp$cov))
+                if (nlevels(f) < 2L || min(table(f)) < min_n) {
+                    next
+                }
+                p_f <- rank_f_within(dp[[value_col]], f, dp$group)
+                if (!is.finite(p_f)) {
+                    next
+                }
+                rows[[length(rows) + 1L]] <- data.frame(
+                    covariate = cv,
+                    population = pop,
+                    comparison = "covariate vs outcome",
+                    test = "rank F test, within cohort",
+                    rho = NA_real_,
+                    p_value = p_f,
+                    n = nrow(dp),
+                    note = paste0(
+                        "outcome = ",
+                        value_col,
+                        "; cohort held fixed"
+                    ),
+                    stringsAsFactors = FALSE
+                )
+            }
+        }
+    }
+    if (!length(rows)) {
+        return(NULL)
+    }
+    out <- do.call(rbind, rows)
+    out$p_adj_BH <- stats::p.adjust(out$p_value, method = "BH")
+    # A covariate is a confounder for a population only when it is both
+    # unbalanced across the cohorts and associated with the abundance of that
+    # population within the cohorts.
+    unbal_cov <- unique(out$covariate[
+        out$comparison == "covariate vs cohort" &
+            !is.na(out$p_value) &
+            out$p_value < 0.05
+    ])
+    out$confounder_risk <- ifelse(
+        out$comparison == "covariate vs outcome" &
+            out$covariate %in% unbal_cov &
+            !is.na(out$p_value) &
+            out$p_value < 0.05,
+        "HIGH - unbalanced across cohorts AND associated with this population within cohorts",
+        ifelse(
+            out$comparison == "covariate vs outcome" &
+                out$covariate %in% unbal_cov,
+            "covariate unbalanced across cohorts, but not associated here within cohorts",
+            ""
+        )
+    )
+    out[order(out$comparison, out$covariate, out$p_value), , drop = FALSE]
 }
 
 #' Rank ANCOVA: group effect adjusted for covariates (exploratory)
 #'
-#' Fits lm(rank(y) ~ covariates + group) per population and reports the partial F
-#' test for `group`, the rank-transform approach of Conover and Iman.
+#' Fits lm(rank(y) ~ covariates + group) per population and reports the partial
+#' F test for `group`, the rank-transform approach of Conover and Iman.
 #'
 #' The output is labelled exploratory. The rank transform is not exact with
 #' covariates, and its type I error drifts in small samples. If a covariate is
@@ -434,10 +647,13 @@ stats_confounding <- function(freq, patients, smap, group_of,
 #' @param patients Patient metadata table, keyed by patient_id.
 #' @param smap Sample map joining sample_id to patient_id.
 #' @param group_of Named character vector mapping sample_id to group label.
-#' @param covariates Column names in the patient table to screen as confounders. Default `c("age", "sex")`.
+#' @param covariates Column names in the patient table to screen as confounders.
+#'   Default `c("age", "sex")`.
 #' @param value_col Column to test or plot instead of the default measure.
-#' @param min_resid_df Minimum residual degrees of freedom before a model is fitted. Default `5L`.
-#' @param min_n Minimum samples per group before a test is attempted. Default `3L`.
+#' @param min_resid_df Minimum residual degrees of freedom before a model is
+#'   fitted. Default `5L`.
+#' @param min_n Minimum samples per group before a test is attempted. Default
+#'   `3L`.
 #' @return a data.frame with one row per population: sample size, residual
 #'   degrees of freedom, F statistic and p-value of the group after adjustment
 #'   for the covariates, and the BH-adjusted p-value. `NULL` when no population
@@ -445,88 +661,154 @@ stats_confounding <- function(freq, patients, smap, group_of,
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
-#' patients <- data.frame(patient_id = x$samples$patient_id, age = x$samples$age_years)
-#' stats_rank_ancova(x$freq, patients, x$samples, x$group_of, covariates = "age",
-#'                   min_resid_df = 4)
+#' patients <- data.frame(
+#'     patient_id = x$samples$patient_id,
+#'     age = x$samples$age_years
+#' )
+#' stats_rank_ancova(
+#'     x$freq,
+#'     patients,
+#'     x$samples,
+#'     x$group_of,
+#'     covariates = "age",
+#'     min_resid_df = 4
+#' )
 #' @export
-stats_rank_ancova <- function(freq, patients, smap, group_of,
-                              covariates = c("age", "sex"),
-                              value_col = NULL, min_resid_df = 5L, min_n = 3L) {
-  if (is.null(freq) || !nrow(freq) || is.null(patients) || is.null(smap)) return(NULL)
-  if (is.null(value_col)) value_col <- abundance_measure(freq)$col
-  if (!value_col %in% names(freq)) return(NULL)
-  covariates <- intersect(covariates, names(patients))
-  if (!length(covariates)) return(NULL)
-  if (!all(c("sample_id", "patient_id") %in% names(smap))) return(NULL)
+stats_rank_ancova <- function(
+    freq,
+    patients,
+    smap,
+    group_of,
+    covariates = c("age", "sex"),
+    value_col = NULL,
+    min_resid_df = 5L,
+    min_n = 3L
+) {
+    if (is.null(freq) || !nrow(freq) || is.null(patients) || is.null(smap)) {
+        return(NULL)
+    }
+    if (is.null(value_col)) {
+        value_col <- abundance_measure(freq)$col
+    }
+    if (!value_col %in% names(freq)) {
+        return(NULL)
+    }
+    covariates <- intersect(covariates, names(patients))
+    if (!length(covariates)) {
+        return(NULL)
+    }
+    if (!all(c("sample_id", "patient_id") %in% names(smap))) {
+        return(NULL)
+    }
 
-  pid  <- setNames(norm_id(smap$patient_id), smap$sample_id)
-  prow <- match(pid, norm_id(patients$patient_id))
+    pid <- setNames(norm_id(smap$patient_id), smap$sample_id)
+    prow <- match(pid, norm_id(patients$patient_id))
 
-  d <- qc_pass_rows(freq)
-  d <- d[is.finite(d[[value_col]]), , drop = FALSE]
-  d$group <- unname(group_of[d$sample_id])
-  d <- d[!is.na(d$group), , drop = FALSE]
-  if (!nrow(d) || length(unique(d$group)) < 2L) return(NULL)
-  for (cv in covariates) {
-    v <- setNames(patients[[cv]][prow], names(pid))
-    d[[paste0(".cov_", cv)]] <- v[d$sample_id]
-  }
-
-  rows <- list()
-  for (pop in sort(unique(d$population))) {
-    dp <- d[d$population == pop, , drop = FALSE]
-    cvc <- paste0(".cov_", covariates)
-    dp <- dp[stats::complete.cases(dp[, c(value_col, "group", cvc), drop = FALSE]), ,
-             drop = FALSE]
-    if (nrow(dp) < 2L * min_n) next
-    dp$.y <- rank(dp[[value_col]])
-    dp$group <- factor(dp$group)
-    if (nlevels(dp$group) < 2L) next
-    # Coerce each covariate to the narrowest type that fits it: a numeric-like
-    # column read as character would otherwise become a factor with one level per
-    # donor and consume every degree of freedom.
-    use <- character(0)
+    d <- qc_pass_rows(freq)
+    d <- d[is.finite(d[[value_col]]), , drop = FALSE]
+    d$group <- unname(group_of[d$sample_id])
+    d <- d[!is.na(d$group), , drop = FALSE]
+    if (!nrow(d) || length(unique(d$group)) < 2L) {
+        return(NULL)
+    }
     for (cv in covariates) {
-      k <- paste0(".cov_", cv)
-      num <- suppressWarnings(as.numeric(as.character(dp[[k]])))
-      if (all(is.finite(num))) dp[[k]] <- num
-      else {
-        dp[[k]] <- factor(as.character(dp[[k]]))
-        if (nlevels(dp[[k]]) < 2L) next
-      }
-      use <- c(use, k)
+        v <- setNames(patients[[cv]][prow], names(pid))
+        d[[paste0(".cov_", cv)]] <- v[d$sample_id]
     }
-    if (!length(use)) next
 
-    full <- try(stats::lm(stats::reformulate(c(use, "group"), ".y"), data = dp),
-                silent = TRUE)
-    red  <- try(stats::lm(stats::reformulate(use, ".y"), data = dp), silent = TRUE)
-    if (inherits(full, "try-error") || inherits(red, "try-error")) next
-    rdf <- stats::df.residual(full)
-    if (!is.finite(rdf) || rdf < min_resid_df) {
-      rows[[length(rows) + 1L]] <- data.frame(
-        population = pop, measure = value_col,
-        covariates = paste(covariates, collapse = "+"),
-        n = nrow(dp), residual_df = rdf, F_group = NA_real_, p_group_adjusted = NA_real_,
-        status = paste0("NOT FITTED - only ", rdf, " residual df (need ",
-                        min_resid_df, "); too few samples to adjust"),
-        stringsAsFactors = FALSE)
-      next
+    rows <- list()
+    for (pop in sort(unique(d$population))) {
+        dp <- d[d$population == pop, , drop = FALSE]
+        cvc <- paste0(".cov_", covariates)
+        dp <- dp[
+            stats::complete.cases(dp[,
+                c(value_col, "group", cvc),
+                drop = FALSE
+            ]),
+            ,
+            drop = FALSE
+        ]
+        if (nrow(dp) < 2L * min_n) {
+            next
+        }
+        dp$.y <- rank(dp[[value_col]])
+        dp$group <- factor(dp$group)
+        if (nlevels(dp$group) < 2L) {
+            next
+        }
+        # Coerce each covariate to the narrowest type that fits it: a
+        # numeric-like column read as character would otherwise become a factor
+        # with one level per donor and consume every degree of freedom.
+        use <- character(0)
+        for (cv in covariates) {
+            k <- paste0(".cov_", cv)
+            num <- suppressWarnings(as.numeric(as.character(dp[[k]])))
+            if (all(is.finite(num))) {
+                dp[[k]] <- num
+            } else {
+                dp[[k]] <- factor(as.character(dp[[k]]))
+                if (nlevels(dp[[k]]) < 2L) next
+            }
+            use <- c(use, k)
+        }
+        if (!length(use)) {
+            next
+        }
+
+        full <- try(
+            stats::lm(stats::reformulate(c(use, "group"), ".y"), data = dp),
+            silent = TRUE
+        )
+        red <- try(
+            stats::lm(stats::reformulate(use, ".y"), data = dp),
+            silent = TRUE
+        )
+        if (inherits(full, "try-error") || inherits(red, "try-error")) {
+            next
+        }
+        rdf <- stats::df.residual(full)
+        if (!is.finite(rdf) || rdf < min_resid_df) {
+            rows[[length(rows) + 1L]] <- data.frame(
+                population = pop,
+                measure = value_col,
+                covariates = paste(covariates, collapse = "+"),
+                n = nrow(dp),
+                residual_df = rdf,
+                F_group = NA_real_,
+                p_group_adjusted = NA_real_,
+                status = paste0(
+                    "NOT FITTED - only ",
+                    rdf,
+                    " residual df (need ",
+                    min_resid_df,
+                    "); too few samples to adjust"
+                ),
+                stringsAsFactors = FALSE
+            )
+            next
+        }
+        an <- try(stats::anova(red, full), silent = TRUE)
+        if (inherits(an, "try-error") || nrow(an) < 2L) {
+            next
+        }
+        rows[[length(rows) + 1L]] <- data.frame(
+            population = pop,
+            measure = value_col,
+            covariates = paste(covariates, collapse = "+"),
+            n = nrow(dp),
+            residual_df = rdf,
+            F_group = round(an$F[2], 3),
+            p_group_adjusted = an[["Pr(>F)"]][2],
+            status = "EXPLORATORY - rank ANCOVA; compare with the unadjusted Wilcoxon",
+            stringsAsFactors = FALSE
+        )
     }
-    an <- try(stats::anova(red, full), silent = TRUE)
-    if (inherits(an, "try-error") || nrow(an) < 2L) next
-    rows[[length(rows) + 1L]] <- data.frame(
-      population = pop, measure = value_col,
-      covariates = paste(covariates, collapse = "+"),
-      n = nrow(dp), residual_df = rdf,
-      F_group = round(an$F[2], 3), p_group_adjusted = an[["Pr(>F)"]][2],
-      status = "EXPLORATORY - rank ANCOVA; compare with the unadjusted Wilcoxon",
-      stringsAsFactors = FALSE)
-  }
-  if (!length(rows)) return(NULL)
-  out <- do.call(rbind, rows)
-  out$p_adj_BH <- stats::p.adjust(out$p_group_adjusted, method = "BH")
-  out[order(out$p_group_adjusted), , drop = FALSE]
+    if (!length(rows)) {
+        return(NULL)
+    }
+    out <- do.call(rbind, rows)
+    out$p_adj_BH <- stats::p.adjust(out$p_group_adjusted, method = "BH")
+    out[order(out$p_group_adjusted), , drop = FALSE]
 }
 
 #' Matched-pairs rank-biserial correlation
@@ -538,10 +820,12 @@ stats_rank_ancova <- function(freq, patients, smap, group_of,
 #' @return numeric in \code{[-1, 1]}, or NA when no difference is non-zero.
 #' @keywords internal
 matched_rank_biserial <- function(d) {
-  d <- d[is.finite(d) & d != 0]
-  if (!length(d)) return(NA_real_)
-  r <- rank(abs(d))
-  (sum(r[d > 0]) - sum(r[d < 0])) / sum(r)
+    d <- d[is.finite(d) & d != 0]
+    if (!length(d)) {
+        return(NA_real_)
+    }
+    r <- rank(abs(d))
+    (sum(r[d > 0]) - sum(r[d < 0])) / sum(r)
 }
 
 #' Paired / repeated-measures abundance test
@@ -560,7 +844,8 @@ matched_rank_biserial <- function(d) {
 #' @param freq Population frequency table, one row per sample x population.
 #' @param reference The group every other group is compared against.
 #' @param value_col Column to test or plot instead of the default measure.
-#' @param min_pairs Minimum complete pairs before a paired test is attempted. Default `3L`.
+#' @param min_pairs Minimum complete pairs before a paired test is attempted.
+#'   Default `3L`.
 #' @return a data.frame with one row per population and condition compared with
 #'   the reference: number of pairs, medians, median paired difference,
 #'   matched-pairs rank-biserial correlation, signed-rank p-value, Friedman
@@ -569,82 +854,135 @@ matched_rank_biserial <- function(d) {
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
-#' # read the eight samples as four patients, each sampled before and after treatment
+#' # the eight samples as four patients, each sampled before and after treatment
 #' ids <- x$samples$sample_id
 #' pair_of <- setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), ids)
 #' cond_of <- setNames(rep(c("before", "after"), 4), ids)
 #' stats_paired_comparison(x$freq, pair_of, cond_of, reference = "before")
 #' @export
-stats_paired_comparison <- function(freq, pair_of, cond_of, reference = NULL,
-                                    value_col = NULL, min_pairs = 3L) {
-  if (is.null(freq) || !nrow(freq)) return(NULL)
-  if (is.null(value_col)) value_col <- abundance_measure(freq)$col
-  if (!value_col %in% names(freq)) return(NULL)
-  d <- qc_pass_rows(freq)
-  d <- d[is.finite(d[[value_col]]), , drop = FALSE]
-  d$pair <- unname(pair_of[d$sample_id])
-  d$cond <- unname(cond_of[d$sample_id])
-  d <- d[!is.na(d$pair) & !is.na(d$cond), , drop = FALSE]
-  if (!nrow(d)) return(NULL)
-  conds <- sort(unique(as.character(d$cond)))
-  if (length(conds) < 2L) return(NULL)
-  if (is.null(reference) || !reference %in% conds) reference <- conds[1]
-
-  rows <- list()
-  for (pop in sort(unique(d$population))) {
-    dp <- d[d$population == pop, c("pair", "cond", value_col), drop = FALSE]
-    # Average replicate tubes of the same (pair, condition) before reshaping: two
-    # rows for one donor-timepoint is a duplicate measurement, not a second pair,
-    # and reshape() would otherwise silently keep only one of them.
-    dp <- stats::aggregate(stats::reformulate(c("pair", "cond"), value_col),
-                           dp, mean)
-    w <- stats::reshape(dp, idvar = "pair", timevar = "cond", direction = "wide")
-    vn <- paste0(value_col, ".", conds)
-    have <- intersect(vn, names(w))
-    if (length(have) < 2L) next
-
-    # The omnibus test needs every condition, a pairwise test only its two.
-    # Friedman uses the donors with all conditions, and each Wilcoxon test every
-    # donor with both of its conditions.
-    p_omni <- NA_real_
-    all_c <- stats::complete.cases(w[, have, drop = FALSE])
-    if (length(conds) > 2L && length(have) == length(conds) && sum(all_c) >= min_pairs) {
-      fr <- try(stats::friedman.test(as.matrix(w[all_c, have, drop = FALSE])), silent = TRUE)
-      if (!inherits(fr, "try-error")) p_omni <- fr$p.value
+stats_paired_comparison <- function(
+    freq,
+    pair_of,
+    cond_of,
+    reference = NULL,
+    value_col = NULL,
+    min_pairs = 3L
+) {
+    if (is.null(freq) || !nrow(freq)) {
+        return(NULL)
     }
-    rcol <- paste0(value_col, ".", reference)
-    if (!rcol %in% names(w)) next
-    for (cd in setdiff(conds, reference)) {
-      ccol <- paste0(value_col, ".", cd)
-      if (!ccol %in% names(w)) next
-      in_a <- is.finite(w[[rcol]]); in_b <- is.finite(w[[ccol]])
-      ok <- in_a & in_b
-      if (sum(ok) < min_pairs) next
-      a <- w[[rcol]][ok]; b <- w[[ccol]][ok]
-      # Exact, ties and zero differences handled: see R/rank-tests.R.
-      p_wt <- signed_rank_p(b - a)
-      rows[[length(rows) + 1L]] <- data.frame(
-        population = pop, measure = value_col,
-        reference_condition = reference, comparison_condition = cd,
-        n_pairs = sum(ok), n_incomplete_pairs_dropped = sum(xor(in_a, in_b)),
-        median_reference = stats::median(a), median_comparison = stats::median(b),
-        median_paired_difference = stats::median(b - a),
-        # Matched-pairs rank-biserial, the effect size of the signed-rank test
-        # beside it (Kerby 2014): (R+ - R-) / (R+ + R-), the ranks of |b - a|
-        # over the non-zero differences. Bounded \code{[-1,1]}; +1 when every
-        # donor moved up. The share of pairs up minus the share down, which
-        # this column held before, is the sign test's effect and ignores how
-        # far each donor moved.
-        rank_biserial = round(matched_rank_biserial(b - a), 3),
-        test = "Wilcoxon signed-rank (paired)",
-        p_value = p_wt,
-        p_omnibus_friedman = p_omni, stringsAsFactors = FALSE)
+    if (is.null(value_col)) {
+        value_col <- abundance_measure(freq)$col
     }
-  }
-  if (!length(rows)) return(NULL)
-  out <- do.call(rbind, rows)
-  out$p_adj_BH <- stats::p.adjust(out$p_value, method = "BH")
-  out$significant_raw <- !is.na(out$p_value) & out$p_value < 0.05
-  out$significant_BH  <- !is.na(out$p_adj_BH) & out$p_adj_BH < 0.05
-  out[order(out$p_value), , drop = FALSE]
+    if (!value_col %in% names(freq)) {
+        return(NULL)
+    }
+    d <- qc_pass_rows(freq)
+    d <- d[is.finite(d[[value_col]]), , drop = FALSE]
+    d$pair <- unname(pair_of[d$sample_id])
+    d$cond <- unname(cond_of[d$sample_id])
+    d <- d[!is.na(d$pair) & !is.na(d$cond), , drop = FALSE]
+    if (!nrow(d)) {
+        return(NULL)
+    }
+    conds <- sort(unique(as.character(d$cond)))
+    if (length(conds) < 2L) {
+        return(NULL)
+    }
+    if (is.null(reference) || !reference %in% conds) {
+        reference <- conds[1]
+    }
+
+    rows <- list()
+    for (pop in sort(unique(d$population))) {
+        dp <- d[d$population == pop, c("pair", "cond", value_col), drop = FALSE]
+        # Average replicate tubes of the same (pair, condition) before
+        # reshaping: two rows for one donor-timepoint is a duplicate
+        # measurement, not a second pair, and reshape() would otherwise silently
+        # keep only one of them.
+        dp <- stats::aggregate(
+            stats::reformulate(c("pair", "cond"), value_col),
+            dp,
+            mean
+        )
+        w <- stats::reshape(
+            dp,
+            idvar = "pair",
+            timevar = "cond",
+            direction = "wide"
+        )
+        vn <- paste0(value_col, ".", conds)
+        have <- intersect(vn, names(w))
+        if (length(have) < 2L) {
+            next
+        }
+
+        # The omnibus test needs every condition, a pairwise test only its two.
+        # Friedman uses the donors with all conditions, and each Wilcoxon test
+        # every donor with both of its conditions.
+        p_omni <- NA_real_
+        all_c <- stats::complete.cases(w[, have, drop = FALSE])
+        if (
+            length(conds) > 2L &&
+                length(have) == length(conds) &&
+                sum(all_c) >= min_pairs
+        ) {
+            fr <- try(
+                stats::friedman.test(as.matrix(w[all_c, have, drop = FALSE])),
+                silent = TRUE
+            )
+            if (!inherits(fr, "try-error")) p_omni <- fr$p.value
+        }
+        rcol <- paste0(value_col, ".", reference)
+        if (!rcol %in% names(w)) {
+            next
+        }
+        for (cd in setdiff(conds, reference)) {
+            ccol <- paste0(value_col, ".", cd)
+            if (!ccol %in% names(w)) {
+                next
+            }
+            in_a <- is.finite(w[[rcol]])
+            in_b <- is.finite(w[[ccol]])
+            ok <- in_a & in_b
+            if (sum(ok) < min_pairs) {
+                next
+            }
+            a <- w[[rcol]][ok]
+            b <- w[[ccol]][ok]
+            # Exact, ties and zero differences handled: see R/rank-tests.R.
+            p_wt <- signed_rank_p(b - a)
+            rows[[length(rows) + 1L]] <- data.frame(
+                population = pop,
+                measure = value_col,
+                reference_condition = reference,
+                comparison_condition = cd,
+                n_pairs = sum(ok),
+                n_incomplete_pairs_dropped = sum(xor(in_a, in_b)),
+                median_reference = stats::median(a),
+                median_comparison = stats::median(b),
+                median_paired_difference = stats::median(b - a),
+                # Matched-pairs rank-biserial, the effect size of the
+                # signed-rank test beside it (Kerby 2014): (R+ - R-) / (R+ +
+                # R-), the ranks of |b - a| over the non-zero differences.
+                # Bounded \code{[-1,1]}; +1 when every donor moved up. The share
+                # of pairs up minus the share down, which this column held
+                # before, is the sign test's effect and ignores how far each
+                # donor moved.
+                rank_biserial = round(matched_rank_biserial(b - a), 3),
+                test = "Wilcoxon signed-rank (paired)",
+                p_value = p_wt,
+                p_omnibus_friedman = p_omni,
+                stringsAsFactors = FALSE
+            )
+        }
+    }
+    if (!length(rows)) {
+        return(NULL)
+    }
+    out <- do.call(rbind, rows)
+    out$p_adj_BH <- stats::p.adjust(out$p_value, method = "BH")
+    out$significant_raw <- !is.na(out$p_value) & out$p_value < 0.05
+    out$significant_BH <- !is.na(out$p_adj_BH) & out$p_adj_BH < 0.05
+    out[order(out$p_value), , drop = FALSE]
 }

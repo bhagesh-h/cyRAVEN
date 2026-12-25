@@ -22,20 +22,23 @@ panels show the pooled mean/median/SD/points.}
 
 \item{outfile}{Path to write the figure to.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-Drawn with fig_group_comparison(), so it has the same layout as the comparison
-of the groups. Each panel has its own y-axis, so rare populations can be read
-as well as frequent ones.
+Drawn with fig_group_comparison(), so it has the same layout as the
+comparison of the groups. Each panel has its own y-axis, so rare populations
+can be read as well as frequent ones.
 }
 \examples{
 set.seed(1)

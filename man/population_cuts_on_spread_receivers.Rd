@@ -25,8 +25,8 @@ spreading from another channel widens the negative population, more so with
 increasing intensity in the source channel (Nguyen et al. 2013,
 https://doi.org/10.1002/cyto.a.22251), and some negative cells then lie above
 the cut. For an \code{above} condition on such a cut, read the frequency as an
-upper bound. In one open data set the plasmacytoid dendritic cells came out at
-2.4\% of events, where 0.1 to 0.5\% of PBMC is usual, because CD123 received
+upper bound. In one open data set the plasmacytoid dendritic cells came out
+at 2.4\% of events, where 0.1 to 0.5\% of PBMC is usual, because CD123 received
 spreading from HLA-DR and CD4.
 }
 \keyword{internal}

@@ -16,212 +16,351 @@
 #' @return invisible TRUE when nothing fatal was found, FALSE otherwise.
 #' @keywords internal
 report_input_check <- function(fcs, smap, sheet, spec, opt) {
-  problems <- character(0)
-  note <- function(...) problems <<- c(problems, paste0(...))
+    problems <- character(0)
+    note <- function(...) problems <<- c(problems, paste0(...))
 
-  log_msg(length(fcs), " FCS file(s) in ", opt$dir %||% "the file list")
+    log_msg(length(fcs), " FCS file(s) in ", opt$dir %||% "the file list")
 
-  # ---- markers, from the keyword block of each file -------------------------
-  per_file <- lapply(fcs, function(f) {
-    kw <- tryCatch(flowCore::read.FCSheader(f)[[1]], error = function(e) NULL)
-    if (is.null(kw)) { note("unreadable FCS header: ", basename(f)); return(NULL) }
-    np <- suppressWarnings(as.integer(kw[["$PAR"]]))
-    if (is.na(np)) return(character(0))
-    # The names are resolved as in a run, with marker_symbol(): a spectral $PnS
-    # reads "CD45 : SparkUV-387 - Area" and the run uses the text before " : ".
-    # kw_value() is used and not kw[[...]], which stops when $PnS is missing.
-    s <- vapply(seq_len(np), function(i) kw_value(kw, i, "S"), character(1))
-    n <- vapply(seq_len(np), function(i) kw_value(kw, i, "N"), character(1))
-    if (is_mass_run(opt))
-      return(names(resolve_mass_channels(n, s, keep = opt$viability_marker %||% character(0),
-                                          ignore = .split_opt(opt[["ignore_channels", exact = TRUE]]))$markers))
-    # A channel without a $PnS goes by its $PnN, in the spelling R gives it.
-    s <- marker_symbol(s, make.names(n, unique = TRUE))
-    s[nzchar(s)]
-  })
-  names(per_file) <- basename(fcs)
-  markers <- sort(unique(unlist(per_file)))
-  log_msg("markers resolved from $PnS across all files (", length(markers), "): ",
-          paste(markers, collapse = ", "))
-  shared <- Reduce(intersect, Filter(length, per_file))
-  if (length(shared) && length(shared) < length(markers))
-    log_msg("  present in EVERY file (", length(shared), "): ",
-            paste(sort(shared), collapse = ", "))
+    # ---- markers, from the keyword block of each file ------------------------
+    per_file <- lapply(fcs, function(f) {
+        kw <- tryCatch(flowCore::read.FCSheader(f)[[1]], error = function(e) {
+            NULL
+        })
+        if (is.null(kw)) {
+            note("unreadable FCS header: ", basename(f))
+            return(NULL)
+        }
+        np <- suppressWarnings(as.integer(kw[["$PAR"]]))
+        if (is.na(np)) {
+            return(character(0))
+        }
+        # The names are resolved as in a run, with marker_symbol(): a spectral
+        # $PnS reads "CD45 : SparkUV-387 - Area" and the run uses the text
+        # before " : ". kw_value() is used and not kw[[...]], which stops when
+        # $PnS is missing.
+        s <- vapply(seq_len(np), function(i) kw_value(kw, i, "S"), character(1))
+        n <- vapply(seq_len(np), function(i) kw_value(kw, i, "N"), character(1))
+        if (is_mass_run(opt)) {
+            return(names(
+                resolve_mass_channels(
+                    n,
+                    s,
+                    keep = opt$viability_marker %||% character(0),
+                    ignore = .split_opt(opt[["ignore_channels", exact = TRUE]])
+                )$markers
+            ))
+        }
+        # A channel without a $PnS goes by its $PnN, in the spelling R gives it.
+        s <- marker_symbol(s, make.names(n, unique = TRUE))
+        s[nzchar(s)]
+    })
+    names(per_file) <- basename(fcs)
+    markers <- sort(unique(unlist(per_file)))
+    log_msg(
+        "markers resolved from $PnS across all files (",
+        length(markers),
+        "): ",
+        paste(markers, collapse = ", ")
+    )
+    shared <- Reduce(intersect, Filter(length, per_file))
+    if (length(shared) && length(shared) < length(markers)) {
+        log_msg(
+            "  present in EVERY file (",
+            length(shared),
+            "): ",
+            paste(sort(shared), collapse = ", ")
+        )
+    }
 
-  # Does the specification match the panel?
-  #
-  # `any_of` is a reserved key with a group of alternatives and not a marker
-  # name. As in score_populations(), a missing direct marker makes a population
-  # unavailable, while a group is available as long as one member remains.
-  scatter   <- c("FSC-A", "FSC-H", "SSC-A", "SSC-H")
-  # a pair: condition reads two markers through one derived channel
-  direct_of <- function(req) expand_pair_markers(setdiff(names(req), "any_of"), spec)
-  anyof_of  <- function(req) any_of_markers(req[["any_of"]])
-  # each member's markers: one condition, or a named set that must all hold
-  any_members <- function(req) {
-    a <- req[["any_of"]]
-    if (is.null(a)) list() else lapply(names(a), function(k)
-      if (is.list(a[[k]])) names(a[[k]]) else k)
-  }
-  need_direct <- setdiff(unique(unlist(lapply(spec, direct_of))), scatter)
-  need_any    <- setdiff(unique(unlist(lapply(spec, anyof_of))), scatter)
-  need   <- unique(c(need_direct, need_any))
+    # Does the specification match the panel?
+    #
+    # `any_of` is a reserved key with a group of alternatives and not a marker
+    # name. As in score_populations(), a missing direct marker makes a
+    # population unavailable, while a group is available as long as one member
+    # remains.
+    scatter <- c("FSC-A", "FSC-H", "SSC-A", "SSC-H")
+    # a pair: condition reads two markers through one derived channel
+    direct_of <- function(req) {
+        expand_pair_markers(setdiff(names(req), "any_of"), spec)
+    }
+    anyof_of <- function(req) any_of_markers(req[["any_of"]])
+    # each member's markers: one condition, or a named set that must all hold
+    any_members <- function(req) {
+        a <- req[["any_of"]]
+        if (is.null(a)) {
+            list()
+        } else {
+            lapply(names(a), function(k) {
+                if (is.list(a[[k]])) names(a[[k]]) else k
+            })
+        }
+    }
+    need_direct <- setdiff(unique(unlist(lapply(spec, direct_of))), scatter)
+    need_any <- setdiff(unique(unlist(lapply(spec, anyof_of))), scatter)
+    need <- unique(c(need_direct, need_any))
 
-  # Which spelling the run matches. read_fcs_resolved() can change channel names
-  # in the way of make.names(), so PE-A becomes PE.A and "Blue B 710/50-A"
-  # becomes Blue.B.710.50.A. The specification is compared with both spellings,
-  # and the two kinds of failure are reported separately.
-  scorable <- make.names(markers)
-  # score_populations() compares the names of the specification with
-  # colnames(tmat), which are the resolved marker symbols with their hyphens. A
-  # name with a hyphen, such as TCR-Vd1 or HLA-DR, is therefore correct in the
-  # config. The failure to report is a config written in R's syntactic form
-  # (TCR.Vd1), which matches nothing.
-  mis_spelled <- need_direct[!need_direct %in% markers & need_direct %in% scorable]
-  # In neither spelling: genuinely not in these files.
-  absent <- setdiff(need_direct, union(markers, scorable))
-  # A group of alternatives fails only when every member is missing, so the
-  # populations are reported and not the single names. Both spellings are tried,
-  # as above.
-  dead_any <- names(spec)[vapply(spec, function(req) {
-    mem <- any_members(req)
-    length(mem) > 0L && !any(vapply(mem, function(mk)
-      all(mk %in% union(markers, scorable)), logical(1)))
-  }, logical(1))]
-  log_msg("population specification: ", length(spec), " population(s) needing ",
-          length(need), " marker(s)")
-  if (length(mis_spelled)) {
-    orig <- setNames(markers, scorable)[mis_spelled]
-    note(length(mis_spelled), " channel name(s) in the specification are written ",
-         "in R's syntactic form, which the run does not use: ",
-         paste(mis_spelled, collapse = ", "), ". Write them exactly as the files ",
-         "spell them: ", paste(unname(orig), collapse = ", "),
-         ". Marker symbols are matched verbatim against $PnS, so a hyphen, a ",
-         "slash or a space is kept and must appear in the config too (quote the ",
-         "value in YAML if it starts with a character YAML reserves); ",
-         "--list-channels prints the exact string. Left as they are, every ",
-         "population using them is reported UNAVAILABLE and no error is raised.")
-  }
-  if (length(absent)) {
-    note("the specification names ", length(absent),
-         " marker(s) no file contains: ", paste(absent, collapse = ", "),
-         ". Those populations would be reported UNAVAILABLE. Names must match ",
-         "$PnS exactly.")
-  } else if (!length(mis_spelled)) {
-    log_msg("  every named marker is present")
-  }
-  if (length(dead_any))
-    note(length(dead_any), " population(s) whose any_of disjunction has no ",
-         "member in the panel: ", paste(dead_any, collapse = ", "),
-         ". Those would be reported UNAVAILABLE.")
-  # `shared` is the intersection of the RAW header names, so it has to be put on
-  # the same footing as the specification before the two are compared. Comparing
-  # sanitised specification names against raw shared names made every marker in
-  # a correctly written config look present-in-some-files-but-not-all.
-  shared_ok <- unique(c(shared, make.names(shared)))
-  # Partial loss inside a disjunction is survivable, so it is a note and not a
-  # problem, the same distinction score_populations() makes when it logs
-  # "any_of reduced to ...".
-  thin_any <- setdiff(intersect(need_any, union(markers, scorable)), shared_ok)
-  if (length(thin_any))
-    log_msg("  NOTE any_of member(s) present in some files but not all: ",
+    # Which spelling the run matches. read_fcs_resolved() can change channel
+    # names in the way of make.names(), so PE-A becomes PE.A and "Blue B
+    # 710/50-A" becomes Blue.B.710.50.A. The specification is compared with both
+    # spellings, and the two kinds of failure are reported separately.
+    scorable <- make.names(markers)
+    # score_populations() compares the names of the specification with
+    # colnames(tmat), which are the resolved marker symbols with their hyphens.
+    # A name with a hyphen, such as TCR-Vd1 or HLA-DR, is therefore correct in
+    # the config. The failure to report is a config written in R's syntactic
+    # form (TCR.Vd1), which matches nothing.
+    mis_spelled <- need_direct[
+        !need_direct %in% markers & need_direct %in% scorable
+    ]
+    # In neither spelling: genuinely not in these files.
+    absent <- setdiff(need_direct, union(markers, scorable))
+    # A group of alternatives fails only when every member is missing, so the
+    # populations are reported and not the single names. Both spellings are
+    # tried, as above.
+    dead_any <- names(spec)[vapply(
+        spec,
+        function(req) {
+            mem <- any_members(req)
+            length(mem) > 0L &&
+                !any(vapply(
+                    mem,
+                    function(mk) {
+                        all(mk %in% union(markers, scorable))
+                    },
+                    logical(1)
+                ))
+        },
+        logical(1)
+    )]
+    log_msg(
+        "population specification: ",
+        length(spec),
+        " population(s) needing ",
+        length(need),
+        " marker(s)"
+    )
+    if (length(mis_spelled)) {
+        orig <- setNames(markers, scorable)[mis_spelled]
+        note(
+            length(mis_spelled),
+            " channel name(s) in the specification are written ",
+            "in R's syntactic form, which the run does not use: ",
+            paste(mis_spelled, collapse = ", "),
+            ". Write them exactly as the files ",
+            "spell them: ",
+            paste(unname(orig), collapse = ", "),
+            ". Marker symbols are matched verbatim against $PnS, so a hyphen, a ",
+            "slash or a space is kept and must appear in the config too (quote the ",
+            "value in YAML if it starts with a character YAML reserves); ",
+            "--list-channels prints the exact string. Left as they are, every ",
+            "population using them is reported UNAVAILABLE and no error is raised."
+        )
+    }
+    if (length(absent)) {
+        note(
+            "the specification names ",
+            length(absent),
+            " marker(s) no file contains: ",
+            paste(absent, collapse = ", "),
+            ". Those populations would be reported UNAVAILABLE. Names must match ",
+            "$PnS exactly."
+        )
+    } else if (!length(mis_spelled)) {
+        log_msg("  every named marker is present")
+    }
+    if (length(dead_any)) {
+        note(
+            length(dead_any),
+            " population(s) whose any_of disjunction has no ",
+            "member in the panel: ",
+            paste(dead_any, collapse = ", "),
+            ". Those would be reported UNAVAILABLE."
+        )
+    }
+    # `shared` is the intersection of the RAW header names, so it has to be put
+    # on the same footing as the specification before the two are compared.
+    # Comparing sanitised specification names against raw shared names made
+    # every marker in a correctly written config look
+    # present-in-some-files-but-not-all.
+    shared_ok <- unique(c(shared, make.names(shared)))
+    # Partial loss inside a disjunction is survivable, so it is a note and not a
+    # problem, the same distinction score_populations() makes when it logs
+    # "any_of reduced to ...".
+    thin_any <- setdiff(
+        intersect(need_any, union(markers, scorable)),
+        shared_ok
+    )
+    if (length(thin_any)) {
+        log_msg(
+            "  NOTE any_of member(s) present in some files but not all: ",
             paste(sort(thin_any), collapse = ", "),
-            " (the disjunction narrows where they are absent)")
-  partial <- setdiff(need_direct, shared_ok)
-  partial <- setdiff(partial, absent)
-  if (length(partial))
-    log_msg("  NOTE present in some files but not all: ",
+            " (the disjunction narrows where they are absent)"
+        )
+    }
+    partial <- setdiff(need_direct, shared_ok)
+    partial <- setdiff(partial, absent)
+    if (length(partial)) {
+        log_msg(
+            "  NOTE present in some files but not all: ",
             paste(partial, collapse = ", "),
-            " (those populations are scored only where the marker exists)")
-
-  # ---- coverage and study design -------------------------------------------
-  if (is.null(smap)) {
-    log_msg("no sample sheet: identifiers will be derived from filenames, and ",
-            "no between-group comparison is possible")
-  } else {
-    log_msg("sheet covers all ", length(fcs), " input file(s)")
-    extra_rows <- setdiff(smap$file, basename(fcs))
-    if (length(extra_rows))
-      log_msg("  NOTE ", length(extra_rows), " sheet row(s) name files not in ",
-              "this run (harmless): ", paste(utils::head(extra_rows, 5),
-                                             collapse = ", "))
-    if ("patient_id" %in% names(smap)) {
-      np <- length(unique(smap$patient_id))
-      log_msg("  ", np, " subject(s) across ", nrow(smap), " acquisition(s)")
-      if (np == nrow(smap))
-        log_msg("    one acquisition per subject, so sample-level and ",
-                "donor-level tests coincide")
+            " (those populations are scored only where the marker exists)"
+        )
     }
-    if (isTRUE(any(smap$is_control)))
-      log_msg("  ", sum(smap$is_control), " file(s) declared as controls")
-  }
 
-  # Where the study columns are depends on the input. With one sheet
-  # (--samples), read_samplesheet() has merged everything into sheet$patients.
-  # With --sample-map and --patient-table, `sheet` is NULL and the patient table
-  # is normally read later, so it is read here to find the group column. A
-  # patient table that cannot be read must not stop the check.
-  patients <- sheet$patients
-  if (is.null(patients) && !is.null(opt$patient_table))
-    patients <- tryCatch(load_patient_table(opt$patient_table),
-                         error = function(e) NULL)
-
-  gcol <- opt$group_column
-  if (!is.null(gcol)) {
-    src <- if (!is.null(patients) && gcol %in% names(patients))
-      patients else smap
-    if (is.null(src) || !gcol %in% names(src)) {
-      note("--group-column '", gcol, "' is not a column of the sheet. ",
-           "Available: ", paste(setdiff(names(src %||% smap), "file"),
-                                collapse = ", "))
+    # ---- coverage and study design -------------------------------------------
+    if (is.null(smap)) {
+        log_msg(
+            "no sample sheet: identifiers will be derived from filenames, and ",
+            "no between-group comparison is possible"
+        )
     } else {
-      lv <- table(trimws(as.character(src[[gcol]])))
-      lv <- lv[names(lv) != "" & !is.na(names(lv))]
-      log_msg("--group-column ", gcol, ": ",
-              paste(names(lv), lv, sep = " n=", collapse = "; "))
-      if (length(lv) < 2L)
-        note("--group-column '", gcol, "' has fewer than two levels, so no ",
-             "between-group comparison can be made.")
-      if (!is.null(opt$reference_group) && !opt$reference_group %in% names(lv))
-        note("--reference-group '", opt$reference_group, "' is not one of the ",
-             "levels of ", gcol, ": ", paste(names(lv), collapse = ", "))
-      if (any(lv < 3L))
-        log_msg("  NOTE group(s) with fewer than 3 samples: ",
-                paste(names(lv)[lv < 3L], collapse = ", "),
-                " - a rank test on them has little power whatever the effect")
+        log_msg("sheet covers all ", length(fcs), " input file(s)")
+        extra_rows <- setdiff(smap$file, basename(fcs))
+        if (length(extra_rows)) {
+            log_msg(
+                "  NOTE ",
+                length(extra_rows),
+                " sheet row(s) name files not in this run (harmless): ",
+                paste(utils::head(extra_rows, 5), collapse = ", ")
+            )
+        }
+        if ("patient_id" %in% names(smap)) {
+            np <- length(unique(smap$patient_id))
+            log_msg(
+                "  ",
+                np,
+                " subject(s) across ",
+                nrow(smap),
+                " acquisition(s)"
+            )
+            if (np == nrow(smap)) {
+                log_msg(
+                    "    one acquisition per subject, so sample-level and ",
+                    "donor-level tests coincide"
+                )
+            }
+        }
+        if (isTRUE(any(smap$is_control))) {
+            log_msg("  ", sum(smap$is_control), " file(s) declared as controls")
+        }
     }
-  }
 
-  bcol <- opt[["batch_column", exact = TRUE]]
-  if (!is.null(bcol)) {
-    src <- if (!is.null(smap) && bcol %in% names(smap)) smap else patients
-    if (is.null(src) || !bcol %in% names(src))
-      note("--batch-column '", bcol, "' is not a column of the sheet.")
-    else
-      log_msg("--batch-column ", bcol, ": ",
-              length(unique(src[[bcol]])), " batch(es)")
-  }
+    # Where the study columns are depends on the input. With one sheet
+    # (--samples), read_samplesheet() has merged everything into sheet$patients.
+    # With --sample-map and --patient-table, `sheet` is NULL and the patient
+    # table is normally read later, so it is read here to find the group column.
+    # A patient table that cannot be read must not stop the check.
+    patients <- sheet$patients
+    if (is.null(patients) && !is.null(opt$patient_table)) {
+        patients <- tryCatch(
+            load_patient_table(opt$patient_table),
+            error = function(e) NULL
+        )
+    }
 
-  if (!is.null(sheet$counts))
-    log_msg("absolute counts: ", length(unique(sheet$counts$population)),
-            " population(s) for ", length(unique(sheet$counts$sample_id)),
-            " sample(s)")
-  if (length(sheet$study_columns))
-    log_msg("study variable(s) usable as --group-column or --batch-column: ",
-            paste(sheet$study_columns, collapse = ", "))
+    gcol <- opt$group_column
+    if (!is.null(gcol)) {
+        src <- if (!is.null(patients) && gcol %in% names(patients)) {
+            patients
+        } else {
+            smap
+        }
+        if (is.null(src) || !gcol %in% names(src)) {
+            note(
+                "--group-column '",
+                gcol,
+                "' is not a column of the sheet. ",
+                "Available: ",
+                paste(setdiff(names(src %||% smap), "file"), collapse = ", ")
+            )
+        } else {
+            lv <- table(trimws(as.character(src[[gcol]])))
+            lv <- lv[names(lv) != "" & !is.na(names(lv))]
+            log_msg(
+                "--group-column ",
+                gcol,
+                ": ",
+                paste(names(lv), lv, sep = " n=", collapse = "; ")
+            )
+            if (length(lv) < 2L) {
+                note(
+                    "--group-column '",
+                    gcol,
+                    "' has fewer than two levels, so no ",
+                    "between-group comparison can be made."
+                )
+            }
+            if (
+                !is.null(opt$reference_group) &&
+                    !opt$reference_group %in% names(lv)
+            ) {
+                note(
+                    "--reference-group '",
+                    opt$reference_group,
+                    "' is not one of the ",
+                    "levels of ",
+                    gcol,
+                    ": ",
+                    paste(names(lv), collapse = ", ")
+                )
+            }
+            if (any(lv < 3L)) {
+                log_msg(
+                    "  NOTE group(s) with fewer than 3 samples: ",
+                    paste(names(lv)[lv < 3L], collapse = ", "),
+                    " - a rank test on them has little power whatever the ",
+                    "effect"
+                )
+            }
+        }
+    }
 
-  # ---- verdict --------------------------------------------------------------
-  if (length(problems)) {
+    bcol <- opt[["batch_column", exact = TRUE]]
+    if (!is.null(bcol)) {
+        src <- if (!is.null(smap) && bcol %in% names(smap)) smap else patients
+        if (is.null(src) || !bcol %in% names(src)) {
+            note("--batch-column '", bcol, "' is not a column of the sheet.")
+        } else {
+            log_msg(
+                "--batch-column ",
+                bcol,
+                ": ",
+                length(unique(src[[bcol]])),
+                " batch(es)"
+            )
+        }
+    }
+
+    if (!is.null(sheet$counts)) {
+        log_msg(
+            "absolute counts: ",
+            length(unique(sheet$counts$population)),
+            " population(s) for ",
+            length(unique(sheet$counts$sample_id)),
+            " sample(s)"
+        )
+    }
+    if (length(sheet$study_columns)) {
+        log_msg(
+            "study variable(s) usable as --group-column or --batch-column: ",
+            paste(sheet$study_columns, collapse = ", ")
+        )
+    }
+
+    # ---- verdict -------------------------------------------------------------
+    if (length(problems)) {
+        log_msg("")
+        log_msg(length(problems), " PROBLEM(S) that would affect the run:")
+        for (p in problems) {
+            log_msg("  - ", p)
+        }
+        log_msg("")
+        log_msg("--check made no changes and analysed nothing.")
+        return(invisible(FALSE))
+    }
     log_msg("")
-    log_msg(length(problems), " PROBLEM(S) that would affect the run:")
-    for (p in problems) log_msg("  - ", p)
-    log_msg("")
-    log_msg("--check made no changes and analysed nothing.")
-    return(invisible(FALSE))
-  }
-  log_msg("")
-  log_msg("no problems found. Remove --check to run the analysis.")
-  invisible(TRUE)
+    log_msg("no problems found. Remove --check to run the analysis.")
+    invisible(TRUE)
 }
 
 #' One `$Pn*` keyword, or "" when the file does not carry it
@@ -236,10 +375,12 @@ report_input_check <- function(fcs, smap, sheet, spec, opt) {
 #' @return Trimmed character scalar, "" when absent or NA.
 #' @keywords internal
 kw_value <- function(kw, i, suffix) {
-  key <- paste0("$P", i, suffix)
-  if (!key %in% names(kw)) return("")
-  v <- kw[[key]]
-  if (is.null(v) || is.na(v)) "" else trimws(as.character(v))
+    key <- paste0("$P", i, suffix)
+    if (!key %in% names(kw)) {
+        return("")
+    }
+    v <- kw[[key]]
+    if (is.null(v) || is.na(v)) "" else trimws(as.character(v))
 }
 
 # --list-channels
@@ -251,20 +392,24 @@ kw_value <- function(kw, i, suffix) {
 #' Is a channel an extracted autofluorescence or unmixing channel
 #'
 #' Spectral unmixing writes extracted autofluorescence back as extra channels,
-#' named `[AF color 2]` on the Sony ID7000 or `AF` elsewhere. Alexa Fluor
-#' stains share the prefix: `AF488-A` and `AF700-A` are Alexa Fluor 488 and 700,
-#' real stains. So `AF` counts only as a whole word (followed by a space,
-#' `.`, `_`, `-` or the end), never when a wavelength of three digits follows it,
-#' as in `AF 700-A`. A looser `^AF` would drop real markers without an error.
-#' Names are also recognised as `alter.names` writes them: `AF.A`, and
+#' named `[AF color 2]` on the Sony ID7000 or `AF` elsewhere. Alexa Fluor stains
+#' share the prefix: `AF488-A` and `AF700-A` are Alexa Fluor 488 and 700, real
+#' stains. So `AF` counts only as a whole word (followed by a space, `.`, `_`,
+#' `-` or the end), never when a wavelength of three digits follows it, as in
+#' `AF 700-A`. A looser `^AF` would drop real markers without an error. Names
+#' are also recognised as `alter.names` writes them: `AF.A`, and
 #' `X.AF.color.2..A` for `[AF color 2]-A`.
 #'
 #' @param x Character vector of channel or marker names.
 #' @return Logical vector the length of `x`.
 #' @keywords internal
 is_autofluorescence_channel <- function(x) {
-  grepl("^(\\[|X\\.)?AF(?![ ._-]*[0-9]{3})([ ._-]|\\]|$)|autofluor|unmix", x,
-        ignore.case = TRUE, perl = TRUE)
+    grepl(
+        "^(\\[|X\\.)?AF(?![ ._-]*[0-9]{3})([ ._-]|\\]|$)|autofluor|unmix",
+        x,
+        ignore.case = TRUE,
+        perl = TRUE
+    )
 }
 
 #' List the acquisition parameters and the names the run resolves them to
@@ -290,178 +435,332 @@ is_autofluorescence_channel <- function(x) {
 #' @param keep Channels to keep without a target, see [resolve_mass_channels()].
 #' @return invisible data.frame of the reference file's parameters.
 #' @keywords internal
-list_channels <- function(fcs, ignore = NULL, optional = NULL, platform = "fluorescence",
-                          keep = character(0)) {
-  mass <- identical(platform, "mass")
-  optional <- optional[nzchar(optional %||% character(0))]
-  read_params <- function(f) {
-    kw <- tryCatch(flowCore::read.FCSheader(f)[[1]], error = function(e) NULL)
-    if (is.null(kw)) return(NULL)
-    np <- suppressWarnings(as.integer(kw[["$PAR"]]))
-    if (is.na(np)) return(NULL)
-    get_kw <- function(suffix) vapply(seq_len(np), function(i) kw_value(kw, i, suffix),
-                                      character(1))
-    n <- get_kw("N")
-    s <- get_kw("S")
-    f <- get_kw("FEATURE")
-    sym <- marker_symbol(s, make.names(n, unique = TRUE))
-    if (mass) {
-      mk <- resolve_mass_channels(n, s, keep, ignore)$markers
-      sym[unname(mk)] <- names(mk)
+list_channels <- function(
+    fcs,
+    ignore = NULL,
+    optional = NULL,
+    platform = "fluorescence",
+    keep = character(0)
+) {
+    mass <- identical(platform, "mass")
+    optional <- optional[nzchar(optional %||% character(0))]
+    read_params <- function(f) {
+        kw <- tryCatch(flowCore::read.FCSheader(f)[[1]], error = function(e) {
+            NULL
+        })
+        if (is.null(kw)) {
+            return(NULL)
+        }
+        np <- suppressWarnings(as.integer(kw[["$PAR"]]))
+        if (is.na(np)) {
+            return(NULL)
+        }
+        get_kw <- function(suffix) {
+            vapply(
+                seq_len(np),
+                function(i) kw_value(kw, i, suffix),
+                character(1)
+            )
+        }
+        n <- get_kw("N")
+        s <- get_kw("S")
+        f <- get_kw("FEATURE")
+        sym <- marker_symbol(s, make.names(n, unique = TRUE))
+        if (mass) {
+            mk <- resolve_mass_channels(n, s, keep, ignore)$markers
+            sym[unname(mk)] <- names(mk)
+        }
+        data.frame(
+            idx = seq_len(np),
+            name = n,
+            desc = s,
+            feature = f,
+            symbol = sym,
+            stringsAsFactors = FALSE,
+            check.names = FALSE
+        )
     }
-    data.frame(idx = seq_len(np), name = n, desc = s, feature = f, symbol = sym,
-               stringsAsFactors = FALSE, check.names = FALSE)
-  }
 
-  # The role column is what read_fcs_resolved() decides, by calling the same
-  # function: one channel per detector, area where the detector records it,
-  # height where it records only height, and scatter matched by its own patterns
-  # because it is used for gating rather than as a marker.
-  role_of <- function(nm, ds, feat = NULL) {
-    if (mass) {
-      rc <- resolve_mass_channels(nm, ds, keep, ignore)
-      out <- rep("ignored, no target named", length(nm))
-      out[resolve_mass_channels(nm, ds, keep)$markers] <- "ignored, --ignore-channels"
-      out[mass_isotope(nm) %in% c("Ir191", "Ir193")] <- "ignored, DNA, the other isotope is used"
-      out[rc$markers] <- "marker"
-      t <- rc$technical
-      out[unname(t)] <- c(dna = "DNA, finds cells and doublets", bead = "bead metal, finds beads",
-                          time = "ignored, acquisition time")[names(t)]
-      out[unname(t)][is.na(out[unname(t)])] <- "finds doublets"
-      return(out)
+    # The role column is what read_fcs_resolved() decides, by calling the same
+    # function: one channel per detector, area where the detector records it,
+    # height where it records only height, and scatter matched by its own
+    # patterns because it is used for gating rather than as a marker.
+    role_of <- function(nm, ds, feat = NULL) {
+        if (mass) {
+            rc <- resolve_mass_channels(nm, ds, keep, ignore)
+            out <- rep("ignored, no target named", length(nm))
+            out[
+                resolve_mass_channels(nm, ds, keep)$markers
+            ] <- "ignored, --ignore-channels"
+            out[
+                mass_isotope(nm) %in% c("Ir191", "Ir193")
+            ] <- "ignored, DNA, the other isotope is used"
+            out[rc$markers] <- "marker"
+            t <- rc$technical
+            out[unname(t)] <- c(
+                dna = "DNA, finds cells and doublets",
+                bead = "bead metal, finds beads",
+                time = "ignored, acquisition time"
+            )[names(t)]
+            out[unname(t)][is.na(out[unname(t)])] <- "finds doublets"
+            return(out)
+        }
+        rc <- resolve_channels(nm, ds, features = feat)
+        pf <- pulse_feature(nm, ds, feat)
+        scatter <- c(
+            "FSC.*A(rea)?$",
+            "FSC.*H(eight)?$",
+            "SSC.*A(rea)?$",
+            "SSC.*H(eight)?$"
+        )
+        is_sc <- Reduce(
+            `|`,
+            lapply(scatter, function(p) grepl(p, nm) | grepl(p, ds))
+        )
+        is_time <- grepl("^Time", nm, ignore.case = TRUE) |
+            grepl("^Time", ds, ignore.case = TRUE)
+        out <- rep("ignored, no pulse area or height", length(nm))
+        out[pf %in% "W"] <- "ignored, pulse width"
+        out[pf %in% "H"] <- "ignored, the detector's area channel is used"
+        out[pf %in% "A"] <- "ignored, a duplicate name"
+        out[rc$markers] <- ifelse(
+            pf[rc$markers] %in% "H",
+            "marker, pulse height",
+            "marker"
+        )
+        out[intersect(
+            unlist(rc$markers),
+            which(
+                is_autofluorescence_channel(nm) |
+                    is_autofluorescence_channel(marker_symbol(ds, nm))
+            )
+        )] <- "ignored, autofluorescence, not a stain"
+        out[is_sc] <- "scatter, used for gating"
+        out[is_time] <- "ignored, acquisition time"
+        out
     }
-    rc <- resolve_channels(nm, ds, features = feat)
-    pf <- pulse_feature(nm, ds, feat)
-    scatter <- c("FSC.*A(rea)?$", "FSC.*H(eight)?$", "SSC.*A(rea)?$", "SSC.*H(eight)?$")
-    is_sc <- Reduce(`|`, lapply(scatter, function(p) grepl(p, nm) | grepl(p, ds)))
-    is_time <- grepl("^Time", nm, ignore.case = TRUE) |
-               grepl("^Time", ds, ignore.case = TRUE)
-    out <- rep("ignored, no pulse area or height", length(nm))
-    out[pf %in% "W"] <- "ignored, pulse width"
-    out[pf %in% "H"] <- "ignored, the detector's area channel is used"
-    out[pf %in% "A"] <- "ignored, a duplicate name"
-    out[rc$markers] <- ifelse(pf[rc$markers] %in% "H", "marker, pulse height", "marker")
-    out[intersect(unlist(rc$markers), which(is_autofluorescence_channel(nm) |
-      is_autofluorescence_channel(marker_symbol(ds, nm))))] <- "ignored, autofluorescence, not a stain"
-    out[is_sc]   <- "scatter, used for gating"
-    out[is_time] <- "ignored, acquisition time"
-    out
-  }
 
-  ref <- NULL
-  for (f in fcs) { ref <- read_params(f); if (!is.null(ref)) { ref_file <- f; break } }
-  if (is.null(ref)) {
-    log_msg("no readable FCS header in ", length(fcs), " file(s)")
-    return(invisible(NULL))
-  }
-  ref$role <- role_of(ref$name, ref$desc, ref$feature)
-  if (length(ignore)) {
-    .ig <- startsWith(ref$role, "marker") & ignore_channel_match(ref$symbol, ignore)
-    ref$role[.ig] <- "ignored, --ignore-channels"
-  }
-  if (length(optional)) {
-    .op <- startsWith(ref$role, "marker") & ref$symbol %in% optional
-    ref$role[.op] <- paste0(ref$role[.op], ", optional (not in the panel fingerprint)")
-  }
+    ref <- NULL
+    for (f in fcs) {
+        ref <- read_params(f)
+        if (!is.null(ref)) {
+            ref_file <- f
+            break
+        }
+    }
+    if (is.null(ref)) {
+        log_msg("no readable FCS header in ", length(fcs), " file(s)")
+        return(invisible(NULL))
+    }
+    ref$role <- role_of(ref$name, ref$desc, ref$feature)
+    if (length(ignore)) {
+        .ig <- startsWith(ref$role, "marker") &
+            ignore_channel_match(ref$symbol, ignore)
+        ref$role[.ig] <- "ignored, --ignore-channels"
+    }
+    if (length(optional)) {
+        .op <- startsWith(ref$role, "marker") & ref$symbol %in% optional
+        ref$role[.op] <- paste0(
+            ref$role[.op],
+            ", optional (not in the panel fingerprint)"
+        )
+    }
 
-  log_msg(length(fcs), " file(s); parameters listed from ", basename(ref_file))
-  log_msg("")
-  cat(sprintf("%-5s %-22s %-38s %-16s %s\n",
-              "idx", "$PnN", "$PnS", "resolves to", "role"))
-  cat(strrep("-", 110), "\n", sep = "")
-  for (i in seq_len(nrow(ref)))
-    cat(sprintf("P%-4d %-22s %-38s %-16s %s\n", ref$idx[i],
-                substr(ref$name[i], 1, 22), substr(ref$desc[i], 1, 38),
-                substr(ref$symbol[i], 1, 16), ref$role[i]))
-  cat("\n")
-
-  usable <- sort(ref$symbol[startsWith(ref$role, "marker")])
-  log_msg(length(usable), " marker name(s) to use in a specification:")
-  log_msg("  ", paste(usable, collapse = ", "))
-  # Names with a hyphen, slash or space are matched exactly as written (see
-  # mis_spelled above). They must be copied exactly and may need quotes in YAML.
-  .needs_quote <- usable[make.names(usable) != usable]
-  if (length(.needs_quote)) {
-    log_msg("  NOTE ", length(.needs_quote), " of those name(s) contain a hyphen, ",
-            "slash or space. Copy them into the config exactly as printed above ",
-            "-- they are matched verbatim -- and quote the value in YAML where ",
-            "it would otherwise be ambiguous:")
-    for (k in .needs_quote) log_msg("    \"", k, "\"")
-  }
-
-  # ---- does every file carry the same panel ---------------------------------
-  if (length(fcs) > 1L) {
-    raw <- lapply(fcs, function(f) {
-      p <- read_params(f)
-      if (is.null(p)) return(NULL)
-      sort(p$symbol[startsWith(role_of(p$name, p$desc, p$feature), "marker")])
-    })
-    names(raw) <- basename(fcs)
-    bad <- names(raw)[vapply(raw, is.null, logical(1))]
-    raw <- Filter(Negate(is.null), raw)
-    # What the run fingerprints: ignored channels dropped at reading, optional
-    # markers left out of the fingerprint (fingerprint_panels()).
-    .fp <- function(x) setdiff(x[!ignore_channel_match(x, ignore)], optional)
-    others <- lapply(raw, .fp)
-    usable_fp <- .fp(usable)
-    same <- vapply(others, function(x) identical(x, usable_fp), logical(1))
+    log_msg(
+        length(fcs),
+        " file(s); parameters listed from ",
+        basename(ref_file)
+    )
     log_msg("")
-    if (length(ignore) || length(optional)) {
-      .n_raw <- length(unique(vapply(raw, paste, "", collapse = "|")))
-      .n_fp <- length(unique(vapply(others, paste, "", collapse = "|")))
-      log_msg("panels: ", .n_raw, " from the files as they are; ", .n_fp, " with ",
-              paste(c(if (length(ignore)) "--ignore-channels",
-                      if (length(optional)) "--panel-optional-markers"),
-                    collapse = " and "), " applied")
+    cat(sprintf(
+        "%-5s %-22s %-38s %-16s %s\n",
+        "idx",
+        "$PnN",
+        "$PnS",
+        "resolves to",
+        "role"
+    ))
+    cat(strrep("-", 110), "\n", sep = "")
+    for (i in seq_len(nrow(ref))) {
+        cat(sprintf(
+            "P%-4d %-22s %-38s %-16s %s\n",
+            ref$idx[i],
+            substr(ref$name[i], 1, 22),
+            substr(ref$desc[i], 1, 38),
+            substr(ref$symbol[i], 1, 16),
+            ref$role[i]
+        ))
     }
-    if (all(same)) {
-      log_msg("every file carries the same ", length(usable_fp), " marker(s)",
-              if (length(ignore) || length(optional)) " once the options are applied: one panel" else "")
-    } else {
-      log_msg("PANEL DIFFERS between files. ", sum(!same), " of ", length(others),
-              " do not match ", basename(ref_file), ":")
-      for (nm in names(others)[!same]) {
-        miss <- setdiff(usable_fp, others[[nm]])
-        extra <- setdiff(others[[nm]], usable_fp)
-        log_msg("  ", nm,
-                if (length(miss)) paste0("  missing: ", paste(miss, collapse = ", ")) else "",
-                if (length(extra)) paste0("  extra: ", paste(extra, collapse = ", ")) else "")
-      }
-      log_msg("A population naming a marker some files lack is UNAVAILABLE in ",
-              "those files, not an error.")
-      # Name the remedy as well. Files with different marker names become
-      # separate panels, each with its own cofactor, thresholds and embedding.
-      #
-      # A marker that only a minority of the files contains is named here with
-      # the flag that merges the cohort. The user decides. Any other difference
-      # is reported as a difference of the panel. Autofluorescence channels,
-      # whose number varies, were set aside when the files were read.
-      .all <- unique(unlist(others))
-      .n_with <- vapply(.all, function(s)
-        sum(vapply(others, function(x) s %in% x, logical(1))), integer(1))
-      .varies <- names(.n_with)[.n_with < length(others)]
-      .minority <- .varies[.n_with[.varies] < length(others) / 2]
-      if (length(.minority)) {
-        log_msg("")
-        log_msg("SUGGESTED FIX. These channels are why the files split:")
-        for (s in .minority)
-          log_msg("  '", s, "' is present in only ", .n_with[[s]], " of ",
-                  length(others), " file(s)")
-        log_msg("  Dropping them merges the cohort into one panel:")
-        log_msg("    --ignore-channels '", paste(.minority, collapse = ","), "'")
-        log_msg("  Quote it, or the shell expands [ and * itself. Dropped ",
-                "before the fingerprint is computed, which is the only place ",
-                "it works.")
-        if (length(.minority))
-          log_msg("  Keep a minority marker only if you accept that the answer ",
-                  "covers those files alone, which is not a cohort-wide result.")
-      }
-    }
-    if (length(bad))
-      log_msg("unreadable header(s): ", paste(bad, collapse = ", "))
-  }
+    cat("\n")
 
-  log_msg("")
-  log_msg("--list-channels read headers only and analysed nothing.")
-  invisible(ref)
+    usable <- sort(ref$symbol[startsWith(ref$role, "marker")])
+    log_msg(length(usable), " marker name(s) to use in a specification:")
+    log_msg("  ", paste(usable, collapse = ", "))
+    # Names with a hyphen, slash or space are matched exactly as written (see
+    # mis_spelled above). They must be copied exactly and may need quotes in
+    # YAML.
+    .needs_quote <- usable[make.names(usable) != usable]
+    if (length(.needs_quote)) {
+        log_msg(
+            "  NOTE ",
+            length(.needs_quote),
+            " of those name(s) contain a hyphen, slash or space. Copy them ",
+            "into the config exactly as printed above -- they are matched ",
+            "verbatim -- and quote the value in YAML where it would otherwise ",
+            "be ambiguous:"
+        )
+        for (k in .needs_quote) {
+            log_msg("    \"", k, "\"")
+        }
+    }
+
+    # ---- does every file carry the same panel --------------------------------
+    if (length(fcs) > 1L) {
+        raw <- lapply(fcs, function(f) {
+            p <- read_params(f)
+            if (is.null(p)) {
+                return(NULL)
+            }
+            sort(p$symbol[startsWith(
+                role_of(p$name, p$desc, p$feature),
+                "marker"
+            )])
+        })
+        names(raw) <- basename(fcs)
+        bad <- names(raw)[vapply(raw, is.null, logical(1))]
+        raw <- Filter(Negate(is.null), raw)
+        # What the run fingerprints: ignored channels dropped at reading,
+        # optional markers left out of the fingerprint (fingerprint_panels()).
+        .fp <- function(x) {
+            setdiff(x[!ignore_channel_match(x, ignore)], optional)
+        }
+        others <- lapply(raw, .fp)
+        usable_fp <- .fp(usable)
+        same <- vapply(others, function(x) identical(x, usable_fp), logical(1))
+        log_msg("")
+        if (length(ignore) || length(optional)) {
+            .n_raw <- length(unique(vapply(raw, paste, "", collapse = "|")))
+            .n_fp <- length(unique(vapply(others, paste, "", collapse = "|")))
+            log_msg(
+                "panels: ",
+                .n_raw,
+                " from the files as they are; ",
+                .n_fp,
+                " with ",
+                paste(
+                    c(
+                        if (length(ignore)) "--ignore-channels",
+                        if (length(optional)) "--panel-optional-markers"
+                    ),
+                    collapse = " and "
+                ),
+                " applied"
+            )
+        }
+        if (all(same)) {
+            log_msg(
+                "every file carries the same ",
+                length(usable_fp),
+                " marker(s)",
+                if (length(ignore) || length(optional)) {
+                    " once the options are applied: one panel"
+                } else {
+                    ""
+                }
+            )
+        } else {
+            log_msg(
+                "PANEL DIFFERS between files. ",
+                sum(!same),
+                " of ",
+                length(others),
+                " do not match ",
+                basename(ref_file),
+                ":"
+            )
+            for (nm in names(others)[!same]) {
+                miss <- setdiff(usable_fp, others[[nm]])
+                extra <- setdiff(others[[nm]], usable_fp)
+                log_msg(
+                    "  ",
+                    nm,
+                    if (length(miss)) {
+                        paste0("  missing: ", paste(miss, collapse = ", "))
+                    } else {
+                        ""
+                    },
+                    if (length(extra)) {
+                        paste0("  extra: ", paste(extra, collapse = ", "))
+                    } else {
+                        ""
+                    }
+                )
+            }
+            log_msg(
+                "A population naming a marker some files lack is UNAVAILABLE ",
+                "in those files, not an error."
+            )
+            # Name the remedy as well. Files with different marker names become
+            # separate panels, each with its own cofactor, thresholds and
+            # embedding.
+            #
+            # A marker that only a minority of the files contains is named here
+            # with the flag that merges the cohort. The user decides. Any other
+            # difference is reported as a difference of the panel.
+            # Autofluorescence channels, whose number varies, were set aside
+            # when the files were read.
+            .all <- unique(unlist(others))
+            .n_with <- vapply(
+                .all,
+                function(s) {
+                    sum(vapply(others, function(x) s %in% x, logical(1)))
+                },
+                integer(1)
+            )
+            .varies <- names(.n_with)[.n_with < length(others)]
+            .minority <- .varies[.n_with[.varies] < length(others) / 2]
+            if (length(.minority)) {
+                log_msg("")
+                log_msg(
+                    "SUGGESTED FIX. These channels are why the files split:"
+                )
+                for (s in .minority) {
+                    log_msg(
+                        "  '",
+                        s,
+                        "' is present in only ",
+                        .n_with[[s]],
+                        " of ",
+                        length(others),
+                        " file(s)"
+                    )
+                }
+                log_msg("  Dropping them merges the cohort into one panel:")
+                log_msg(
+                    "    --ignore-channels '",
+                    paste(.minority, collapse = ","),
+                    "'"
+                )
+                log_msg(
+                    "  Quote it, or the shell expands [ and * itself. Dropped ",
+                    "before the fingerprint is computed, which is the only ",
+                    "place it works."
+                )
+                if (length(.minority)) {
+                    log_msg(
+                        "  Keep a minority marker only if you accept that the ",
+                        "answer covers those files alone, which is not a ",
+                        "cohort-wide result."
+                    )
+                }
+            }
+        }
+        if (length(bad)) {
+            log_msg("unreadable header(s): ", paste(bad, collapse = ", "))
+        }
+    }
+
+    log_msg("")
+    log_msg("--list-channels read headers only and analysed nothing.")
+    invisible(ref)
 }

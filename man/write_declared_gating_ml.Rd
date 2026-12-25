@@ -66,7 +66,14 @@ See the header of \code{R/export-declared.R} for what is written and how.
 set.seed(1)
 x <- example_cohort(n_donors = 2)
 file <- tempfile(fileext = ".xml")
-write_declared_gating_ml("S01", x$gates$S01, x$pops$S01, x$spec, file, x$transform,
-                         channel_map = x$reads$S01$channel_names)
+write_declared_gating_ml(
+    "S01",
+    x$gates$S01,
+    x$pops$S01,
+    x$spec,
+    file,
+    x$transform,
+    channel_map = x$reads$S01$channel_names
+)
 grep("Gate gating:id", readLines(file), value = TRUE)
 }

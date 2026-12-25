@@ -21,10 +21,10 @@ logicle_params_one(x, m = 4.5, a = 0, neg_q = 0.05, t_range = NA_real_)
 list(w, t, m, a)
 }
 \description{
-The automatic logicle rule (Parks, Roederer & Moore 2006; Moore & Parks 2012).
-\code{t} is the top of the scale, \code{m} the number of decades and \code{w} the width of
-the linear region, chosen so that it covers the spread of the negative
-population:
+The automatic logicle rule (Parks, Roederer & Moore 2006; Moore &
+Parks 2012). \code{t} is the top of the scale, \code{m} the number of decades and \code{w}
+the width of the linear region, chosen so that it covers the spread of the
+negative population:
 }
 \details{
 \if{html}{\out{<div class="sourceCode">}}\preformatted{w = (m - log10(t / |r|)) / 2
@@ -39,7 +39,7 @@ close to a logarithm.
 \code{t} is the declared range of the channel (\code{t_range}, from \verb{$PnR}, linearised
 where the channel was log-amplified, see \code{\link[=linearise_channels]{linearise_channels()}}). It is a
 property of the instrument and the same for every file. The maximum of the
-data depends on single bright cells and is used only where no usable range was
-declared.
+data depends on single bright cells and is used only where no usable range
+was declared.
 }
 \keyword{internal}

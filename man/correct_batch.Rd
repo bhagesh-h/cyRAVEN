@@ -70,8 +70,11 @@ changed.
 set.seed(1)
 x <- example_cohort()
 markers <- c("CD3", "CD4", "CD8", "CD19", "CD14")
-r <- correct_batch(as.matrix(x$cells[, markers]), batch = x$cells$day,
-                   group = x$cells$cohort)
+r <- correct_batch(
+    as.matrix(x$cells[, markers]),
+    batch = x$cells$day,
+    group = x$cells$cohort
+)
 r$corrected
 r$cramers_v
 # median of the CD3-positive cells per day, before and after

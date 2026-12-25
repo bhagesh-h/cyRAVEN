@@ -16,7 +16,8 @@ marker_facet_cols(
 
 \item{feature_cols}{Marker columns, excluded from consideration.}
 
-\item{max_levels}{Most distinct values a column may have and still be split by.}
+\item{max_levels}{Most distinct values a column may have and still be split
+by.}
 
 \item{max_cols}{The largest number of categories to draw. The ones left out
 are returned in the \code{skipped} attribute.}

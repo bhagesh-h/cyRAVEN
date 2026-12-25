@@ -11,10 +11,12 @@ draw_subsample(gated_idx, n_take, seed = 1L)
 
 \item{n_take}{Number of cells to draw.}
 
-\item{seed}{Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default \code{1L}.}
+\item{seed}{Random seed. The RNG stream is restored afterwards, so this
+cannot perturb later sampling. Default \code{1L}.}
 }
 \value{
-integer vector of selected indices into the per-sample gated index set
+integer vector of selected indices into the per-sample gated index
+set
 }
 \description{
 Sample row indices reproducibly

@@ -14,7 +14,8 @@ read_external_labels(
 \arguments{
 \item{path}{CSV path}
 
-\item{sample_col, event_col, label_col}{column names; NULL matches by convention}
+\item{sample_col, event_col, label_col}{column names; NULL matches by
+convention}
 }
 \value{
 data.frame(sample_id, event_index, label)
@@ -26,12 +27,19 @@ label. Column names are matched loosely, so most exported tables can be used
 without editing.
 }
 \details{
-The event number is required. Most tools subsample, so row \emph{i} of one table is
-not row \emph{i} of another, and joining by position would mislabel the cells.
+The event number is required. Most tools subsample, so row \emph{i} of one table
+is not row \emph{i} of another, and joining by position would mislabel the cells.
 }
 \examples{
 file <- tempfile(fileext = ".csv")
-write.csv(data.frame(sample_id = "S01", event_index = 1:4, label = c("A", "A", "B", "B")),
-          file, row.names = FALSE)
+write.csv(
+    data.frame(
+        sample_id = "S01",
+        event_index = 1:4,
+        label = c("A", "A", "B", "B")
+    ),
+    file,
+    row.names = FALSE
+)
 read_external_labels(file)
 }

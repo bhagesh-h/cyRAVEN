@@ -16,32 +16,41 @@ fig_cohort_confusion(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table: one row per cell, carrying \code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per marker.}
+\item{cells}{Embedded cell table: one row per cell, carrying
+\code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per
+marker.}
 
 \item{outfile}{Path to write the figure to.}
 
-\item{group_col}{Name of the column holding the biological grouping (cohort). Default \code{"cohort"}.}
+\item{group_col}{Name of the column holding the biological grouping (cohort).
+Default \code{"cohort"}.}
 
-\item{pop_col}{Name of the column holding the population label. Default \code{"population_label"}.}
+\item{pop_col}{Name of the column holding the population label. Default
+\code{"population_label"}.}
 
-\item{norm_to}{Notional cell count each group is normalised to before shares are taken. Default \code{1000}.}
+\item{norm_to}{Notional cell count each group is normalised to before shares
+are taken. Default \code{1000}.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the data.frame behind the tiles (one row per population
-and cohort), or \code{NULL} when there was nothing to draw. The figure is written
-to \code{outfile}.
+and cohort), or \code{NULL} when there was nothing to draw. The figure is
+written to \code{outfile}.
 }
 \description{
-For each population, the share of its cells that comes from each cohort, after
-scaling every cohort to the same number of cells. Without the scaling the
-cohort with the most cells would dominate every population. With it, a row
-that is not close to uniform shows a population that differs between cohorts.
+For each population, the share of its cells that comes from each cohort,
+after scaling every cohort to the same number of cells. Without the scaling
+the cohort with the most cells would dominate every population. With it, a
+row that is not close to uniform shows a population that differs between
+cohorts.
 }
 \details{
 The cells of all donors in a cohort are combined, so this figure is not a

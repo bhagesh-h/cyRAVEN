@@ -14,12 +14,12 @@ Logical vector the length of \code{x}.
 }
 \description{
 Spectral unmixing writes extracted autofluorescence back as extra channels,
-named \verb{[AF color 2]} on the Sony ID7000 or \code{AF} elsewhere. Alexa Fluor
-stains share the prefix: \code{AF488-A} and \code{AF700-A} are Alexa Fluor 488 and 700,
-real stains. So \code{AF} counts only as a whole word (followed by a space,
-\code{.}, \verb{_}, \code{-} or the end), never when a wavelength of three digits follows it,
-as in \verb{AF 700-A}. A looser \verb{^AF} would drop real markers without an error.
-Names are also recognised as \code{alter.names} writes them: \code{AF.A}, and
+named \verb{[AF color 2]} on the Sony ID7000 or \code{AF} elsewhere. Alexa Fluor stains
+share the prefix: \code{AF488-A} and \code{AF700-A} are Alexa Fluor 488 and 700, real
+stains. So \code{AF} counts only as a whole word (followed by a space, \code{.}, \verb{_},
+\code{-} or the end), never when a wavelength of three digits follows it, as in
+\verb{AF 700-A}. A looser \verb{^AF} would drop real markers without an error. Names
+are also recognised as \code{alter.names} writes them: \code{AF.A}, and
 \code{X.AF.color.2..A} for \verb{[AF color 2]-A}.
 }
 \keyword{internal}

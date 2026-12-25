@@ -20,9 +20,9 @@ arcsinh with per-marker cofactors), and the percentile range otherwise.
 \details{
 On a shared scale, dividing each marker by its spread (MAD) only enlarges the
 noise of markers that are mostly negative. On 40,000 cells of one cohort,
-unscaled logicle values kept 97.0\% of each cell's 15 nearest neighbours in its
-own cluster, and median/MAD scaling 94.8\%. FlowSOM does not scale by default
-either.
+unscaled logicle values kept 97.0\% of each cell's 15 nearest neighbours in
+its own cluster, and median/MAD scaling 94.8\%. FlowSOM does not scale by
+default either.
 
 With one cofactor for the panel the markers need scaling, but the MAD of a
 mostly negative marker is again the width of its negative population, so

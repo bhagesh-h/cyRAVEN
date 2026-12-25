@@ -9,7 +9,8 @@ abundance_measure(freq, prefer = c("auto", "absolute", "frequency"))
 \arguments{
 \item{freq}{Population frequency table, one row per sample x population.}
 
-\item{prefer}{Preferred choice; auto picks the best available. Default \code{c("auto", "absolute", "frequency")}.}
+\item{prefer}{Preferred choice; auto picks the best available. Default
+\code{c("auto", "absolute", "frequency")}.}
 }
 \value{
 a list: \code{col} (the column of \code{freq} to use), \code{label} (its axis
@@ -25,12 +26,12 @@ The frequency table holds three measures:
 \code{--max-events-per-file} and cannot be compared between samples.
 \item \code{pct_of_cd45_pos}, the share of CD45+ cells. It can be compared, but the
 shares sum to 100\%, so an increase of one population lowers the others.
-\item \code{cells_per_ul}, the concentration. It is independent for each population and
-needs \code{wbc_per_ul}.
+\item \code{cells_per_ul}, the concentration. It is independent for each population
+and needs \code{wbc_per_ul}.
 }
 
-The concentration is used where it is available, the share otherwise. The axis
-label and the note on compositional data are returned with the choice.
+The concentration is used where it is available, the share otherwise. The
+axis label and the note on compositional data are returned with the choice.
 }
 \examples{
 set.seed(1)

@@ -15,8 +15,8 @@ anchor_frequency_qc(freq, anchors, batch_of)
 }
 \value{
 data.frame, one row per donor and population measured in at least two
-batches: \code{batches}, \code{mean_pct}, \code{sd_pct}, \code{cv_pct}, \code{min_pct}, \code{max_pct}; or
-NULL.
+batches: \code{batches}, \code{mean_pct}, \code{sd_pct}, \code{cv_pct}, \code{min_pct}, \code{max_pct};
+or NULL.
 }
 \description{
 The same cells stained, measured and gated in every batch: the spread of a

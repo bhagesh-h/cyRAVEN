@@ -31,14 +31,15 @@ cohort and the measurement day of each sample
 \item \code{transform}: the intensity transform, from \code{\link[=make_transform]{make_transform()}}
 \item \code{gates}, \code{verdicts}: per sample, the results of \code{\link[=apply_gate_hierarchy]{apply_gate_hierarchy()}}
 and \code{\link[=staining_verdict]{staining_verdict()}}
-\item \code{pops}: per sample, the transformed values (\code{tmat}), the \code{thresholds} with
-their \code{details}, and the result of \code{\link[=score_populations]{score_populations()}} (\code{scored})
+\item \code{pops}: per sample, the transformed values (\code{tmat}), the \code{thresholds}
+with their \code{details}, and the result of \code{\link[=score_populations]{score_populations()}} (\code{scored})
 \item \code{recon}: per sample, the values the gating figures draw
 \item \code{thresholds}, \code{freq}, \code{mfi}: tables of the cuts, the population
 frequencies and the marker intensities per population
-\item \code{cells}: a table of the CD45+ cells with their markers, population, sample
-data and two coordinates, \code{umap_1} and \code{umap_2}. To save time these are
-the first two principal components, not a UMAP; see \code{\link[=run_umap]{run_umap()}}.
+\item \code{cells}: a table of the CD45+ cells with their markers, population,
+sample data and two coordinates, \code{umap_1} and \code{umap_2}. To save time
+these are the first two principal components, not a UMAP; see
+\code{\link[=run_umap]{run_umap()}}.
 }
 }
 \description{

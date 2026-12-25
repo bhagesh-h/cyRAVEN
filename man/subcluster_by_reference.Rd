@@ -16,11 +16,14 @@ subcluster_by_reference(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table: one row per cell, carrying \code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per marker.}
+\item{cells}{Embedded cell table: one row per cell, carrying
+\code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per
+marker.}
 
 \item{markers}{Character vector of marker names to use.}
 
-\item{group_col}{Name of the column holding the biological grouping (cohort). Default \code{"cohort"}.}
+\item{group_col}{Name of the column holding the biological grouping (cohort).
+Default \code{"cohort"}.}
 
 \item{reference}{the group whose cells define the subclusters (e.g. controls)}
 
@@ -28,9 +31,11 @@ subcluster_by_reference(
 
 \item{min_ref}{Minimum reference-group cells required to fit. Default \code{150L}.}
 
-\item{min_cell}{Minimum cells a population must have before it is split. Default \code{20L}.}
+\item{min_cell}{Minimum cells a population must have before it is split.
+Default \code{20L}.}
 
-\item{seed}{Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default \code{42L}.}
+\item{seed}{Random seed. The RNG stream is restored afterwards, so this
+cannot perturb later sampling. Default \code{42L}.}
 }
 \value{
 integer vector, one subcluster id per row of \code{cells}
@@ -42,10 +47,11 @@ together, the other groups would influence the boundaries they are then
 compared on.
 }
 \details{
-A group can then differ from the reference in two ways, and the figure and the
-table report both:
+A group can then differ from the reference in two ways, and the figure and
+the table report both:
 \itemize{
-\item occupancy: a subcluster holds a different share of the cells of the cluster;
+\item occupancy: a subcluster holds a different share of the cells of the
+cluster;
 \item intensity: the cells in a subcluster express a marker differently.
 }
 
@@ -54,7 +60,11 @@ A cluster with too few reference cells is not divided (subcluster 1).
 \examples{
 set.seed(1)
 x <- example_cohort()
-sub <- subcluster_by_reference(x$cells, c("CD3", "CD4", "CD8", "CD38"),
-                               reference = "control", k = 2)
+sub <- subcluster_by_reference(
+    x$cells,
+    c("CD3", "CD4", "CD8", "CD38"),
+    reference = "control",
+    k = 2
+)
 table(x$cells$population_label, sub)
 }

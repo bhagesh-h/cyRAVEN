@@ -1,13 +1,16 @@
 ---
 title: "Limitations"
-output: rmarkdown::html_vignette
+output:
+  BiocStyle::html_document:
+    toc: true
+    toc_depth: 2
 vignette: >
   %\VignetteIndexEntry{Limitations}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
+```{r setup, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
@@ -89,3 +92,9 @@ Known limitations, and packages and methods that are not included.
 | Automatic event removal | impact is reported first; `--drop-unstable-events`, `--peacoqc` | |
 | A graphical interface | cyRAVEN runs from the command line or R, so that every setting of a run is recorded | |
 | Benchmarks on public expert-gated data | third-party FCS is not stored in this repository | |
+
+## Session information
+
+```{r session}
+sessionInfo()
+```

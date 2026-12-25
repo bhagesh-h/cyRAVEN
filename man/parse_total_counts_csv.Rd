@@ -2,7 +2,8 @@
 % Please edit documentation in R/total-counts.R
 \name{parse_total_counts_csv}
 \alias{parse_total_counts_csv}
-\title{Parse the normalized CSV into long format: patient_raw, timepoint, total_cells}
+\title{Parse the normalized CSV into long format: patient_raw, timepoint,
+total_cells}
 \usage{
 parse_total_counts_csv(csv_path)
 }

@@ -47,9 +47,9 @@ Two definitions of which neither contains the other can also match one cell:
 \itemize{
 \item \code{cross_cut}: a third declared definition is contained in both. CD4 T cells
 and NKT cells both contain T cells. A cell can belong to both and takes the
-label with more conditions. A pair is also a cross-cut when either one names
-the other in \verb{cuts_across:}. \code{label: false} excludes a subset from the
-labels.
+label with more conditions. A pair is also a cross-cut when either one
+names the other in \verb{cuts_across:}. \code{label: false} excludes a subset from
+the labels.
 \item \code{competing}: no declared definition is contained in both, for example NK
 cells (CD3- CD56+) and non-classical monocytes (CD3- CD14- CD16+). \code{rule}
 decides: \code{"ambiguous"} (default) gives the label "Several definitions", and

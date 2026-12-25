@@ -29,9 +29,9 @@ numeric vector, corrected
 }
 \description{
 For each batch, builds the monotone map that carries its quantiles onto the
-reference quantiles, and applies it. Unlike a shift or a z-score this corrects
-the shape of the distribution as well as its position, and it keeps the order
-of the cells within a batch.
+reference quantiles, and applies it. Unlike a shift or a z-score this
+corrects the shape of the distribution as well as its position, and it keeps
+the order of the cells within a batch.
 }
 \details{
 The reference is the mean of the batches' quantiles, as in CytoNorm (Van

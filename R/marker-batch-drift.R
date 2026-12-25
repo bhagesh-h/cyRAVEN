@@ -31,12 +31,15 @@
 #' emd_1d(rnorm(1000), rnorm(1000, mean = 0.5))
 #' @export
 emd_1d <- function(a, b, n = 512L) {
-  a <- a[is.finite(a)]; b <- b[is.finite(b)]
-  if (length(a) < 20L || length(b) < 20L) return(NA_real_)
-  p <- (seq_len(n) - 0.5) / n
-  qa <- stats::quantile(a, p, names = FALSE, type = 7L)
-  qb <- stats::quantile(b, p, names = FALSE, type = 7L)
-  mean(abs(qa - qb))
+    a <- a[is.finite(a)]
+    b <- b[is.finite(b)]
+    if (length(a) < 20L || length(b) < 20L) {
+        return(NA_real_)
+    }
+    p <- (seq_len(n) - 0.5) / n
+    qa <- stats::quantile(a, p, names = FALSE, type = 7L)
+    qb <- stats::quantile(b, p, names = FALSE, type = 7L)
+    mean(abs(qa - qb))
 }
 
 #' Per-marker distributional drift between acquisition batches
@@ -71,83 +74,144 @@ emd_1d <- function(a, b, n = 512L) {
 #' @examples
 #' set.seed(1)
 #' x <- example_cohort()
-#' marker_batch_drift(x$cells, batch_col = "day", markers = c("CD3", "CD4", "CD8", "CD19"))
+#' marker_batch_drift(
+#'     x$cells,
+#'     batch_col = "day",
+#'     markers = c("CD3", "CD4", "CD8", "CD19")
+#' )
 #' @export
-marker_batch_drift <- function(cells, batch_col, markers = NULL,
-                               max_cells = 20000L, min_cells = 200L,
-                               flag_at = 0.5, seed = 42L,
-                               resolution = count_scale()$spike %||% 0) {
-  if (is.null(cells) || !nrow(cells) || !batch_col %in% names(cells)) return(NULL)
-  b <- as.character(cells[[batch_col]])
-  ok <- !is.na(b) & nzchar(trimws(b))
-  if (!any(ok)) return(NULL)
-  cells <- cells[ok, , drop = FALSE]; b <- b[ok]
-
-  if (is.null(markers)) {
-    drop_pat <- "^FSC|^SSC|^Time|^Event|Width$|Height$|-H$|-W$|^umap|^cluster"
-    num <- names(cells)[vapply(cells, is.numeric, logical(1))]
-    markers <- setdiff(num[!grepl(drop_pat, num, ignore.case = TRUE)],
-                       c("event_index", "file_event", "sample_id", "sampling_weight"))
-    # A column that takes one value per sample is a sample attribute joined on
-    # from the sheet (age, BMI, a lab value), not a measurement on cells. Tested
-    # here it reports that the batches hold different patients, which is true
-    # and says nothing about a reagent or a detector.
-    if ("sample_id" %in% names(cells) && length(markers)) {
-      sid <- as.character(cells$sample_id)
-      per_cell <- vapply(markers, function(m) {
-        v <- cells[[m]]
-        any(tapply(v, sid, function(x) length(unique(x[is.finite(x)])) > 1L),
-            na.rm = TRUE)
-      }, logical(1))
-      markers <- markers[per_cell]
+marker_batch_drift <- function(
+    cells,
+    batch_col,
+    markers = NULL,
+    max_cells = 20000L,
+    min_cells = 200L,
+    flag_at = 0.5,
+    seed = 42L,
+    resolution = count_scale()$spike %||% 0
+) {
+    if (is.null(cells) || !nrow(cells) || !batch_col %in% names(cells)) {
+        return(NULL)
     }
-  }
-  markers <- intersect(markers, names(cells))
-  if (!length(markers)) return(NULL)
+    b <- as.character(cells[[batch_col]])
+    ok <- !is.na(b) & nzchar(trimws(b))
+    if (!any(ok)) {
+        return(NULL)
+    }
+    cells <- cells[ok, , drop = FALSE]
+    b <- b[ok]
 
-  keep_b <- names(which(table(b) >= min_cells))
-  if (length(keep_b) < 2L) return(NULL)
+    if (is.null(markers)) {
+        drop_pat <- "^FSC|^SSC|^Time|^Event|Width$|Height$|-H$|-W$|^umap|^cluster"
+        num <- names(cells)[vapply(cells, is.numeric, logical(1))]
+        markers <- setdiff(
+            num[!grepl(drop_pat, num, ignore.case = TRUE)],
+            c("event_index", "file_event", "sample_id", "sampling_weight")
+        )
+        # A column that takes one value per sample is a sample attribute joined
+        # on from the sheet (age, BMI, a lab value), not a measurement on cells.
+        # Tested here it reports that the batches hold different patients, which
+        # is true and says nothing about a reagent or a detector.
+        if ("sample_id" %in% names(cells) && length(markers)) {
+            sid <- as.character(cells$sample_id)
+            per_cell <- vapply(
+                markers,
+                function(m) {
+                    v <- cells[[m]]
+                    any(
+                        tapply(v, sid, function(x) {
+                            length(unique(x[is.finite(x)])) > 1L
+                        }),
+                        na.rm = TRUE
+                    )
+                },
+                logical(1)
+            )
+            markers <- markers[per_cell]
+        }
+    }
+    markers <- intersect(markers, names(cells))
+    if (!length(markers)) {
+        return(NULL)
+    }
 
-  local_draws(seed)
+    keep_b <- names(which(table(b) >= min_cells))
+    if (length(keep_b) < 2L) {
+        return(NULL)
+    }
 
-  idx <- lapply(keep_b, function(bb) {
-    i <- which(b == bb)
-    if (length(i) > max_cells) sort(sample(i, max_cells)) else i
-  })
-  names(idx) <- keep_b
+    local_draws(seed)
 
-  pairs <- utils::combn(keep_b, 2L, simplify = FALSE)
-  rows <- lapply(markers, function(mk) {
-    x <- cells[[mk]]
-    vals <- lapply(idx, function(i) x[i])
-    # within-batch spread over the batches actually compared: the median of each
-    # batch's own MAD. The pooled MAD contains the shift being measured.
-    mad <- stats::median(vapply(vals, function(v) stats::mad(v, na.rm = TRUE), numeric(1)),
-                         na.rm = TRUE)
-    d <- vapply(pairs, function(p) emd_1d(vals[[p[1]]], vals[[p[2]]]), numeric(1))
-    if (!any(is.finite(d))) return(NULL)
-    w <- which.max(replace(d, !is.finite(d), -Inf))
-    med <- vapply(vals, function(v) stats::median(v, na.rm = TRUE), numeric(1))
-    data.frame(
-      marker = mk,
-      n_batches = length(keep_b),
-      n_cells_compared = sum(lengths(vals)),
-      emd_max = round(d[w], 4),
-      worst_pair = paste(pairs[[w]], collapse = " vs "),
-      within_batch_mad = round(mad, 4),
-      emd_over_mad = {
-        den <- max(mad, resolution, na.rm = TRUE)
-        if (is.finite(den) && den > 0) round(d[w] / den, 3) else NA_real_
-      },
-      medians_by_batch = paste(sprintf("%s=%.3f", names(med), med), collapse = "; "),
-      stringsAsFactors = FALSE)
-  })
-  rows <- rows[!vapply(rows, is.null, logical(1))]
-  if (!length(rows)) return(NULL)
-  out <- do.call(rbind, rows)
-  out$verdict <- ifelse(!is.finite(out$emd_over_mad), "not comparable",
-                 ifelse(out$emd_over_mad >= flag_at, "differs between batches",
-                        "consistent"))
-  out[order(-replace(out$emd_over_mad, !is.finite(out$emd_over_mad), -Inf)), ,
-      drop = FALSE]
+    idx <- lapply(keep_b, function(bb) {
+        i <- which(b == bb)
+        if (length(i) > max_cells) sort(sample(i, max_cells)) else i
+    })
+    names(idx) <- keep_b
+
+    pairs <- utils::combn(keep_b, 2L, simplify = FALSE)
+    rows <- lapply(markers, function(mk) {
+        x <- cells[[mk]]
+        vals <- lapply(idx, function(i) x[i])
+        # within-batch spread over the batches actually compared: the median of
+        # each batch's own MAD. The pooled MAD contains the shift being
+        # measured.
+        mad <- stats::median(
+            vapply(vals, function(v) stats::mad(v, na.rm = TRUE), numeric(1)),
+            na.rm = TRUE
+        )
+        d <- vapply(
+            pairs,
+            function(p) emd_1d(vals[[p[1]]], vals[[p[2]]]),
+            numeric(1)
+        )
+        if (!any(is.finite(d))) {
+            return(NULL)
+        }
+        w <- which.max(replace(d, !is.finite(d), -Inf))
+        med <- vapply(
+            vals,
+            function(v) stats::median(v, na.rm = TRUE),
+            numeric(1)
+        )
+        data.frame(
+            marker = mk,
+            n_batches = length(keep_b),
+            n_cells_compared = sum(lengths(vals)),
+            emd_max = round(d[w], 4),
+            worst_pair = paste(pairs[[w]], collapse = " vs "),
+            within_batch_mad = round(mad, 4),
+            emd_over_mad = {
+                den <- max(mad, resolution, na.rm = TRUE)
+                if (is.finite(den) && den > 0) {
+                    round(d[w] / den, 3)
+                } else {
+                    NA_real_
+                }
+            },
+            medians_by_batch = paste(
+                sprintf("%s=%.3f", names(med), med),
+                collapse = "; "
+            ),
+            stringsAsFactors = FALSE
+        )
+    })
+    rows <- rows[!vapply(rows, is.null, logical(1))]
+    if (!length(rows)) {
+        return(NULL)
+    }
+    out <- do.call(rbind, rows)
+    out$verdict <- ifelse(
+        !is.finite(out$emd_over_mad),
+        "not comparable",
+        ifelse(
+            out$emd_over_mad >= flag_at,
+            "differs between batches",
+            "consistent"
+        )
+    )
+    out[
+        order(-replace(out$emd_over_mad, !is.finite(out$emd_over_mad), -Inf)),
+        ,
+        drop = FALSE
+    ]
 }

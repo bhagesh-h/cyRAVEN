@@ -19,10 +19,10 @@ pair_half_plane(ln, direction, ux, uy, big = 10000)
 two-column matrix of vertices, in order.
 }
 \description{
-The line a x + b y = c on the analysis scale (\code{\link[=pair_line]{pair_line()}}) is, in
-Gating-ML coordinates X = x / ux and Y = y / uy, the line a ux X + b uy Y = c.
-The side kept (\code{above}: a x + b y > c) is clipped to a square of half-width
-\code{big} around the origin, far beyond any transformed value, by one
+The line a x + b y = c on the analysis scale (\code{\link[=pair_line]{pair_line()}}) is, in Gating-ML
+coordinates X = x / ux and Y = y / uy, the line a ux X + b uy Y = c. The side
+kept (\code{above}: a x + b y > c) is clipped to a square of half-width \code{big}
+around the origin, far beyond any transformed value, by one
 Sutherland-Hodgman pass.
 }
 \keyword{internal}

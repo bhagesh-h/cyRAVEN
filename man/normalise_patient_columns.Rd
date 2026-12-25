@@ -22,12 +22,12 @@ normalise_patient_columns(
 \code{untranslated} attribute.
 }
 \description{
-Converts numbers, removes placeholders, derives the age from the date of birth
-and translates free text with the dictionary.
+Converts numbers, removes placeholders, derives the age from the date of
+birth and translates free text with the dictionary.
 }
 \details{
-Subject columns come from a patient table (\code{\link[=load_patient_table]{load_patient_table()}}) or from the
-sample sheet (\code{\link[=read_samplesheet]{read_samplesheet()}}). Both use this function, so both give the
-same values.
+Subject columns come from a patient table (\code{\link[=load_patient_table]{load_patient_table()}}) or from
+the sample sheet (\code{\link[=read_samplesheet]{read_samplesheet()}}). Both use this function, so both give
+the same values.
 }
 \keyword{internal}

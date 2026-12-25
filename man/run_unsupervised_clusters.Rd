@@ -29,7 +29,8 @@ run_unsupervised_clusters(
 \item{scale_method}{matched to run_umap()'s default so clusters and the
 embedding see the same geometry}
 
-\item{seed}{Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default \code{42L}.}
+\item{seed}{Random seed. The RNG stream is restored afterwards, so this
+cannot perturb later sampling. Default \code{42L}.}
 
 \item{max_cells}{Ceiling on the number of cells used. Default \code{200000L}.}
 }
@@ -45,8 +46,12 @@ gaps between its islands comes from \code{min_dist}.
 set.seed(1)
 x <- example_cohort()
 if (requireNamespace("FlowSOM", quietly = TRUE)) {
-  cl <- run_unsupervised_clusters(x$cells, c("CD3", "CD4", "CD8", "CD19", "CD14"),
-                                  n_clusters = 6, grid = 5)
-  table(x$cells$population_label, cl$cluster)
+    cl <- run_unsupervised_clusters(
+        x$cells,
+        c("CD3", "CD4", "CD8", "CD19", "CD14"),
+        n_clusters = 6,
+        grid = 5
+    )
+    table(x$cells$population_label, cl$cluster)
 }
 }

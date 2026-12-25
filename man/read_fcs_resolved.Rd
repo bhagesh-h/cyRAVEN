@@ -36,8 +36,8 @@ versions did.}
 
 \item{platform}{\code{"fluorescence"}, or \code{"mass"} for mass cytometry: markers are
 then the isotope channels with a target (\code{\link[=resolve_mass_channels]{resolve_mass_channels()}}), no
-event counts as saturated, and \code{technical} names the DNA, bead, event-length
-and Gaussian-parameter columns.}
+event counts as saturated, and \code{technical} names the DNA, bead,
+event-length and Gaussian-parameter columns.}
 
 \item{scatter_saturated_keep}{keep events saturated in scatter alone
 (default TRUE); FALSE removes them with the rest, as before.}

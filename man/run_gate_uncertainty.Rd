@@ -53,7 +53,14 @@ nothing the pipeline has already computed.
 \examples{
 set.seed(1)
 x <- example_cohort(n_donors = 2, n_cells = 1000)
-u <- run_gate_uncertainty(x$pops, x$gates, x$verdicts, x$panel_of, x$spec, B = 10)
+u <- run_gate_uncertainty(
+    x$pops,
+    x$gates,
+    x$verdicts,
+    x$panel_of,
+    x$spec,
+    B = 10
+)
 names(u)
 head(u$frequencies)
 }

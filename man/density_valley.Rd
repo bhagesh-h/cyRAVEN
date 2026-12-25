@@ -35,13 +35,13 @@ density_valley(
 
 \item{range_q}{The range q. Default \code{c(0.001, 0.999)}.}
 
-\item{min_rel_depth}{minimum depth of the valley, as a fraction of the smaller
-of the two peaks beside it. It decides whether small positive populations are
-found.}
+\item{min_rel_depth}{minimum depth of the valley, as a fraction of the
+smaller of the two peaks beside it. It decides whether small positive
+populations are found.}
 
-\item{min_upper_frac}{the upper mode must hold at least this fraction of events,
-so a cut cannot be placed out in the extreme tail where a handful of events
-form a bump.
+\item{min_upper_frac}{the upper mode must hold at least this fraction of
+events, so a cut cannot be placed out in the extreme tail where a handful
+of events form a bump.
 
 Fewer than 500 finite values give no cut. Retested on the final runs of
 the open fluorescence sets: 92 sample-marker pairs with a minimum on at
@@ -64,13 +64,13 @@ emptied every population defined as Vd1-. Default \code{-Inf}, no floor.}
 
 \item{prefer}{which qualifying valley to return. \code{"deepest"}, the default,
 takes the best-separated pair of modes. \code{"lowest"} takes the qualifying
-valley nearest the bottom of the scale, which is what a gate meant to remove
-only NEGATIVE events needs: in whole blood the CD45 distribution has a
-negative mode, a dim mode (granulocytes) and a bright one (lymphocytes), the
-dim/bright valley is often the deepest, and taking it removed the
+valley nearest the bottom of the scale, which is what a gate meant to
+remove only NEGATIVE events needs: in whole blood the CD45 distribution has
+a negative mode, a dim mode (granulocytes) and a bright one (lymphocytes),
+the dim/bright valley is often the deepest, and taking it removed the
 granulocytes from the CD45+ parent. Used for the CD45 gate. Under
-\code{"lowest"} a valley also needs \code{min_lower_frac} of the events below it, so a
-ripple in the tail of the negative mode does not count as a separation.}
+\code{"lowest"} a valley also needs \code{min_lower_frac} of the events below it, so
+a ripple in the tail of the negative mode does not count as a separation.}
 
 \item{min_lower_frac}{see \code{prefer}. Default \code{0.01}.}
 
@@ -112,8 +112,8 @@ otherwise \code{NA}).
 \description{
 Smooths a histogram, finds the peaks above \code{peak_frac} of the maximum, and
 returns the valley between the pair of peaks with the largest depth *
-min(height). Returns NA when the distribution has one mode; the threshold then
-comes from a control or from the tail gate.
+min(height). Returns NA when the distribution has one mode; the threshold
+then comes from a control or from the tail gate.
 }
 \details{
 The valley follows the staining intensity of each sample.

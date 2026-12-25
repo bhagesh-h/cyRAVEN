@@ -39,11 +39,14 @@ fig_group_comparison(
 
 \item{measure}{Which abundance measure to use. Default \code{"auto"}.}
 
-\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas roughly square. Default \code{3L}.}
+\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas
+roughly square. Default \code{3L}.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
 \item{value_col, value_label, value_caveat}{override the abundance measure
 with an arbitrary numeric column of \code{freq} (must still be one row per
@@ -59,27 +62,36 @@ when 2+ groups are plotted.}
 \item{group_noun}{what the x-axis groups are, completing the title as
 "<title_noun> by <group_noun>". \code{"group"} by default.}
 
-\item{panel_order}{\code{"abundance"} orders panels common to rare; \code{"name"} groups
-them by the part of the panel name before the first comma, the cell type,
-for callers that name panels \code{"<population>, <marker>"}, and orders by
-abundance within each group. Default \code{"abundance"}.}
+\item{panel_order}{\code{"abundance"} orders panels common to rare; \code{"name"}
+groups them by the part of the panel name before the first comma, the cell
+type, for callers that name panels \code{"<population>, <marker>"}, and orders
+by abundance within each group. Default \code{"abundance"}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-The mean as a bar, the SD as whiskers, one point per sample, and brackets with
-the tests of each group against the reference group. The panels are lettered.
-In small groups the points show whether a difference rests on one outlier.
+The mean as a bar, the SD as whiskers, one point per sample, and brackets
+with the tests of each group against the reference group. The panels are
+lettered. In small groups the points show whether a difference rests on one
+outlier.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
 s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
 out <- tempfile(fileext = ".png")
-fig_group_comparison(x$freq, out, x$group_of, stats = s, reference = "control", dpi = 100)
+fig_group_comparison(
+    x$freq,
+    out,
+    x$group_of,
+    stats = s,
+    reference = "control",
+    dpi = 100
+)
 file.exists(out)
 }

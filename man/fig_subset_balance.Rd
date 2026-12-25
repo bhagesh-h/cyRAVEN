@@ -27,8 +27,9 @@ fig_subset_balance(
 invisibly, \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-For subsets that divide one compartment, such as Vd1 and Vd2 among gamma-delta
-T cells or CD4 and CD8 among T cells. Drawn together, a shift between them is
-visible even when the size of the compartment does not change.
+For subsets that divide one compartment, such as Vd1 and Vd2 among
+gamma-delta T cells or CD4 and CD8 among T cells. Drawn together, a shift
+between them is visible even when the size of the compartment does not
+change.
 }
 \keyword{internal}

@@ -8,14 +8,15 @@ default_population_spec()
 }
 \value{
 a named list with one entry per population: the state required of
-each marker (\code{"above"}, \code{"below"}, \code{"intermediate"}), with the conditions of
-a parent population filled in.
+each marker (\code{"above"}, \code{"below"}, \code{"intermediate"}), with the conditions
+of a parent population filled in.
 }
 \description{
 Each population is a list of (marker, direction) requirements, with the
-direction "above", "below" or "intermediate", evaluated against the thresholds
-within the CD45+ parent. Populations are added or changed in the YAML config.
-A population whose markers are not in the panel is reported as unavailable.
+direction "above", "below" or "intermediate", evaluated against the
+thresholds within the CD45+ parent. Populations are added or changed in the
+YAML config. A population whose markers are not in the panel is reported as
+unavailable.
 }
 \details{
 The list follows a written gating strategy with 15 populations. Dendritic
