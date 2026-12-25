@@ -64,8 +64,8 @@ named integer count kept above the declared range per channel with any,
 n_above = events kept above the declared range of at least one channel)
 }
 \description{
-An event is saturated (a margin event) when, in any of the channels \code{used}, it
-is at or above the highest value of the channel (\code{margin_at} from
+An event is saturated (a margin event) when, in any of the channels \code{used},
+it is at or above the highest value of the channel (\code{margin_at} from
 \code{\link[=linearise_channels]{linearise_channels()}}) and one of these holds:
 }
 \details{
@@ -84,16 +84,17 @@ top to twice it). Values above the top then do not continue the data below
 it. An instrument that writes the area of a clipped pulse does this.
 }
 
-Other values above the top of a floating-point channel are kept. They continue
-from dense data just below the top, so the channel measured them and the
-declared range (\verb{$PnR}) is too low. They are counted per channel in \code{above},
-and a warning names a channel with more than \code{warn_frac} of its events there.
+Other values above the top of a floating-point channel are kept. They
+continue from dense data just below the top, so the channel measured them and
+the declared range (\verb{$PnR}) is too low. They are counted per channel in
+\code{above}, and a warning names a channel with more than \code{warn_frac} of its
+events there.
 
 Saturated events are removed because their true value is unknown. flowAI
-(Monaco et al. 2016) and PeacoQC's \code{RemoveMargins()} (Emmaneel et al. 2022) do
-the same, and judge against the declared range. A header that declares too low
-a range then removes cells: in one spectral file with a declared SSC-A range
-of 16,384, 8.8\% of the events lay above it, up to 469,932, and were the
+(Monaco et al. 2016) and PeacoQC's \code{RemoveMargins()} (Emmaneel et al. 2022)
+do the same, and judge against the declared range. A header that declares too
+low a range then removes cells: in one spectral file with a declared SSC-A
+range of 16,384, 8.8\% of the events lay above it, up to 469,932, and were the
 largest cells of the file.
 }
 \keyword{internal}

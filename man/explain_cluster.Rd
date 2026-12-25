@@ -20,7 +20,8 @@ explain_cluster(X, y, max_depth = 4L, min_gain = 0.02, markers = NULL, ...)
 \item{...}{passed to \code{\link[=learn_convex_gate]{learn_convex_gate()}}}
 }
 \value{
-list(levels = list of gates, summary = data.frame, best_depth), or NULL
+list(levels = list of gates, summary = data.frame, best_depth), or
+NULL
 }
 \description{
 Picks the two most discriminating markers among the remaining cells, fits a
@@ -29,8 +30,8 @@ has the form of a manual gating strategy and can be drawn by hand.
 }
 \details{
 Each level can only lower recall, so the strategy stops when F1 improves by
-less than \code{min_gain}. It also stops when a level cannot be fitted, and returns
-the levels before it.
+less than \code{min_gain}. It also stops when a level cannot be fitted, and
+returns the levels before it.
 }
 \examples{
 set.seed(1)

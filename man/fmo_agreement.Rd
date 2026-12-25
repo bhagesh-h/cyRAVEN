@@ -17,9 +17,9 @@ fmo_agreement(
 \code{threshold} and \code{source}}
 
 \item{fmo_thresholds}{data.frame of \code{sample_id}, \code{marker}, \code{fmo_threshold},
-\code{fmo_sample}, and optionally \code{fmo_verdict} from \code{\link[=control_cut]{control_cut()}}. A row whose
-\code{fmo_threshold} is \code{NA} is a control that was refused, and is reported as
-such rather than compared.}
+\code{fmo_sample}, and optionally \code{fmo_verdict} from \code{\link[=control_cut]{control_cut()}}. A row
+whose \code{fmo_threshold} is \code{NA} is a control that was refused, and is
+reported as such rather than compared.}
 
 \item{unc}{optional \code{thresholds} element of \code{\link[=run_gate_uncertainty]{run_gate_uncertainty()}}, used to
 scale the distance. A cut the control supplied has no uncertainty of its
@@ -40,18 +40,27 @@ from the control, negative that it lies below.
 }
 \details{
 \code{distance_in_u} is the distance in units of the standard uncertainty of the
-threshold (\code{threshold_uncertainty.csv}). Up to about one, the two agree within
-their precision. Above about three they differ by more than the uncertainty
-explains: a derived cut far above the FMO loses positive cells, and one far
-below counts spillover as positive.
+threshold (\code{threshold_uncertainty.csv}). Up to about one, the two agree
+within their precision. Above about three they differ by more than the
+uncertainty explains: a derived cut far above the FMO loses positive cells,
+and one far below counts spillover as positive.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
-# cuts from an FMO control for CD38, and the uncertainty of each sample's own cut
-fmo <- data.frame(sample_id = x$samples$sample_id, marker = "CD38", fmo_threshold = 1.4,
-                  fmo_sample = "FMO_CD38", fmo_verdict = "ok")
-unc <- data.frame(sample_id = x$samples$sample_id, marker = "CD38", u_combined = 0.12)
+# cuts from an FMO control for CD38, and the uncertainty of each sample's cut
+fmo <- data.frame(
+    sample_id = x$samples$sample_id,
+    marker = "CD38",
+    fmo_threshold = 1.4,
+    fmo_sample = "FMO_CD38",
+    fmo_verdict = "ok"
+)
+unc <- data.frame(
+    sample_id = x$samples$sample_id,
+    marker = "CD38",
+    u_combined = 0.12
+)
 a <- fmo_agreement(x$thresholds, fmo, unc)
 a[, c("sample_id", "derived_threshold", "distance_in_u", "verdict")]
 }

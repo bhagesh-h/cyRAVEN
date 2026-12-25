@@ -44,10 +44,10 @@ detector. The spreading coefficient into detector j is
 }\if{html}{\out{</div>}}
 
 where sigma is the robust standard deviation (84.13th minus 50th percentile)
-of the compensated values and F the median. Dividing by the square root of the
-intensity difference removes the brightness of the control, so the coefficient
-describes the pair of fluorochrome and detector on this instrument and can be
-compared with published values and between panels.
+of the compensated values and F the median. Dividing by the square root of
+the intensity difference removes the brightness of the control, so the
+coefficient describes the pair of fluorochrome and detector on this
+instrument and can be compared with published values and between panels.
 
 The primary detector of a control is the one where it is brightest: the
 highest 99th percentile, less the 99th percentile of the unstained control on
@@ -67,30 +67,37 @@ primary one (\code{spill_scatter_matched} > 1, or \code{spill} where no match wa
 made).
 }
 
-\code{spill} is the median spillover coefficient and \code{spill_se} its standard error,
-from 1.2533 robust SD / sqrt(n) for each median (GateLab).
+\code{spill} is the median spillover coefficient and \code{spill_se} its standard
+error, from 1.2533 robust SD / sqrt(n) for each median (GateLab).
 \code{ss_scatter_matched} and \code{spill_scatter_matched} repeat both with negatives
 matched to the positives on scatter (\code{\link[=scatter_matched_negatives]{scatter_matched_negatives()}}). With an
-unstained control, \code{secondary_spill} and \code{secondary_ssi} follow AutoSpectral's
-calculate.ssi(): the 500 brightest positives above the unstained 99th
-percentile on the primary detector against 500 unstained events, SSI = delta
-median / (2 x MAD of the unstained).
+unstained control, \code{secondary_spill} and \code{secondary_ssi} follow
+AutoSpectral's calculate.ssi(): the 500 brightest positives above the
+unstained 99th percentile on the primary detector against 500 unstained
+events, SSI = delta median / (2 x MAD of the unstained).
 }
 \examples{
 set.seed(1)
 control <- function(dye, file) {
-  bright <- ifelse(runif(2000) < 0.5, 20000, 0) * exp(rnorm(2000, 0, 0.3))
-  ex <- cbind(rnorm(2000, 9e4, 5e3), rnorm(2000, 3e4, 3e3),
-              rnorm(2000, 0, 50), rnorm(2000, 0, 50))
-  ex[, 2 + dye] <- ex[, 2 + dye] + bright
-  # the other detector receives spreading, but no spillover
-  ex[, 5 - dye] <- ex[, 5 - dye] + rnorm(2000, 0, sqrt(bright))
-  colnames(ex) <- c("FSC-A", "SSC-A", "FITC-A", "PE-A")
-  flowCore::write.FCS(flowCore::flowFrame(ex), file)
+    bright <- ifelse(runif(2000) < 0.5, 20000, 0) * exp(rnorm(2000, 0, 0.3))
+    ex <- cbind(
+        rnorm(2000, 9e4, 5e3),
+        rnorm(2000, 3e4, 3e3),
+        rnorm(2000, 0, 50),
+        rnorm(2000, 0, 50)
+    )
+    ex[, 2 + dye] <- ex[, 2 + dye] + bright
+    # the other detector receives spreading, but no spillover
+    ex[, 5 - dye] <- ex[, 5 - dye] + rnorm(2000, 0, sqrt(bright))
+    colnames(ex) <- c("FSC-A", "SSC-A", "FITC-A", "PE-A")
+    flowCore::write.FCS(flowCore::flowFrame(ex), file)
 }
-dir <- tempfile("controls"); dir.create(dir)
+dir <- tempfile("controls")
+dir.create(dir)
 files <- file.path(dir, c("FITC.fcs", "PE.fcs"))
-for (i in 1:2) suppressWarnings(control(i, files[i]))
+for (i in 1:2) {
+    suppressWarnings(control(i, files[i]))
+}
 stains <- lapply(files, read_fcs_resolved)
 names(stains) <- basename(files)
 m <- spillover_spreading_matrix(stains)

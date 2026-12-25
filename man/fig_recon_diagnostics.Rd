@@ -16,20 +16,23 @@ fig_recon_diagnostics(
 }
 \arguments{
 \item{recon}{list of per-file diagnostic records, each a list with:
-sample_id, panel, fsc_log10, ssc_log10 (numeric vectors, may be subsampled),
-cd45 (asinh vector or NULL), gate (list with fsc_lo/fsc_hi/ssc_lo/ssc_hi),
-cd45_threshold (numeric or NA), marker_densities (named list of asinh
-vectors within the CD45+ parent), verdict (character, from staining QC).}
+sample_id, panel, fsc_log10, ssc_log10 (numeric vectors, may be
+subsampled), cd45 (asinh vector or NULL), gate (list with
+fsc_lo/fsc_hi/ssc_lo/ssc_hi), cd45_threshold (numeric or NA),
+marker_densities (named list of asinh vectors within the CD45+ parent),
+verdict (character, from staining QC).}
 
 \item{outfile}{Path to write the figure to.}
 
 \item{max_points}{The max points. Default \code{40000L}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
 \item{dens_markers}{The dens markers.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{scale_label}{Name of the scale the intensities are on, the run's
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default

@@ -25,9 +25,9 @@ is too long.
 }
 \details{
 The mean width of a character of the default sans font is close to 0.52 times
-the point size, so 72 / (0.52 * pt) characters fit in one inch. \code{margin_in} is
-the space taken by the margins. The number is an estimate and set slightly low.
-Use it with plot.title.position = "plot", which starts the text at the edge of
-the figure.
+the point size, so 72 / (0.52 * pt) characters fit in one inch. \code{margin_in}
+is the space taken by the margins. The number is an estimate and set slightly
+low. Use it with plot.title.position = "plot", which starts the text at the
+edge of the figure.
 }
 \keyword{internal}

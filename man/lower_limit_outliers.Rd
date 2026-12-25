@@ -27,8 +27,8 @@ median minus 3.5 * \code{mad()} / 0.6745, which is 5.2 robust SDs. PeacoQC's
 \details{
 The events are counted here and not removed. In compensated data the most
 negative values are mostly spreading from cells that are bright in another
-channel. In a simulation with 10\% of such cells, removing the events took that
-population from 10.0\% to 8.1\%. A high count can also come from a fault of the
-electronic baseline and should be looked at.
+channel. In a simulation with 10\% of such cells, removing the events took
+that population from 10.0\% to 8.1\%. A high count can also come from a fault
+of the electronic baseline and should be looked at.
 }
 \keyword{internal}

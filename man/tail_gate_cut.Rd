@@ -32,8 +32,10 @@ either, because autofluorescence and spillover spreading move a negative mode
 above zero. A version that cut below modes far from zero did so 17 times in
 two runs on one whole-blood cohort, and was wrong every time it could be
 checked against manual gating. A marker carried by most of its parent
-therefore gets a cut above its mode that is flagged \code{needs_review}, unless the
-configuration declares the other side with \verb{thresholds: <marker>: \{tail: lower\}}, like openCyto's \code{side} argument. A control, a fixed cut, or a
-\verb{parent:} in which the marker separates are the alternatives.
+therefore gets a cut above its mode that is flagged \code{needs_review}, unless
+the configuration declares the other side with
+\verb{thresholds: <marker>: \{tail: lower\}}, like openCyto's \code{side} argument. A
+control, a fixed cut, or a \verb{parent:} in which the marker separates are the
+alternatives.
 }
 \keyword{internal}

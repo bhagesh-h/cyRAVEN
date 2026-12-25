@@ -17,7 +17,8 @@ panels. They are scored where present and unavailable elsewhere. Default
 none.}
 }
 \value{
-list(assignment = named character (sample_id -> panel), panels = list)
+list(assignment = named character (sample_id -> panel), panels =
+list)
 }
 \description{
 The markers define the feature space. Files with different markers have no

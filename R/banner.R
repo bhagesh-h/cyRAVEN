@@ -8,13 +8,17 @@
 #' @param version the version to show; by default that of the installed package.
 #' @return character vector, one element per line; empty if the file is missing.
 #' @keywords internal
-cyraven_banner <- function(version = as.character(utils::packageVersion("cyRAVEN"))) {
-  f <- system.file("banner.txt", package = "cyRAVEN")
-  if (!nzchar(f)) return(character(0))
-  art <- readLines(f, warn = FALSE)
-  name <- utils::tail(art[nzchar(trimws(art))], 6L)
-  lo <- min(nchar(name) - nchar(sub("^ +", "", name)))
-  hi <- max(nchar(name))
-  tag <- paste("version", version)
-  c(art, paste0(strrep(" ", max(0L, (lo + hi - nchar(tag)) %/% 2L)), tag))
+cyraven_banner <- function(
+    version = as.character(utils::packageVersion("cyRAVEN"))
+) {
+    f <- system.file("banner.txt", package = "cyRAVEN")
+    if (!nzchar(f)) {
+        return(character(0))
+    }
+    art <- readLines(f, warn = FALSE)
+    name <- utils::tail(art[nzchar(trimws(art))], 6L)
+    lo <- min(nchar(name) - nchar(sub("^ +", "", name)))
+    hi <- max(nchar(name))
+    tag <- paste("version", version)
+    c(art, paste0(strrep(" ", max(0L, (lo + hi - nchar(tag)) %/% 2L)), tag))
 }

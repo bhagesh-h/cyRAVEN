@@ -28,7 +28,8 @@ the feature columns and optionally \code{group}.}
 
 \item{tr}{The panel's transform.}
 
-\item{thr_by_sample}{Named list: sample -> named thresholds on the analysis scale.}
+\item{thr_by_sample}{Named list: sample -> named thresholds on the analysis
+scale.}
 
 \item{scatter}{Feature names that are log10 scatter.}
 
@@ -47,11 +48,11 @@ alike: \code{explore_cluster_mfi.csv} with its heatmap and dot plot, and
 }
 \details{
 Per-cluster medians are taken per SAMPLE first and summarised over samples,
-as for declared populations, so the donor with the most events does not set
-a cluster's intensity. A sample contributes to a cluster only where it holds
-at least ten of its cells. Percent positive is against each sample's own
+as for declared populations, so the donor with the most events does not set a
+cluster's intensity. A sample contributes to a cluster only where it holds at
+least ten of its cells. Percent positive is against each sample's own
 threshold where the declared run supplied one; otherwise the "All samples"
-row falls back to the cluster's pooled call, the basis explore_cluster_profile
-already reports.
+row falls back to the cluster's pooled call, the basis
+explore_cluster_profile already reports.
 }
 \keyword{internal}

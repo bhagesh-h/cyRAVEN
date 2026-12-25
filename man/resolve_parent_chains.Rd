@@ -2,7 +2,8 @@
 % Please edit documentation in R/populations.R
 \name{resolve_parent_chains}
 \alias{resolve_parent_chains}
-\title{Merge \verb{parent:} conditions into each child (see \code{\link[=resolve_population_parents]{resolve_population_parents()}})}
+\title{Merge \verb{parent:} conditions into each child (see
+\code{\link[=resolve_population_parents]{resolve_population_parents()}})}
 \usage{
 resolve_parent_chains(spec)
 }
@@ -15,6 +16,7 @@ and \code{any_of_owner} (for each population carrying an any_of group, the
 population that declared it, whose cuts it is evaluated with).
 }
 \description{
-Merge \verb{parent:} conditions into each child (see \code{\link[=resolve_population_parents]{resolve_population_parents()}})
+Merge \verb{parent:} conditions into each child (see
+\code{\link[=resolve_population_parents]{resolve_population_parents()}})
 }
 \keyword{internal}

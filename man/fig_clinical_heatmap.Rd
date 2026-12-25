@@ -40,8 +40,10 @@ effect that is not significant can still be seen.
 set.seed(1)
 x <- example_cohort()
 id <- x$samples$sample_id
-clin <- list(age_years = setNames(x$samples$age_years, id),
-             crp = setNames(rnorm(8, 40, 10), id))
+clin <- list(
+    age_years = setNames(x$samples$age_years, id),
+    crp = setNames(rnorm(8, 40, 10), id)
+)
 a <- stats_clinical_association(x$freq, clin = clin)
 out <- tempfile(fileext = ".png")
 fig_clinical_heatmap(a$populations, "population", out, dpi = 100)

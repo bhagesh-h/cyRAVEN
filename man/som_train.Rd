@@ -13,7 +13,8 @@ som_train(X, xdim = 10L, ydim = 10L, epochs = 10L, seed = 42L)
 
 \item{epochs}{training epochs}
 
-\item{seed}{Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default \code{42L}.}
+\item{seed}{Random seed. The RNG stream is restored afterwards, so this
+cannot perturb later sampling. Default \code{42L}.}
 }
 \value{
 list(codes = nodes x markers prototypes, mapping = node per cell)

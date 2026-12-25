@@ -50,8 +50,9 @@ suspect_failed_stain), or NULL.
 The staining verdict looks at CD45 and viability only. If the CD3 stain of a
 sample fails, its T-cell populations are reported at almost 0\%. The data
 cannot show whether the stain failed or the sample has almost no T cells, so
-the flag removes nothing. The populations are reported and tested as measured,
-and the user decides from the gating pages whether to exclude the sample.
+the flag removes nothing. The populations are reported and tested as
+measured, and the user decides from the gating pages whether to exclude the
+sample.
 }
 \details{
 For every marker that a population requires \code{above}, the function takes the
@@ -59,12 +60,12 @@ share of the sample's CD45+ cells above a reference cut. The reference is the
 median of the cuts that lie at a density minimum in the samples of the panel,
 without the controls. A sample is flagged when both conditions hold:
 \itemize{
-\item its own cut has no density minimum (taken from other samples, a tail gate or
-a fixed quantile), or its minimum lies more than \code{z_low} robust SDs below
-the other minima of the panel (the \code{scale_outlier} rule of
+\item its own cut has no density minimum (taken from other samples, a tail gate
+or a fixed quantile), or its minimum lies more than \code{z_low} robust SDs
+below the other minima of the panel (the \code{scale_outlier} rule of
 \code{thresholds_used.csv}, MAD at least 0.25);
-\item its share above the reference is less than \code{1 / ratio} of the cohort median,
-and that median is at least \code{min_cohort_pct}.
+\item its share above the reference is less than \code{1 / ratio} of the cohort
+median, and that median is at least \code{min_cohort_pct}.
 }
 
 The share above the sample's own cut is reported as \code{pct_above_cut} and does

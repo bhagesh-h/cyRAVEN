@@ -47,19 +47,35 @@
 #' @return list(key, direction, markers (sorted), sign (first is +1)).
 #' @keywords internal
 pair_key <- function(markers, toward) {
-  markers <- as.character(unlist(markers)); toward <- tolower(as.character(unlist(toward)))
-  if (length(markers) != 2L || anyDuplicated(markers))
-    stop("pair: needs two different markers, got '", paste(markers, collapse = ", "), "'",
-         call. = FALSE)
-  if (length(toward) != 2L || !all(toward %in% c("high", "low")))
-    stop("pair: toward must give high or low for each marker, got '",
-         paste(toward, collapse = ", "), "'", call. = FALSE)
-  o <- order(markers)
-  m <- markers[o]; s <- ifelse(toward[o] == "high", 1, -1)
-  direction <- if (s[1] > 0) "above" else "below"
-  s <- s * s[1]
-  list(key = paste0("pair(", m[1], ",", if (s[2] < 0) "-" else "", m[2], ")"),
-       direction = direction, markers = m, sign = s)
+    markers <- as.character(unlist(markers))
+    toward <- tolower(as.character(unlist(toward)))
+    if (length(markers) != 2L || anyDuplicated(markers)) {
+        stop(
+            "pair: needs two different markers, got '",
+            paste(markers, collapse = ", "),
+            "'",
+            call. = FALSE
+        )
+    }
+    if (length(toward) != 2L || !all(toward %in% c("high", "low"))) {
+        stop(
+            "pair: toward must give high or low for each marker, got '",
+            paste(toward, collapse = ", "),
+            "'",
+            call. = FALSE
+        )
+    }
+    o <- order(markers)
+    m <- markers[o]
+    s <- ifelse(toward[o] == "high", 1, -1)
+    direction <- if (s[1] > 0) "above" else "below"
+    s <- s * s[1]
+    list(
+        key = paste0("pair(", m[1], ",", if (s[2] < 0) "-" else "", m[2], ")"),
+        direction = direction,
+        markers = m,
+        sign = s
+    )
 }
 
 #' Is this condition name a pair channel?
@@ -74,9 +90,14 @@ is_pair_key <- function(x) grepl("^pair\\(", as.character(x))
 #' @return character vector, unique.
 #' @keywords internal
 expand_pair_markers <- function(x, spec) {
-  pr <- c(attr(spec, "pairs") %||% list(), attr(spec, "contours") %||% list())
-  unique(unlist(lapply(x, function(k) if (is_derived_key(k) && !is.null(pr[[k]]))
-    pr[[k]]$markers else k)))
+    pr <- c(attr(spec, "pairs") %||% list(), attr(spec, "contours") %||% list())
+    unique(unlist(lapply(x, function(k) {
+        if (is_derived_key(k) && !is.null(pr[[k]])) {
+            pr[[k]]$markers
+        } else {
+            k
+        }
+    })))
 }
 
 #' Every marker a population specification reads
@@ -84,9 +105,14 @@ expand_pair_markers <- function(x, spec) {
 #' @param spec resolved population specification
 #' @return character vector of marker names
 #' @keywords internal
-spec_marker_names <- function(spec)
-  expand_pair_markers(unique(unlist(lapply(spec, function(d)
-    c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))))), spec)
+spec_marker_names <- function(spec) {
+    expand_pair_markers(
+        unique(unlist(lapply(spec, function(d) {
+            c(setdiff(names(d), "any_of"), any_of_markers(d[["any_of"]]))
+        }))),
+        spec
+    )
+}
 
 #' Turn `pair:` keys of a specification into conditions on derived channels
 #'
@@ -97,34 +123,69 @@ spec_marker_names <- function(spec)
 #' @return the specification with `pair:` keys replaced, attribute `pairs`.
 #' @keywords internal
 translate_pair_conditions <- function(spec) {
-  pairs <- list()
-  for (nm in names(spec)) {
-    d <- spec[[nm]]
-    if (!is.list(d)) next
-    if (!is.null(d[["any_of"]]) && any(vapply(d[["any_of"]], function(v)
-      is.list(v) && !is.null(v[["pair"]]), logical(1))) || "pair" %in% names(d[["any_of"]]))
-      stop("population '", nm, "': pair: cannot sit inside any_of", call. = FALSE)
-    p <- d[["pair"]]
-    if (is.null(p)) next
-    if (!is.list(p) || is.null(p$markers) || is.null(p$toward))
-      stop("population '", nm, "': pair: needs markers: [A, B] and toward: [high|low, high|low]",
-           call. = FALSE)
-    k <- pair_key(p$markers, p$toward)
-    # Cut within the declared parent: a channel of its own, since the same two
-    # markers can be split again in another place (classical monocytes from the
-    # CD16+ ones within Monocytes, then intermediate from non-classical within
-    # the CD16+ ones), and one channel holds one line per sample.
-    par <- d[["parent"]]
-    if (!is.null(par)) k$key <- paste0(k$key, " in ", as.character(par)[1])
-    d[["pair"]] <- NULL
-    if (!is.null(d[[k$key]]) && !identical(d[[k$key]], k$direction))
-      stop("population '", nm, "' declares both sides of ", k$key, call. = FALSE)
-    d[[k$key]] <- k$direction
-    spec[[nm]] <- d
-    pairs[[k$key]] <- list(markers = k$markers, sign = k$sign)
-  }
-  attr(spec, "pairs") <- if (length(pairs)) pairs else NULL
-  spec
+    pairs <- list()
+    for (nm in names(spec)) {
+        d <- spec[[nm]]
+        if (!is.list(d)) {
+            next
+        }
+        if (
+            !is.null(d[["any_of"]]) &&
+                any(vapply(
+                    d[["any_of"]],
+                    function(v) {
+                        is.list(v) && !is.null(v[["pair"]])
+                    },
+                    logical(1)
+                )) ||
+                "pair" %in% names(d[["any_of"]])
+        ) {
+            stop(
+                "population '",
+                nm,
+                "': pair: cannot sit inside any_of",
+                call. = FALSE
+            )
+        }
+        p <- d[["pair"]]
+        if (is.null(p)) {
+            next
+        }
+        if (!is.list(p) || is.null(p$markers) || is.null(p$toward)) {
+            stop(
+                "population '",
+                nm,
+                "': pair: needs markers: [A, B] and toward: [high|low, ",
+                "high|low]",
+                call. = FALSE
+            )
+        }
+        k <- pair_key(p$markers, p$toward)
+        # Cut within the declared parent: a channel of its own, since the same
+        # two markers can be split again in another place (classical monocytes
+        # from the CD16+ ones within Monocytes, then intermediate from
+        # non-classical within the CD16+ ones), and one channel holds one line
+        # per sample.
+        par <- d[["parent"]]
+        if (!is.null(par)) {
+            k$key <- paste0(k$key, " in ", as.character(par)[1])
+        }
+        d[["pair"]] <- NULL
+        if (!is.null(d[[k$key]]) && !identical(d[[k$key]], k$direction)) {
+            stop(
+                "population '",
+                nm,
+                "' declares both sides of ",
+                k$key,
+                call. = FALSE
+            )
+        }
+        d[[k$key]] <- k$direction
+        spec[[nm]] <- d
+        pairs[[k$key]] <- list(markers = k$markers, sign = k$sign)
+    }
+    attr(spec, "pairs") <- if (length(pairs)) pairs else NULL
+    spec
 }
 
 #' Choose the direction across a two-marker boundary and project onto it
@@ -145,32 +206,54 @@ translate_pair_conditions <- function(spec) {
 #'   may serve), rel_depth (of the chosen valley, NA when none),
 #'   n_angles_with_valley, centre, scale).
 #' @keywords internal
-pair_projection <- function(x, y, scope = rep(TRUE, length(x)), sign = c(1, 1),
-                            span = 40, step = 5, ...) {
-  xs <- x[scope]; ys <- y[scope]
-  ctr <- c(stats::median(xs, na.rm = TRUE), stats::median(ys, na.rm = TRUE))
-  scl <- c(stats::mad(xs, na.rm = TRUE), stats::mad(ys, na.rm = TRUE))
-  sds <- c(stats::sd(xs, na.rm = TRUE), stats::sd(ys, na.rm = TRUE))
-  bad <- !is.finite(scl) | scl <= 0
-  scl[bad] <- sds[bad]
-  scl[!is.finite(scl) | scl <= 0] <- 1
-  zx <- (x - ctr[1]) / scl[1]; zy <- (y - ctr[2]) / scl[2]
-  base <- atan2(sign[2], sign[1]) * 180 / pi
-  angles <- seq(base - span, base + span, by = step)
-  depth <- vapply(angles, function(a) {
+pair_projection <- function(
+    x,
+    y,
+    scope = rep(TRUE, length(x)),
+    sign = c(1, 1),
+    span = 40,
+    step = 5,
+    ...
+) {
+    xs <- x[scope]
+    ys <- y[scope]
+    ctr <- c(stats::median(xs, na.rm = TRUE), stats::median(ys, na.rm = TRUE))
+    scl <- c(stats::mad(xs, na.rm = TRUE), stats::mad(ys, na.rm = TRUE))
+    sds <- c(stats::sd(xs, na.rm = TRUE), stats::sd(ys, na.rm = TRUE))
+    bad <- !is.finite(scl) | scl <= 0
+    scl[bad] <- sds[bad]
+    scl[!is.finite(scl) | scl <= 0] <- 1
+    zx <- (x - ctr[1]) / scl[1]
+    zy <- (y - ctr[2]) / scl[2]
+    base <- atan2(sign[2], sign[1]) * 180 / pi
+    angles <- seq(base - span, base + span, by = step)
+    depth <- vapply(
+        angles,
+        function(a) {
+            th <- a * pi / 180
+            v <- suppressWarnings(density_valley(
+                cos(th) * zx[scope] + sin(th) * zy[scope],
+                spike = -Inf,
+                details = TRUE,
+                ...
+            ))
+            if (is.finite(v$cut)) v$rel_depth else NA_real_
+        },
+        numeric(1)
+    )
+    ok <- is.finite(depth)
+    a <- if (any(ok)) angles[ok][which.max(depth[ok])] else base
     th <- a * pi / 180
-    v <- suppressWarnings(density_valley(cos(th) * zx[scope] + sin(th) * zy[scope],
-                                         spike = -Inf,
-                                         details = TRUE, ...))
-    if (is.finite(v$cut)) v$rel_depth else NA_real_
-  }, numeric(1))
-  ok <- is.finite(depth)
-  a <- if (any(ok)) angles[ok][which.max(depth[ok])] else base
-  th <- a * pi / 180
-  list(values = cos(th) * zx + sin(th) * zy, angle_deg = a, declared_deg = base,
-       at_limit = any(ok) && abs(a - base) >= span,
-       rel_depth = if (any(ok)) max(depth[ok]) else NA_real_,
-       n_angles_with_valley = sum(ok), centre = ctr, scale = scl)
+    list(
+        values = cos(th) * zx + sin(th) * zy,
+        angle_deg = a,
+        declared_deg = base,
+        at_limit = any(ok) && abs(a - base) >= span,
+        rel_depth = if (any(ok)) max(depth[ok]) else NA_real_,
+        n_angles_with_valley = sum(ok),
+        centre = ctr,
+        scale = scl
+    )
 }
 
 #' The line of a pair cut in the two markers' own analysis units
@@ -182,12 +265,17 @@ pair_projection <- function(x, y, scope = rep(TRUE, length(x)), sign = c(1, 1),
 #'   (`slope`, `intercept`; NA when the line is vertical).
 #' @keywords internal
 pair_line <- function(pp, t) {
-  th <- pp$angle_deg * pi / 180
-  a <- cos(th) / pp$scale[1]; b <- sin(th) / pp$scale[2]
-  cc <- t + a * pp$centre[1] + b * pp$centre[2]
-  c(a = a, b = b, c = cc,
-    slope = if (abs(b) > 1e-12) -a / b else NA_real_,
-    intercept = if (abs(b) > 1e-12) cc / b else NA_real_)
+    th <- pp$angle_deg * pi / 180
+    a <- cos(th) / pp$scale[1]
+    b <- sin(th) / pp$scale[2]
+    cc <- t + a * pp$centre[1] + b * pp$centre[2]
+    c(
+        a = a,
+        b = b,
+        c = cc,
+        slope = if (abs(b) > 1e-12) -a / b else NA_real_,
+        intercept = if (abs(b) > 1e-12) cc / b else NA_real_
+    )
 }
 
 #' A pair cut without a valley: the line through the two markers' own cuts
@@ -208,15 +296,23 @@ pair_line <- function(pp, t) {
 #'   finite; otherwise `rr` unchanged.
 #' @keywords internal
 pair_fallback <- function(rr, pp, tx, ty) {
-  if (!isTRUE(grepl("^(tailgate|quantile_fallback)", rr$source)) ||
-      !is.finite(tx) || !is.finite(ty)) return(rr)
-  th <- pp$angle_deg * pi / 180
-  rr$derived_threshold <- rr$threshold; rr$derived_source <- rr$source
-  rr$threshold <- cos(th) * (tx - pp$centre[1]) / pp$scale[1] +
-    sin(th) * (ty - pp$centre[2]) / pp$scale[2]
-  rr$source <- "pair_corner"
-  rr$needs_review <- TRUE
-  rr
+    if (
+        !isTRUE(grepl("^(tailgate|quantile_fallback)", rr$source)) ||
+            !is.finite(tx) ||
+            !is.finite(ty)
+    ) {
+        return(rr)
+    }
+    th <- pp$angle_deg * pi / 180
+    rr$derived_threshold <- rr$threshold
+    rr$derived_source <- rr$source
+    rr$threshold <- cos(th) *
+        (tx - pp$centre[1]) /
+        pp$scale[1] +
+        sin(th) * (ty - pp$centre[2]) / pp$scale[2]
+    rr$source <- "pair_corner"
+    rr$needs_review <- TRUE
+    rr
 }
 
 #' Bootstrap spread of the direction a pair cut chose
@@ -240,23 +336,52 @@ pair_fallback <- function(rr, pp, tx, ty) {
 #' @return list(u_angle (degrees), valley_rate (share of replicates in which
 #'   some direction had a valley), n_events, basis).
 #' @keywords internal
-pair_angle_uncertainty <- function(x, y, scope, sign, B = 100L, seed = 42L,
-                                   max_events = 20000L) {
-  idx <- which(scope & is.finite(x) & is.finite(y)); n <- length(idx)
-  out <- list(u_angle = NA_real_, valley_rate = NA_real_, n_events = n,
-              basis = NA_character_)
-  if (n < 500L) { out$basis <- "fewer than 500 parent events"; return(out) }
-  m <- min(n, as.integer(max_events))
-  r <- withr::with_seed(seed, vapply(seq_len(B), function(b) {
-    i <- idx[sample.int(n, m, replace = TRUE)]
-    pp <- pair_projection(x[i], y[i], sign = sign)
-    c(pp$angle_deg, pp$n_angles_with_valley > 0)
-  }, numeric(2)))
-  out$u_angle <- stats::sd(r[1, ])
-  out$valley_rate <- mean(r[2, ])
-  out$basis <- if (m < n) sprintf("direction, degrees; bootstrap of %d of %d cells, not rescaled", m, n)
-               else "direction, degrees; bootstrap"
-  out
+pair_angle_uncertainty <- function(
+    x,
+    y,
+    scope,
+    sign,
+    B = 100L,
+    seed = 42L,
+    max_events = 20000L
+) {
+    idx <- which(scope & is.finite(x) & is.finite(y))
+    n <- length(idx)
+    out <- list(
+        u_angle = NA_real_,
+        valley_rate = NA_real_,
+        n_events = n,
+        basis = NA_character_
+    )
+    if (n < 500L) {
+        out$basis <- "fewer than 500 parent events"
+        return(out)
+    }
+    m <- min(n, as.integer(max_events))
+    r <- withr::with_seed(
+        seed,
+        vapply(
+            seq_len(B),
+            function(b) {
+                i <- idx[sample.int(n, m, replace = TRUE)]
+                pp <- pair_projection(x[i], y[i], sign = sign)
+                c(pp$angle_deg, pp$n_angles_with_valley > 0)
+            },
+            numeric(2)
+        )
+    )
+    out$u_angle <- stats::sd(r[1, ])
+    out$valley_rate <- mean(r[2, ])
+    out$basis <- if (m < n) {
+        sprintf(
+            "direction, degrees; bootstrap of %d of %d cells, not rescaled",
+            m,
+            n
+        )
+    } else {
+        "direction, degrees; bootstrap"
+    }
+    out
 }
 
 #' The point a pair line turns about when its direction is varied
@@ -271,10 +396,14 @@ pair_angle_uncertainty <- function(x, y, scope, sign, B = 100L, seed = 42L,
 #' @return the anchor in the scaled plane, numeric(2).
 #' @keywords internal
 pair_anchor <- function(pp, t, source, tx = NA_real_, ty = NA_real_) {
-  if (identical(source, "pair_corner") && is.finite(tx) && is.finite(ty))
-    return(c((tx - pp$centre[1]) / pp$scale[1], (ty - pp$centre[2]) / pp$scale[2]))
-  th <- pp$angle_deg * pi / 180
-  t * c(cos(th), sin(th))
+    if (identical(source, "pair_corner") && is.finite(tx) && is.finite(ty)) {
+        return(c(
+            (tx - pp$centre[1]) / pp$scale[1],
+            (ty - pp$centre[2]) / pp$scale[2]
+        ))
+    }
+    th <- pp$angle_deg * pi / 180
+    t * c(cos(th), sin(th))
 }
 
 #' A pair line turned by `delta` degrees about its anchor
@@ -286,10 +415,13 @@ pair_anchor <- function(pp, t, source, tx = NA_real_, ty = NA_real_) {
 #'   threshold (the cut through the anchor)).
 #' @keywords internal
 pair_rotated <- function(pp, x, y, anchor, delta) {
-  th <- (pp$angle_deg + delta) * pi / 180
-  zx <- (x - pp$centre[1]) / pp$scale[1]; zy <- (y - pp$centre[2]) / pp$scale[2]
-  list(values = cos(th) * zx + sin(th) * zy,
-       threshold = cos(th) * anchor[1] + sin(th) * anchor[2])
+    th <- (pp$angle_deg + delta) * pi / 180
+    zx <- (x - pp$centre[1]) / pp$scale[1]
+    zy <- (y - pp$centre[2]) / pp$scale[2]
+    list(
+        values = cos(th) * zx + sin(th) * zy,
+        threshold = cos(th) * anchor[1] + sin(th) * anchor[2]
+    )
 }
 
 #' Standard uncertainty of a `pair_corner` cut, from the two markers' cuts
@@ -304,9 +436,11 @@ pair_rotated <- function(pp, x, y, anchor, delta) {
 #' @return numeric(1), NA when either is not finite.
 #' @keywords internal
 pair_corner_u <- function(pp, ux, uy) {
-  if (!is.finite(ux) || !is.finite(uy)) return(NA_real_)
-  th <- pp$angle_deg * pi / 180
-  sqrt((cos(th) / pp$scale[1])^2 * ux^2 + (sin(th) / pp$scale[2])^2 * uy^2)
+    if (!is.finite(ux) || !is.finite(uy)) {
+        return(NA_real_)
+    }
+    th <- pp$angle_deg * pi / 180
+    sqrt((cos(th) / pp$scale[1])^2 * ux^2 + (sin(th) / pp$scale[2])^2 * uy^2)
 }
 
 #' Where a pair channel is cut: on the CD45+ cells, or within one parent
@@ -318,17 +452,31 @@ pair_corner_u <- function(pp, ux, uy) {
 #' @return the parent population's name, or NA for the CD45+ cells.
 #' @keywords internal
 pair_scope <- function(k, spec) {
-  cs <- attr(spec, "cut_scope")
-  users <- names(spec)[vapply(spec, function(d) k %in% names(d), logical(1))]
-  sc <- unique(vapply(users, function(u) {
-    v <- cs[[u]]
-    if (is.null(v) || !k %in% names(v)) NA_character_ else as.character(v[[k]])
-  }, ""))
-  if (length(sc) > 1L)
-    stop("the pair condition ", k, " is cut in more than one place (",
-         paste(ifelse(is.na(sc), "CD45+", sc), collapse = ", "), "); give every ",
-         "population using it the same parent", call. = FALSE)
-  if (length(sc)) sc[1] else NA_character_
+    cs <- attr(spec, "cut_scope")
+    users <- names(spec)[vapply(spec, function(d) k %in% names(d), logical(1))]
+    sc <- unique(vapply(
+        users,
+        function(u) {
+            v <- cs[[u]]
+            if (is.null(v) || !k %in% names(v)) {
+                NA_character_
+            } else {
+                as.character(v[[k]])
+            }
+        },
+        ""
+    ))
+    if (length(sc) > 1L) {
+        stop(
+            "the pair condition ",
+            k,
+            " is cut in more than one place (",
+            paste(ifelse(is.na(sc), "CD45+", sc), collapse = ", "),
+            "); give every population using it the same parent",
+            call. = FALSE
+        )
+    }
+    if (length(sc)) sc[1] else NA_character_
 }
 
 #' Each sample's two-marker line, drawn over its cells
@@ -345,42 +493,99 @@ pair_scope <- function(k, spec) {
 #' @param dpi resolution. Default 150.
 #' @return the files written, invisibly.
 #' @keywords internal
-fig_pair_gates <- function(pops, gates, rows, outdir, max_points = 2000L, dpi = 150) {
-  out <- character(0)
-  for (k in unique(rows$pair)) {
-    r <- rows[rows$pair == k, , drop = FALSE]
-    pts <- do.call(rbind, lapply(seq_len(nrow(r)), function(i) {
-      s <- r$sample_id[i]; P <- pops[[s]]
-      ax <- c(r$marker_x[i], r$marker_y[i])
-      if (is.null(P$tmat) || !all(ax %in% colnames(P$tmat))) return(NULL)
-      m <- if (r$within[i] == "CD45+") gates[[s]]$masks$cd45_pos else P$scored$masks[[r$within[i]]]
-      idx <- which(m %in% TRUE)
-      if (!length(idx)) return(NULL)
-      if (length(idx) > max_points) idx <- idx[unique(round(seq(1, length(idx), length.out = max_points)))]
-      data.frame(sample_id = s, x = P$tmat[idx, ax[1]], y = P$tmat[idx, ax[2]])
-    }))
-    if (is.null(pts) || !nrow(pts)) next
-    ln <- r[is.finite(r$line_slope), , drop = FALSE]
-    ln$colour <- ifelse(ln$needs_review, "needs review", "valley")
-    fig <- ggplot2::ggplot(pts, ggplot2::aes(x = .data$x, y = .data$y)) +
-      ggplot2::geom_point(size = 0.15, alpha = 0.25, colour = "grey30") +
-      ggplot2::geom_abline(data = ln, ggplot2::aes(slope = .data$line_slope,
-                                                   intercept = .data$line_intercept,
-                                                   colour = .data$colour), linewidth = 0.6) +
-      ggplot2::scale_colour_manual(values = c(valley = "#2166AC", `needs review` = "#B2182B"),
-                                   name = NULL) +
-      ggplot2::facet_wrap(~ sample_id) +
-      ggplot2::labs(x = r$marker_x[1], y = r$marker_y[1],
-                    title = paste0(k, ", cut within ", r$within[1]),
-                    subtitle = paste("One line per sample, placed in the density valley.",
-                       "Red: no valley found, fallback cut")) +
-      theme_cyto(9)
-    nc <- ceiling(sqrt(length(unique(pts$sample_id))))
-    f <- out_file(outdir, paste0("pair_gates_", gsub("^_+|_+$", "", gsub("[^A-Za-z0-9]+", "_", k)), ".png"))
-    safe_ggsave(f, plot = fig, width = 2.2 * nc + 1, height = 2.2 * ceiling(length(unique(pts$sample_id)) / nc) + 1.2,
-                dpi = dpi, limitsize = FALSE)
-    log_msg("[fig] wrote ", f)
-    out <- c(out, f)
-  }
-  invisible(out)
+fig_pair_gates <- function(
+    pops,
+    gates,
+    rows,
+    outdir,
+    max_points = 2000L,
+    dpi = 150
+) {
+    out <- character(0)
+    for (k in unique(rows$pair)) {
+        r <- rows[rows$pair == k, , drop = FALSE]
+        pts <- do.call(
+            rbind,
+            lapply(seq_len(nrow(r)), function(i) {
+                s <- r$sample_id[i]
+                P <- pops[[s]]
+                ax <- c(r$marker_x[i], r$marker_y[i])
+                if (is.null(P$tmat) || !all(ax %in% colnames(P$tmat))) {
+                    return(NULL)
+                }
+                m <- if (r$within[i] == "CD45+") {
+                    gates[[s]]$masks$cd45_pos
+                } else {
+                    P$scored$masks[[r$within[i]]]
+                }
+                idx <- which(m %in% TRUE)
+                if (!length(idx)) {
+                    return(NULL)
+                }
+                if (length(idx) > max_points) {
+                    idx <- idx[unique(round(seq(
+                        1,
+                        length(idx),
+                        length.out = max_points
+                    )))]
+                }
+                data.frame(
+                    sample_id = s,
+                    x = P$tmat[idx, ax[1]],
+                    y = P$tmat[idx, ax[2]]
+                )
+            })
+        )
+        if (is.null(pts) || !nrow(pts)) {
+            next
+        }
+        ln <- r[is.finite(r$line_slope), , drop = FALSE]
+        ln$colour <- ifelse(ln$needs_review, "needs review", "valley")
+        fig <- ggplot2::ggplot(pts, ggplot2::aes(x = .data$x, y = .data$y)) +
+            ggplot2::geom_point(size = 0.15, alpha = 0.25, colour = "grey30") +
+            ggplot2::geom_abline(
+                data = ln,
+                ggplot2::aes(
+                    slope = .data$line_slope,
+                    intercept = .data$line_intercept,
+                    colour = .data$colour
+                ),
+                linewidth = 0.6
+            ) +
+            ggplot2::scale_colour_manual(
+                values = c(valley = "#2166AC", `needs review` = "#B2182B"),
+                name = NULL
+            ) +
+            ggplot2::facet_wrap(~sample_id) +
+            ggplot2::labs(
+                x = r$marker_x[1],
+                y = r$marker_y[1],
+                title = paste0(k, ", cut within ", r$within[1]),
+                subtitle = paste(
+                    "One line per sample, placed in the density valley.",
+                    "Red: no valley found, fallback cut"
+                )
+            ) +
+            theme_cyto(9)
+        nc <- ceiling(sqrt(length(unique(pts$sample_id))))
+        f <- out_file(
+            outdir,
+            paste0(
+                "pair_gates_",
+                gsub("^_+|_+$", "", gsub("[^A-Za-z0-9]+", "_", k)),
+                ".png"
+            )
+        )
+        safe_ggsave(
+            f,
+            plot = fig,
+            width = 2.2 * nc + 1,
+            height = 2.2 * ceiling(length(unique(pts$sample_id)) / nc) + 1.2,
+            dpi = dpi,
+            limitsize = FALSE
+        )
+        log_msg("[fig] wrote ", f)
+        out <- c(out, f)
+    }
+    invisible(out)
 }

@@ -37,8 +37,8 @@ data.frame, one row per population x comparison. \code{n_reference} and
 samples of a donor were reduced to one value.
 }
 \description{
-For every population, compares each group with the reference group. With three
-or more groups an omnibus test is reported as well.
+For every population, compares each group with the reference group. With
+three or more groups an omnibus test is reported as well.
 }
 \details{
 Rank tests are used because the groups are small and cell abundances are
@@ -47,14 +47,20 @@ also with ties (see \code{\link[=rank_sum_p]{rank_sum_p()}}). The Kruskal-Wallis
 rank permutations when a group has fewer than five donors, and from the
 chi-squared distribution otherwise (\code{kruskal_p()}).
 
-Raw p-values and p-values adjusted by the method of Benjamini and Hochberg are
-both written. With 24 tests and no true difference, 1.2 raw p-values below
-0.05 are expected, and the chance of at least one is 71\% if the tests are
-independent.
+Raw p-values and p-values adjusted by the method of Benjamini and Hochberg
+are both written. With 24 tests and no true difference, 1.2 raw p-values
+below 0.05 are expected, and the chance of at least one is 71\% if the tests
+are independent.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
 s <- stats_group_comparison(x$freq, x$group_of, reference = "control")
-s[, c("population", "median_reference", "median_comparison", "p_value", "p_adj_BH")]
+s[, c(
+    "population",
+    "median_reference",
+    "median_comparison",
+    "p_value",
+    "p_adj_BH"
+)]
 }

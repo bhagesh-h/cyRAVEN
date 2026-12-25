@@ -7,7 +7,8 @@
 theme_panel_borders(colors = fcs_colors(), spacing = 0.7)
 }
 \arguments{
-\item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. Default
+\code{fcs_colors()}.}
 
 \item{spacing}{Gutter between panels, in lines. Default \code{0.7}.}
 }
@@ -15,12 +16,16 @@ theme_panel_borders(colors = fcs_colors(), spacing = 0.7)
 a ggplot2 theme object, to be added to another theme.
 }
 \description{
-A thin border and a wider gap between panels that are compared with each other.
-Without them, two scatter plots side by side can look like one. It is not part
-of \code{theme_cyto()}, because figures with a single panel need no border.
+A thin border and a wider gap between panels that are compared with each
+other. Without them, two scatter plots side by side can look like one. It is
+not part of \code{theme_cyto()}, because figures with a single panel need no
+border.
 }
 \examples{
 library(ggplot2)
-ggplot(mtcars, aes(wt, mpg)) + geom_point() + facet_wrap(~cyl) +
-  theme_cyto() + theme_panel_borders()
+ggplot(mtcars, aes(wt, mpg)) +
+    geom_point() +
+    facet_wrap(~cyl) +
+    theme_cyto() +
+    theme_panel_borders()
 }

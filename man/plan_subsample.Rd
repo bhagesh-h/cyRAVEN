@@ -11,9 +11,9 @@ plan_subsample(n_per_sample, cap = 20000L, equalise = TRUE, total_cap = NULL)
 
 \item{cap}{maximum cells to take from any one sample.}
 
-\item{equalise}{if TRUE, take min(cap, lower quartile of N) from every sample,
-or all of a sample's cells where it has fewer; if FALSE, take min(cap, N)
-per sample.}
+\item{equalise}{if TRUE, take min(cap, lower quartile of N) from every
+sample, or all of a sample's cells where it has fewer; if FALSE, take
+min(cap, N) per sample.}
 
 \item{total_cap}{optional overall ceiling on embedded cells; the per-sample
 allowance is reduced proportionally if the total would exceed it.}

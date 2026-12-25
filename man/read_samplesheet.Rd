@@ -37,7 +37,10 @@ analysed either way produces the same numbers.
 \examples{
 set.seed(1)
 paths <- simulate_cohort(tempfile("cohort"), n_donors = 4, n_cells = 500)
-s <- read_samplesheet(paths$samples, list.files(paths$fcs, full.names = TRUE))
+s <- read_samplesheet(
+    paths$samples,
+    list.files(paths$fcs, full.names = TRUE)
+)
 s$smap
 s$patients
 }

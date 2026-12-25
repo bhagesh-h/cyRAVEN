@@ -13,8 +13,8 @@ marker_umap_files(outdir)
 a character vector of paths relative to \code{outdir}.
 }
 \description{
-The number of these figures depends on the cohort, so they are listed from the
-output folder. Paths are relative to \code{outdir}. The pooled figure of a marker
-comes before the ones split by category.
+The number of these figures depends on the cohort, so they are listed from
+the output folder. Paths are relative to \code{outdir}. The pooled figure of a
+marker comes before the ones split by category.
 }
 \keyword{internal}

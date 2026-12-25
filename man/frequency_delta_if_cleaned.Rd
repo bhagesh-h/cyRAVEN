@@ -31,6 +31,12 @@ not need re-acquiring.
 set.seed(1)
 x <- example_cohort()
 p <- x$pops$S01
-keep <- seq_len(nrow(p$tmat)) > 200  # leave out the first 200 events
-frequency_delta_if_cleaned(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos, x$spec, keep)
+keep <- seq_len(nrow(p$tmat)) > 200 # leave out the first 200 events
+frequency_delta_if_cleaned(
+    p$tmat,
+    p$thresholds,
+    x$gates$S01$masks$cd45_pos,
+    x$spec,
+    keep
+)
 }

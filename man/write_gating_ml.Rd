@@ -58,22 +58,22 @@ Each strategy is written as a chain of polygon gates, level \emph{n} as the chil
 of level \emph{n-1}, so that software applies them in order.
 }
 \details{
-Coordinates are on the analysis scale by default: one Gating-ML transformation
-per marker (\code{fasinh} for arcsinh, \code{logicle} for logicle), with each vertex in
-its units. \code{space = "linear"} writes the units stored in the FCS file, with
-the edges subdivided before inversion.
+Coordinates are on the analysis scale by default: one Gating-ML
+transformation per marker (\code{fasinh} for arcsinh, \code{logicle} for logicle), with
+each vertex in its units. \code{space = "linear"} writes the units stored in the
+FCS file, with the edges subdivided before inversion.
 
 A gate drawn on data compensated with the file's own \verb{$SPILLOVER} is declared
-\code{compensation-ref="FCS"}, and a reader applies the same matrix. Data without a
-matrix in the file are declared \code{uncompensated}. Data compensated with a
+\code{compensation-ref="FCS"}, and a reader applies the same matrix. Data without
+a matrix in the file are declared \code{uncompensated}. Data compensated with a
 matrix from \code{--spillover} (\code{"supplied"}) carry it in the document as a
 \code{spectrumMatrix}, and each compensated dimension refers to it (Gating-ML 2.0,
 section 7). A dimension whose detector is not in the matrix is declared
 \code{uncompensated}.
 
 flowCore 2.18 to 2.22 (up to Bioconductor 3.22) cannot apply an \code{"FCS"} gate
-on R 4.2 or later and stops with "the condition has length > 1". The fix is in
-flowCore 2.25, and the cyRAVEN image installs 2.18.0 with it
+on R 4.2 or later and stops with "the condition has length > 1". The fix is
+in flowCore 2.25, and the cyRAVEN image installs 2.18.0 with it
 (\code{inst/scripts/patch_flowcore.R}). On the patched version flowUtils 1.63.0
 counted the same events as cyRAVEN in all three cases.
 
@@ -86,9 +86,15 @@ dimension is named by its fluorochrome (section 7.3), here the marker, with
 detector without a marker is \verb{Comp-} and its \verb{$PnN}.
 }
 \examples{
-polygon <- data.frame(label = "CD4 T cells", depth = 1, vertex = 1:4,
-                      marker_x = "CD3", marker_y = "CD4",
-                      x_transformed = c(2, 6, 6, 2), y_transformed = c(2, 2, 6, 6))
+polygon <- data.frame(
+    label = "CD4 T cells",
+    depth = 1,
+    vertex = 1:4,
+    marker_x = "CD3",
+    marker_y = "CD4",
+    x_transformed = c(2, 6, 6, 2),
+    y_transformed = c(2, 2, 6, 6)
+)
 tr <- make_transform("arcsinh", cofactor = 150)
 file <- tempfile(fileext = ".xml")
 write_gating_ml(polygon, file, tr)

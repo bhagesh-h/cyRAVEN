@@ -23,16 +23,16 @@ channel, same number of rows as \code{time}}
 \item{mad_k}{robust z above which a bin is flagged}
 
 \item{min_events_per_bin}{bins holding fewer events than this are not judged
-on their channels, because a few events say little; they are still judged on
-their rate}
+on their channels, because a few events say little; they are still judged
+on their rate}
 }
 \value{
 list(bins = data.frame, flagged = logical per event, reason)
 }
 \description{
-The signal of a channel in an interval is the mean rank of its values among all
-values of the file, from 0 to 1. Unlike the median, it changes little by chance
-where about half of the events carry the marker.
+The signal of a channel in an interval is the mean rank of its values among
+all values of the file, from 0 to 1. Unlike the median, it changes little by
+chance where about half of the events carry the marker.
 }
 \examples{
 set.seed(1)

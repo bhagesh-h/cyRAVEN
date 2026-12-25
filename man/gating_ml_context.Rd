@@ -31,8 +31,8 @@ states the same transform; 4.5 matches the logicle default.}
 \value{
 a list of closures: \code{gml} (the transform's Gating-ML form, or NULL),
 \code{pnn}, \code{chan}, \code{comp_of}, \code{dim_open(m, transformed)}, \code{tid}, \code{num},
-\code{safe_id}, \code{open(comment)} (the document's opening lines), \code{transforms(markers)},
-\code{spectrum()}.
+\code{safe_id}, \code{open(comment)} (the document's opening lines),
+\code{transforms(markers)}, \code{spectrum()}.
 }
 \description{
 Dimension naming, compensation references, the transformations and the

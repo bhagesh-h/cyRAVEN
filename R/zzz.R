@@ -9,16 +9,18 @@
 .cyRAVEN <- new.env(parent = emptyenv())
 
 .onLoad <- function(libname, pkgname) {
-  .cyRAVEN$colors <- default_colors()
-  .cyRAVEN$reference_group <- NULL
-  op <- options()
-  defaults <- list(
-    cyRAVEN.verbose = "inform",
-    cyRAVEN.max_raster_px = 30000L
-  )
-  toset <- !(names(defaults) %in% names(op))
-  if (any(toset)) options(defaults[toset])
-  invisible()
+    .cyRAVEN$colors <- default_colors()
+    .cyRAVEN$reference_group <- NULL
+    op <- options()
+    defaults <- list(
+        cyRAVEN.verbose = "inform",
+        cyRAVEN.max_raster_px = 30000L
+    )
+    toset <- !(names(defaults) %in% names(op))
+    if (any(toset)) {
+        options(defaults[toset])
+    }
+    invisible()
 }
 
 #' The colour palette every figure draws with
@@ -44,17 +46,21 @@
 #' set_fcs_colors(old)
 #' @export
 fcs_colors <- function() {
-  .cyRAVEN$colors %||% default_colors()
+    .cyRAVEN$colors %||% default_colors()
 }
 
-#' @param colors Named list of colours; defaults to the package palette. See [fcs_colors()].
+#' @param colors Named list of colours; defaults to the package palette. See
+#'   [fcs_colors()].
 #' @rdname fcs_colors
 #' @export
 set_fcs_colors <- function(colors) {
-  old <- .cyRAVEN$colors
-  .cyRAVEN$colors <- if (is.null(colors)) default_colors()
-                     else utils::modifyList(default_colors(), colors)
-  invisible(old)
+    old <- .cyRAVEN$colors
+    .cyRAVEN$colors <- if (is.null(colors)) {
+        default_colors()
+    } else {
+        utils::modifyList(default_colors(), colors)
+    }
+    invisible(old)
 }
 
 #' Reference group of all comparisons
@@ -73,16 +79,16 @@ set_fcs_colors <- function(colors) {
 #' set_reference_group(old)
 #' @export
 reference_group <- function() {
-  .cyRAVEN$reference_group
+    .cyRAVEN$reference_group
 }
 
 #' @param group The group.
 #' @rdname reference_group
 #' @export
 set_reference_group <- function(group) {
-  old <- .cyRAVEN$reference_group
-  .cyRAVEN$reference_group <- group
-  invisible(old)
+    old <- .cyRAVEN$reference_group
+    .cyRAVEN$reference_group <- group
+    invisible(old)
 }
 
 # Messages. message() is used and not cat(), so that output can be suppressed or
@@ -90,9 +96,16 @@ set_reference_group <- function(group) {
 # function.
 
 fcs_verbosity <- function() {
-  v <- getOption("cyRAVEN.verbose", "inform")
-  if (!is.character(v) || length(v) != 1L || !v %in% c("none", "inform", "debug"))
-    "inform" else v
+    v <- getOption("cyRAVEN.verbose", "inform")
+    if (
+        !is.character(v) ||
+            length(v) != 1L ||
+            !v %in% c("none", "inform", "debug")
+    ) {
+        "inform"
+    } else {
+        v
+    }
 }
 
 # The run log is also kept in memory so that a run which FAILS can show what it
@@ -108,42 +121,54 @@ fcs_verbosity <- function() {
 
 #' @noRd
 log_record <- function(txt, stage = NULL) {
-  if (!is.null(stage)) .cyraven_log$stage <- stage
-  n <- length(.cyraven_log$lines)
-  if (n >= .LOG_MAX)
-    .cyraven_log$lines <- .cyraven_log$lines[seq.int(n - .LOG_MAX %/% 2L + 1L, n)]
-  .cyraven_log$lines <- c(.cyraven_log$lines, txt)
-  invisible(NULL)
+    if (!is.null(stage)) {
+        .cyraven_log$stage <- stage
+    }
+    n <- length(.cyraven_log$lines)
+    if (n >= .LOG_MAX) {
+        .cyraven_log$lines <- .cyraven_log$lines[seq.int(
+            n - .LOG_MAX %/% 2L + 1L,
+            n
+        )]
+    }
+    .cyraven_log$lines <- c(.cyraven_log$lines, txt)
+    invisible(NULL)
 }
 
 #' @noRd
 log_reset <- function() {
-  .cyraven_log$lines <- character(0)
-  .cyraven_log$stage <- NA_character_
-  invisible(NULL)
+    .cyraven_log$lines <- character(0)
+    .cyraven_log$stage <- NA_character_
+    invisible(NULL)
 }
 
 #' @noRd
 log_msg <- function(...) {
-  txt <- paste0(sprintf("[%s] ", format(Sys.time(), "%H:%M:%S")), ...)
-  log_record(txt)
-  if (fcs_verbosity() == "none") return(invisible(NULL))
-  message(txt)
+    txt <- paste0(sprintf("[%s] ", format(Sys.time(), "%H:%M:%S")), ...)
+    log_record(txt)
+    if (fcs_verbosity() == "none") {
+        return(invisible(NULL))
+    }
+    message(txt)
 }
 
 #' @noRd
 log_step <- function(...) {
-  txt <- paste0(...)
-  log_record(paste0("== ", txt), stage = txt)
-  if (fcs_verbosity() == "none") return(invisible(NULL))
-  bar <- strrep("=", 78)
-  message("\n", bar, "\n", txt, "\n", bar)
+    txt <- paste0(...)
+    log_record(paste0("== ", txt), stage = txt)
+    if (fcs_verbosity() == "none") {
+        return(invisible(NULL))
+    }
+    bar <- strrep("=", 78)
+    message("\n", bar, "\n", txt, "\n", bar)
 }
 
 #' @noRd
 log_debug <- function(...) {
-  if (fcs_verbosity() != "debug") return(invisible(NULL))
-  message("[debug] ", ...)
+    if (fcs_verbosity() != "debug") {
+        return(invisible(NULL))
+    }
+    message("[debug] ", ...)
 }
 
 #' How many forked workers fit in memory
@@ -164,33 +189,73 @@ log_debug <- function(...) {
 #' @return integer, at least 1 and at most `cores`.
 #' @keywords internal
 memory_safe_cores <- function(cores, label = NULL) {
-  cores <- max(1L, as.integer(cores %||% 1L))
-  if (cores < 2L || .Platform$OS.type != "unix") return(cores)
-  rd1 <- function(f) tryCatch(trimws(readLines(f, n = 1L, warn = FALSE)),
-                              error = function(e) NA_character_)
-  num <- function(x) suppressWarnings(as.numeric(x))
-  kb <- function(key) {
-    l <- tryCatch(readLines("/proc/meminfo", warn = FALSE), error = function(e) character(0))
-    v <- num(sub("^[^:]+:\\s*([0-9]+).*$", "\\1", l[startsWith(l, paste0(key, ":"))]))
-    if (length(v)) v[1] * 1024 else NA_real_
-  }
-  free <- NA_real_
-  lim <- num(rd1("/sys/fs/cgroup/memory.max"))
-  if (is.finite(lim)) free <- lim - num(rd1("/sys/fs/cgroup/memory.current"))
-  if (!is.finite(free)) {
-    lim1 <- num(rd1("/sys/fs/cgroup/memory/memory.limit_in_bytes"))
-    if (is.finite(lim1) && lim1 < 2^60)
-      free <- lim1 - num(rd1("/sys/fs/cgroup/memory/memory.usage_in_bytes"))
-  }
-  avail <- kb("MemAvailable")
-  if (!is.finite(free) || (is.finite(avail) && avail < free)) free <- avail
-  st <- tryCatch(readLines("/proc/self/status", warn = FALSE), error = function(e) character(0))
-  rss <- num(sub("^VmRSS:\\s*([0-9]+).*$", "\\1", st[startsWith(st, "VmRSS:")])) * 1024
-  if (!length(rss) || !is.finite(rss[1]) || rss[1] <= 0 || !is.finite(free)) return(cores)
-  n <- max(1L, min(cores, as.integer(floor(0.8 * free / rss[1]))))
-  if (n < cores && !is.null(label))
-    log_msg("  ", label, ": ", n, " worker(s) instead of ", cores, ", as each forked worker ",
-            "can grow to the parent's ", round(rss[1] / 2^30, 1), " GB and ",
-            round(free / 2^30, 1), " GB are free")
-  n
+    cores <- max(1L, as.integer(cores %||% 1L))
+    if (cores < 2L || .Platform$OS.type != "unix") {
+        return(cores)
+    }
+    rd1 <- function(f) {
+        tryCatch(
+            trimws(readLines(f, n = 1L, warn = FALSE)),
+            error = function(e) NA_character_
+        )
+    }
+    num <- function(x) suppressWarnings(as.numeric(x))
+    kb <- function(key) {
+        l <- tryCatch(
+            readLines("/proc/meminfo", warn = FALSE),
+            error = function(e) character(0)
+        )
+        v <- num(sub(
+            "^[^:]+:\\s*([0-9]+).*$",
+            "\\1",
+            l[startsWith(l, paste0(key, ":"))]
+        ))
+        if (length(v)) v[1] * 1024 else NA_real_
+    }
+    free <- NA_real_
+    lim <- num(rd1("/sys/fs/cgroup/memory.max"))
+    if (is.finite(lim)) {
+        free <- lim - num(rd1("/sys/fs/cgroup/memory.current"))
+    }
+    if (!is.finite(free)) {
+        lim1 <- num(rd1("/sys/fs/cgroup/memory/memory.limit_in_bytes"))
+        if (is.finite(lim1) && lim1 < 2^60) {
+            free <- lim1 -
+                num(rd1("/sys/fs/cgroup/memory/memory.usage_in_bytes"))
+        }
+    }
+    avail <- kb("MemAvailable")
+    if (!is.finite(free) || (is.finite(avail) && avail < free)) {
+        free <- avail
+    }
+    st <- tryCatch(
+        readLines("/proc/self/status", warn = FALSE),
+        error = function(e) character(0)
+    )
+    rss <- num(sub(
+        "^VmRSS:\\s*([0-9]+).*$",
+        "\\1",
+        st[startsWith(st, "VmRSS:")]
+    )) *
+        1024
+    if (!length(rss) || !is.finite(rss[1]) || rss[1] <= 0 || !is.finite(free)) {
+        return(cores)
+    }
+    n <- max(1L, min(cores, as.integer(floor(0.8 * free / rss[1]))))
+    if (n < cores && !is.null(label)) {
+        log_msg(
+            "  ",
+            label,
+            ": ",
+            n,
+            " worker(s) instead of ",
+            cores,
+            ", as each forked worker can grow to the parent's ",
+            round(rss[1] / 2^30, 1),
+            " GB and ",
+            round(free / 2^30, 1),
+            " GB are free"
+        )
+    }
+    n
 }

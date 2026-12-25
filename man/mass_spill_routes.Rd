@@ -10,8 +10,8 @@ mass_spill_routes(iso)
 \item{iso}{isotopes of the channels, as \code{\link[=mass_isotope]{mass_isotope()}} writes them.}
 }
 \value{
-data.frame \code{source}, \code{receiver}, \code{route}, \code{route_max}; a pair with two
-routes has the one with the higher maximum.
+data.frame \code{source}, \code{receiver}, \code{route}, \code{route_max}; a pair with
+two routes has the one with the higher maximum.
 }
 \description{
 The channel pairs between which a metal can spill

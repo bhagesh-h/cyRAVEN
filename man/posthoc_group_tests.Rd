@@ -22,7 +22,7 @@ data.frame, or NULL.
 }
 \description{
 Runs three tests: Games-Howell for unequal variances, Tukey HSD for equal
-variances and Dunn's test for ranks. All three are written, and the assumption
-columns of the parametric table say which one to read.
+variances and Dunn's test for ranks. All three are written, and the
+assumption columns of the parametric table say which one to read.
 }
 \keyword{internal}

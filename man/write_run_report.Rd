@@ -13,7 +13,8 @@ write_run_report(
 )
 }
 \arguments{
-\item{outdir}{the results directory, which is also where the report is written}
+\item{outdir}{the results directory, which is also where the report is
+written}
 
 \item{opt}{parsed options, used for the header}
 
@@ -42,15 +43,24 @@ Figures can be zoomed and downloaded. Tables can be searched, sorted, paged
 and exported to CSV.
 
 When \code{failure} is supplied, the report describes a run that stopped early. A
-section with the diagnosis comes first, followed by every output written before
-the failure.
+section with the diagnosis comes first, followed by every output written
+before the failure.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
-dir <- tempfile("results"); dir.create(dir)
-write.csv(x$freq, file.path(dir, "population_frequencies.csv"), row.names = FALSE)
-fig_population_frequencies(x$freq, file.path(dir, "population_frequencies.png"), dpi = 100)
+dir <- tempfile("results")
+dir.create(dir)
+write.csv(
+    x$freq,
+    file.path(dir, "population_frequencies.csv"),
+    row.names = FALSE
+)
+fig_population_frequencies(
+    x$freq,
+    file.path(dir, "population_frequencies.png"),
+    dpi = 100
+)
 write_run_report(dir)
 list.files(dir)
 }

@@ -13,7 +13,8 @@ derive_intermediate_bounds(tmat, thr, parent, spec)
 
 \item{parent}{The parent.}
 
-\item{spec}{Population specification mapping population name to marker directions. See \code{\link[=default_population_spec]{default_population_spec()}}.}
+\item{spec}{Population specification mapping population name to marker
+directions. See \code{\link[=default_population_spec]{default_population_spec()}}.}
 }
 \value{
 a named list with one upper bound per marker. Markers without a

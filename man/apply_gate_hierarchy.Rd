@@ -78,6 +78,9 @@ is still analysable.
 \examples{
 set.seed(1)
 x <- example_cohort()
-g <- apply_gate_hierarchy(x$reads$S01, cofactor = x$transform$params$cofactor)
+g <- apply_gate_hierarchy(
+    x$reads$S01,
+    cofactor = x$transform$params$cofactor
+)
 g$counts
 }

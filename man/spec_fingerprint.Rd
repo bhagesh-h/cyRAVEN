@@ -13,9 +13,9 @@ spec_fingerprint(spec)
 named character vector, one canonical string per population
 }
 \description{
-Used to detect that the specification itself changed between runs, which makes
-a threshold comparison meaningless: a population defined differently is a
-different population, however similar its frequency.
+Used to detect that the specification itself changed between runs, which
+makes a threshold comparison meaningless: a population defined differently is
+a different population, however similar its frequency.
 }
 \details{
 The full text is stored rather than a hash, so a mismatch can name the

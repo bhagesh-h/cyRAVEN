@@ -35,14 +35,19 @@ list(pairs, per_sample), or NULL
 }
 \description{
 Runs \code{\link[=residual_spillover_pairs]{residual_spillover_pairs()}} on every sample, or on up to \code{max_samples}
-evenly spaced ones, and aggregates per panel and pair: median SSI of the brightest
-and the dimmest segment, how many samples cross -1 and +1, median residual
-slope, slope among the source-positives and its z, coverage, and the verdict
-from \code{\link[=residual_spillover_verdict]{residual_spillover_verdict()}}.
+evenly spaced ones, and aggregates per panel and pair: median SSI of the
+brightest and the dimmest segment, how many samples cross -1 and +1, median
+residual slope, slope among the source-positives and its z, coverage, and the
+verdict from \code{\link[=residual_spillover_verdict]{residual_spillover_verdict()}}.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
-r <- run_residual_spillover_report(x$pops, x$gates, list(panel_1 = x$transform), x$panel_of)
+r <- run_residual_spillover_report(
+    x$pops,
+    x$gates,
+    list(panel_1 = x$transform),
+    x$panel_of
+)
 head(r$pairs)
 }

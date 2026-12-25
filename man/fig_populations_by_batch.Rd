@@ -34,9 +34,9 @@ invisibly, the figure (a ggplot or patchwork object) that was
 written to \code{outfile}, or \code{NULL} when there was nothing to draw.
 }
 \description{
-Shows whether the reported frequencies differ between batches. The other batch
-diagnostics look at the embedding instead. If a population differs between
-batches, its difference between groups may come from the acquisition.
+Shows whether the reported frequencies differ between batches. The other
+batch diagnostics look at the embedding instead. If a population differs
+between batches, its difference between groups may come from the acquisition.
 }
 \examples{
 set.seed(1)

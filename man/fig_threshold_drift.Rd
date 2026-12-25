@@ -23,15 +23,19 @@ fig_threshold_drift(
 
 \item{group_of}{Named character vector mapping sample_id to group label.}
 
-\item{stats}{Statistics table from the matching stats_ function, used to annotate the figure.}
+\item{stats}{Statistics table from the matching stats_ function, used to
+annotate the figure.}
 
 \item{reference}{The group every other group is compared against.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{y_label}{Axis label naming the scale the cuts are on, e.g. the run's
 \code{transform$label}. Default \code{"derived threshold (asinh intensity)"}.}

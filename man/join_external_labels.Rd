@@ -7,7 +7,8 @@
 join_external_labels(cells, labels)
 }
 \arguments{
-\item{cells}{embedding cell table with sample_id and file_event (or event_index)}
+\item{cells}{embedding cell table with sample_id and file_event (or
+event_index)}
 
 \item{labels}{the table from \code{\link[=read_external_labels]{read_external_labels()}}}
 }
@@ -29,8 +30,11 @@ when nothing was subsampled or removed.
 \examples{
 set.seed(1)
 x <- example_cohort()
-labels <- data.frame(sample_id = x$cells$sample_id, event_index = x$cells$event_index,
-                     label = ifelse(x$cells$CD19 > 2, "B cluster", "rest"))
+labels <- data.frame(
+    sample_id = x$cells$sample_id,
+    event_index = x$cells$event_index,
+    label = ifelse(x$cells$CD19 > 2, "B cluster", "rest")
+)
 cells <- join_external_labels(x$cells, labels)
 table(cells$population_label, cells$external_label)
 }

@@ -15,7 +15,7 @@ detect_viability_marker(markers, explicit = NULL)
 the name of the marker, or \code{NA} when none is found.
 }
 \description{
-Common names (Zombie, L/D, Live/Dead, 7-AAD, DAPI, PI and others) are found by
-pattern. The marker can also be named by the user.
+Common names (Zombie, L/D, Live/Dead, 7-AAD, DAPI, PI and others) are found
+by pattern. The marker can also be named by the user.
 }
 \keyword{internal}

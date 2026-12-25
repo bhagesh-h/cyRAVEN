@@ -26,14 +26,27 @@ and translated values.
 }
 \description{
 Detects the delimiter and the encoding (German exports are often latin1),
-trims spaces, accepts variants of umlauts and converts decimal commas. A value
-that is not in the dictionary is kept as it is and reported.
+trims spaces, accepts variants of umlauts and converts decimal commas. A
+value that is not in the dictionary is kept as it is and reported.
 }
 \examples{
 # headers are renamed and German values translated
 file <- tempfile(fileext = ".csv")
-write.csv(data.frame(ID = c("D01", "D02"), Alter = c(54, 61), Geschlecht = c("w", "m")),
-          file, row.names = FALSE)
-load_patient_table(file, column_map = list(patient_id = "ID", age_years = "Alter",
-                                           sex = "Geschlecht"))
+write.csv(
+    data.frame(
+        ID = c("D01", "D02"),
+        Alter = c(54, 61),
+        Geschlecht = c("w", "m")
+    ),
+    file,
+    row.names = FALSE
+)
+load_patient_table(
+    file,
+    column_map = list(
+        patient_id = "ID",
+        age_years = "Alter",
+        sex = "Geschlecht"
+    )
+)
 }

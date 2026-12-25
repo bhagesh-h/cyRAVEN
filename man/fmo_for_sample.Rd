@@ -25,7 +25,9 @@ for that marker falls back to a group-less control if one exists.
 }
 \examples{
 set.seed(1)
-sheet <- data.frame(sample_id = c("S01", "S02", "FMO_CD38", "FMO_PD1"),
-                    fmo_for = c(NA, NA, "CD38", "PD-1"))
+sheet <- data.frame(
+    sample_id = c("S01", "S02", "FMO_CD38", "FMO_PD1"),
+    fmo_for = c(NA, NA, "CD38", "PD-1")
+)
 fmo_for_sample(parse_fmo_map(sheet), "S01", "CD38")
 }

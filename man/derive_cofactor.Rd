@@ -17,9 +17,11 @@ derive_cofactor(
 \arguments{
 \item{ex}{Numeric expression matrix, events x channels.}
 
-\item{marker_cols}{Named integer vector mapping marker symbol to column index.}
+\item{marker_cols}{Named integer vector mapping marker symbol to column
+index.}
 
-\item{target_iqr}{Interquartile range the transformed background is bisected towards. Default \code{0.5}.}
+\item{target_iqr}{Interquartile range the transformed background is bisected
+towards. Default \code{0.5}.}
 
 \item{lo}{Lower bound of the search interval. Default \code{1}.}
 
@@ -53,8 +55,8 @@ negative population keeps one mode as long as c >= sigma. The width rule of
 the logicle follows the same idea (Parks et al. 2006). The criterion is a
 heuristic and not a published rule.
 
-A cofactor per marker is also derived. Detectors differ widely in the width of
-their negative population, and a cofactor per channel is recommended (den
+A cofactor per marker is also derived. Detectors differ widely in the width
+of their negative population, and a cofactor per channel is recommended (den
 Braanker et al. 2021; flowVS, Azad et al. 2016). For a marker that most cells
 carry, such as CD45, the 5th to 60th percentile holds positive cells. The
 negative population of each marker is therefore reconstructed from its values

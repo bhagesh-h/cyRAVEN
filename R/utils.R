@@ -22,17 +22,17 @@ norm_id <- function(x) toupper(trimws(as.character(x)))
 #' the requested canvas would produce a raster larger than the graphics device
 #' can allocate (about 32,767 px per side).
 #'
-#' @details
-#' Several figures scale their width or height with the number of samples,
-#' populations or markers, so a large cohort or a wide panel can ask for a canvas
-#' bigger than the device supports; the run would then die on a figure rather
-#' than on the analysis. `ggsave()`'s own `limitsize` guards the opposite mistake,
-#' an accidentally huge size in inches, and does not help here.
+#' @details Several figures scale their width or height with the number of
+#' samples, populations or markers, so a large cohort or a wide panel can ask
+#' for a canvas bigger than the device supports; the run would then die on a
+#' figure rather than on the analysis. `ggsave()`'s own `limitsize` guards the
+#' opposite mistake, an accidentally huge size in inches, and does not help
+#' here.
 #'
-#' Reducing DPI keeps the requested *physical* size, and therefore every relative
-#' font, point and line size in the theme, exactly as specified. At extreme scale
-#' the figure becomes less sharp; it does not become smaller or more crowded, and
-#' the run finishes.
+#' Reducing DPI keeps the requested *physical* size, and therefore every
+#' relative font, point and line size in the theme, exactly as specified. At
+#' extreme scale the figure becomes less sharp; it does not become smaller or
+#' more crowded, and the run finishes.
 #'
 #' The ceiling is `getOption("cyRAVEN.max_raster_px")`, default 30000.
 #'
@@ -44,25 +44,49 @@ norm_id <- function(x) toupper(trimws(as.character(x)))
 #' @return The path, invisibly.
 #' @keywords internal
 safe_ggsave <- function(filename, plot, width, height, dpi = 300, ...) {
-  max_px <- getOption("cyRAVEN.max_raster_px", 30000L)
-  dpi_cap <- floor(max_px / max(width, height, 0.1))
-  dpi_use <- max(36L, min(dpi, dpi_cap))
-  if (dpi_use < dpi)
-    log_msg("  NOTE ", basename(filename), ": ", round(width, 1), "x",
-            round(height, 1), "in at ", dpi, " dpi would exceed the ",
-            max_px, "px raster limit; writing at ", dpi_use,
+    max_px <- getOption("cyRAVEN.max_raster_px", 30000L)
+    dpi_cap <- floor(max_px / max(width, height, 0.1))
+    dpi_use <- max(36L, min(dpi, dpi_cap))
+    if (dpi_use < dpi) {
+        log_msg(
+            "  NOTE ",
+            basename(filename),
+            ": ",
+            round(width, 1),
+            "x",
+            round(height, 1),
+            "in at ",
+            dpi,
+            " dpi would exceed the ",
+            max_px,
+            "px raster limit; writing at ",
+            dpi_use,
             " dpi instead (physical size, and everything's relative size,",
-            " is unchanged)")
-  # White background. ggsave() takes the background from the theme, and a theme
-  # without plot.background gives a transparent PNG, which cannot be read on a
-  # dark page. Set here, because every figure passes through this function. A bg
-  # given by the caller is used.
-  dots <- list(...)
-  if (!"bg" %in% names(dots)) dots$bg <- "white"
-  do.call(ggplot2::ggsave,
-          c(list(filename = filename, plot = plot, width = width,
-                 height = height, dpi = dpi_use), dots))
-  invisible(filename)
+            " is unchanged)"
+        )
+    }
+    # White background. ggsave() takes the background from the theme, and a
+    # theme without plot.background gives a transparent PNG, which cannot be
+    # read on a dark page. Set here, because every figure passes through this
+    # function. A bg given by the caller is used.
+    dots <- list(...)
+    if (!"bg" %in% names(dots)) {
+        dots$bg <- "white"
+    }
+    do.call(
+        ggplot2::ggsave,
+        c(
+            list(
+                filename = filename,
+                plot = plot,
+                width = width,
+                height = height,
+                dpi = dpi_use
+            ),
+            dots
+        )
+    )
+    invisible(filename)
 }
 
 #' Rows a group comparison may use: real, QC-passing samples only
@@ -71,12 +95,11 @@ safe_ggsave <- function(filename, plot, width, height, dpi = 300, ...) {
 #' Drops unstained controls and staining-QC failures from a table before it
 #' reaches a figure or a test.
 #'
-#' @details
-#' Both columns are needed. Population scoring runs for every gated sample, and
-#' the tables keep controls and failed samples. A sample whose staining failed has
-#' `is_control = FALSE` and `qc_status = "failed"`; without the second check it
-#' would enter every figure and test. `--include-qc-failed` sets the `qc_status`
-#' of such a sample to `"pass"`.
+#' @details Both columns are needed. Population scoring runs for every gated
+#' sample, and the tables keep controls and failed samples. A sample whose
+#' staining failed has `is_control = FALSE` and `qc_status = "failed"`; without
+#' the second check it would enter every figure and test. `--include-qc-failed`
+#' sets the `qc_status` of such a sample to `"pass"`.
 #'
 #' @param d A table carrying `is_control` and/or `qc_status`, whichever are
 #'   present. Tables that carry neither (for example derived population ratios,
@@ -84,7 +107,11 @@ safe_ggsave <- function(filename, plot, width, height, dpi = 300, ...) {
 #' @return `d` with disqualified rows removed.
 #' @keywords internal
 qc_pass_rows <- function(d) {
-  if ("is_control" %in% names(d)) d <- d[!d$is_control, , drop = FALSE]
-  if ("qc_status" %in% names(d)) d <- d[d$qc_status == "pass", , drop = FALSE]
-  d
+    if ("is_control" %in% names(d)) {
+        d <- d[!d$is_control, , drop = FALSE]
+    }
+    if ("qc_status" %in% names(d)) {
+        d <- d[d$qc_status == "pass", , drop = FALSE]
+    }
+    d
 }

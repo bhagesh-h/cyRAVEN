@@ -2,7 +2,8 @@
 % Please edit documentation in R/figures.R
 \name{fig_multigraph_overlay}
 \alias{fig_multigraph_overlay}
-\title{FlowJo-style Multigraph Overlay: every cluster x every marker, one peak per group}
+\title{FlowJo-style Multigraph Overlay: every cluster x every marker, one peak per
+group}
 \usage{
 fig_multigraph_overlay(
   cells,
@@ -25,20 +26,24 @@ fig_multigraph_overlay(
 
 \item{markers}{marker columns to draw, normally the UMAP feature set}
 
-\item{group_col}{Name of the column holding the biological grouping (cohort). Default \code{"cohort"}.}
+\item{group_col}{Name of the column holding the biological grouping (cohort).
+Default \code{"cohort"}.}
 
-\item{min_cells}{a group needs at least this many cells in a population before
-its curve is drawn; below it a KDE is noise shaped like a result.}
+\item{min_cells}{a group needs at least this many cells in a population
+before its curve is drawn; below it a KDE is noise shaped like a result.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
 
 \item{subcluster}{Integer vector of subcluster assignments, one per cell.}
 
 \item{reference}{The group every other group is compared against.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{scale_label}{Name of the scale the intensities are on, the run's
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
@@ -68,6 +73,11 @@ given in fig_gating_qc().
 set.seed(1)
 x <- example_cohort()
 out <- tempfile(fileext = ".png")
-fig_multigraph_overlay(x$cells, out, markers = c("CD3", "CD8", "CD38"), dpi = 100)
+fig_multigraph_overlay(
+    x$cells,
+    out,
+    markers = c("CD3", "CD8", "CD38"),
+    dpi = 100
+)
 file.exists(out)
 }

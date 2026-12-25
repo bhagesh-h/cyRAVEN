@@ -30,10 +30,13 @@ Imports:
     graphics,
     grid,
     methods,
+    optparse,
     parallel,
     patchwork,
+    S4Vectors,
     scales,
     stats,
+    SummarizedExperiment,
     tools,
     utils,
     uwot (>= 0.1.15),
@@ -41,6 +44,7 @@ Imports:
     withr,
     yaml
 Suggests:
+    BiocStyle,
     edgeR,
     FlowSOM,
     hexbin,
@@ -48,23 +52,21 @@ Suggests:
     limma,
     lme4,
     MASS,
-    optparse,
     PeacoQC,
     readxl,
     rmarkdown,
-    S4Vectors,
     SingleCellExperiment,
-    SummarizedExperiment,
     testthat (>= 3.0.0),
     XML
+BiocType: Software
 biocViews: FlowCytometry, SingleCell, DimensionReduction, Clustering,
     DifferentialExpression, QualityControl, Visualization
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/testthat/parallel: true
-Config/testthat/start-first: subsample-calibration, convex-gates, stats,
-    external-labels, peer-cuts-scoped, contour-gates, cluster-identity,
-    write-config-manifest, no-matching-markers
+Config/testthat/start-first: subsample-calibration, r-interface, stats,
+    convex-gates, peer-cuts-scoped, external-labels, contour-gates,
+    figure-contract, partial-tables
 Roxygen: list(markdown = TRUE)
 LazyData: false
 Config/roxygen2/version: 8.1.1

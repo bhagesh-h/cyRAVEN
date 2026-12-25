@@ -33,19 +33,25 @@
 #'   background that is not a sample of the run is dropped with a warning.
 #' @keywords internal
 background_map <- function(smap, samples) {
-  if (is.null(smap) || !"background_sample" %in% names(smap)) return(character(0))
-  sid <- as.character(smap$sample_id %||% smap$well %||% smap$file)
-  bg <- trimws(as.character(smap$background_sample))
-  keep <- !is.na(bg) & nzchar(bg) & sid %in% samples
-  out <- stats::setNames(bg[keep], sid[keep])
-  bad <- unique(out[!out %in% samples])
-  if (length(bad))
-    log_msg("  WARNING background_sample names sample(s) not in this run: ",
-            paste(bad, collapse = ", "), ". Their wells keep their own cuts")
-  out <- out[out %in% samples]
-  # the background well is cut by its own quantile too
-  bgs <- setdiff(unique(out), names(out))
-  c(out, stats::setNames(bgs, bgs))
+    if (is.null(smap) || !"background_sample" %in% names(smap)) {
+        return(character(0))
+    }
+    sid <- as.character(smap$sample_id %||% smap$well %||% smap$file)
+    bg <- trimws(as.character(smap$background_sample))
+    keep <- !is.na(bg) & nzchar(bg) & sid %in% samples
+    out <- stats::setNames(bg[keep], sid[keep])
+    bad <- unique(out[!out %in% samples])
+    if (length(bad)) {
+        log_msg(
+            "  WARNING background_sample names sample(s) not in this run: ",
+            paste(bad, collapse = ", "),
+            ". Their wells keep their own cuts"
+        )
+    }
+    out <- out[out %in% samples]
+    # the background well is cut by its own quantile too
+    bgs <- setdiff(unique(out), names(out))
+    c(out, stats::setNames(bgs, bgs))
 }
 
 #' The cuts an unstimulated well sets within each parent
@@ -59,24 +65,46 @@ background_map <- function(smap, samples) {
 #'   below that the 99.9th percentile is the top event or two.
 #' @return list keyed by parent, each a named numeric of cuts.
 #' @keywords internal
-background_cuts <- function(tmat, masks, spec, markers, q = 0.999, min_events = 1000L) {
-  cs <- attr(spec, "cut_scope") %||% list()
-  pairs <- unique(do.call(rbind, lapply(names(cs), function(P) {
-    sc <- unlist(cs[[P]])
-    sc <- sc[!is.na(sc) & names(sc) %in% markers]
-    if (length(sc)) data.frame(parent = unname(sc), marker = names(sc)) else NULL
-  })))
-  out <- list()
-  if (is.null(pairs)) return(out)
-  for (i in seq_len(nrow(pairs))) {
-    P <- pairs$parent[i]; k <- pairs$marker[i]
-    m <- masks[[P]]
-    if (is.null(m) || sum(m) < min_events || !k %in% colnames(tmat)) next
-    cut <- untie_cut(tmat[m, k], as.numeric(stats::quantile(tmat[m, k], q, na.rm = TRUE)),
-                     1 - q)
-    out[[P]] <- c(out[[P]], stats::setNames(cut, k))
-  }
-  out
+background_cuts <- function(
+    tmat,
+    masks,
+    spec,
+    markers,
+    q = 0.999,
+    min_events = 1000L
+) {
+    cs <- attr(spec, "cut_scope") %||% list()
+    pairs <- unique(do.call(
+        rbind,
+        lapply(names(cs), function(P) {
+            sc <- unlist(cs[[P]])
+            sc <- sc[!is.na(sc) & names(sc) %in% markers]
+            if (length(sc)) {
+                data.frame(parent = unname(sc), marker = names(sc))
+            } else {
+                NULL
+            }
+        })
+    ))
+    out <- list()
+    if (is.null(pairs)) {
+        return(out)
+    }
+    for (i in seq_len(nrow(pairs))) {
+        P <- pairs$parent[i]
+        k <- pairs$marker[i]
+        m <- masks[[P]]
+        if (is.null(m) || sum(m) < min_events || !k %in% colnames(tmat)) {
+            next
+        }
+        cut <- untie_cut(
+            tmat[m, k],
+            as.numeric(stats::quantile(tmat[m, k], q, na.rm = TRUE)),
+            1 - q
+        )
+        out[[P]] <- c(out[[P]], stats::setNames(cut, k))
+    }
+    out
 }
 
 #' Background frequency and background-subtracted frequency
@@ -92,25 +120,39 @@ background_cuts <- function(tmat, masks, spec, markers, q = 0.999, min_events = 
 #'   the background well itself.
 #' @keywords internal
 background_frequencies <- function(freq, bmap, scoped, spec) {
-  freq$background_sample <- NA_character_
-  freq$pct_background <- NA_real_
-  freq$pct_minus_background <- NA_real_
-  if (!length(bmap) || is.null(scoped) || !nrow(scoped)) return(freq)
-  cs <- attr(spec, "cut_scope") %||% list()
-  bgk <- scoped[scoped$source == "background_q999", , drop = FALSE]
-  bkey <- paste(bgk$sample_id, bgk$marker, bgk$within, sep = "\r")
-  pct <- stats::setNames(freq$pct_of_cd45_pos, paste(freq$sample_id, freq$population, sep = "\r"))
-  for (i in seq_len(nrow(freq))) {
-    s <- freq$sample_id[i]; P <- freq$population[i]
-    if (!s %in% names(bmap)) next
-    sc <- unlist(cs[[P]])
-    sc <- sc[!is.na(sc)]
-    if (!length(sc) || !any(paste(s, names(sc), sc, sep = "\r") %in% bkey)) next
-    b <- bmap[[s]]
-    freq$background_sample[i] <- b
-    freq$pct_background[i] <- unname(pct[paste(b, P, sep = "\r")])
-    if (!identical(s, b))
-      freq$pct_minus_background[i] <- freq$pct_of_cd45_pos[i] - freq$pct_background[i]
-  }
-  freq
+    freq$background_sample <- NA_character_
+    freq$pct_background <- NA_real_
+    freq$pct_minus_background <- NA_real_
+    if (!length(bmap) || is.null(scoped) || !nrow(scoped)) {
+        return(freq)
+    }
+    cs <- attr(spec, "cut_scope") %||% list()
+    bgk <- scoped[scoped$source == "background_q999", , drop = FALSE]
+    bkey <- paste(bgk$sample_id, bgk$marker, bgk$within, sep = "\r")
+    pct <- stats::setNames(
+        freq$pct_of_cd45_pos,
+        paste(freq$sample_id, freq$population, sep = "\r")
+    )
+    for (i in seq_len(nrow(freq))) {
+        s <- freq$sample_id[i]
+        P <- freq$population[i]
+        if (!s %in% names(bmap)) {
+            next
+        }
+        sc <- unlist(cs[[P]])
+        sc <- sc[!is.na(sc)]
+        if (
+            !length(sc) || !any(paste(s, names(sc), sc, sep = "\r") %in% bkey)
+        ) {
+            next
+        }
+        b <- bmap[[s]]
+        freq$background_sample[i] <- b
+        freq$pct_background[i] <- unname(pct[paste(b, P, sep = "\r")])
+        if (!identical(s, b)) {
+            freq$pct_minus_background[i] <- freq$pct_of_cd45_pos[i] -
+                freq$pct_background[i]
+        }
+    }
+    freq
 }

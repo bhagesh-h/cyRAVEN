@@ -19,9 +19,11 @@ fig_absolute_counts_qc(
 
 \item{group_of}{Named character vector mapping sample_id to group label.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was
@@ -29,8 +31,8 @@ written to \code{outfile}.
 }
 \description{
 The colour is log10(cells/uL), with one row per matched sample and one column
-per population. A blank tile means that the source file has no value there; it
-does not mean zero.
+per population. A blank tile means that the source file has no value there;
+it does not mean zero.
 }
 \details{
 The counts come from outside the pipeline. Check this figure for typing
@@ -40,8 +42,11 @@ Controls and samples that failed QC are labelled and stay in the figure.
 \examples{
 set.seed(1)
 x <- example_cohort()
-counts <- data.frame(sample_id = x$freq$sample_id, population = x$freq$population,
-                     cells_per_ul = 20 * x$freq$pct_of_cd45_pos)
+counts <- data.frame(
+    sample_id = x$freq$sample_id,
+    population = x$freq$population,
+    cells_per_ul = 20 * x$freq$pct_of_cd45_pos
+)
 out <- tempfile(fileext = ".png")
 fig_absolute_counts_qc(counts, out, group_of = x$group_of, dpi = 100)
 file.exists(out)

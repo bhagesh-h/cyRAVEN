@@ -58,6 +58,11 @@ file <- tempfile(fileext = ".json")
 write_spec_baseline(file, x$thresholds, x$freq, x$spec)
 # a second cohort, tested against the first
 new <- example_cohort()
-r <- specification_conformance(new$thresholds, new$freq, new$spec, read_spec_baseline(file))
+r <- specification_conformance(
+    new$thresholds,
+    new$freq,
+    new$spec,
+    read_spec_baseline(file)
+)
 r$summary
 }

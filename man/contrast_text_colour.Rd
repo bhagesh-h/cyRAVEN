@@ -20,8 +20,8 @@ computed here is the colour ggplot draws}
 a character vector of colours, one per value.
 }
 \description{
-Computes the fill of each value, takes its WCAG relative luminance and returns
-white or near-black, whichever has the higher contrast ratio. This works for
-every palette.
+Computes the fill of each value, takes its WCAG relative luminance and
+returns white or near-black, whichever has the higher contrast ratio. This
+works for every palette.
 }
 \keyword{internal}

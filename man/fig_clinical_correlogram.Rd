@@ -29,15 +29,18 @@ It includes numeric variables and two-level variables coded 0/1. For the
 latter Spearman is the point-biserial correlation of the ranks. This is
 smaller than the rank-biserial correlation: two perfectly separated groups of
 five give 0.87 and not 1, so it cannot be compared with a Cliff's delta.
-Variables with three or more unordered levels have no order to correlate; they
-are left out and named in the caption.
+Variables with three or more unordered levels have no order to correlate;
+they are left out and named in the caption.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
 id <- x$samples$sample_id
-clin <- list(age_years = setNames(x$samples$age_years, id),
-             crp = setNames(rnorm(8, 40, 10), id), lactate = setNames(rnorm(8, 2, 0.5), id))
+clin <- list(
+    age_years = setNames(x$samples$age_years, id),
+    crp = setNames(rnorm(8, 40, 10), id),
+    lactate = setNames(rnorm(8, 2, 0.5), id)
+)
 out <- tempfile(fileext = ".png")
 fig_clinical_correlogram(clin, out, dpi = 100)
 file.exists(out)

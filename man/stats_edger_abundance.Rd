@@ -36,7 +36,8 @@ estimate and is the edgeR authors' recommendation at small n; Lund et al.
 2012, Chen, Lun and Smyth 2016).}
 
 \item{norm}{\code{"none"} (library size = column sums, the diffcyt default) or
-\code{"TMM"} (edgeR::calcNormFactors), which one expanding population cannot move.}
+\code{"TMM"} (edgeR::calcNormFactors), which one expanding population cannot
+move.}
 
 \item{block}{named vector, sample id to donor, or NULL. When given, the
 design is \code{~ donor + group}, so repeated samples of one donor are compared

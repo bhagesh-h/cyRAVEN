@@ -84,8 +84,8 @@ list(per_population = data.frame, budget = data.frame)
 \description{
 For every marker in the definition of a population, the frequency is scored
 again with the threshold moved up and down by its standard uncertainty. Half
-the difference is the contribution of that marker. The contributions are added
-in quadrature, as the GUM does for independent terms.
+the difference is the contribution of that marker. The contributions are
+added in quadrature, as the GUM does for independent terms.
 }
 \details{
 The CD45 parent gate is included. Moving its cut changes the denominator of
@@ -95,15 +95,20 @@ Markers whose uncertainty is NA contribute nothing and are counted in
 \code{n_terms_missing}.
 
 \code{u_pct_points} covers the placement of the gates, \code{u_counting_pct_points} the
-number of events, and \code{u_total_pct_points} is their quadrature sum. The two are
-not fully independent, because moving a cut also changes the count.
+number of events, and \code{u_total_pct_points} is their quadrature sum. The two
+are not fully independent, because moving a cut also changes the count.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
 p <- x$pops$S01
 u <- setNames(rep(0.6, length(p$thresholds)), names(p$thresholds))
-r <- population_frequency_uncertainty(p$tmat, p$thresholds, x$gates$S01$masks$cd45_pos,
-                                      x$spec, u)
+r <- population_frequency_uncertainty(
+    p$tmat,
+    p$thresholds,
+    x$gates$S01$masks$cd45_pos,
+    x$spec,
+    u
+)
 r$per_population
 }

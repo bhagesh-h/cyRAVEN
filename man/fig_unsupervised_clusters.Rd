@@ -16,7 +16,9 @@ fig_unsupervised_clusters(
 )
 }
 \arguments{
-\item{cells}{Embedded cell table: one row per cell, carrying \code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per marker.}
+\item{cells}{Embedded cell table: one row per cell, carrying
+\code{umap_1}/\code{umap_2}, \code{sample_id}, \code{population_label} and one column per
+marker.}
 
 \item{cluster}{Integer vector of cluster assignments, one per cell.}
 
@@ -24,11 +26,14 @@ fig_unsupervised_clusters(
 
 \item{agreement}{The agreement.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{200}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 invisibly, the figure (a ggplot or patchwork object) that was
@@ -41,7 +46,10 @@ which do not.
 \examples{
 set.seed(1)
 x <- example_cohort()
-cluster <- kmeans(x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")], 6)$cluster
+cluster <- kmeans(
+    x$cells[, c("CD3", "CD4", "CD8", "CD19", "CD14")],
+    6
+)$cluster
 out <- tempfile(fileext = ".png")
 fig_unsupervised_clusters(x$cells, cluster, out, dpi = 100)
 file.exists(out)

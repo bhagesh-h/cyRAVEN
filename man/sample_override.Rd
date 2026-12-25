@@ -30,13 +30,20 @@ identifier and then on marker:
 }\if{html}{\out{</div>}}
 
 Sample and marker names must match \code{thresholds_used.csv} exactly. Entries for
-samples or markers that are not in the run have no effect, so that a config can
-be used for several cohorts. They are listed once by
+samples or markers that are not in the run have no effect, so that a config
+can be used for several cohorts. They are listed once by
 \code{\link[=report_unused_overrides]{report_unused_overrides()}}.
 }
 \examples{
-overrides <- list(S01 = list(CCR7 = list(threshold = 2.1, reason = "shoulder, not a valley",
-                                         set_by = "analyst")))
+overrides <- list(
+    S01 = list(
+        CCR7 = list(
+            threshold = 2.1,
+            reason = "shoulder, not a valley",
+            set_by = "analyst"
+        )
+    )
+)
 sample_override(overrides, "S01", "CCR7")$threshold
 sample_override(overrides, "S02", "CCR7")
 }

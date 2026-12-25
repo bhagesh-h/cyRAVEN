@@ -25,7 +25,8 @@ fig_gate_strategy(
 
 \item{label}{name of the population being explained}
 
-\item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. Default
+\code{fcs_colors()}.}
 
 \item{dpi}{Raster resolution. Default \code{300}.}
 }

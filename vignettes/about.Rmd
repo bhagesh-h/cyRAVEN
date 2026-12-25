@@ -1,13 +1,16 @@
 ---
 title: "About cyRAVEN"
-output: rmarkdown::html_vignette
+output:
+  BiocStyle::html_document:
+    toc: true
+    toc_depth: 2
 vignette: >
   %\VignetteIndexEntry{About cyRAVEN}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
+```{r setup, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
@@ -20,7 +23,8 @@ the median expanded uncertainty was 3.6%, and experience made no significant
 difference (Grant and others, 2021, *PDA J Pharm Sci Technol* 75:33). Across
 320 clinical samples analysed by six technologists on three harmonised
 cytometers, the spread followed the operator more than the instrument (Mead
-and others, 2026, *Cytometry B*, doi:10.1002/cyto.b.70048).
+and others, 2026, *Cytometry B*,
+[doi:10.1002/cyto.b.70048](https://doi.org/10.1002/cyto.b.70048)).
 
 Copying one set of gate coordinates to every sample does not fix this.
 Staining intensity varies with reagent lot, fluorochrome age, time to
@@ -487,3 +491,9 @@ What is left out, and why, is in [Limitations](limitations.html).
 - Roca CP and others (2021). AutoSpill is a principled framework that simplifies the analysis of multichromatic flow cytometry data. *Nature Communications* 12:2890. [doi:10.1038/s41467-021-23126-8](https://doi.org/10.1038/s41467-021-23126-8)
 - Roederer M (2001). Spectral compensation for flow cytometry: visualization artifacts, limitations, and caveats. *Cytometry* 45:194-205. [doi:10.1002/1097-0320(20011101)45:3<194::AID-CYTO1163>3.0.CO;2-C](https://doi.org/10.1002/1097-0320(20011101)45:3%3C194::AID-CYTO1163%3E3.0.CO;2-C)
 - Santegoets SJ and others (2015). Monitoring regulatory T cells in clinical samples: consensus on an essential marker set and gating strategy for regulatory T cell analysis by flow cytometry. *Cancer Immunol Immunother* 64:1271-1286. [doi:10.1007/s00262-015-1729-x](https://doi.org/10.1007/s00262-015-1729-x)
+
+## Session information
+
+```{r session}
+sessionInfo()
+```

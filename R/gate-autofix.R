@@ -32,42 +32,66 @@
 #' @param enabled Whether `--auto-fix-gates` is set.
 #' @return `list(skip, reason)`. `skip = TRUE` means apply no cut at this gate.
 #' @keywords internal
-gate_needs_autofix <- function(source, enabled = FALSE, kept = NA_real_,
-                               parent = NA_real_, min_retention = 0.05) {
-  # OBSERVATION 1: the threshold is the fallback constant, not a measurement.
-  fabricated <- identical(source, "quantile_fallback")
+gate_needs_autofix <- function(
+    source,
+    enabled = FALSE,
+    kept = NA_real_,
+    parent = NA_real_,
+    min_retention = 0.05
+) {
+    # OBSERVATION 1: the threshold is the fallback constant, not a measurement.
+    fabricated <- identical(source, "quantile_fallback")
 
-  # Second check: the gate keeps an implausible share of its parent, whatever
-  # its source.
-  #
-  # A density minimum can lie in the wrong place. In one acquisition a viability
-  # valley kept 140 of 79,000 cells (0.18%). The embedding takes similar numbers
-  # of cells from every sample, so one such gate affects all samples.
-  #
-  # The limit of 5% is far below any plausible value. The viability of PBMC is
-  # 80-99%, and 20-30% in a poor preparation.
-  collapsed <- is.finite(kept) && is.finite(parent) && parent > 0 &&
-    (kept / parent) < min_retention
+    # Second check: the gate keeps an implausible share of its parent, whatever
+    # its source.
+    #
+    # A density minimum can lie in the wrong place. In one acquisition a
+    # viability valley kept 140 of 79,000 cells (0.18%). The embedding takes
+    # similar numbers of cells from every sample, so one such gate affects all
+    # samples.
+    #
+    # The limit of 5% is far below any plausible value. The viability of PBMC is
+    # 80-99%, and 20-30% in a poor preparation.
+    collapsed <- is.finite(kept) &&
+        is.finite(parent) &&
+        parent > 0 &&
+        (kept / parent) < min_retention
 
-  if (!fabricated && !collapsed)
-    return(list(skip = FALSE, reason = NA_character_))
+    if (!fabricated && !collapsed) {
+        return(list(skip = FALSE, reason = NA_character_))
+    }
 
-  why <- if (fabricated && collapsed)
-    paste0("threshold is a quantile fallback AND the gate retains ",
-           sprintf("%.2f%%", 100 * kept / parent), " of its parent")
-  else if (fabricated)
-    "threshold is a quantile fallback, so retention is fixed by the constant"
-  else
-    paste0("gate retains ", sprintf("%.2f%%", 100 * kept / parent),
-           " of its parent, below the ", sprintf("%.0f%%", 100 * min_retention),
-           " floor: the cut is misplaced whatever its source says")
+    why <- if (fabricated && collapsed) {
+        paste0(
+            "threshold is a quantile fallback AND the gate retains ",
+            sprintf("%.2f%%", 100 * kept / parent),
+            " of its parent"
+        )
+    } else if (fabricated) {
+        "threshold is a quantile fallback, so retention is fixed by the constant"
+    } else {
+        paste0(
+            "gate retains ",
+            sprintf("%.2f%%", 100 * kept / parent),
+            " of its parent, below the ",
+            sprintf("%.0f%%", 100 * min_retention),
+            " floor: the cut is misplaced whatever its source says"
+        )
+    }
 
-  if (!enabled)
-    return(list(skip = FALSE,
-                reason = paste0(why, "; --auto-fix-gates would skip it")))
-  list(skip = TRUE,
-       reason = paste0(why, ". No cut is applied and the parent is carried ",
-                       "through unchanged."))
+    if (!enabled) {
+        return(list(
+            skip = FALSE,
+            reason = paste0(why, "; --auto-fix-gates would skip it")
+        ))
+    }
+    list(
+        skip = TRUE,
+        reason = paste0(
+            why,
+            ". No cut is applied and the parent is carried through unchanged."
+        )
+    )
 }
 
 #' Record one gate adjustment for gate_adjustments.csv
@@ -82,16 +106,32 @@ gate_needs_autofix <- function(source, enabled = FALSE, kept = NA_real_,
 #' @param n_kept Events the gate retained.
 #' @return a data.frame with one row.
 #' @keywords internal
-gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
-                                action, reason, n_parent, n_kept) {
-  data.frame(sample_id = sample_id, gate = gate, marker = marker,
-             threshold_source = source,
-             threshold_not_applied = threshold,
-             action = action,
-             pct_of_parent_kept = if (is.finite(n_parent) && n_parent > 0)
-               round(100 * n_kept / n_parent, 4) else NA_real_,
-             reason = reason,
-             stringsAsFactors = FALSE)
+gate_adjustment_row <- function(
+    sample_id,
+    gate,
+    marker,
+    source,
+    threshold,
+    action,
+    reason,
+    n_parent,
+    n_kept
+) {
+    data.frame(
+        sample_id = sample_id,
+        gate = gate,
+        marker = marker,
+        threshold_source = source,
+        threshold_not_applied = threshold,
+        action = action,
+        pct_of_parent_kept = if (is.finite(n_parent) && n_parent > 0) {
+            round(100 * n_kept / n_parent, 4)
+        } else {
+            NA_real_
+        },
+        reason = reason,
+        stringsAsFactors = FALSE
+    )
 }
 
 #' Population cuts to take from the other samples
@@ -102,9 +142,9 @@ gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
 #' * At least `min_peers` and at least `min_peer_frac` of the samples did. The
 #'   marker is then bimodal in this assay, and a sample without a minimum, a
 #'   `quantile_fallback` or a `tailgate*` cut, takes the median of the minima.
-#'   On the whole-blood cohort one sample's CD19 tail cut at 3.24, against minima
-#'   between 2.28 and 2.50 elsewhere, counted 0.9% B cells where manual gating
-#'   counted 5.7%.
+#'   On the whole-blood cohort one sample's CD19 tail cut at 3.24, against
+#'   minima between 2.28 and 2.50 elsewhere, counted 0.9% B cells where manual
+#'   gating counted 5.7%.
 #' * Fewer did. The other samples' cuts, fallbacks excluded, are the reference:
 #'   a fallback takes their median, and a tail cut more than `z_max` robust SDs
 #'   from them (MAD floored at 0.25, as for `scale_outlier`) does too.
@@ -157,52 +197,108 @@ gate_adjustment_row <- function(sample_id, gate, marker, source, threshold,
 #'   `old_threshold`, `old_source`, `threshold`, `n_peers`, `robust_z`,
 #'   `reason`), or `NULL` when nothing is replaced.
 #' @keywords internal
-peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
-                                  min_peer_frac = 0.5) {
-  if (is.null(thr) || !nrow(thr)) return(NULL)
-  ok <- is.finite(thr$threshold)
-  measured <- (grepl("^valley", thr$source) | thr$source == "otsu") & ok
-  fallback <- thr$source == "quantile_fallback"
-  tail <- startsWith(thr$source, "tailgate")
-  pm <- paste(thr$panel, thr$marker, sep = "\r")
-  grp <- peer_group(thr)
-  # NULL when the samples i cannot set a reference for sample j; otherwise a
-  # list whose `row` is the replacement, or NULL when the cut is kept.
-  decide <- function(j, i, across) {
-    need <- max(min_peers, ceiling(min_peer_frac * length(i)))
-    bimodal <- sum(measured[i]) >= need
-    others <- setdiff(i, j)
-    ref <- if (bimodal) thr$threshold[i][measured[i]]
-           else thr$threshold[others][ok[others] & !fallback[others]]
-    if (length(ref) < max(min_peers, ceiling(min_peer_frac * length(others)))) return(NULL)
-    med <- stats::median(ref)
-    z <- if (ok[j]) abs(thr$threshold[j] - med) / max(stats::mad(ref), 0.25) else NA_real_
-    if (!bimodal && tail[j] && !(is.finite(z) && z > z_max)) return(list(row = NULL))
-    reason <- if (bimodal)
-      sprintf(paste("%d of %d samples found a density minimum for this marker and",
-                    "this one did not (%s); replaced by the median of those minima"),
-              sum(measured[i]), length(i), thr$source[j])
-    else if (fallback[j])
-      sprintf(paste("no density minimum, so the cut was the fallback quantile;",
-                    "replaced by the median of the other %d samples' cuts"), length(ref))
-    else
-      sprintf(paste("tail-rule cut %.2f robust SDs from the other %d samples' cuts;",
-                    "replaced by their median"), z, length(ref))
-    if (across) reason <- paste0(reason, "; too few samples of its tissue (", grp[j],
-                                 ") to set the cut, so the peers are the panel's samples")
-    list(row = data.frame(
-      sample_id = thr$sample_id[j], panel = thr$panel[j], marker = thr$marker[j],
-      old_threshold = thr$threshold[j], old_source = thr$source[j], threshold = med,
-      n_peers = length(ref), robust_z = round(z, 2), reason = reason,
-      stringsAsFactors = FALSE))
-  }
-  out <- list()
-  for (j in which(fallback | tail)) {
-    d <- decide(j, which(pm == pm[j] & grp == grp[j]), FALSE)
-    if (is.null(d) && nzchar(grp[j])) d <- decide(j, which(pm == pm[j]), TRUE)
-    if (!is.null(d$row)) out[[length(out) + 1L]] <- d$row
-  }
-  if (length(out)) do.call(rbind, out) else NULL
+peer_cut_replacements <- function(
+    thr,
+    z_max = 3.5,
+    min_peers = 3L,
+    min_peer_frac = 0.5
+) {
+    if (is.null(thr) || !nrow(thr)) {
+        return(NULL)
+    }
+    ok <- is.finite(thr$threshold)
+    measured <- (grepl("^valley", thr$source) | thr$source == "otsu") & ok
+    fallback <- thr$source == "quantile_fallback"
+    tail <- startsWith(thr$source, "tailgate")
+    pm <- paste(thr$panel, thr$marker, sep = "\r")
+    grp <- peer_group(thr)
+    # NULL when the samples i cannot set a reference for sample j; otherwise a
+    # list whose `row` is the replacement, or NULL when the cut is kept.
+    decide <- function(j, i, across) {
+        need <- max(min_peers, ceiling(min_peer_frac * length(i)))
+        bimodal <- sum(measured[i]) >= need
+        others <- setdiff(i, j)
+        ref <- if (bimodal) {
+            thr$threshold[i][measured[i]]
+        } else {
+            thr$threshold[others][ok[others] & !fallback[others]]
+        }
+        if (
+            length(ref) <
+                max(min_peers, ceiling(min_peer_frac * length(others)))
+        ) {
+            return(NULL)
+        }
+        med <- stats::median(ref)
+        z <- if (ok[j]) {
+            abs(thr$threshold[j] - med) / max(stats::mad(ref), 0.25)
+        } else {
+            NA_real_
+        }
+        if (!bimodal && tail[j] && !(is.finite(z) && z > z_max)) {
+            return(list(row = NULL))
+        }
+        reason <- if (bimodal) {
+            sprintf(
+                paste(
+                    "%d of %d samples found a density minimum for this marker",
+                    "and this one did not (%s); replaced by the median of",
+                    "those minima"
+                ),
+                sum(measured[i]),
+                length(i),
+                thr$source[j]
+            )
+        } else if (fallback[j]) {
+            sprintf(
+                paste(
+                    "no density minimum, so the cut was the fallback quantile;",
+                    "replaced by the median of the other %d samples' cuts"
+                ),
+                length(ref)
+            )
+        } else {
+            sprintf(
+                paste(
+                    "tail-rule cut %.2f robust SDs from the other %d samples'",
+                    "cuts; replaced by their median"
+                ),
+                z,
+                length(ref)
+            )
+        }
+        if (across) {
+            reason <- paste0(
+                reason,
+                "; too few samples of its tissue (",
+                grp[j],
+                ") to set the cut, so the peers are the panel's samples"
+            )
+        }
+        list(
+            row = data.frame(
+                sample_id = thr$sample_id[j],
+                panel = thr$panel[j],
+                marker = thr$marker[j],
+                old_threshold = thr$threshold[j],
+                old_source = thr$source[j],
+                threshold = med,
+                n_peers = length(ref),
+                robust_z = round(z, 2),
+                reason = reason,
+                stringsAsFactors = FALSE
+            )
+        )
+    }
+    out <- list()
+    for (j in which(fallback | tail)) {
+        d <- decide(j, which(pm == pm[j] & grp == grp[j]), FALSE)
+        if (is.null(d) && nzchar(grp[j])) {
+            d <- decide(j, which(pm == pm[j]), TRUE)
+        }
+        if (!is.null(d$row)) out[[length(out) + 1L]] <- d$row
+    }
+    if (length(out)) do.call(rbind, out) else NULL
 }
 
 #' Cuts within a parent to take from the other samples
@@ -233,37 +329,72 @@ peer_cut_replacements <- function(thr, z_max = 3.5, min_peers = 3L,
 #'   `old_threshold`, `old_source`, `threshold`, `n_peers`, `reason`), or NULL.
 #' @keywords internal
 peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
-  if (is.null(sr) || !nrow(sr)) return(NULL)
-  src <- as.character(sr$source)
-  ok <- is.finite(sr$threshold)
-  keep <- !is_pair_key(sr$marker) & !is_contour_key(sr$marker) & !is_derived_key(sr$marker)
-  measured <- (grepl("^valley", src) | src == "otsu") & ok
-  unsupported <- no_minimum(src) |
-    (src %in% c("cd45_valley_fallback", "cd45_cut_fallback") & sr$needs_review %in% TRUE)
-  pm <- paste(sr$panel, sr$within, sr$marker, sep = "\r")
-  grp <- peer_group(sr)
-  out <- list()
-  for (j in which(keep & unsupported)) {
-    across <- FALSE
-    i <- which(pm == pm[j] & grp == grp[j])
-    if (sum(measured[i]) < max(min_peers, ceiling(min_peer_frac * length(i))) &&
-        nzchar(grp[j])) {
-      i <- which(pm == pm[j]); across <- TRUE
+    if (is.null(sr) || !nrow(sr)) {
+        return(NULL)
     }
-    if (sum(measured[i]) < max(min_peers, ceiling(min_peer_frac * length(i)))) next
-    out[[length(out) + 1L]] <- data.frame(
-      sample_id = sr$sample_id[j], panel = sr$panel[j], marker = sr$marker[j],
-      within = sr$within[j], old_threshold = sr$threshold[j], old_source = src[j],
-      threshold = stats::median(sr$threshold[i][measured[i]]), n_peers = sum(measured[i]),
-      reason = paste0(sprintf(paste("%d of %d samples found a density minimum for this marker",
-                                    "within %s and this one did not (%s); replaced by the",
-                                    "median of those minima"),
-                              sum(measured[i]), length(i), sr$within[j], src[j]),
-                      if (across) paste0("; too few of them in its tissue (", grp[j],
-                                         "), so the peers are the panel's samples")),
-      stringsAsFactors = FALSE)
-  }
-  if (length(out)) do.call(rbind, out) else NULL
+    src <- as.character(sr$source)
+    ok <- is.finite(sr$threshold)
+    keep <- !is_pair_key(sr$marker) &
+        !is_contour_key(sr$marker) &
+        !is_derived_key(sr$marker)
+    measured <- (grepl("^valley", src) | src == "otsu") & ok
+    unsupported <- no_minimum(src) |
+        (src %in%
+            c("cd45_valley_fallback", "cd45_cut_fallback") &
+            sr$needs_review %in% TRUE)
+    pm <- paste(sr$panel, sr$within, sr$marker, sep = "\r")
+    grp <- peer_group(sr)
+    out <- list()
+    for (j in which(keep & unsupported)) {
+        across <- FALSE
+        i <- which(pm == pm[j] & grp == grp[j])
+        if (
+            sum(measured[i]) <
+                max(min_peers, ceiling(min_peer_frac * length(i))) &&
+                nzchar(grp[j])
+        ) {
+            i <- which(pm == pm[j])
+            across <- TRUE
+        }
+        if (
+            sum(measured[i]) <
+                max(min_peers, ceiling(min_peer_frac * length(i)))
+        ) {
+            next
+        }
+        out[[length(out) + 1L]] <- data.frame(
+            sample_id = sr$sample_id[j],
+            panel = sr$panel[j],
+            marker = sr$marker[j],
+            within = sr$within[j],
+            old_threshold = sr$threshold[j],
+            old_source = src[j],
+            threshold = stats::median(sr$threshold[i][measured[i]]),
+            n_peers = sum(measured[i]),
+            reason = paste0(
+                sprintf(
+                    paste(
+                        "%d of %d samples found a density minimum for this",
+                        "marker within %s and this one did not (%s); replaced",
+                        "by the median of those minima"
+                    ),
+                    sum(measured[i]),
+                    length(i),
+                    sr$within[j],
+                    src[j]
+                ),
+                if (across) {
+                    paste0(
+                        "; too few of them in its tissue (",
+                        grp[j],
+                        "), so the peers are the panel's samples"
+                    )
+                }
+            ),
+            stringsAsFactors = FALSE
+        )
+    }
+    if (length(out)) do.call(rbind, out) else NULL
 }
 
 #' The tissue of each sample, from the sample sheet
@@ -273,9 +404,12 @@ peer_scoped_replacements <- function(sr, min_peers = 3L, min_peer_frac = 0.5) {
 #'   have one, or NULL where the column is missing or empty.
 #' @keywords internal
 sample_tissues <- function(smap, column = "tissue") {
-  if (is.null(smap) || !all(c("sample_id", column) %in% names(smap))) return(NULL)
-  g <- as.character(smap[[column]]); k <- !is.na(g) & nzchar(g)
-  if (any(k)) stats::setNames(g[k], as.character(smap$sample_id[k]))
+    if (is.null(smap) || !all(c("sample_id", column) %in% names(smap))) {
+        return(NULL)
+    }
+    g <- as.character(smap[[column]])
+    k <- !is.na(g) & nzchar(g)
+    if (any(k)) stats::setNames(g[k], as.character(smap$sample_id[k]))
 }
 
 #' The tissue a sample's peers are taken from
@@ -283,9 +417,9 @@ sample_tissues <- function(smap, column = "tissue") {
 #' @return character vector, "" where there is no group.
 #' @keywords internal
 peer_group <- function(d) {
-  g <- if ("group" %in% names(d)) as.character(d$group) else rep("", nrow(d))
-  g[is.na(g)] <- ""
-  g
+    g <- if ("group" %in% names(d)) as.character(d$group) else rep("", nrow(d))
+    g[is.na(g)] <- ""
+    g
 }
 
 #' Position of each sample and marker in the per-sample threshold rows
@@ -295,7 +429,17 @@ peer_group <- function(d) {
 #' @return integer positions named "<sample_id>\\r<marker>".
 #' @keywords internal
 thr_row_index <- function(thr_rows) {
-  if (!length(thr_rows)) return(integer(0))
-  setNames(seq_along(thr_rows), vapply(thr_rows, function(r)
-    paste(r$sample_id[1], r$marker[1], sep = "\r"), character(1)))
+    if (!length(thr_rows)) {
+        return(integer(0))
+    }
+    setNames(
+        seq_along(thr_rows),
+        vapply(
+            thr_rows,
+            function(r) {
+                paste(r$sample_id[1], r$marker[1], sep = "\r")
+            },
+            character(1)
+        )
+    )
 }

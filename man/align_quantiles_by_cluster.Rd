@@ -37,8 +37,8 @@ al. 2020; Quintelier et al. 2025).
 }
 \details{
 CytoNorm itself is not called: it is installed from GitHub only, and it reads
-and writes FCS files, while the correction here works on the matrix in memory.
-The cell types come from \code{\link[=run_unsupervised_clusters]{run_unsupervised_clusters()}}.
+and writes FCS files, while the correction here works on the matrix in
+memory. The cell types come from \code{\link[=run_unsupervised_clusters]{run_unsupervised_clusters()}}.
 
 Cells without a cluster (incomplete cases) are aligned with the map of the
 whole file, and their number is logged.

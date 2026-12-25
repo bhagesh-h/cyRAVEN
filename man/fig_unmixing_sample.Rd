@@ -53,13 +53,13 @@ CompensAID's limit (an index of 1).
 }
 \details{
 Below, the three pairs that deviate most: the distribution of the receiver in
-cells negative for the source and in dim, middle and bright positives, in this
-sample and in the one closest to the panel's median. The bright ones are the
-brightest segment of \code{\link[=ssi_pair]{ssi_pair()}}, the cells the upper panel is measured on;
-the other positives are halved into dim and middle. With
-right compensation the four stand above each other. A row of them stepping to
-the left means too much was subtracted. Stepping to the right means too
-little was. A second, separate hump is usually a cell type that carries both
+cells negative for the source and in dim, middle and bright positives, in
+this sample and in the one closest to the panel's median. The bright ones are
+the brightest segment of \code{\link[=ssi_pair]{ssi_pair()}}, the cells the upper panel is measured
+on; the other positives are halved into dim and middle. With right
+compensation the four stand above each other. A row of them stepping to the
+left means too much was subtracted. Stepping to the right means too little
+was. A second, separate hump is usually a cell type that carries both
 markers, not an error.
 
 The layout follows what others found readable: one mismatch number in units
@@ -75,16 +75,27 @@ shows the pairs that deviate most.
 \examples{
 set.seed(1)
 x <- example_cohort()
-# in S03, 3\% of CD8 is left in the CD19 and CD14 channels and 3\% of CD4 in CD38
+# in S03, 3\% of CD8 is left in CD19 and CD14, and 3\% of CD4 in CD38
 p <- x$pops$S03$tmat
 linear <- function(m) x$transform$inv(p[, m], m)
 for (pair in list(c("CD8", "CD19"), c("CD8", "CD14"), c("CD4", "CD38"))) {
-  y <- linear(pair[2]) + 0.03 * linear(pair[1])
-  x$pops$S03$tmat[, pair[2]] <- x$transform$fn(y, pair[2])
+    y <- linear(pair[2]) + 0.03 * linear(pair[1])
+    x$pops$S03$tmat[, pair[2]] <- x$transform$fn(y, pair[2])
 }
-r <- run_residual_spillover_report(x$pops, x$gates, list(panel_1 = x$transform), x$panel_of)
+r <- run_residual_spillover_report(
+    x$pops,
+    x$gates,
+    list(panel_1 = x$transform),
+    x$panel_of
+)
 out <- tempfile(fileext = ".png")
-fig_unmixing_sample(sample_unmixing_verdict(r$per_sample), "S03", x$pops, x$gates, out,
-                    dpi = 100)
+fig_unmixing_sample(
+    sample_unmixing_verdict(r$per_sample),
+    "S03",
+    x$pops,
+    x$gates,
+    out,
+    dpi = 100
+)
 file.exists(out)
 }

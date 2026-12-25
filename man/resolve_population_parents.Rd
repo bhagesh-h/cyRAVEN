@@ -59,8 +59,10 @@ condition (two markers and the side of the mixture cluster wanted, see
 \code{\link[=contour_fit]{contour_fit()}}) likewise; its settings are kept in attribute \code{contours}.
 }
 \examples{
-spec <- list("T cells" = list(CD3 = "above"),
-             "CD4 T cells" = list(parent = "T cells", CD4 = "above"))
+spec <- list(
+    "T cells" = list(CD3 = "above"),
+    "CD4 T cells" = list(parent = "T cells", CD4 = "above")
+)
 resolved <- resolve_population_parents(spec)
 resolved[["CD4 T cells"]]
 attr(resolved, "parents")

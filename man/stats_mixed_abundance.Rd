@@ -56,13 +56,22 @@ set.seed(1)
 x <- example_cohort()
 # read the eight samples as four donors, each sampled on two days
 ids <- x$samples$sample_id
-counts <- x$freq[x$freq$population == "CD4 T cells", c("sample_id", "population", "count")]
-counts$n_parent_events <- vapply(x$gates[counts$sample_id],
-                                 function(g) sum(g$masks$cd45_pos), 1)
+counts <- x$freq[
+    x$freq$population == "CD4 T cells",
+    c("sample_id", "population", "count")
+]
+counts$n_parent_events <- vapply(
+    x$gates[counts$sample_id],
+    function(g) sum(g$masks$cd45_pos),
+    1
+)
 if (requireNamespace("lme4", quietly = TRUE)) {
-  stats_mixed_abundance(counts,
-                        donor_of = setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), ids),
-                        time_of = setNames(rep(c("d0", "d7"), 4), ids),
-                        reference_time = "d0", n_boot = 19)
+    stats_mixed_abundance(
+        counts,
+        donor_of = setNames(rep(c("P1", "P2", "P3", "P4"), each = 2), ids),
+        time_of = setNames(rep(c("d0", "d7"), 4), ids),
+        reference_time = "d0",
+        n_boot = 19
+    )
 }
 }

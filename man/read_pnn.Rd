@@ -13,7 +13,7 @@ read_pnn(r)
 character vector parallel to \code{channel_names}.
 }
 \description{
-\code{channel_names} carry the \code{alter.names} spelling (\code{FITC.A}); Gating-ML names a
-dimension by the \verb{$PnN} keyword itself (\code{FITC-A}).
+\code{channel_names} carry the \code{alter.names} spelling (\code{FITC.A}); Gating-ML names
+a dimension by the \verb{$PnN} keyword itself (\code{FITC-A}).
 }
 \keyword{internal}

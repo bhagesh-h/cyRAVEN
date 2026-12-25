@@ -15,9 +15,10 @@ rank_gate_markers(X, y)
 data.frame of marker and score, best first
 }
 \description{
-Compares the median, the 1st and the 99th percentile, so a marker that differs
-in spread and not in its centre is also found. Values are first scaled to the
-unit interval, so that markers with a wider axis do not rank higher.
+Compares the median, the 1st and the 99th percentile, so a marker that
+differs in spread and not in its centre is also found. Values are first
+scaled to the unit interval, so that markers with a wider axis do not rank
+higher.
 }
 \examples{
 set.seed(1)

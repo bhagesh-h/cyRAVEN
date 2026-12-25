@@ -11,7 +11,8 @@ cofactor_at_bound(cf, lo = 1, hi = 5000, tol = 0.001)
 
 \item{lo, hi}{the search bounds. Defaults 1 and 5000, as \code{\link[=derive_cofactor]{derive_cofactor()}}.}
 
-\item{tol}{relative distance from a bound that counts as at it. Default 0.001.}
+\item{tol}{relative distance from a bound that counts as at it.
+Default 0.001.}
 }
 \value{
 NULL, or a sentence for the log.

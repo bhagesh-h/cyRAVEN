@@ -10,7 +10,8 @@ fcs_colors()
 set_fcs_colors(colors)
 }
 \arguments{
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}.}
 }
 \value{
 \code{fcs_colors()} returns the active named list of colours.

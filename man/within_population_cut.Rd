@@ -2,7 +2,8 @@
 % Please edit documentation in R/populations.R
 \name{within_population_cut}
 \alias{within_population_cut}
-\title{The cut that decides whether a cell of one population is positive for a marker}
+\title{The cut that decides whether a cell of one population is positive for a
+marker}
 \usage{
 within_population_cut(
   x,

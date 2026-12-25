@@ -29,19 +29,25 @@ population it was derived for.}
 \item{group_of}{optional sample_id -> group map; NULL pools every sample
 into "All samples" (mirrors fig_population_frequencies()).}
 
-\item{stats}{Statistics table from the matching stats_ function, used to annotate the figure.}
+\item{stats}{Statistics table from the matching stats_ function, used to
+annotate the figure.}
 
 \item{reference}{The group every other group is compared against.}
 
-\item{p_source}{Which p-value the figure annotates: raw or BH-adjusted. Default \code{c("raw", "BH")}.}
+\item{p_source}{Which p-value the figure annotates: raw or BH-adjusted.
+Default \code{c("raw", "BH")}.}
 
-\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas roughly square. Default \code{3L}.}
+\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas
+roughly square. Default \code{3L}.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{group_noun}{what the groups are, completing the title; see
 \code{\link[=fig_group_comparison]{fig_group_comparison()}}.}
@@ -59,6 +65,12 @@ set.seed(1)
 x <- example_cohort()
 cd38 <- x$mfi[x$mfi$marker == "CD38", ]
 out <- tempfile(fileext = ".png")
-fig_functional_markers(cd38, out, group_of = x$group_of, reference = "control", dpi = 100)
+fig_functional_markers(
+    cd38,
+    out,
+    group_of = x$group_of,
+    reference = "control",
+    dpi = 100
+)
 file.exists(out)
 }

@@ -25,19 +25,25 @@ fig_population_ratios(
 
 \item{group_of}{Named character vector mapping sample_id to group label.}
 
-\item{stats}{Statistics table from the matching stats_ function, used to annotate the figure.}
+\item{stats}{Statistics table from the matching stats_ function, used to
+annotate the figure.}
 
 \item{reference}{The group every other group is compared against.}
 
-\item{p_source}{Which p-value the figure annotates: raw or BH-adjusted. Default \code{c("raw", "BH")}.}
+\item{p_source}{Which p-value the figure annotates: raw or BH-adjusted.
+Default \code{c("raw", "BH")}.}
 
-\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas roughly square. Default \code{3L}.}
+\item{ncol}{Number of panel columns; NULL computes one that keeps the canvas
+roughly square. Default \code{3L}.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 
 \item{group_noun}{what the groups are, completing the title; see
 \code{\link[=fig_group_comparison]{fig_group_comparison()}}.}
@@ -52,10 +58,19 @@ Population ratios per group
 \examples{
 set.seed(1)
 x <- example_cohort()
-ratios <- list(cd4_cd8 = list(label = "CD4:CD8 ratio", numerator = "CD4 T cells",
-                              denominator = "CD8 T cells"))
+ratios <- list(
+    cd4_cd8 = list(
+        label = "CD4:CD8 ratio",
+        numerator = "CD4 T cells",
+        denominator = "CD8 T cells"
+    )
+)
 out <- tempfile(fileext = ".png")
-fig_population_ratios(compute_population_ratios(x$freq, ratios), out,
-                      group_of = x$group_of, dpi = 100)
+fig_population_ratios(
+    compute_population_ratios(x$freq, ratios),
+    out,
+    group_of = x$group_of,
+    dpi = 100
+)
 file.exists(out)
 }

@@ -9,11 +9,13 @@ mean_silhouette(X, k, sample_n = 1500L, seed = 42L, nstart = 5L)
 \arguments{
 \item{X}{Numeric matrix, cells x features, already scaled.}
 
-\item{k}{Neighbourhood size, or number of clusters, depending on the function.}
+\item{k}{Neighbourhood size, or number of clusters, depending on the
+function.}
 
 \item{sample_n}{Number of cells to subsample. Default \code{1500L}.}
 
-\item{seed}{Random seed. The RNG stream is restored afterwards, so this cannot perturb later sampling. Default \code{42L}.}
+\item{seed}{Random seed. The RNG stream is restored afterwards, so this
+cannot perturb later sampling. Default \code{42L}.}
 
 \item{nstart}{Number of k-means restarts. Default \code{5L}.}
 }
@@ -23,7 +25,7 @@ failed.
 }
 \description{
 Computed on a subsample: silhouette is O(n^2) in distances, and the mean over
-a few thousand cells is stable to well within the differences between adjacent
-k that this is used to resolve.
+a few thousand cells is stable to well within the differences between
+adjacent k that this is used to resolve.
 }
 \keyword{internal}

@@ -18,11 +18,13 @@ save_umap_model(
 
 \item{path}{File path.}
 
-\item{scale_params}{Scaling constants that must accompany the model for a projection to land in the same space.}
+\item{scale_params}{Scaling constants that must accompany the model for a
+projection to land in the same space.}
 
 \item{features}{Character vector of feature names the model was trained on.}
 
-\item{meta}{Named list of metadata stored alongside the model. Default \code{list()}.}
+\item{meta}{Named list of metadata stored alongside the model. Default
+\code{list()}.}
 
 \item{transform}{the run's transform from \code{\link[=make_transform]{make_transform()}}, whose method
 and parameters are stored so a projection can carry a later run onto it.}
@@ -41,7 +43,13 @@ set.seed(1)
 x <- example_cohort(n_donors = 4, n_cells = 500)
 features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
 m <- as.matrix(x$cells[, features])
-u <- run_umap(m, n_neighbors = 15, n_epochs = 50, n_threads = 1, ret_model = TRUE)
+u <- run_umap(
+    m,
+    n_neighbors = 15,
+    n_epochs = 50,
+    n_threads = 1,
+    ret_model = TRUE
+)
 file <- tempfile(fileext = ".uwot")
 save_umap_model(u$model, file, u$scale_params, features)
 file.exists(file)

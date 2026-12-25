@@ -22,14 +22,15 @@ optionally covariate columns.}
 
 \item{outfile}{Path to write the figure to.}
 
-\item{panel_label}{Marker-panel name added to the figure title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to the figure title; empty for
+none. Default \code{""}.}
 
 \item{covariates}{NULL (default) to find the covariates in the joined table,
 or a character vector that names them.
 
 By default every column of the sample sheet or patient table that varies
-between cells is drawn. Coordinates, gate columns and marker intensities are
-excluded.}
+between cells is drawn. Coordinates, gate columns and marker intensities
+are excluded.}
 
 \item{feature_cols}{The feature cols. Default \code{character(0)}.}
 
@@ -37,9 +38,11 @@ excluded.}
 
 \item{height}{Figure height in inches. Default \code{11}.}
 
-\item{dpi}{Resolution in dots per inch. May be reduced automatically to respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
+\item{dpi}{Resolution in dots per inch. May be reduced automatically to
+respect the raster ceiling; see \code{\link[=safe_ggsave]{safe_ggsave()}}. Default \code{300}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. See \code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. See
+\code{\link[=fcs_colors]{fcs_colors()}}. Default \code{fcs_colors()}.}
 }
 \value{
 the composed patchwork object (also written to \code{outfile}).
@@ -52,6 +55,11 @@ coloured by population, by sample and by each patient covariate.
 set.seed(1)
 x <- example_cohort()
 out <- tempfile(fileext = ".png")
-p <- fig_umap_overview(x$cells, out, covariates = c("cohort", "day"), dpi = 100)
+p <- fig_umap_overview(
+    x$cells,
+    out,
+    covariates = c("cohort", "day"),
+    dpi = 100
+)
 file.exists(out)
 }

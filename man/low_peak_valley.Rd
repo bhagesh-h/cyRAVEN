@@ -19,7 +19,8 @@ low_peak_valley(
 
 \item{floor, prefer, min_rel_depth}{as \code{\link[=density_valley]{density_valley()}}.}
 
-\item{peak_frac}{smallest mode height, relative to the tallest. Default 0.005.}
+\item{peak_frac}{smallest mode height, relative to the tallest.
+Default 0.005.}
 
 \item{min_upper}{smallest share of events above the minimum. Default 0.002.}
 

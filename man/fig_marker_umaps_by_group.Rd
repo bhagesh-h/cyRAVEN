@@ -27,11 +27,13 @@ columns and any category columns.}
 \code{--group-column}. Further categories are detected automatically. NULL is
 fine: detection still runs. A column resolving to one level is skipped.}
 
-\item{panel_label}{Marker-panel name added to each title; empty for none. Default \code{""}.}
+\item{panel_label}{Marker-panel name added to each title; empty for none.
+Default \code{""}.}
 
 \item{dpi}{Resolution in dots per inch. Default \code{170}.}
 
-\item{colors}{Named list of colours; defaults to the package palette. Default \code{fcs_colors()}.}
+\item{colors}{Named list of colours; defaults to the package palette. Default
+\code{fcs_colors()}.}
 
 \item{scale_label}{Name of the scale the intensities are on, the run's
 \code{transform$label} ("asinh intensity", "logicle intensity"). Default
@@ -49,14 +51,19 @@ group column; see \code{\link[=marker_facet_cols]{marker_facet_cols()}}.
 \details{
 Within a file all facets share one colour scale, clipped to the 1st to 99th
 percentile of the cells drawn, so a difference in colour is a difference in
-intensity. The scale is not shared between files. The density of points can be
-compared between facets because the embedding draws the same number of cells
-from every sample where enough are available; see \code{\link[=plan_subsample]{plan_subsample()}}.
+intensity. The scale is not shared between files. The density of points can
+be compared between facets because the embedding draws the same number of
+cells from every sample where enough are available; see \code{\link[=plan_subsample]{plan_subsample()}}.
 }
 \examples{
 set.seed(1)
 x <- example_cohort()
-files <- fig_marker_umaps_by_group(x$cells, c("CD3", "CD38"), tempfile("umaps"),
-                                   group_col = "cohort", dpi = 100)
+files <- fig_marker_umaps_by_group(
+    x$cells,
+    c("CD3", "CD38"),
+    tempfile("umaps"),
+    group_col = "cohort",
+    dpi = 100
+)
 basename(files)
 }

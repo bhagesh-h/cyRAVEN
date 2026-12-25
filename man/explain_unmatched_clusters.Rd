@@ -47,7 +47,13 @@ x <- example_cohort(n_donors = 4, n_cells = 1500)
 features <- c("CD3", "CD4", "CD8", "CD19", "CD14")
 cluster <- kmeans(x$cells[, features], 4)$cluster
 a <- cluster_gate_agreement(x$cells, cluster)
-e <- explain_unmatched_clusters(x$cells, cluster, features, a, max_clusters = 1,
-                                purity_max = 100)
+e <- explain_unmatched_clusters(
+    x$cells,
+    cluster,
+    features,
+    a,
+    max_clusters = 1,
+    purity_max = 100
+)
 e$summary
 }

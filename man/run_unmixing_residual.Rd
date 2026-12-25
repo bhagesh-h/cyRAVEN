@@ -31,10 +31,14 @@ raw <- amount \%*\% ref + rnorm(2000 * 12, sd = 60)
 colnames(raw) <- paste0("CH", 1:12, "-A")
 unmixed <- raw \%*\% t(ref) \%*\% solve(ref \%*\% t(ref))
 colnames(unmixed) <- c("dye1-A", "dye2-A", "dye3-A")
-dir <- tempfile("raw"); dir.create(dir)
+dir <- tempfile("raw")
+dir.create(dir)
 time <- cumsum(rexp(2000))
-write_fcs <- function(m, file) suppressWarnings(
-  flowCore::write.FCS(flowCore::flowFrame(cbind(m, Time = time)), file))
+write_fcs <- function(m, file) {
+    suppressWarnings(
+        flowCore::write.FCS(flowCore::flowFrame(cbind(m, Time = time)), file)
+    )
+}
 write_fcs(raw, file.path(dir, "raw_S01.fcs"))
 file <- write_fcs(unmixed, tempfile(fileext = ".fcs"))
 r <- run_unmixing_residual(c(S01 = file), dir)

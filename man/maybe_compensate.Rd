@@ -33,13 +33,17 @@ can state it for each parameter in \verb{$PnTYPE} ("Unmixed_Fluorescence"), and
 AutoSpectral writes the keyword \code{UNMIXINGMETHOD}; both are read.
 }
 \details{
-\code{external}, from \code{--spillover}, replaces the matrix of every file, for example
-with one computed from single-stain controls in AutoSpill or in the
+\code{external}, from \code{--spillover}, replaces the matrix of every file, for
+example with one computed from single-stain controls in AutoSpill or in the
 acquisition software.
 }
 \examples{
 true <- cbind("FITC-A" = c(1000, 0, 5000), "PE-A" = c(0, 3000, 200))
-spill <- matrix(c(1, 0.02, 0.15, 1), 2, dimnames = list(NULL, colnames(true)))
+spill <- matrix(
+    c(1, 0.02, 0.15, 1),
+    2,
+    dimnames = list(NULL, colnames(true))
+)
 measured <- true \%*\% spill
 colnames(measured) <- colnames(true)
 result <- maybe_compensate(measured, keywords = list(), external = spill)
