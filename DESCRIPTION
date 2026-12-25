@@ -64,9 +64,9 @@ biocViews: FlowCytometry, SingleCell, DimensionReduction, Clustering,
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/testthat/parallel: true
-Config/testthat/start-first: subsample-calibration, convex-gates, stats,
-    external-labels, peer-cuts-scoped, contour-gates, cluster-identity,
-    write-config-manifest, no-matching-markers
+Config/testthat/start-first: subsample-calibration, r-interface, stats,
+    convex-gates, peer-cuts-scoped, external-labels, contour-gates,
+    figure-contract, partial-tables
 Roxygen: list(markdown = TRUE)
 LazyData: false
 Config/roxygen2/version: 8.1.1

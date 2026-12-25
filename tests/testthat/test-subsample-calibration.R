@@ -101,28 +101,14 @@ test_that("weights are proportional to inverse density, not its d-th root", {
     expect_gt(ratio, 300) # density ratio about 10 x 10^2 = 1000
 })
 
-test_that("the rare draw takes exactly n cells with known inclusion probabilities", {
-    # A3. Randomised systematic PPS: fixed size, and each cell's inclusion
-    # frequency over repeated draws matches its stated probability.
+test_that("the rare draw takes exactly n cells", {
+    # longtests/ compares the inclusion frequencies over 400 draws
     d <- rare_cohort(n_common = 1900L, n_rare = 100L)
-    idx <- seq_len(nrow(d$X))
     w <- density_weights(d$X, k = 20L, seed = 1L)
     p <- w + stats::quantile(w[w > 0], 0.05, names = FALSE)
-    pi <- pps_inclusion(p, 300L)
-    expect_equal(sum(pi), 300, tolerance = 1e-8)
-    hits <- numeric(length(idx))
-    for (s in 1:400) {
-        r <- draw_subsample_rare(idx, d$X, 300L, seed = s)
-        expect_length(r$idx, 300L)
-        hits[r$idx] <- hits[r$idx] + 1
-    }
-    freq <- hits / 400
-    # grouped by stated probability, the observed frequency tracks it
-    bins <- cut(pi, c(0, 0.05, 0.1, 0.2, 0.5, 1), include.lowest = TRUE)
-    obs <- tapply(freq, bins, mean)
-    exp <- tapply(pi, bins, mean)
-    ok <- !is.na(obs)
-    expect_true(all(abs(obs[ok] - exp[ok]) < 0.03))
+    expect_equal(sum(pps_inclusion(p, 300L)), 300, tolerance = 1e-8)
+    r <- draw_subsample_rare(seq_len(nrow(d$X)), d$X, 300L, seed = 1L)
+    expect_length(r$idx, 300L)
 })
 
 # ---- bead calibration -------------------------------------------------------

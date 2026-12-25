@@ -39,3 +39,7 @@ todo.md
 todo-archive-*.md
 diff.md
 ToDo.md
+
+# Only the long tests of Bioconductor read it
+.BBSoptions
+longtests

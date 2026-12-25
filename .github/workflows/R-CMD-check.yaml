@@ -6,7 +6,10 @@
 # When DESCRIPTION gets a new dependency, push an image that has it as `latest`
 # first, then the commit.
 #
-# After a merge into source the second job copies the package to main.
+# The tests that take longest are in longtests/ and run in a job of their own.
+# Bioconductor runs them once a week.
+#
+# After a merge into source the last job copies the package to main.
 #
 # Vignettes are built by pkgdown.yaml. r-universe.yaml checks the package on Windows,
 # macOS and Linux.
@@ -40,11 +43,21 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash
           bhagesh/cyraven:latest /src/.github/check.sh
 
+  long-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run the long tests
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -w /tmp --entrypoint bash
+          bhagesh/cyraven:latest /src/.github/check.sh long
+
   # After a merge into source, copy the package to main, the branch Bioconductor
-  # reads. The job is in this file so that it waits for the check; a separate
+  # reads. The job is in this file so that it waits for the checks; a separate
   # workflow that waits would have to be on main.
   update-main:
-    needs: R-CMD-check
+    needs: [R-CMD-check, long-tests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/source'
     runs-on: ubuntu-latest
     timeout-minutes: 5
